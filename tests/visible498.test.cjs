@@ -12,7 +12,7 @@ const BASE_REV = '8939c39';
 const current = file => fs.readFileSync(path.join(ROOT,'chrome',file),'utf8').replace(/\r\n/g,'\n');
 function gitShow(relPath, rev = BASE_REV) {
   return cp.execFileSync('git', ['show', `${rev}:${relPath}`], {
-    cwd: ROOT,
+    cwd: ROOT, windowsHide: true,
     encoding: 'utf8',
     maxBuffer: 32 << 20
   }).replace(/\r\n/g, '\n');
@@ -216,6 +216,13 @@ function makeScreenDom() {
       parentElement: null,
       get parentNode() { return this.parentElement; },
       get children() { return this._children; },
+      get childElementCount() { return this._children.length; },
+      insertBefore(n, ref) {
+        if (ref == null) return this.appendChild(n);
+        assert.equal(ref.parentElement, this);
+        if (n !== ref) ref.before(n);
+        return n;
+      },
       get firstChild() { return this._children[0] || null; },
       get firstElementChild() { return this._children[0] || null; },
       get isConnected() {
@@ -437,7 +444,22 @@ function inventorySource(src) {
     const boot=sliceBetween(src,"if((()=>{","}else if(document.documentElement.dataset.pcpInst");
     assert(boot.includes("if(auto){")&&boot.includes("if(document.hidden)stop()},{once:true}"));
   }
-  const permanentDocDirect = docVisDirect - 2 - Number(feedDuringAction) - Number(outage);
+  // The offline timer adds visibility guards only while settling, resuming,
+  // or waiting for a live capture. Verify each matching teardown separately.
+  let temporary = 0;
+  if(src.includes('async function settleStart686(')){
+    const settle=sliceBetween(src,'async function settleStart686(','async function start685(');
+    assert(settle.includes("onGlobal588(document,'visibilitychange',stop)")&&
+      settle.includes('finally{if(timer)cancelRaw588(timer);for(const remove of off)remove?.()}'));
+    const resume=sliceBetween(src,'async function resume685(','function replayInput685(');
+    assert(resume.includes("listeners.push(onGlobal588(document,'visibilitychange',()=>{")&&
+      resume.includes('for(const off of listeners)off?.()'));
+    const live=sliceBetween(src,'function close690(','function show306(');
+    assert(live.includes("j.off=[onGlobal588(document,'visibilitychange',vis)")&&
+      live.includes('for(const off of j.off)off?.()')&&live.includes('close690(j)'));
+    temporary=3;
+  }
+  const permanentDocDirect = docVisDirect - 2 - Number(feedDuringAction) - Number(outage) - temporary;
   const watchScreenVisListeners = hasHubWatchScreen ? 1 : totalWatchScreens;
   const permanentTotal = permanentDocDirect + watchScreenVisListeners + winVisDirect;
   return {
@@ -474,8 +496,8 @@ async function main() {
   assert(candyMount.includes("globalThis.PCInvestView?.switchAdvice635?.(card224,s,'candy',true);"));
   assert(candyMount.includes('按自动换人估算'));
   assert.equal(
-    // VX635 added the switch advice and passed the current owner's candy reserve.
-    sliceBetween(gitShow('chrome/game.js', 'b15b699c'), 'function mount224(', 'function raid304('),
+    // PLAN679 added the return bar. SW708 reads the actual starting floor.
+    sliceBetween(gitShow('chrome/game.js', 'b6d2c82e'), 'function mount224(', 'function raid304('),
     candyMount,
     'T0: candy mount224 must remain byte-for-byte untouched'
   );
@@ -563,7 +585,9 @@ async function main() {
   assert.equal(invBase.hasBanner20sInterval, true);
 
   // Account separately for the two VX566 flushes and VX582 worker cleanup.
-  const cleanupHooks = ['flushPace566()', 'flushLvh566()', 'dropFriendWorker582()'];
+  const cleanupHooks = ['flushPace566()', 'flushLvh566()', 'dropFriendWorker582()', 'stop706()'];
+  const stop=sliceBetween(patchedSrc,'function stop706(){','function manualSwitch708(');
+  assert(stop.includes('clearTimeout(j.timer)')&&stop.includes('j.worker?.terminate()')&&stop.includes('cleanup588(stop706)'));
   for (const hook of cleanupHooks) {
     const guard = hook === 'dropFriendWorker582()' ? 'document.hidden&&!active472' : 'document.hidden';
     assert.ok(
@@ -936,6 +960,8 @@ async function main() {
       const raidEnd = source.includes("  onGlobal588(document,'click',event=>{if(event.target.closest?.('#screen-raid'))")
         ? "  onGlobal588(document,'click',event=>{if(event.target.closest?.('#screen-raid'))"
         : "  document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid'))";
+      const switchCode=source.includes('  let pending706,')?
+        sliceBetween(source,'  let pending706,','  cleanup588(stop706);'):'';
       const raidCode = sliceBetween(source, '  function queueRaid8(){', raidEnd);
       const ugVisLine = source.includes("document.addEventListener('visibilitychange',refreshBays);")
         ? "document.addEventListener('visibilitychange',refreshBays);" : '';
@@ -944,6 +970,7 @@ async function main() {
         ${onVisCode}
         ${wsCode}
         let raidTimer8=0;
+        ${switchCode}
         ${ugVisLine}
         watchScreen('screen-underground',()=>{raidHud416?.();refreshBays()},'#ug-root');
         ${raidCode.replace('function queueRaid8(){', 'function queueRaid8(){ __onQ();')}
@@ -1033,6 +1060,7 @@ async function main() {
       paused: false, pureAFK: false, economy110: false, dead: () => isDead,
       opening: null, lastOpen: false, cur: null, chip: null, AFKN: null, tipEl: null,
       visit447: null, PKEL: null, raf: 0, perfT: 0, roomPicker414: null, css: { isConnected: true },
+      switchingPicker679: null, switchingTeam679: false,
       layer: dom.makeEl('div'),
       setTimeout: clk.setTimeout, clearTimeout: clk.clear,
       requestAnimationFrame(fn) { rafCalls++; return clk.setTimeout(fn, 16); },
@@ -1208,7 +1236,7 @@ async function main() {
         MEMSUB: [],
         MEGA: opts.mega || null,
         DIS: {}, BMINI: {},
-        bar, badge, btn,
+        bar, badge, btn, banner() {},
         panelActive: false, paused: false, dead: () => false,
         stSet: () => {},
         setTimeout: clk.setTimeout, clearTimeout: clk.clear,
@@ -1219,7 +1247,7 @@ async function main() {
       const onVisCode = isPatched
         ? sliceBetween(source, 'const onWin=', '// One visible tab drives')
         : 'const onWin=(t,f,o)=>window.addEventListener(t,e=>{if(!dead())f(e)},o);';
-      const bannerSlice = sliceBetween(source, "let TSIG='',bannerTimer=0,TIN={};", 'let catalogKey104,catalogRows104;');
+      const bannerSlice = sliceBetween(source, "let TSIG='',bannerTimer=0,TIN={};", 'let catalogKey104,catalogRows104');
       vm.runInNewContext(`${onVisCode}\n${bannerSlice}`, ctx);
       await flush(4);
       const closedIntervalRegs = intervalRegs;
@@ -1240,7 +1268,7 @@ async function main() {
         badge: badge.textContent,
         badgeDisplay: badge.style.display,
         toasts: bar._children.length,
-        toastText: bar._children[0]?.title || bar._children[0]?._children?.[0]?.textContent || '',
+        toastText: bar._children[0]?.title || bar._children[0]?._children?.[0]?.title || bar._children[0]?._children?.[0]?.textContent || '',
         bg: btn.style.background,
         timers: clk.count()
       };

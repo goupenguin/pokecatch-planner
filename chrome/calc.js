@@ -3703,11 +3703,21 @@ C.bossStage=(tag,snap)=>{
   if(zone.mg&&!record?.mcCaught&&!best&&!record?.cx?.caught)return bid+':initial';
   return bid+':'+(best<5?best+1:record?.cx?.caught?'done':'capture');
 };
+// Capture records only affect this party through the actual regional bonus.
+// Stage, availability and the selected preset are checked separately per boss.
+C.bossMember739=(m,sh)=>[m.u,m.i,m.l,m.r,!!m.s,m.s?sh?.bonus?.(m):0,G.PCP.battleTaste403(m.taste),
+  m.b||null,m._o,!!m.link89,!!m.borrowed,!!m.lent,m.sb,m.statMult,m.god736,!!m.godAway736];
+C.bossFaces739=sh=>sh?.god736?.faces?.map(m=>C.bossMember739(m,sh));
 const keys91=new WeakMap();
 C.roster91=snap=>{
   if(!snap)return '';
-  if(!keys91.has(snap))keys91.set(snap,G.PCP.inputHash(JSON.stringify([snap.dexShiny||[],snap.dexCaught||[],
-    (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]),snap.god736?.bonus,snap.god736?.away ])));
+  if(!keys91.has(snap)){
+    const sh=D.species?.regions&&C.shinyCtx(snap);
+    const rows=(snap.mons||[]).map(m=>C.bossMember739(m,sh));
+    const key=G.PCP.inputHash(JSON.stringify([rows,sh?C.bossFaces739(sh):snap.dexShiny,snap.god736?.bonus,snap.god736?.away]));
+    if(!sh)return key;
+    keys91.set(snap,key);
+  }
   return keys91.get(snap);
 };
 C.BOSS_MODEL=14;
@@ -3725,8 +3735,9 @@ C.bossMatches=(tag,snap,result)=>{
      result.ownStamp647!=null&&result.ownStamp647!==C.bossOwnStamp647(snap,id))return false;
   if(!training&&!theoretical&&!/^boss(?:Alt|Ups|Cur)?\|/.test(tag))return true;
   if(result?.bossModel!==C.bossModel677(snap)||(result.battleStamp736||'')!==C.battleStamp736(snap,id))return false;
+  if('bossOwner739' in result&&result.bossOwner739!==G.PCP.ugOwner(snap))return false;
   if(theoretical)return true;
-  const usesClock=!!(LZT[id]?.rm&&(stage?.endsWith(':normal')||stage===null));
+  const usesClock=result.bossClock739??!!(LZT[id]?.rm&&(stage?.endsWith(':normal')||stage===null));
   return (usesClock?result.bossNight===!!snap?.bossNight:typeof result?.bossNight==='boolean')&&
     result.bossWeather===(snap?.bossWeather?.[id]||null);
 };
@@ -5118,9 +5129,13 @@ C.skillAudit=spec=>{
   if(!spec||!Array.isArray(spec.team)||!spec.team.length)throw Error('模型不可用');
   const {team,bid,biome,limit,night,weather,mode}=spec,ug=!!biome;
   const validBid=!ug&&(typeof bid==='number'||typeof bid==='string'&&/^\s*\d+\s*$/.test(bid));
-  const id=validBid?+bid:0,z=validBid?LZT[id]:null,bi=validBid?C.bossIdx(id):-1;
+  const id=validBid?+bid:0,z=validBid?LZT[id]:null;
   const isDaily=validBid&&C.dailyBoss93(id,spec.daily472);
-  const sh={night:!!night,weather:ug?{}:{[id]:weather},ugLimit:limit,bonus:m=>m.bonus||0};
+  const modern=spec.client640===true,legacy=!modern&&!!spec.legacyBoss677;
+  const world=modern&&z?.wb?spec.world736:null;
+  const sh={night:!!night,weather:ug?{}:{[id]:weather},ugLimit:limit,bonus:m=>m.bonus||0,
+    client640:modern,god736:modern?spec.god736:null};
+  if(modern&&team.some(m=>m?.godAway736))throw Error('同色阿尔宙斯正在地下派遣');
   if(ug){
     if(!limit||team.length>3||!C.canEngUg(biome,team)||!C.teamLegal(team,C.BOSSRULE.ug))throw Error('模型不可用');
     if(mode!=null&&(typeof mode!=='object'||mode.tier||mode.chroma))throw Error('难度未知');
@@ -5131,15 +5146,25 @@ C.skillAudit=spec=>{
     const hasTier=mode?.tier!=null,tier=hasTier?mode.tier:0,chroma=!!mode?.chroma;
     if(!Number.isInteger(tier)||tier<0||tier>5||chroma&&tier!==5)throw Error('难度未知');
     if(z?.mg){if(hasTier&&tier===0)throw Error('难度未知')}
-    else if(tier>0&&(!z||z.mc||z.wb||z.ne&&!(chroma&&driveChroma(z))))throw Error('难度未知');
+    else if(z?.wb&&modern){
+      if(!Number.isSafeInteger(world?.n)||world.n<=0||world.stale||world.stage!=='capture'||!(world.captureEnd>Date.now()))throw Error('世界首领进度已过期');
+      if(tier&&(!world.second||!world.ready))throw Error('世界首领精英档未开放');
+      const issue=C.worldIssue736(id,tier,team,world);
+      if(issue)throw Error(issue);
+    }else if(tier>0&&(!z||z.mc||z.wb||z.ne&&!(chroma&&driveChroma(z))))throw Error('难度未知');
   }
-  if(ug)return runSkillAudit496(spec,sh,id,bi,false);
   const prevPanel=panelTiers,prevZMode=ZMODE,prevSig=ZMODE_SIG;
+  const prevModern=client640,prevLegacy=legacyBoss677,prevWorld=world736,prevWorldSig=worldSig736;
   try{
     // This synchronous comparison uses one matchup. Never rebuild every
     // other zone or leave a temporary matchup active in the shared panel.
+    client640=modern;legacyBoss677=legacy;world736=world;
+    worldSig736=world?JSON.stringify([world.types,world.hpx,world.type,world.live]):'';
+    if(modern!==prevModern)syncMoves736();
+    if(ug)return runSkillAudit496(spec,sh,id,-1,false);
+    const bi=zoneIndex736(id);
     const tier=mode?.tier||(z?.mg?1:0),chroma=!!mode?.chroma;
-    panelTiers=null;ZMODE=new Map();ZMODE_SIG='skill|'+tier+'|'+Number(chroma);
+    panelTiers=null;ZMODE=new Map();ZMODE_SIG='skill|'+(modern?640:legacy?353:354)+'|'+tier+'|'+Number(chroma)+'|'+worldSig736;
     if(z&&bi>=0){
       const scoped=battleMode496(z,tier,chroma);
       if(spec.active93)scoped.active=true;
@@ -5147,6 +5172,8 @@ C.skillAudit=spec=>{
     }
     return runSkillAudit496(spec,sh,id,bi,isDaily);
   }finally{
+    client640=prevModern;legacyBoss677=prevLegacy;world736=prevWorld;worldSig736=prevWorldSig;
+    if(modern!==prevModern)syncMoves736();
     panelTiers=prevPanel;ZMODE=prevZMode;ZMODE_SIG=prevSig;
   }
 };
@@ -5165,23 +5192,24 @@ function runSkillAudit496(spec,sh,id,bi,isDaily){
       if(!plan)throw Error('缺少招式表');
       const hit=new Set(engLearnOf(m.i,lv,null).filter(([l,mv])=>l<=lv&&mv[3]>0&&!mv[5]).map(([,mv])=>mv[0]));
       if(!hit.size)return hit;
-      const main=compileAlly(m,sh,cfg).aBest[0].key;
+      const targets=cfg.faces||[cfg];
+      const mains=new Set(targets.map(face=>compileAlly(m,sh,face).aBest[0].key));
       const learn=ENG_SM[m.i]||[],effects=new Map();
       for(let j=0;j<learn.length;j+=2)if(learn[j]<=lv){
         const [key,code,,type]=ENG_SZ[learn[j+1]];
-        effects.set(key,rawEff(type,cfg.bTy)!==0&&!ENG_ST_IMM[code]?.some(t=>cfg.bTy.includes(t)));
+        effects.set(key,targets.some(face=>rawEff(type,face.bTy)!==0&&!ENG_ST_IMM[code]?.some(t=>face.bTy.includes(t))));
       }
       for(const {key,name} of plan.moves){
         const enable=banned.has(key),standard=enable!==plan.target.includes(key);
         const attack=hit.has(key);
         // Older status93 callers do not accept attack changes.
         if(attack?!spec.moves440:!effects.has(key))continue;
-        if(!enable&&!standard&&!(attack?key===main&&hit.size>1:effects.get(key)))continue;
+        if(!enable&&!standard&&!(attack?mains.has(key)&&hit.size>1:effects.get(key)))continue;
         const id=choices.push({i,key,name,enable})-1;
         if(enable)open.push(id);
         if(standard)general.push(id);
         if(attack&&enable)restore.push(id);
-        if(attack?enable||key===main:effects.get(key)){
+        if(attack?enable||mains.has(key):effects.get(key)){
           active.push(id);
           if(!attack)status.push(id);
         }
@@ -5199,12 +5227,15 @@ function runSkillAudit496(spec,sh,id,bi,isDaily){
     const tried=new Map(),profiles=new Map();
     function profile(m,i){
       const result=[...damage[i]].filter(key=>!m.b.includes(key));
-      const skills=engStatusMoves(m.i,Math.max(1,Math.min(100,+m.l||1)),cfg.bTy,m.b);
-      let seen=0;
-      for(let j=(skills?.length||0)-1;j>=0;j--){
-        const {code,ch}=skills[j],kind=code===6?1:code===3||code===4?2:4;
-        if(seen&kind)continue;
-        seen|=kind;result.push(code+':'+ch);
+      for(const face of cfg.faces||[cfg]){
+        const skills=engStatusMoves(m.i,Math.max(1,Math.min(100,+m.l||1)),face.bTy,m.b);
+        if(cfg.faces)result.push('/');
+        let seen=0;
+        for(let j=(skills?.length||0)-1;j>=0;j--){
+          const {code,ch}=skills[j],kind=code===6?1:code===3||code===4?2:4;
+          if(seen&kind)continue;
+          seen|=kind;result.push(code+':'+ch);
+        }
       }
       return result.join(',');
     }
@@ -5309,13 +5340,13 @@ function runSkillAudit496(spec,sh,id,bi,isDaily){
       actions.set(key,known.get(key)?.[6]||D.moves.mv.find(x=>x?.[0]===key)?.[6]||labels[status[j+1]]||key);
     }
     if(!actions.size)continue;
-    const main=ug?null:compileAlly(m,sh,cfg).aBest[0].key;
+    const mains=ug?null:new Set((cfg.faces||[cfg]).map(face=>compileAlly(m,sh,face).aBest[0].key));
     for(const [key,name] of actions){
       const enable=ban.has(key),next=new Set(ban);
       if(enable)next.delete(key);else next.add(key);
       if(![...known.values()].some(mv=>!mv[5]&&mv[3]>0&&!next.has(mv[0])))continue;
       const isStatus=status.some((x,j)=>j%2&&ENG_SZ[x][0]===key);
-      if(!ug&&!enable&&!isStatus&&key!==main)continue;
+      if(!ug&&!enable&&!isStatus&&!mains.has(key))continue;
       const t=team.slice();t[i]={...m,b:[...next]};
       const r=run(t,false);
       const gain=ug?r.floor-probe.floor:(r.win-probe.win)*100+probe.turns-r.turns;

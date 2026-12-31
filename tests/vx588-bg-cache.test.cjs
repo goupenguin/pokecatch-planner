@@ -178,7 +178,14 @@ async function compare(){
   const data={type:'save',id:1,device:'test',version:'a',pageHour221:12,raw:JSON.stringify(save)};
   async function check(){
     const a=await before(data),b=await after(data);
-    equal(a,b);return b.save.cxTries;
+    // NPC718 protects the only standing member. This fixture has exactly
+    // one party UID. Compare the full result against the revised key.
+    const oldKey=JSON.parse(a.save.tradeKey72);
+    assert.deepEqual(oldKey,[null,null,null,null,null,null,null,null,[]]);
+    const tradeKey72=JSON.stringify([...oldKey,1]);
+    assert.equal(b.save.tradeKey72,tradeKey72);
+    equal({...a,save:{...a.save,tradeKey72}},b);
+    return b.save.cxTries;
   }
   const rows=await check();assert.equal(await check(),rows);
   (await local(data)).save.cxTries[1].tries=999;
@@ -193,6 +200,6 @@ async function compare(){
   save.trainer.since=11;save.adv.zone={id:1,foe:7};save.elite[1].cxf={7:{tries:33}};
   data.raw=JSON.stringify(save);assert.equal((await check())[1].tries,33);
   delete save.adv.zone;data.raw=JSON.stringify(save);assert.equal((await check())[1].tries,22);
-  console.log('PASS 100% fixture parity vs 30c19d3: deep equality and JSON bytes, timestamp, account, game day, device, version, zone and local fallback');
+  console.log('PASS 30c19d3 with NPC718 sole UID: deep equality and JSON bytes, timestamp, account, game day, device, version, zone and local fallback');
 }
 (async()=>{await background();await compare()})().catch(e=>{console.error(e);process.exitCode=1});

@@ -2260,7 +2260,37 @@ function skillMember93(m,i){
   if(m.lent)row.lent=true;
   if(m.bot)row.bot=true;
   if(Number.isFinite(m.statMult)&&m.statMult>=1)row.statMult=m.statMult;
+  if(SNAP?.client640&&PCP.isGod736(+m.i)&&!skillGuest93(m,i,false)){
+    row.god736=m.god736??SNAP.god736?.bonus??0;
+    if(m.link89)row.link89=true;
+    if(m.godAway736||(SNAP.god736?.away&(m.s?2:1)))row.godAway736=true;
+  }
   return row;
+}
+// Keep the worker payload anonymous. Arceus can only borrow its owner's
+// other available forms of the same colour, preserving native roster order.
+function skillContext736(members,team,bid){
+  if(!SNAP?.client640)return SNAP?.legacyBoss677?{legacyBoss677:true}:{};
+  const fields={client640:true};
+  if(bid===493){
+    const w=SNAP.world736;
+    if(!Number.isSafeInteger(w?.n)||w.n<=0||!(w.captureEnd>Date.now()))return null;
+    const {n,type,types,hpx,live,phase,second,ready,caught,two,stage,captureEnd,stale}=w;
+    fields.world736={n,type,types,hpx,live,phase,second,ready,caught,two,stage,captureEnd,stale};
+    if(team.some(m=>PCP.isGod736(m.i)))return null;
+  }
+  if(team.some(m=>m.godAway736))return null;
+  const slot=team.findIndex(m=>m.god736!=null);
+  if(slot>=0){
+    const owner=members[slot],faces=[];
+    for(const m of SNAP.god736?.faces||[]){
+      if(!!m.s!==!!owner.s||!!m.link89!==!!owner.link89||m.godAway736||
+          !PCP.isGod736(+m.i)||skillGuest93(m,0,false))continue;
+      faces.push(String(m.u)===String(owner.u)?team[slot]:skillMember93(m,'g'+faces.length));
+    }
+    fields.god736={bonus:team[slot].god736,faces};
+  }
+  return fields;
 }
 function parseSkillMode93(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
@@ -2287,7 +2317,11 @@ function skillTarget93(rawBid,opts){
   const isDaily=!isLzt&&C.dailyBoss93(bid,wantDaily);
   if(wantDaily&&!isDaily||!isLzt&&!isDaily)return null;
   let unlocked=null;
-  if(isDaily||isChapter||isWorld){
+  if(isWorld&&SNAP?.client640){
+    const battle=C.worldBattle736(SNAP);
+    if(battle.issue)return null;
+    unlocked={tier:battle.tier,chroma:battle.chroma};
+  }else if(isDaily||isChapter||isWorld){
     unlocked={tier:0,chroma:false};
   }else if(isDrive){
     const st=C.driveStage496(bid,SNAP);
@@ -2312,7 +2346,7 @@ function skillTarget93(rawBid,opts){
     if(!chosen)return null;
     if(isMega){if(chosen.tier===0)return null}
     else if(isDrive){if(chosen.tier>0&&!(chosen.tier===5&&chosen.chroma))return null}
-    else if(isDaily||isChapter||isWorld){if(chosen.tier>0||chosen.chroma)return null}
+    else if(isDaily||isChapter||isWorld&&!SNAP?.client640){if(chosen.tier>0||chosen.chroma)return null}
     // The route in progress may still be fighting a different tier from
     // the next unlocked challenge. A preview cannot claim to be that route.
     active93=!opts?.preview&&!isDaily&&+SNAP?.cur?.foe===bid&&
@@ -2372,29 +2406,39 @@ function stored94(m){
   });
   return '<div class="saved94"><b>'+esc(nm(m.i))+'</b> · '+(rows.join('、')||'无需调整')+'</div>';
 }
-function shelf94(){
-  const title='通用技能 · 首领与对战塔共用';
-  if((TAB==='raids'||TAB==='bosses')&&!panelOpen699('skills94'))
-    return '<details id="skills94" class="card" data-fold="skills94" data-panel-load699><summary>'+title+'</summary></details>';
-  const owner=PCP.ugOwner(SNAP);
-  const pick=picked94?.owner===owner?picked94:null;
-  const active=SNAP.cur?.foe,opts=[...(D.guides?.megaRaids||[]).map(x=>+x.foe),...(D.live?.raids||[]).map(x=>+x.mega),...Object.keys(D.guides?.legends||{}).map(Number)];
-  const bid=+(pick?.bid||active||BOPEN||opts[0]);
-  const live=+active===bid,zone=C.bossZone(bid);
+// A shortcut and the full shelf must audit the same saved/active roster.
+// Both use the existing skill key and only the button starts a worker.
+function skillMatch742(bid,pick){
+  const live=+SNAP.cur?.foe===bid,zone=C.bossZone(bid);
   const fixed=pick?.ids,actual=live&&SNAP.zoneRoad?.length?SNAP.zoneRoad:null;
   const preset=SNAP.eventTeams?.['zone:'+zone]||SNAP.eventTeams?.['zone:'+(9000000+bid)];
   const sourceIds=fixed||actual||(preset?.length?preset:SNAP.team)||[];
-  const liveMode=live?{tier:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}:null;
+  const pickedMode=bid===493&&pick?.world736;
+  const liveMode=pickedMode|| (live?{tier:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}:null);
   const target=skillTarget93(bid,{live:liveMode});
   const mons=C.zoneTeam164(SNAP,sourceIds,bid,live?SNAP.cur.elite:(target?.mode?.tier||0));
   const ids=mons.map(m=>m.u);
   const source=fixed?'选队窗口':actual?'出战队':sourceIds===preset?'已存阵容':'当前主队';
-  const choices=[...new Set([bid,...opts])].filter(x=>x&&D.species.sp[x]);
   const okTeam=bid&&mons.length>0&&mons.length<=6&&mons.every(Boolean)&&new Set(ids.map(String)).size===mons.length;
-  const card=okTeam?skill93(mons,{bid,label:source,live:liveMode,shelf:true}):'';
+  const stalePick=pickedMode&&pickedMode.n!==SNAP.world736?.n;
+  const card=okTeam&&!stalePick?skill93(mons,{bid,label:source,live:liveMode,shelf:true}):'';
+  const issue=stalePick?'本期已变化，请重新选队。':bid===493&&SNAP.client640?C.worldBattle736(SNAP).issue:'';
+  const filtered=ids.length<sourceIds.length?'<p class="sub">按出战限制与占用筛选，实际可用 '+ids.length+' 只。</p>':'';
   const body=okTeam?
-    (ids.length<sourceIds.length?'<p class="sub">按出战限制与占用筛选，实际可用 '+ids.length+' 只。</p>':'')+'<div class="names94">'+mons.map(m=>esc(nm(m.i))).join(' · ')+'</div>'+(card||'<p class="sub">当前首领未解锁可复核的合法档位或队伍不合规。</p>'):
+    filtered+'<div class="names94">'+mons.map(m=>esc(nm(m.i))).join(' · ')+'</div>'+(card||'<p class="sub">'+esc(issue||'当前首领未解锁可复核的合法档位或队伍不合规。')+'</p>'):
     '<p>请在游戏选齐 6 只，或打开首领详情优化推荐队。</p>';
+  return {mons,body,card};
+}
+function shelf94(){
+  const title='通用技能 · 首领与对战塔共用';
+  if((TAB==='raids'||TAB==='bosses')&&!pendingJump?.revealSkill&&!panelOpen699('skills94'))
+    return '<details id="skills94" class="card" data-fold="skills94" data-panel-load699><summary>'+title+'</summary></details>';
+  const pick=picked94?.owner===PCP.ugOwner(SNAP)?picked94:null;
+  const opts=[...(D.guides?.megaRaids||[]).map(x=>+x.foe),...(D.live?.raids||[]).map(x=>+x.mega),...Object.keys(D.guides?.legends||{}).map(Number)];
+  if(SNAP.client640&&D.guides?.world?.boss)opts.push(+D.guides.world.boss);
+  const bid=+(pick?.bid||SNAP.cur?.foe||BOPEN||opts[0]);
+  const {mons,body}=skillMatch742(bid,pick);
+  const choices=[...new Set([bid,...opts])].filter(x=>x&&D.species.sp[x]);
   return '<details id="skills94" class="card" data-fold="skills94"><summary>'+title+'</summary>'+
     '<p class="sub">红关、黄开、绿✓。「备」在少数对局有用，建议保留。「随」在这批样本中没用到。换首领可做单场对比。对战塔和糖厂开局时会记下当时的禁招，途中改动要等下一轮才生效。</p>'+
     mons.filter(Boolean).map(stored94).join('')+
@@ -2433,7 +2477,9 @@ function skill93(members,opts){
   if(!targetInfo)return '';
   const {bid,daily,mode,rule}=targetInfo;
   if(!C.teamLegal(daily?team.filter(m=>!m.npc):team,rule))return '';
-  const spec={status93:true,moves440:true,bid,team,night:!!SH.night,weather:SH.weather?.[bid]||null,mode,
+  const context=skillContext736(members,team,bid);
+  if(!context)return '';
+  const spec={...context,status93:true,moves440:true,bid,team,night:!!SH.night,weather:SH.weather?.[bid]||null,mode,
     ...(targetInfo.active93?{active93:true}:{}),...(daily?{daily472:true}:{})};
   const key=PCDecisions.skillKey(SNAP,D,PCP_VERSION_SAFE(),93,spec);
   const r=readSkill123(key,spec);
@@ -2452,7 +2498,9 @@ function skill93(members,opts){
   if(r&&!valid)skillResults.delete(key);
   if(!valid)return '<button class="chip opt93" data-skill="'+key+'">'+(skillJob?.key===key?'对比中 · 点此停止':skillFailed===key?'重新对比招式':label+' · 对比禁招')+'</button>';
   const rate=x=>esc(pcW(x));
-  const target=esc(nm(bid))+(spec.daily472?' · 每日团战':spec.mode?.chroma?' · 闪光档':spec.mode?.tier?' · '+spec.mode.tier+' 档':'');
+  const target=esc(nm(bid))+(spec.world736?' · 第 '+spec.world736.n+' 期 · '+
+    (mode?.chroma?'异色捕获':mode?.tier?'精英 '+mode.tier+' 档':'普通捕获'):
+    spec.daily472?' · 每日团战':spec.mode?.chroma?' · 闪光档':spec.mode?.tier?' · '+spec.mode.tier+' 档':'');
   const action=r.changes.length?'改 '+r.changes.length+' 招 · 胜率 '+rate(r.current.win)+' → '+rate(r.best.win):'保留当前招式 · 胜率 '+rate(r.current.win);
   const summary='<b>'+label+' · '+action+'</b><div>'+target+' · 同队模拟</div>';
   const values='<div class="sub">当前 '+rate(r.current.win)+' · 全开 '+rate(r.open.win)+' · 通用 '+rate(r.general.win)+' · 搜索 '+rate(r.search.win)+'</div>';
@@ -2478,7 +2526,9 @@ function skillCard(members,opts){
   if(ug&&(!SH.ugLimit||!C.canEngUg(opts.biome,team)||opts.mode!=null&&(typeof opts.mode!=='object'||opts.mode.tier||opts.mode.chroma)))return '';
   if(ug?!C.teamLegal(team,C.BOSSRULE.ug):!C.teamLegal(daily?team.filter(m=>!m.npc):team,target.rule))return '';
   const bid=ug?+opts.bid:target.bid;
-  const spec=ug?{...opts,team,limit:SH.ugLimit}:{...opts,team,bid,night:!!SH.night,weather:SH.weather?.[bid]||null,
+  const context=skillContext736(members,team,ug?null:bid);
+  if(!context)return '';
+  const spec=ug?{...opts,...context,team,limit:SH.ugLimit}:{...opts,...context,team,bid,night:!!SH.night,weather:SH.weather?.[bid]||null,
     mode:target.mode,...(target.active93?{active93:true}:{}),...(daily?{daily472:true}:{})};
   const key=PCDecisions.skillKey(SNAP,D,PCP_VERSION_SAFE(),2,spec);
   if(skillSpecs.size>=48)skillSpecs.delete(skillSpecs.keys().next().value);
@@ -2930,6 +2980,11 @@ function worldCard736(result,chips){
   else if(b.chroma||!b.elite)h+='<p>'+(b.chroma?'异色':'普通')+'捕获 · 每胜一球，固定 1%，树果无效，无保底'+fixedBall736()+'</p>';
   else h+='<p>精英 '+b.tier+' 档 · 每队最多一只传说或幻兽，通关五档后可挑战异色捕获战。</p>';
   h+='<button type="button" class="chip" data-open-bosscalc584="493">试算阿尔宙斯战斗</button>';
+  if(!b.issue){
+    const pick=picked94?.bid===493&&picked94.owner===PCP.ugOwner(SNAP)?picked94:null;
+    const match=skillMatch742(493,pick);
+    if(match.card)h+=match.body;
+  }
   return h+'</div>';
 }
 function arceusCard(){
@@ -10545,15 +10600,22 @@ function pcpJumpTo(to){
   }
   if(page==='wild'&&key==='hunt'){huntOpen=true;huntByPeriod=false}
   if(page==='wild'&&key==='candy561'){defaultWild105();WCATCH505=false;WCANDY561=true}
+  let revealSkill=false;
   if(page==='raids'&&key==='skills')picked94=null;
   if(page==='raids'&&key?.startsWith('skills-')){
+    picked94=null;
     try{
-      const [bid,ids]=JSON.parse(decodeURIComponent(key.slice(7)));
-      if(+bid>0&&ids.length===6)picked94={bid:+bid,owner:PCP.ugOwner(SNAP),ids};
+      const [bid,ids,world]=JSON.parse(decodeURIComponent(key.slice(7)));
+      if(+bid>0&&Array.isArray(ids)&&ids.length===6){
+        picked94={bid:+bid,owner:PCP.ugOwner(SNAP),ids};
+        revealSkill=true;
+        if(+bid===493&&world&&parseSkillMode93(world)&&Number.isSafeInteger(world.n))
+          picked94.world736={n:world.n,tier:world.tier,chroma:!!world.chroma};
+      }
     }catch(e){report588('tab.team',e)}
     MAINHTML=null;
   }
-  pendingJump={page,key};
+  pendingJump={page,key,revealSkill};
   TAB=page;render();
 }
 function finishJump(){
@@ -10563,6 +10625,14 @@ function finishJump(){
   const {page,key}=dest;
   if(TAB!==page)return;
   if(dest.todo||dest.back){finishTodo727(dest);return}
+  if(dest.revealSkill){
+    const shelf=document.getElementById('skills94'),comparison=shelf?.querySelector('[data-fold="compare99"]');
+    if(comparison){
+      shelf.open=true;comparison.open=true;
+      comparison.scrollIntoView({block:'center'});
+      return;
+    }
+  }
   if(page==='ug'&&key==='roster'){
     const d=document.querySelector('[data-fold="ug-pool301"]');
     if(d){d.open=true;d.scrollIntoView({block:'start'});return}

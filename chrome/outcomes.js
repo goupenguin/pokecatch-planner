@@ -13,7 +13,7 @@ const storeKey=owner=>'pcpChecks520_'+owner;
 const validRef=ref=>typeof ref==='string'&&/^[0-9a-z]{2,16}$/.test(ref);
 function sample(s,page,key){
   if(!s?.seed||s.lockOnly||s.linkSide==='to'||!page)return null;
-  const eggs=s.eggServer?[]:list(s.eggs).filter(e=>Number.isSafeInteger(e.k)&&e.k>=0&&positive(e.id));
+  const eggs=s.eggServer?[]:P.pichu.eggSlots741(list(s.eggs)).filter(e=>Number.isSafeInteger(e.k)&&e.k>=0&&positive(e.id));
   const orders=list(page.npc409).filter(o=>validRef(o.ref520)&&positive(o.id)&&positive(o.sourceAt)&&o.expires>o.sourceAt)
     .map(o=>({ref:o.ref520,id:o.id,shiny:o.shiny===true,at:o.sourceAt,expires:o.expires,
       state:Object.hasOwn(outcomes,o.state)?o.state:'unknown',due:positive(o.at)?o.at:0}));

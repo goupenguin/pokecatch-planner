@@ -19,14 +19,22 @@ vm.runInNewContext(part('  function legBuff(','  const pctL=')+
   part('  const bundle677=', '  function snapshot310(')+
   part('  function legKey(','  // Count only observed transitions.')+
   part('  function encounter201(','  function legNote(')+
-  'this.builds=[bundle677,bundle736];',ui);
-const [old,modern]=ui.builds;
+  'this.builds=[bundle677,bundle736,bundle736b];',ui);
+const [old,modern,hotfix]=ui.builds;
 for(const [files,id,known] of [
   [[old],'94ea9c5723',true],[[modern],'4e68b45bee',true],
+  [[hotfix],'4e68b45bee',true],[[hotfix+'?v=1',hotfix],undefined,true],
   [[modern],'94ea9c5723',false],[[old,modern],undefined,false],
+  [[hotfix],'94ea9c5723',false],[[hotfix,old],undefined,false],[[hotfix,modern],'4e68b45bee',false],
+  [[hotfix,hotfix.replace('279cf4dacc','deadbeef00')],'4e68b45bee',false],
   [[modern.replace('89f6c77a6f','deadbeef00')],undefined,false],[[],undefined,false]
 ]){
   ui.document.scripts=files.map(src=>({src}));ui.BUILD=id;
+  assert.equal(ui.known677(),known);
+  if(!known)assert.throws(()=>ui.replayRules736(150,150,false),/游戏版本/);
+  else assert.equal(!!ui.replayRules736(150,150,false).client640,files[0]!==old);
+  ui.document.scripts=[];
+  ui.performance.getEntriesByType=()=>files.map(name=>({name,initiatorType:'script'}));
   assert.equal(ui.known677(),known);
 }
 const fixed=A.CONFIG.ELITE.CHROMA.CATCH;

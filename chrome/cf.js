@@ -525,8 +525,17 @@ F.trainingScore=(m,type,shb,maxDex,ref)=>solo(allyUnit(m,shb),type,ref,maxDex);
 F.best=(mons,type,shb,o={})=>{
   if(!F.ready()||!o.today||o.reuse||o.exhaustive||o.baseline||o.quick||typeof structuredClone!=='function')
     return search176(mons,type,shb,o);
-  const key=JSON.stringify([type,o.today,o.last,o.seedIds,o.refF,o.cand,o.maxDex,F.DOUBLE,F.CAL,R,
-    mons.map(m=>[m.u,m.i,m.l,m.r,m.w,m.link89,m.taste,m.b,!!m.s,m.god736,m.s&&F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]?shb(m):0])]);
+  // Only a matching attempt's lineup and floor affect this search. Timing,
+  // rewards, feed counters and unavailable members cannot enter search176.
+  const last=o.last?.day===o.today&&o.last.type===type?o.last:null;
+  const rows=[];
+  for(const m of mons)if(F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]){
+    const t=m.taste,u=t?.up;
+    rows.push([m.u,m.i,m.l,m.r,m.b,!!m.s,modern736&&m.god736,m.s?shb(m):0,
+      t?.h,u?.atk||0,u?.def||0,u?.spa||0,u?.spd||0,u?.spe||0]);
+  }
+  const key=JSON.stringify([o.owner,type,o.today,last?.team?.length===R.TEAM?last.team:null,last?.floor>0?last.floor:null,
+    o.seedIds,o.refF,o.cand,o.maxDex,F.DOUBLE,F.CAL,R,rows]);
   if(best176.has(key))return structuredClone(best176.get(key));
   const result=search176(mons,type,shb,o);
   if(result&&(!o.deadline||o.deadline-Date.now()>6000)){

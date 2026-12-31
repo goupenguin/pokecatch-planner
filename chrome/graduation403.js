@@ -559,7 +559,10 @@ function bloc(job,D){
     return {val,missing};
   }
   const trials=new Map();
-  const controls=allRows.filter(x=>x.can&&!x.ready&&!x.ref.future).sort((x,y)=>sort(x.ref,y.ref)).slice(0,10);
+  // A future reference team can reorder equal damage rows. Keep live training
+  // trials in the same order, since each successful trial can improve base.
+  const controls=allRows.filter(x=>x.can&&!x.ready&&!x.ref.future)
+    .sort((x,y)=>sort(x.ref,y.ref)||x.ref.i-y.ref.i||Number(!!y.ref.s)-Number(!!x.ref.s)).slice(0,10);
   for(const x of controls){
     const r=test([x]);trials.set(x.key,r);
     if(r.val){
@@ -1122,7 +1125,7 @@ function candy(job,D){
   const wall679=wb679?{foes:wb679.wallFoes.slice(0,3).map(x=>x.id),range:wb679.floorsRange,breakers:wb679.breakers.map(tag)}:null;
   let slate654=job.slate654;
   if(!slate654&&graduation654){
-    const quick=F.best(own.available,type,shb,{maxDex,today:day,last:snap.candy?.last});
+    const quick=F.best(own.available,type,shb,{maxDex,today:day,last:snap.candy?.last,owner:snap.seed&&[snap.seed.id,snap.seed.since]});
     const table=(D['candy-best']||D.candyBest)?.[maxDex]?.[type]?.obtainable;
     if(quick?.team?.length===6)slate654=F.shortlist314(snap,{type,maxDex,team:quick.team,top314:quick.top.map(x=>x.u),specialists678:quick.specialists678,wall679:quick.wall679||wall679},table,day,graduation654,job.held);
   }

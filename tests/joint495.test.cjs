@@ -1,16 +1,27 @@
 'use strict';
 // node tests/joint495.test.cjs [previous archive]
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-const {execFileSync}=require('node:child_process');
+const eager='const win=wr.search(worldPool,null,[],true);';
+const lazy='const win=reused?null:wr.search(worldPool,null,[],true);';
 const {makeStorage,makeClock,createEnv,makeSnap,DATA,DAY}=require('./candy493.fixture.cjs');
 const env=createEnv(makeStorage(),makeClock()),now=env.PCGraduate;
-const old=process.argv[2]?fs.readFileSync(path.join(process.argv[2],'chrome/graduation403.js'),'utf8'):
-  execFileSync('git',['show','d63e5c4:chrome/graduation403.js'],{encoding:'utf8'});
+// VX495 skips a world search when only the selected training combination
+// changed. Keep all later catalog, payment and eligibility rules identical.
+const src=fs.readFileSync(path.join(__dirname,'../chrome/graduation403.js'),'utf8');
+assert.equal(src.split(lazy).length,2);
+const old=process.argv[2]?fs.readFileSync(path.join(process.argv[2],'chrome/graduation403.js'),'utf8'):src.replace(lazy,eager);
 vm.runInContext(old,env);
 const before=env.PCGraduate;
 const F=env.PCF,run=F.run;
 let calls=0;
 F.run=(...args)=>{calls++;return run(...args)};
+// A camp batch returns one outcome per trial. Counting only F.run would
+// miss all work on the current worker, so measure both entry points.
+const makeBatch=F.campBatch637;
+F.campBatch637=(...args)=>{
+  const batch=makeBatch(...args);
+  return (...team)=>{const floors=batch(...team);calls+=floors.length;return floors};
+};
 function measure(G,job){
   calls=0;
   const start=performance.now(),res=G.candy(job,DATA);
@@ -31,7 +42,7 @@ const a=measure(before,joint),b=measure(now,joint);
 assert(a.res.choice440&&a.res.chosen?.after);
 compare(a.res,b.res);
 assert.deepEqual(structuredClone(a.res.chosen),structuredClone(fixed.res.chosen||now.candy({...normal,picks},DATA).chosen));
-assert(b.calls<=a.calls*.8);
+assert(a.calls>0&&b.calls>0&&b.calls<=a.calls*.8);
 const variants=[
   {picks:['638:1']},{picks:[...picks,'149:1']},{picks:['99999:1']},{picks:['483:1','483:0']},
   {picks:['638:0','638:1']},{picks:['74481:1']},{includeFuture:true},{left:0},

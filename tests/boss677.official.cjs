@@ -16,7 +16,8 @@ const hooks={
 };
 const day=Date.parse('2026-12-29T10:21:02+08:00');
 function official(withFriend=false){
-  const build=client(file),hook=hooks[build.id];
+  const build=client(file),hook=build.hash.startsWith('279cf4dacc')?
+    {...hooks['0640'],offline:'offline:Ti,zonePool',event:'Po(Mo)&&Ka++,Mo.type==="victory"'}:hooks[build.id];
   assert(hook,'unsupported battle fixture '+build.id);
   if(selected)assert.equal(build.id,selected.id,'selected battle fixture');
   const {win:A,storage}=loadOfficialBundle(file,{instrument(src){

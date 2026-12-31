@@ -466,7 +466,9 @@ function controller(makeWorker,url,name,portrait){
       lastSamples635={key:job.sampleKey635,res};
     const by=new Map(job.snap.mons.map(x=>[String(x.u),x]));
     const old=res.members||[],changed=old.some(m=>{
-      const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||x.w!==m.w||!!x.s!==!!m.s||m.t304!==undefined&&m.t304!==JSON.stringify(x.taste||null);
+      const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||
+        (x.w!==m.w&&(job.kind!=='tower'||PCT.place739(x.w)!==PCT.place739(m.w)))||
+        !!x.s!==!!m.s||m.t304!==undefined&&m.t304!==JSON.stringify(x.taste||null);
     });
     if(!changed&&job.kind==='tower'&&res.kind==='tower')towerGoals642(job,res,by);
     if(summary&&job.kind===origin){
@@ -555,7 +557,8 @@ function controller(makeWorker,url,name,portrait){
       // Only the final key component is the goal. All combat/owner/week,
       // roster, mode, gem and reward inputs must match before reusing trials.
       job.sampleKey635=next.slice(0,next.lastIndexOf('|'));
-      const priceStamp=JSON.stringify([job.reserve635,...['s','m','xl','big'].map(k=>s.items?.['exp-candy-'+k]),s.items?.['rare-candy']]);
+      // Update occupancy and available training goals without replaying battles.
+      const priceStamp=JSON.stringify([job.reserve635,...['s','m','xl','big'].map(k=>s.items?.['exp-candy-'+k]),s.items?.['rare-candy'],s.candy?.run?.mons]);
       if(priceStamp!==costKey635&&key===next&&cache.has(next)&&!running)show(cache.get(next),job);
       costKey635=priceStamp;
     }
@@ -738,7 +741,11 @@ function goalMember642(m){
   return m?.u&&!String(m.u).startsWith('f:')?PCP.inputHash(JSON.stringify([String(m.u),m.i,!!m.s])):null;
 }
 function goalStamp642(job){
-  if(job.kind==='tower')return PCP.inputHash(towerKey577(job.snap,job));
+  if(job.kind==='tower'){
+    // A Factory entrant can fight in the tower but cannot be trained in the box.
+    const occupied=job.snap.candy?.run?.mons;
+    return PCP.inputHash(towerKey577(job.snap,job)+(occupied?.length?'|'+JSON.stringify(occupied):''));
+  }
   return G.PCGraduateView?.signature?.(job);
 }
 // Slim roster rows are immutable within one snapshot. Pickers, held members,
@@ -747,7 +754,7 @@ function matchesGoal642(job,saved){
   const s=job.snap,k=job.kind;
   const tag=JSON.stringify([job.day,job.arg,job.taste,job.used,job.left,job.held,job.target635,saved.quick,
     s.eventTeams?.[k],s.under?.slots?.map(x=>x?.mons),s.autoSwitch,s.towerSwitchAt,
-    k==='tower'?[s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid,s.under?.gems]:PCP.eventSignature(s,k)]);
+    k==='tower'?[s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid,s.under?.gems,s.candy?.run?.mons]:PCP.eventSignature(s,k)]);
   let entries=goalStamps642.get(s);
   if(!entries)goalStamps642.set(s,entries={});
   const prev=entries[k];

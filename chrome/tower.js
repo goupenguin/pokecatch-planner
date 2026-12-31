@@ -138,12 +138,14 @@
   const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
   const shinyIds600=snap=>snap.mons.filter(m=>m.s).map(m=>m.i);
+  // Candy Factory copies remain home entrants in Tower.newRun, in box order.
+  const place739=w=>w==='candy'?'box':w;
   const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([buildOf(snap), ...(snap.client640?[godBonus736(snap),snap.towerForms736,snap.god736?.mastered]:[]), clockKey614(snap.lastTick), snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
       snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny,shiny,
       available.map(mon => {
         const up=mon.taste?.up;
         return [mon.u,mon.i,mon.l,mon.r,mon.s,mon.taste?.h,up?.atk||0,up?.def||0,up?.spa||0,up?.spd||0,up?.spe||0,
-          mon.towerBan||mon.b,mon.towerRegion,mon.w];
+          mon.towerBan||mon.b,mon.towerRegion,place739(mon.w)];
       })]);
   const hashInputs600 = input => {
     let hash = 2166136261;
@@ -894,7 +896,7 @@
     if(!r||r.rows.length<2||r.next.before===s.values.length||r.rows[0].hits===s.values.length)return r;
     return route640(r);
   }
-  root.PCT = {quick736,trained736,rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {quick736,trained736,place739,rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     roster459,reasons721,weeks721,floorOf:(week, floor, snap={client640:root.PCP?.client640?.()}) => tower(snap).floorOf(floor, week),
     themeOf:theme478,

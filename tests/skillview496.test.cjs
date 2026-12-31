@@ -14,8 +14,8 @@ const prior=rel=>{
   try{return execFileSync('git',['-C',repo,'show','cca80ec:chrome/'+rel],{encoding:'utf8',maxBuffer:32<<20,timeout:5000});}
   catch{return null;}
 };
-const patchedCalc=read('calc.js'),baseCalc=prior('calc.js'),coreSrc=read('core.js'),computeSrc=read('compute.js');
-const patchedApp=read('app.js'),baseApp=prior('app.js');
+const patchedCalc=read('calc.js'),baseCalc=require.main===module&&prior('calc.js'),coreSrc=read('core.js'),computeSrc=read('compute.js');
+const patchedApp=read('app.js'),baseApp=require.main===module&&prior('app.js');
 const giantSrc=read('giant.js'),decisionsSrc=read('decisions.js'),raidSrc=read('raid417.js');
 new vm.Script(patchedApp, { filename: 'chrome/app.js (patched)' });
 new vm.Script(patchedCalc, { filename: 'chrome/calc.js (patched)' });
@@ -146,7 +146,7 @@ function createAppRuntime(appSource, calcSource) {
     terminate() { this.terminated = true; }
   };
 
-  for (const src of [coreSrc, calcSource, computeSrc, giantSrc, decisionsSrc, raidSrc]) {
+  for (const src of [read('combat-core569.js'), coreSrc, calcSource, computeSrc, giantSrc, decisionsSrc, raidSrc]) {
     vm.runInNewContext(src, ctx);
   }
   const data = structuredClone(baseData);
@@ -208,6 +208,8 @@ window.__TEST_HOOK = {
   };
 }
 
+module.exports={createAppRuntime:()=>createAppRuntime(patchedApp,patchedCalc),mkSnap,extractKey};
+if (require.main!==module) return;
 const rt = createAppRuntime(patchedApp, patchedCalc);
 const baseRt = (baseApp && baseCalc) ? createAppRuntime(baseApp, baseCalc) : null;
 
@@ -241,6 +243,8 @@ let suite1 = 0;
   const baseIds = [644, 74601, 71, 465, 598, 470];
   const shiny70 = Object.values(baseData.species.regions).flatMap(r => r.ids.slice(0, Math.ceil(r.ids.length * 0.7)));
   const snapMegaChroma = mkSnap({
+    // This guest fixture predates the 0.6.354 rage and shiny stat changes.
+    legacyBoss677: true,
     dexCaught: [73821],
     dexShiny: shiny70,
     elite: { 73821: { mcCaught: true, t: 5 } }
@@ -252,7 +256,7 @@ let suite1 = 0;
     i, u: 'own-' + u, l: 99, r: 5, s: true, b: [], ...(u === 2 ? patchSlot2 : {})
   }));
 
-  // With today's raid HP the level-100 control already wins over 98%.
+  // With the archived raid HP the level-100 control already wins over 98%.
   // No change can satisfy the two-point rule. Keep that case and also try
   // level 99, where the same move still provides a measurable improvement.
   rt.hook.clearCaches();

@@ -226,7 +226,18 @@
     const {wins,meanTurns,aura,hp}=r.trial;
     return {...r,wins,samples:n,meanTurns:meanTurns||0,aura:aura??1,hp:hp??0};
   }
-  function simulateTeam({bid,mode='normal',entry=null,slots=[],snap=null,C,D,sh,samples=2000,trialSeed=null}={}){
+  // Only retain complete numerical trials from this panel. Selection, legality,
+  // live friend validation, slot warnings and the current event are always read.
+  const trialMemo739=new Map();
+  let trialData739,trialEngine739;
+  function conditions739(C,bid,mode,snap,sh,team){
+    const [tier]=modeToTierChroma(mode,bid);
+    const night=!!(C.bossUsesClockNight559?.(bid,tier)&&sh.night);
+    const faces=team.some(m=>!m.borrowed&&G.PCP.isGod736?.(m.i))?C.bossFaces739(sh):null;
+    return [C.bossModel677(snap),C.compat,C.bossStage('boss|'+bid+'|6|e',snap),C.battleStamp736(snap,bid),
+      sh.weather?.[bid],night,faces,team.map(m=>m.s?sh.bonus(m):0)];
+  }
+  function simulateTeam({bid,mode='normal',entry=null,slots=[],snap=null,C,D,sh,samples=2000,trialSeed=null,panel739=false}={}){
     if(!C||!bid)return {ok:false,err:'缺少战斗引擎或首领目标'};
     const isDaily=mode==='daily'||entry?.cat==='每日闪光团体战';
     const simTeam=[];
@@ -246,13 +257,26 @@
     const t0=performance.now();
     let res=null,opt=isDaily?{daily472:true}:{};
     if(trialSeed!=null)opt={...opt,trialSeed};
-    try{
+    let key;
+    if(panel739&&!issues.length&&G.PCP?.ugOwner?.(snap)&&typeof structuredClone==='function'){
+      if(trialData739!==D||trialEngine739!==C.bossTrials661){
+        trialMemo739.clear();trialData739=D;trialEngine739=C.bossTrials661;
+      }
+      key=JSON.stringify([G.PCP.ugOwner(snap),G.PCP.ugDate(),bid,mode,n,opt,conditions739(C,bid,mode,snap,shObj,simTeam),
+        simTeam.map(m=>C.bossMember739(m,shObj))]);
+      if(trialMemo739.has(key))res=structuredClone(trialMemo739.get(key));
+    }
+    if(!res)try{
       if(!isDaily&&mode!=='chapter'&&typeof C.setBattleMode==='function'){
         if(!snap)C.setTiers?.(null);
         C.setBattleMode(+bid,tier,chroma);
       }
       res=runBattle(C,bid,simTeam,shObj,n,opt);
       if(!res)return {ok:false,err:issues[0]||'这次模拟没跑完，请检查队伍或重新计算',issues};
+      if(key&&res.trial?.n===n&&!res.cut&&!res.invalid){
+        if(trialMemo739.size>=24)trialMemo739.delete(trialMemo739.keys().next().value);
+        trialMemo739.set(key,structuredClone(res));
+      }
     }finally{
       try{if(snap&&C.ensureTiers)C.ensureTiers(snap);else C.setTiers?.(snap||null)}catch(_){swallow584('boss.tiers',_)}
     }
@@ -481,6 +505,7 @@
     return '';
   }
   function resetOwner(){
+    trialMemo739.clear();
     sizeMemo667=dailyMemo670=null;refreshOnOpen667=false;
     cancelFriendRead?.();
     invalidateRanking();
@@ -685,14 +710,14 @@
     }else if(!fillSavedZoneTeam(ctx,entry)){
       fillRecommended(ctx,entry);
     }
-    const r=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
+    const r=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples,panel739:true});
     state.lastResult=r;
     setBaseline(r);
   }
 
-  function worldInputs736(snap){
-    const w=snap?.world736;
-    return w&&JSON.stringify([w.n,w.second,w.caught,w.type,w.types,w.hpx,w.live,w.phase]);
+  function panelConditions739(ctx,team){
+    const {C,SNAP,SH}=ctx;
+    return JSON.stringify(conditions739(C,state.bid,state.mode,SNAP,SH||C.shinyCtx(SNAP),team));
   }
   // The calculator keeps its DOM while the save updates. Replace the
   // snapshot under the bound handlers and retain fields explicitly edited.
@@ -706,11 +731,8 @@
     const snap=ctx.SNAP,id=state.bid,roster=roster670(ctx);
     const prior=old&&roster670(old);
     const clientChanged=!!old?.SNAP?.client640!==!!snap.client640;
-    let changed=!old||clientChanged||old.SH?.reg!==ctx.SH?.reg||old.SH?.night!==ctx.SH?.night||
-      old.SNAP?.god736?.bonus!==snap.god736?.bonus||
-      id===493&&worldInputs736(old.SNAP)!==worldInputs736(snap)||
-      old.SH?.weather?.[id]!==ctx.SH?.weather?.[id]||
-      old.C.bossStage('boss|'+id+'|6|e',old.SNAP)!==ctx.C.bossStage('boss|'+id+'|6|e',snap);
+    const team=state.slots.concat(state.baselineSlots||[]).map(toSimMember).filter(Boolean);
+    let changed=!old||clientChanged||old.D!==ctx.D||panelConditions739(old,team)!==panelConditions739(ctx,team);
     if(old){
       Object.assign(old,ctx);
       const list=root.__bc584Bosses,prev=list.find(x=>x.bid===id);
@@ -767,7 +789,7 @@
       state.bid=first.bid;
       state.mode=first.defaultMode;
       if(!fillSavedZoneTeam(ctx,first))fillRecommended(ctx,first);
-      const r=simulateTeam({bid:first.bid,mode:state.mode,entry:first,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
+      const r=simulateTeam({bid:first.bid,mode:state.mode,entry:first,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples,panel739:true});
       state.lastResult=r;
       setBaseline(r);
     }
@@ -919,7 +941,7 @@
       }
       return copy;
     });
-    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,...(ctx.SNAP?.client640?{client640:true}:ctx.SNAP?.legacyBoss677?{legacyBoss677:true}:{}),night:!!SH.night,weather:SH.weather?.[entry.bid]||null};
+    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,...(ctx.SNAP?.client640?{client640:true}:ctx.SNAP?.legacyBoss677?{legacyBoss677:true}:{}),night:!!(C.bossUsesClockNight559?.(entry.bid,tier)&&SH.night),weather:SH.weather?.[entry.bid]||null};
   }
   function costText667(row,delay){
     if(!row.wins)return '没打赢，无法估时';
@@ -1167,7 +1189,7 @@
 
     // Recompute if stale
     if(!state.lastResult){
-      state.lastResult=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
+      state.lastResult=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples,panel739:true});
       if(!state.baseline&&state.lastResult.ok)setBaseline(state.lastResult);
     }
 
@@ -1263,10 +1285,10 @@
       const list=root.__bc584Bosses;
       const entry=list.find(x=>x.bid===state.bid)||list[0];
       if(!entry)return;
-      state.lastResult=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
+      state.lastResult=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples,panel739:true});
       if(newBase)setBaseline(state.lastResult);
       else if(state.baselineSlots&&state.baseline?.samples!==state.samples){
-        const base=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.baselineSlots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
+        const base=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.baselineSlots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples,panel739:true});
         state.baseline=base.ok?base:null;
       }
       const host=root?.querySelector('#bc584-res-host');
@@ -1467,6 +1489,7 @@
           }
           refreshAllSlots(ctx,root);recompute(ctx,root,true);
         }else if(act==='recalc'){
+          trialMemo739.clear();
           recompute(ctx,root,true);
         }
         return;

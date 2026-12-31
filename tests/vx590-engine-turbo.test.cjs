@@ -23,7 +23,7 @@ function source(ref, file) {
     : fs.readFileSync(path.join(root, 'chrome', file), 'utf8'));
   return sources.get(key);
 }
-function load(ref, mode, standalone = false) {
+function load(ref, mode, standalone = false, firefox = false) {
   const w = vm.createContext(vm.constants.DONT_CONTEXTIFY);
   function read(file) { vm.runInContext(source(ref, file), w, {filename: file}); }
   Object.assign(w, {self:w, console, performance, structuredClone, CustomEvent, module:{exports:{}}});
@@ -39,11 +39,19 @@ function load(ref, mode, standalone = false) {
     static now() { return now; }
   };
   w.Math.random = () => .25;
+  // The old 408 dependency always reproduced Firefox's comparison order.
+  // On V8 the native game's first tied pair is compared in reverse. Run
+  // the baseline with the same host sort, and separately keep the original
+  // Firefox comparison below. Do not change the engine being benchmarked.
+  if (ref && mode === 'tower' && !firefox) {
+    vm.runInContext('globalThis.PCPOrder408=(queue,roll)=>queue.sort((x,y)=>y.spe-x.spe||roll()-.5)',w);
+  }
   read(mode + '-engine.js');
   if (!ref && !standalone) assert.equal(typeof w.PCPCombatCore569?.battleMoves590, 'function');
   if (mode === 'tower') { w.module={exports:{}}; read('tower.js'); }
   const E = mode === 'tower' ? w.module.exports.combatEngine432(w.Math, w.Date)
     : vm.runInContext('giantEngine', w);
+  if (firefox && !ref) E.nativeOrder736=false;
   const { Game:G, Adventure:A } = E;
   const dex = Object.keys(G.DEX);
   assert.equal(dex.length, 910);
@@ -146,6 +154,7 @@ const base = suite('5a072b3'), current = suite('');
 }
 for (const [i,mode] of modes.entries()) {
   const bare = load('',mode,true);
+  const firefox = mode === 'tower' && [load('5a072b3',mode,false,true),load('',mode,false,true)];
   let steps = 0;
   // Seed 170 reaches a level tie between two over-cap tower reserves.
   const seeds = mode === 'tower' ? [1,2,7,18,43,98,170] : [1,2,7,18,43,98];
@@ -154,6 +163,14 @@ for (const [i,mode] of modes.entries()) {
     const expected = base[i](...args);
     assert.deepEqual(current[i](...args), expected, mode+' seed '+seed);
     if (seed===1) assert.deepEqual(bare(...args),expected,mode+' standalone');
+    if (firefox) {
+      const legacy=firefox[0](...args);
+      assert.deepEqual(firefox[1](...args),legacy,'tower Firefox seed '+seed);
+      if (seed===2) {
+        assert.equal(legacy.frames.length,411);
+        assert.equal(expected.frames.length,469);
+      }
+    }
     steps += expected.frames.length;
   }
   console.log('PASS '+mode+' '+seeds.length+' seeds, '+steps+' steps, full events, RNG, end state & standalone');

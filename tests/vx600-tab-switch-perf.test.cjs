@@ -8,7 +8,14 @@ const pw = require(process.env.PCP_PLAYWRIGHT || 'playwright');
 const root = path.resolve(__dirname,'..');
 const chrome = path.join(root,'chrome');
 const baseline = '702fcea';
-const base = execFileSync('git',['show',baseline+':chrome/app.js'],{cwd:root,maxBuffer:4<<20});
+const optimized = 'fe625825';
+const previous = 'ed1c6c3d'; // 6.5.77
+function expectedSettings(html){
+  // The market helper now marks both normal and shiny wishlist offers.
+  const old='<button class="chip" id="tradeanno" aria-pressed="true">异色交换助手 · 开</button>';
+  assert.ok(html.includes(old),'expected enabled market control in 6.5.77');
+  return html.replace(old,'<button class="chip" id="tradeanno" aria-pressed="true" title="普通和异色上新只标记对应心愿单的报价">交换助手 · 开</button>');
+}
 const app = fs.readFileSync(path.join(chrome,'app.js'),'utf8');
 const raw = (app.match(/\b(?:document|window)\.addEventListener\(/g)||[]).length;
 assert.ok(raw<=6);
@@ -18,12 +25,34 @@ assert.match(app,/if\(!bcKeep584(?:&&!megaKeep630)?\)/);
 console.log('PASS VX588C raw listeners='+raw+', empty catches=0, worker constructors=1');
 
 const types={'.js':'application/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
-const files=new Map([['base/app.js',base],['new/app.js',app]]);
+const files=new Map([['new/app.js',app]]);
+const revisions=new Set();
+// Load complete offline builds before timing. Newer decisions.js can emit
+// action names which the older route106 renderer cannot display.
+function loadRevision(build,ref){
+  const names=execFileSync('git',['ls-tree','-r','--name-only',ref+':chrome'],
+    {cwd:root,encoding:'utf8',windowsHide:true}).trimEnd().split('\n');
+  const raw=execFileSync('git',['cat-file','--batch'],{cwd:root,windowsHide:true,
+    input:names.map(name=>ref+':chrome/'+name+'\n').join(''),maxBuffer:64<<20});
+  let pos=0;
+  for(const name of names){
+    const eol=raw.indexOf(10,pos),header=raw.toString('ascii',pos,eol);
+    assert.match(header,/^[a-f0-9]+ blob \d+$/,ref+' '+name);
+    const end=eol+1+Number(header.split(' ')[2]);
+    assert.equal(raw[end],10);
+    files.set(build+'/'+name,raw.subarray(eol+1,end));
+    pos=end+1;
+  }
+  assert.equal(pos,raw.length);
+  revisions.add(build);
+}
 const server=http.createServer((req,res)=>{
-  const match=/^\/(base|new)\/((?:data\/|fonts\/)?[\w.-]+)$/.exec(req.url);
+  const match=/^\/(base|parent|optimized|previous|new)\/((?:data\/|fonts\/)?[\w.-]+)$/.exec(req.url);
   const mime=match&&types[path.extname(match[2])];
   if(!mime)return res.writeHead(404).end();
-  const key=files.has(req.url.slice(1))?req.url.slice(1):match[2];
+  const requested=req.url.slice(1);
+  if(revisions.has(match[1])&&!files.has(requested))return res.writeHead(404).end();
+  const key=files.has(requested)?requested:match[2];
   if(!files.has(key)){
     const filename=path.join(chrome,key);
     if(!fs.existsSync(filename))return res.writeHead(404).end();
@@ -195,12 +224,20 @@ async function checkChanges(page){
 }
 
 const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
-module.exports={sample,checkChanges,server,files,snap,median,time};
+module.exports={sample,checkChanges,server,files,snap,median,time,loadRevision,previous,expectedSettings};
 if(require.main===module)(async()=>{
+  loadRevision('base',baseline);
+  loadRevision('optimized',optimized);
+  loadRevision('previous',previous);
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const browser=await pw.chromium.launch();
   try{
     const runs={base:[],new:[]};
+    // Preserve the historical DOM comparison and verify each current click
+    // against the previous release, including the state of every control.
+    const original=(await sample(browser,'optimized',false)).views;
+    const expected=(await sample(browser,'previous',false)).views;
+    for(let n=1;n<expected.length;n+=4)expected[n][1]=expectedSettings(expected[n][1]);
     for(let i=0;i<9;i++){
       const pair={};
       for(const build of i%2?['new','base']:['base','new']){
@@ -208,14 +245,19 @@ if(require.main===module)(async()=>{
         runs[build].push(pair[build].times);
       }
       const norm600=v=>JSON.stringify(v).replace(/v?(?:5|6)\.\d+\.\d+/g,'V.X.Y').replace(/<details[^>]*>\\s*<summary>[^<]*V\.X\.Y<\/summary>[\s\S]*?<\/details>/gi,'<details>NORM</details>').replace(/<details[^>]*><summary>[^<]*V\.X\.Y<\/summary>[\s\S]*?<\/details>/gi,'<details>NORM</details>');
-      for(const [n,view] of pair.base.views.entries()){
-        const a=norm600(view),b=norm600(pair.new.views[n]);
-        if(a===b)continue;
-        let j=0;while(a[j]===b[j])j++;
-        assert.fail('pair '+i+', view '+n+', char '+j+': '+a.slice(j,j+90)+' vs '+b.slice(j,j+90));
+      for(const [label,left,right] of [['VX600B',pair.base.views,original],['current',expected,pair.new.views]]){
+        assert.equal(left.length,25);
+        assert.equal(right.length,left.length);
+        for(const [n,view] of left.entries()){
+          const a=norm600(view),b=norm600(right[n]);
+          if(a===b)continue;
+          let j=0;while(a[j]===b[j])j++;
+          assert.fail(label+' pair '+i+', view '+n+', char '+j+': '+a.slice(j,j+90)+' vs '+b.slice(j,j+90));
+        }
       }
     }
-    console.log('PASS Chromium '+baseline+' vs VX600B, 9 interleaved pairs, 480 mons, 225 identical DOM + control states, lazy atlas/special');
+    console.log('PASS Chromium '+baseline+' vs '+optimized+' DOM parity, 225 views vs 6.5.77 + updated market control, 480 mons, lazy atlas/special');
+    console.log('Performance: '+baseline+' vs current, 9 interleaved pairs');
     const measure=(label,select)=>{
       const [a,b]=[runs.base,runs.new].map(rows=>median(rows.map(select)));
       console.log(label+' incl. layout '+a.toFixed(2)+' -> '+b.toFixed(2)+' ms ('+((b/a-1)*100).toFixed(2)+'%)');

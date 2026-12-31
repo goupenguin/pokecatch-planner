@@ -1,45 +1,16 @@
 'use strict';
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const http = require('node:http');
-const { execFileSync } = require('node:child_process');
 const pw = require(process.env.PCP_PLAYWRIGHT || 'playwright');
-const root = path.resolve(__dirname, '..');
-const chrome = path.join(root, 'chrome');
 const baseline = '5a072b3';
-const app = fs.readFileSync(path.join(chrome, 'app.js'), 'utf8');
-const raw = (app.match(/\b(?:document|window)\.addEventListener\(/g) || []).length;
-const empty = (app.match(/\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g) || []).length;
-const workers = (app.match(/new Worker\(/g) || []).length;
-assert.ok(raw <= 6);
-assert.equal(empty, 0);
-assert.equal(workers, 1);
-console.log('PASS VX588C raw listeners=' + raw + ', empty catches=' + empty + ', worker constructors=' + workers);
-
-const types = { '.js':'application/javascript', '.css':'text/css', '.html':'text/html', '.json':'application/json', '.png':'image/png', '.woff2':'font/woff2' };
-// Serve both revisions from the same loopback origin, with fresh storage and
-// identical scripts, data and cache policy except for the two files under test.
-const files = new Map();
-for (const name of ['app.js', 'style.css']) {
-  files.set('/base/' + name, execFileSync('git', ['show', baseline + ':chrome/' + name], { cwd:root, maxBuffer:4<<20 }));
+const optimized = 'cca4193f';
+// The shared panel fixture checks VX588C listeners, catches and worker count.
+const {server,files,loadRevision,previous,expectedSettings} = require('./vx600-tab-switch-perf.test.cjs');
+function instrument(build) {
+  const key=build+'/app.js';
+  assert.ok(files.has(key),key);
+  files.set(key,'window.start590=performance.now();\n'+files.get(key));
 }
-const server = http.createServer((req, res) => {
-  const m = /^\/(base|new)\/((?:data\/|fonts\/)?[\w.-]+)$/.exec(req.url);
-  const ext = m && path.extname(m[2]);
-  if (!types[ext]) return res.writeHead(404).end();
-  const k = files.has(req.url) ? req.url : m[2];
-  if (!files.has(k)) {
-    const p = path.join(chrome, k);
-    if (!fs.existsSync(p)) return res.writeHead(404).end();
-    files.set(k, fs.readFileSync(p));
-  }
-  res.writeHead(200, { 'Content-Type':types[ext], 'Cache-Control':'no-store', 'Content-Security-Policy':"default-src 'self' data: blob: 'unsafe-inline'" });
-  res.end(m[2] === 'app.js' ? 'window.start590=performance.now();\n' + files.get(k) : files.get(k));
-});
-
-global.self = global;
-require('../chrome/core.js');
+instrument('new');
 const time = Date.parse('2026-12-26T14:00:00+08:00');
 const mons = Array.from({length:480}, (_, i) => ({ uid:i+1, id:i+1, level:85, rank:3, shiny:i%3===0 }));
 const snap = PCP.slim({
@@ -132,7 +103,10 @@ function normDynamicHtml(s) {
     .replace(/<small[^>]*data-trade-status590[^>]*>[\s\S]*?<\/small>/gi, '<small data-trade-status590>NORM</small>');
 }
 function sameContent(before,after) {
+  assert.equal(before.views.length,5);
+  assert.equal(after.views.length,before.views.length);
   after.views.forEach(({page,html},i) => {
+    assert.equal(page,before.views[i].page);
     const a = normDynamicHtml(html), expected = normDynamicHtml(before.views[i].html);
     if (a===expected) return;
     let n=0;
@@ -179,16 +153,29 @@ async function checkFallback(browser) {
 }
 
 async function benchmark(browser) {
+  for (const [build,ref] of [['base',baseline],['parent',optimized+'^'],['optimized',optimized],['previous',previous]]) {
+    loadRevision(build,ref);
+    instrument(build);
+  }
+  // The settings health and trade rows landed between 5.8.0 and VX590C.
+  // Its parent has the same UI and differs only in app.js and style.css.
+  sameContent(await sample(browser,'parent',390,844),await sample(browser,'optimized',390,844));
+  const historical = await sample(browser,'base',390,844);
+  const expected = await sample(browser,'previous',390,844);
+  const settings = expected.views.find(view=>view.page==='rem');
+  settings.html = expectedSettings(settings.html);
   const runs = {base:[],new:[]};
   for (let i=0;i<9;i++) {
     for (const build of i%2 ? ['new','base'] : ['base','new']) {
       runs[build].push(await sample(browser,build,390,844));
     }
-    sameContent(runs.base[i],runs.new[i]);
+    sameContent(runs.base[i],historical);
+    sameContent(expected,runs.new[i]);
   }
   const ms = (build,key) => median(runs[build].map(r=>r[key]));
   const before = ms('base','cold'), after = ms('new','cold');
-  console.log('Chromium '+baseline+' vs VX590C, 9 paired cold pages, 480 mons, identical Home/Settings/Dex DOM');
+  console.log('Chromium '+optimized+' DOM parity vs parent, current Home/Settings/Dex vs 6.5.77 + updated market control, 480 mons');
+  console.log('Performance: '+baseline+' vs current, 9 paired cold pages');
   console.log('app.js to Home DOM '+ms('base','commit').toFixed(1)+' -> '+ms('new','commit').toFixed(1)+' ms, including layout '+before.toFixed(1)+' -> '+after.toFixed(1)+' ms (-'+(100-100*after/before).toFixed(1)+'%)');
   const tabs = build => median(runs[build].map(r=>r.times.reduce((a,b)=>a+b))).toFixed(1);
   console.log('Four tab changes incl. layout '+tabs('base')+' -> '+tabs('new')+' ms');

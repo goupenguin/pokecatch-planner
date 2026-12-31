@@ -301,9 +301,12 @@ const sim94=(()=>{
       if(!snap?.mons||!snap.seed)return null;
       const mons=PCC.bossMembers671(snap,bid,ids);
       if(mons.some(m=>!m))return null;
-      return PCP.inputHash(JSON.stringify([kind,PCC.bossModel677(snap),PCP.ugOwner(snap),bid,mode,snap.bossNight,snap.bossWeather?.[bid],
-        PCC.bossStage('boss|'+bid+'|6',snap),snap.dexShiny,snap.dexCaught,
-        mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.b,m.taste,m.c,m.o])]));
+      const elite=Array.isArray(mode)?mode[0]:mode?.elite;
+      const night=!!(snap.bossNight&&PCC.bossUsesClockNight559?.(bid,elite));
+      const sh=PCC.shinyCtx(snap);
+      return PCP.inputHash(JSON.stringify([kind,PCC.bossModel677(snap),PCP.ugOwner(snap),bid,mode,night,snap.bossWeather?.[bid],
+        PCC.bossStage('boss|'+bid+'|6'+(elite?'|e':''),snap),PCC.battleStamp736(snap,bid),
+        mons.map(m=>PCC.bossMember739(m,sh)),mons.some(m=>PCP.isGod736?.(m.i))?PCC.bossFaces739(sh):null]));
     },
     get:k=>k?rows.get(k):null,
     put(k,v){if(!k||v==null)return;rows.set(k,v);while(rows.size>100)rows.delete(rows.keys().next().value);
@@ -1015,7 +1018,7 @@ function localUnder689(){
     const root=window.wrappedJSObject||window;
     if(root.Cloud?.eggServer===true||root.CONFIG?.SOLO===false)return false;
     const url=document.querySelector('script[src*="/bundle/app."]')?.src||'';
-    if(/\/bundle\/app\.89f6c77a6f\.js(?:[?#]|$)/.test(url))return !root.BUILD||root.BUILD==='4e68b45bee';
+    if(/\/bundle\/app\.(?:89f6c77a6f|279cf4dacc)\.js(?:[?#]|$)/.test(url))return !root.BUILD||root.BUILD==='4e68b45bee';
     if(/\/bundle\/app\.a1d85fb417\.js(?:[?#]|$)/.test(url))return !root.BUILD||root.BUILD==='94ea9c5723';
     return /app[.](?:4fd8e4e847|7babe62851|c278bcb03f|a81aa0cb63)[.]js(?:[?#]|$)/.test(url||clientSource558());
   }catch(_){return false}
@@ -9518,9 +9521,28 @@ function nurseryStrip422(valid){
     if(window.__pcpPenLoanInfo679?.active===activePenLoanMons679)delete window.__pcpPenLoanInfo679;
     clearTimeout(penMsgTimer678);
   });
+  function updatePenMemo739(snap,table){
+    // quickBox693 is carried across acknowledged patches only when every
+    // changed member is identical apart from within-level XP. Timers and
+    // family XP below still read the current snapshot.
+    const roster=PCP.quickBox693(snap.mons),prev=penMemo?.snap;
+    const sameDex=(a,b)=>a===b||Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((id,i)=>id===b[i]);
+    const key=JSON.stringify([snap.team,snap.eggs?.map(e=>e.id),snap.penSlots107,
+      snap.pen734&&[snap.pen734.open,snap.pen734.aid.map(m=>[m.id,m.shiny])],
+      snap.wildGifts,!!snap.story,PCP.kalosMegaOpen633(snap),
+      !!snap.mega?.g,!!snap.mega?.g?.audinite,!!snap.mega?.s,!!snap.mega?.s?.audinite,
+      snap.under?.next,snap.candyWeek679,snap.program8?.day,snap.program8?.candy,snap.program8?.bloc?.boss,
+      !!PCP.eventDaily(snap,'candy').left,!!PCP.eventDaily(snap,'bloc').left]);
+    if(prev&&roster&&penMemo.roster===roster&&penMemo.table===table&&penMemo.key===key&&
+       PCP.sameSaveOwner702(prev.seed,snap.seed)&&sameDex(prev.dexCaught,snap.dexCaught)&&
+       sameDex(prev.dexLost,snap.dexLost)&&sameDex(prev.dexShiny,snap.dexShiny)){
+      penMemo.snap=snap;
+      return;
+    }
+    penMemo={snap,table,roster,key,...PCP.pichu.nursery422(snap,table?.table)};
+  }
   function actionPlans730(snap){
-    // penMemo belongs to a single immutable save. Timers, messages and
-    // returning loans stay live without rescoring every box occupant.
+    // Timers, messages and returning loans stay live without rescoring the box.
     const day=PCP.ugDate(),week=MEM.pcpCandyWeek,old=penMemo.actions;
     if(old&&old.day===day&&old.week===week&&old.data===penData678&&old.archive===archive&&old.table===parentTable)return old;
     const mergedD={...(archive||{}),...(penData678||{}),nursery:penData678?.nursery||parentTable?.table||null};
@@ -9602,9 +9624,7 @@ function nurseryStrip422(valid){
       }).catch(()=>{penDataBusy678=null});
     }
     if(!snap)penMemo=null;
-    else if(penMemo?.snap!==snap||penMemo.table!==table){
-      penMemo={snap,table,...PCP.pichu.nursery422(snap,table?.table)};
-    }
+    else if(penMemo?.snap!==snap||penMemo.table!==table)updatePenMemo739(snap,table);
     const penMons=penMemo?.pen||[];
     if(table)parents.render(bar,penMemo.rows,table.species,PCP.ugOwner(snap));
     const eggs=Array.isArray(snap?.eggs)?snap.eggs:[];
@@ -13521,7 +13541,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const mode575=!mega&&!drive&&typeof PCP.parsePickerMode575==='function'?PCP.parsePickerMode575(h2,marked,elite):null;
     const tag='boss|'+bid+'|6'+(elite?'|e':''),stage=drive?bid+':'+drive:PCC.bossStage(tag,SNAP);
     const modeKey575=mode575?'|m'+mode575.tier+':'+(mode575.chroma?1:0):'';
-    return {k:'boss',bid,elite,mega,mode575,key:tag+'|'+stage+modeKey575+'|'+PCC.roster91(SNAP)+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+!!SNAP.bossNight+'|'+occupied448(SNAP)+'|'+PCC.bossSideStamp671(SNAP,bid),label:mega?'超级团体战':drive==='capture'?'卡带异色捕捉':mode575?mode575.label:elite?'精英难度':'这一场'}}
+    const night=!!(SNAP.bossNight&&PCC.bossUsesClockNight559?.(bid,mode575?.tier??elite));
+    return {k:'boss',bid,elite,mega,mode575,key:tag+'|'+stage+modeKey575+'|'+PCC.roster91(SNAP)+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+night+'|'+occupied448(SNAP)+'|'+PCC.bossSideStamp671(SNAP,bid),label:mega?'超级团体战':drive==='capture'?'卡带异色捕捉':mode575?mode575.label:elite?'精英难度':'这一场'}}
   const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831,70801,71301,73591,74601,70181,73101,73341,73621,73191,74481];const legend91=new Set(MEGA_IDS.slice(0,8)),ASKED={};
   function forget97(key){
     const item=ASKED[key];clearTimeout(item?.timer);clearTimeout(item?.again);delete ASKED[key];
@@ -14572,7 +14593,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(b.dataset.movejump94&&e.isTrusted){
       const ids=[...PKEL.querySelectorAll('#evt-team > .slot[data-uid]')].map(x=>x.dataset.uid);
       if(ids.length===6&&new Set(ids).size===6){
-        window.__pcpOpenJump='raids:skills-'+encodeURIComponent(JSON.stringify([cur.f.bid,ids]));window.__pcpOpen?.(true);
+        const target=[cur.f.bid,ids];
+        if(+cur.f.bid===493&&SNAP?.client640&&cur.f.mode575){
+          const {tier,chroma}=cur.f.mode575;
+          target.push({n:SNAP.world736?.n,tier,chroma:!!chroma});
+        }
+        window.__pcpOpenJump='raids:skills-'+encodeURIComponent(JSON.stringify(target));window.__pcpOpen?.(true);
       }return;
     }
     if(b.dataset.duel91){if(e.isTrusted)startDuel91();return}
@@ -19394,7 +19420,7 @@ const now=Date.now();
     const w=x&&x.when;if(!w)return {ok:true};
     const phase=t=>{const h=new Date(t).getHours();return h>=8&&h<20?'day':'night'};
     const wx=window.__pcpWX, rec=wx&&wx.ch&&wx.ch[String(F.ci)]&&wx.ch[String(F.ci)].nodes&&wx.ch[String(F.ci)].nodes[(x.here?F.cur:(F.nodeNames||[])[x.idx[0]])||F.cur];
-    const t0=wx?Date.parse(String(wx.t0).replace(' ','T')+':00+08:00'):NaN;
+    const t0=wx&&w!=='day'&&w!=='night'?(typeof PCP!=='undefined'&&PCP.wxEpoch739?PCP.wxEpoch739(wx.t0):Date.parse(String(wx.t0).replace(' ','T')+':00+08:00')):NaN;
     let usedTable107=false;
     const match=t=>{if(w==='day'||w==='night')return phase(t)===w;
       const name=F.nodeNames?.[x.idx[0]]||F.cur;
@@ -21070,18 +21096,23 @@ const now=Date.now();
   let live690=null;
   const bundle677='https://pokecatch-online.app/bundle/app.a1d85fb417.js';
   const bundle736='https://pokecatch-online.app/bundle/app.89f6c77a6f.js';
+  const bundle736b='https://pokecatch-online.app/bundle/app.279cf4dacc.js';
+  const replayBuilds736=new Map([[bundle677,'94ea9c5723'],[bundle736,'4e68b45bee'],[bundle736b,'4e68b45bee']]);
+  const modernReplay736=url=>url===bundle736||url===bundle736b;
   function replayBundle736(){
-    const scripts=[...document.scripts].map(t=>t.src).filter(src=>src?.startsWith('https://pokecatch-online.app/bundle/app.'));
-    if(scripts.length){
-      const url=scripts[0].split('?')[0];
-      return (url===bundle677||url===bundle736)&&scripts.every(src=>src.split('?')[0]===url)?url:null;
+    const app=src=>src?.startsWith('https://pokecatch-online.app/bundle/app.');
+    let scripts=[...document.scripts].map(t=>t.src).filter(app);
+    if(!scripts.length){
+      scripts=(performance.getEntriesByType?.('resource')||[]).filter(e=>e.initiatorType==='script'&&app(e.name)).map(e=>e.name);
+      if(!scripts.length)scripts=[...replayBuilds736.keys()].filter(url=>performance.getEntriesByName(url).some(e=>e.initiatorType==='script'));
     }
-    const found=[bundle677,bundle736].filter(url=>performance.getEntriesByName(url).some(entry=>entry.initiatorType==='script'));
-    return found.length===1?found[0]:null;
+    const urls=new Set(scripts.map(src=>src.split(/[?#]/,1)[0]));
+    if(urls.size!==1)return null;
+    const [url]=urls,build=replayBuilds736.get(url);
+    return build&&(!globalThis.BUILD||globalThis.BUILD===build)?url:null;
   }
   function known677(){
-    const url=replayBundle736(),build=globalThis.BUILD;
-    return !!url&&(!build||build===(url===bundle736?'4e68b45bee':'94ea9c5723'));
+    return !!replayBundle736();
   }
   function replayRules736(zone,foe,chroma){
     const url=replayBundle736();
@@ -21214,7 +21245,7 @@ const now=Date.now();
       if(!sameAway677(check().raw,x.raw)||!document.hidden||d.target!==x.target||d.start!==x.tick)throw Error('回放期间存档变化');
       if(d.elapsed!==null&&(!(d.elapsed>0)||!Number.isFinite(d.elapsed)||d.elapsed>j.minutes*60000||
         !Number.isSafeInteger(d.balls)||d.balls<1||j.first&&d.balls!==1))throw Error('回放结果不匹配');
-      if(d.elapsed===null&&replayBundle736()===bundle736)
+      if(d.elapsed===null&&modernReplay736(replayBundle736()))
         throw Error('本次时限内预计未中。投球顺序固定，已保留游戏页。');
       j.retry=d.elapsed===null;
       j.hit=j.retry?null:{raw:x.raw,tick:x.tick,target:d.target,elapsed:d.elapsed,balls:d.balls};
@@ -22303,7 +22334,7 @@ const now=Date.now();
       };
       const scan=document.createElement('button');
       scan.type='button';scan.style.cssText=btn.style.cssText;
-      const fixed736=replayBundle736()===bundle736;
+      const fixed736=modernReplay736(replayBundle736());
       const script=api310.runtime.id==='pcplanner-userscript';
       duration.add(new Option('第一球','first'));
       duration.add(new Option('尽快','fast'));
@@ -24085,8 +24116,10 @@ const now=Date.now();
     if(s.autoSwitch!==false||!s.seed||!s.tower||s.tower.runFloor||!host.querySelector('[data-tw-go]:enabled')||host.querySelector('[data-tw-quit]'))return;
     const keyOf=x=>{
       let k=towerKeys706.get(x);
-      if(!k){k=JSON.stringify([PCP.ugOwner(x),PCT.signature(x),x.tower]);towerKeys706.set(x,k)}
-      return week+k;
+      if(!k){k=JSON.stringify([PCP.ugOwner(x),PCT.signature(x)]);towerKeys706.set(x,k)}
+      // Shop spending, record time and past logs do not change this week's payouts.
+      const t=x.tower;
+      return week+k+JSON.stringify([t?.bestWeek,t?.bestFloor,t?.top,t?.paid?.[week]??0]);
     };
     const key=keyOf(s);
     const current=x=>week===PCT.weekKey(Date.now())&&!x.tower?.runFloor&&host.querySelector('[data-tw-go]:enabled')&&
