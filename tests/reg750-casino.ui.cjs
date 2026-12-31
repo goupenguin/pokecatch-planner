@@ -284,10 +284,23 @@ async function testNativeSlots(browser) {
       assert.equal(await page.evaluate(() => slotStarts), startsAtExit, 'no new bet while away');
 
       // Pause (pcp-pause) interrupts cleanly without extra spins
-      await page.evaluate(() => document.querySelector('[data-cs-tab="slots"]').click());
-      await page.locator('[data-fast166]:enabled').waitFor();
       const spinsPrePause = await page.evaluate(() => real440.Game.S.casino.n.spins);
-      await page.locator('[data-fast166]').click();
+      // Re-enter immediately after a debit, before the old strip's budget has
+      // caught up. The first enabled action must be based on the new save.
+      await page.evaluate(() => {
+        const obs = new MutationObserver(() => {
+          const button = document.querySelector('[data-fast166]:enabled');
+          if (!button) return;
+          obs.disconnect();
+          button.click();
+        });
+        obs.observe(document.getElementById('screen-casino'), {
+          childList: true, subtree: true, attributes: true, attributeFilter: ['disabled']
+        });
+        real440.Game.S.money -= 2500;
+        real440.Game.save();
+        document.querySelector('[data-cs-tab="slots"]').click();
+      });
       await page.waitForFunction(n => (real440.Game.S.casino?.n?.spins || 0) > n, spinsPrePause, { timeout: 8000 });
       const startsAtPause = await page.evaluate(() => {
         window.dispatchEvent(new CustomEvent('pcp-pause', { detail: true }));

@@ -42,8 +42,9 @@ assert.equal(
 );
 assert.equal(
   extractSlice(patchedSaveWorker, 'const shots218=D0.casino?.fly,stash486=', 'pageSave.casinoCount='),
-  extractSlice(baseSaveWorker, 'const shots218=D0.casino?.fly,stash486=', 'pageSave.casinoCount='),
-  'VX486 pachi hand486/airborne218/flying166 must be preserved verbatim in save-worker.js'
+  extractSlice(baseSaveWorker, 'const shots218=D0.casino?.fly,stash486=', 'pageSave.casinoCount=')
+    .replace('&&shots218.length<=109', ''), // GAME761 includes balls in the tube.
+  'VX486 pachi queue and free ball checks must be preserved'
 );
 
 // 1. Offline Official Game Loader (Dual Versions: 0.6.313 & 0.6.32)

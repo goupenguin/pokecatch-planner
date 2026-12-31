@@ -966,7 +966,7 @@ self.onmessage=async event=>{
     const shots218=D0.casino?.fly,stash486=D0.link?.stash?.balls;
     const hand486=key=>Math.max(0,(D0.casino?.[key]||0)-Math.max(0,Math.round(+stash486?.[key]||0)));
     const paid486=hand486('balls'),free486=hand486('free');
-    if(Array.isArray(shots218)&&shots218.length>0&&shots218.length<=109&&
+    if(Array.isArray(shots218)&&shots218.length>0&&
        paid486===shots218.length&&!free486&&!snapshot.casino?.invalidFly&&
        shots218.every(x=>!x.f))
       pageSave.airborne218=shots218.length;
