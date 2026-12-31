@@ -2648,3 +2648,30 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #wildcard .ws-icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:4px}
 #wildcard .ws-icons button{display:grid;justify-items:center;align-content:start;gap:2px;min-width:0;padding:4px 1px;font-size:12px;overflow-wrap:anywhere}
 #wildcard .ws-icons img{width:38px;height:38px;object-fit:contain}
+
+
+/* Present the next clutch separately from already occupied incubators. */
+#main[data-page=breed] .pen-overview767{display:grid;gap:10px;align-items:center;margin-bottom:12px}
+#main .pen-overview767 .pcp-clutch767{margin:0}
+#main .pen-wait767{padding:12px;background:var(--well610);border-radius:12px;line-height:1.6}
+#main .pen-stats767{display:grid;grid-template-columns:1fr .88fr 1.18fr;gap:4px}
+#main .pen-stats767>span{color:var(--muted);text-align:center;font-size:12px;line-height:1.45}
+#main .pen-stats767>span+span{border-left:1px solid var(--line)}
+#main .pen-stats767 b{display:block;color:var(--text);font-size:16px;font-variant-numeric:tabular-nums}
+#main .pen-aids767{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0 6px;color:var(--muted);font-size:12px}
+#main .aid767{display:flex;align-items:center;flex:1 1 126px;gap:6px;min-width:0;font-weight:600;color:var(--text)}
+#main .aid767 small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+#main .aid767 img.spr{width:30px;height:30px;object-fit:contain}
+#main .pen-level767{color:var(--muted);font-size:12px;line-height:1.6}
+#main .pen-now767>h3{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);padding-top:11px}
+#main .pen-now767>h3 small{color:var(--muted);font-weight:500;font-size:13px}
+#main .pen-times767 [data-egg-end]{font-weight:700;font-variant-numeric:tabular-nums}
+#main .pen-times767 progress{display:block;width:100%;margin:4px 0}
+#main .pen-now767 details>summary,#main [data-breed-lazy=eggs] details>summary{min-height:var(--hit590,44px);align-content:center;cursor:pointer;line-height:1.5}
+#main [data-breed-lazy=eggs]>.card{background:none!important;padding:0;border:0!important;box-shadow:none!important}
+#main[data-page=breed]>.jump84{display:flex;gap:4px;flex-wrap:wrap}
+#main[data-page=breed]>.jump84 button{flex:1 1 auto;padding-inline:5px;white-space:normal;font-size:13px}
+@media(min-width:840px){
+  #main[data-page=breed] .pen-overview767{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+  #main .pen-overview767 .pen-info767:empty{display:none}
+}

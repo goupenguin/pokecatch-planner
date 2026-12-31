@@ -8637,28 +8637,38 @@ function penEtaRows(){
 
 // ---------- 培育 ----------
 // The shell can remain identical while a support changes rows 2–24.
-let breedRevision749=0;
+let breedRevision749=0,breedView767;
 function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now();
-  const state=x?`<p>饲育屋 Lv.${x.lv} · ${x.pts} 点 · ${x.next?'还差 '+(x.next-x.pts)+' 点开放新'+({eggs:'孵化位',support:'辅助位',slots:'寄养位'})[x.unlock]:'已满级'}</p>
-  <p>辅助 ${x.aid.length}/${x.open} · ${x.aid.map(a=>(a.shiny?'✨ ':'')+esc(nm(a.id))+' '+a.rank+' 阶'+(a.until>now?'（北京时间 '+esc(BJ(a.until))+' 可领回）':'')).join('、')||'空闲'} · 寄养 ${SNAP.mons.filter(m=>m.w==='pension'&&!m.penSupport).length}/${x.slots} · 蛋窝 ${SNAP.eggs?.length||0}/${x.eggs}</p>
-  ${x.returning?'<p>'+PCP.penReturn749(x)+'</p>':''}<p>新蛋孵化 ${x.hatch} 分钟 · 出生最高 Lv.${x.born} · 异色概率 ×${x.mult}${x.twin?' · 双蛋 '+x.twin+'%':''}${x.juice?' · 果汁 '+x.juice+' 次，每次加速效果 +'+Math.round(100*x.jv)+'%':''}${x.autoFruit?' · 谢米每 '+x.autoFruit+' 分钟检查用果':''}</p>`:'';
+  const view=breedView767=PCP.pichu.eggView767(SNAP,D.wild?.key);
+  const summary=PCP.pichu.eggAdvice300(SNAP,D.wild?.key,view);
+  const nest=PCP.pichu.clutch767(view);
+  const held=SNAP.eggs?.length||0,capacity=x?.eggs??SNAP.incubators;
+  const aides=x?.aid.map(a=>`<span class="aid767">${sprImg(a.id,a.shiny,'ag-face')}<span>${a.shiny?'✨ ':''}${esc(nm(a.id))} ${a.rank} 阶${a.until>now?'<small>北京时间 '+esc(BJ(a.until))+' 可领回</small>':''}</span></span>`).join('');
+  const state=x?`<div class="pen-stats767"><span>异色概率<b>×${x.mult}</b></span><span>双蛋<b>${x.twin}%</b></span><span>新蛋孵化<b>${x.hatch} 分钟</b></span></div>
+    <div class="pen-aids767"><span>辅助 ${x.aid.length}/${x.open}</span>${aides||'空闲'}</div>
+    ${x.returning?'<p>'+PCP.penReturn749(x)+'</p>':''}
+    ${x.autoFruit?'<p>谢米每 '+x.autoFruit+' 分钟检查用果</p>':''}
+    ${x.juice?'<p>果汁 '+x.juice+' 次，每次加速效果 +'+Math.round(100*x.jv)+'%</p>':''}
+    <div class="pen-level767">饲育屋 Lv.${x.lv} · ${x.pts} 点 · ${x.next?'还差 '+(x.next-x.pts)+' 点开放新'+({eggs:'孵化位',support:'辅助位',slots:'寄养位'})[x.unlock]:'已满级'} · 寄养 ${SNAP.mons.filter(m=>m.w==='pension'&&!m.penSupport).length}/${x.slots} · 出生最高 Lv.${x.born}</div>`:'';
   const rules=x?'百变怪放辅助位，亲本放寄养位。每只寄养成员每 5 分钟给饲育屋 1 点，使用加速树果按每分钟 4 点，孵出每颗蛋加 250 点。异色寄养成员产出 5 倍家族经验。辅助通常需等 6 小时才能领回。双蛋共用一个窝，分别判色和消耗靛莓果。':null;
   const eggs=(SNAP.eggs||[]).map(e=>{const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;const start=+e.laidAt,end=+e.hatchAt;
     const bar=start>0&&end>start?meter(Math.floor(100*(now-start)/(end-start)),100,'孵化进度'):'';
     return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}${e.two?' · 双蛋':''}${e.sd?' · 产蛋时 ×'+e.sd:''}${+e.id===490?'<br><small class="sub">任务蛋固定颜色 · 无需异色树果</small>':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
-  return `<section class="card"><h3>🥚 现在的蛋</h3>${state}<table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(rules||String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
+  return `<section class="card pen-now767"><div class="pen-overview767">${nest||'<div class="pen-wait767">'+esc(summary)+'</div>'}<div class="pen-info767">${state}</div></div>
+  <h3>现在的蛋 <small>已占 ${held}/${capacity||'—'} 槽</small></h3>
+  <table class="pen-times767"><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(rules||String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
   <p>基础孵化 <b>${x?270:B.hatchMin} 分钟</b>。每 <b>${B.eggMin||240} 分钟</b>产 1 窝（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}已开寄养位 ${SNAP.penSlots107??"待同步"} / ${B.slots}，孵化位 ${SNAP.incubators??"待同步"} / ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；选中的产蛋亲本为异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（每枚消耗一次，可预存 ${B.belueMax} 次）。</p>
   
   <p class="note">暂无可靠的交易价格，优先孵能补齐图鉴的蛋。</p></details></section>`+
-  `<details open class="card" data-fold="breed-predictions"><summary>${esc(PCP.pichu.eggAdvice300(SNAP,D.wild?.key))}</summary><div data-breed-lazy="eggs" data-rev="${breedRevision749}"></div></details><details class="card" data-fold="breed-eta"><summary>寄养倒计时 · 喂糖 / 100 级</summary><div data-breed-lazy="eta" data-rev="${breedRevision749}"></div></details>`+familyBook()}
+  `<details open class="card" data-fold="breed-predictions"><summary>孵蛋预测 · ${esc(summary)}</summary><div data-breed-lazy="eggs" data-rev="${breedRevision749}"></div></details><details class="card" data-fold="breed-eta"><summary>寄养倒计时 · 喂糖 / 100 级</summary><div data-breed-lazy="eta" data-rev="${breedRevision749}"></div></details>`+familyBook()}
 // Build the original details only on demand; on save repaint, open folds are restored.
 function fillBreedCompact(main){
   if(TAB!=='breed')return;
   for(const body of main.querySelectorAll('details[open] > [data-breed-lazy]')){
     if(body.dataset.filled)continue;
     body.dataset.filled='1';
-    body.innerHTML=body.dataset.breedLazy==='eggs'?PCP.pichu.eggTable166(SNAP,D.wild?.key):penEtaRows()||'暂无寄养宝可梦';
+    body.innerHTML=body.dataset.breedLazy==='eggs'?PCP.pichu.eggTable166(SNAP,D.wild?.key,false,false,undefined,breedView767):penEtaRows()||'暂无寄养宝可梦';
     rtify(body);updateUgCountdown();
   }
 }
@@ -11533,6 +11543,7 @@ function refreshQueue642(){
   }
 }
 function render(){
+  if(TAB!=='breed')breedView767=null;
   if(TAB!=='box')leaveBoxSource699();
   if(TAB!=='bosscalc'||document.hidden)window.PCBossCalc584?.stopSizes667?.();
   if(SNAP&&(TAB==='home'||TAB==='lv'&&trainingView==='endgame'))window.PCInvestView?.warmGoals642?.(SNAP,refreshQueue642);
