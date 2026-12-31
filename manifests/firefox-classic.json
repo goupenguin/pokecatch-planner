@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.86",
-  "description": "地下整批收益门禁：先算全自有基线，好友方案只有严格提高目标产出、层数或掉落才会借用。保留首领 HUD、手动练级、闪光预约、刷石排队、首领规划和自动赌机。",
+  "version": "6.5.87",
+  "description": "闪光狙击先看下一只、进章地点和时间，一键预约或自己挑。切换训练家后隔离捕获提示。培育屋操作前置，夜间先算方块，糖厂中断后接着算。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

@@ -430,6 +430,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.87','闪光狙击先看下一只、进章地点和时间，一键预约或自己挑。切换训练家后隔离捕获提示。培育屋操作前置，夜间先算方块，糖厂中断后接着算。'],
   ['6.5.86','地下整批收益门禁：先算全自有基线，好友方案只有严格提高目标产出、层数或掉落才会借用。'],
   ['6.5.85','移除无效的睡前值守、8 小时和 24 小时长期挂机及旧离线首领入口。首领 HUD 显示剩余场次和基于实测战斗速度的预计完成时间，规划页列出所有队伍耗时并标记最快队。保留手动练级、闪光预约、刷石排队、首领规划和自动老虎机。'],
   ['6.5.84','首页导航和培育屋信息层级优化，安卓小窗更新提示收紧。'],
