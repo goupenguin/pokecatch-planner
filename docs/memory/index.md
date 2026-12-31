@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|LOAN740|好友撤回 借宠 团战倍率 选队 原生提示|chrome/game.js|tests/loan740.ui.cjs tests/friends472.ui.cjs tests/friendcache507.ui.cjs QA-LOAN740.md|
 |STAT735|0.6.40 宝石 升阶 选属性 阿尔宙斯 请假王 种族值|chrome/core.js chrome/calc.js chrome/combat-core569.js chrome/game.js chrome/tower.js chrome/view140.js chrome/graduation403.js|tests/stats735.test.cjs tests/gems735.test.cjs tests/choice735.test.cjs tests/gems735.ui.cjs tests/bag726.official.cjs QA-STAT735.md|
 |NIGHT-UG689-ROUTE|地下 对战塔 换日 经验 中断 进度 夜间|chrome/idle416.js chrome/game.js chrome/cache.js chrome/worker.js chrome/evtworker.js chrome/tower.js chrome/vx570-ui.js|tests/night689-route.test.cjs tests/night689-route.ui.cjs tests/night689-status.ui.cjs QA-NIGHT-UG689-ROUTE.md|
 |UG689-R|地下 产出 顺序 石板 换日 快筛 精算 性能 0.6.40|chrome/compute.js chrome/calc.js|tests/ug689-yield.test.cjs tests/ug689-grid.test.cjs tests/clock483.test.cjs QA-UG689-R.md|
