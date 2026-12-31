@@ -817,6 +817,17 @@ function automaticBelue741(s){
   return {first,last:first+stock-1};
 }
 function autoCovers741(range,n){return !!range&&n>=range.first&&n<=range.last}
+// The banner assumes a single selected parent. If egg one arrives before
+// Shaymin feeds, a later boosted roll may still beat the first natural one.
+function firstEggs749(s,windows){
+  const auto=automaticBelue741(s);
+  const later=auto?.first===2&&!s.belue&&(windows[1]===1||windows[3]===1)
+    ?PCP.eggWindows({...s,eggLaid:s.eggLaid+1}):null;
+  return [0,2].map(k=>{
+    const first=windows[k+1],fruit=later&&first===1?later[k+1]&&later[k+1]+1:first;
+    return fruit&&(!windows[k]||fruit<windows[k])&&(fruit<=s.belue||autoCovers741(auto,fruit))?fruit:windows[k];
+  });
+}
 function futureEggs207(s,seq,count=4,p=pensionParents207(s),useAuto=true){
   if(eggServerOn(s))return Array.from({length:Math.min(count,24)},(_,i)=>({n:i+1,result:null,why:'待核'}));
   const missing=!p.ditto&&!p.colors.length?'未放亲本':!p.ditto?'缺百变怪':p.questOnly?'任务蛋':
@@ -1067,13 +1078,13 @@ function eggTable166(s,key,native=false,nativeSlots=false,counts=spikyStatus527(
   const rare=hits.includes(true)?'<div style="color:#ffdb61">黄圈为刺刺耳皮丘机会，需皮卡丘或雷丘产蛋</div>':'';
   const next=enabled&&masks.length?nextChance(seed,start,key,s.pen734?.twin):null;
   const sequence=masks.length?rare+eggGrid173(seq,enabled,0,8,current)+
-    '<details data-egg-sequence><summary style="cursor:pointer;padding:9px 0;color:#8cdbff">第 9～24 颗'+(later<0?'':' · 第 '+(later+9)+' 颗有皮丘机会')+'</summary>'+
+    '<details data-egg-sequence data-fold="egg-list"><summary style="cursor:pointer;padding:9px 0;color:#8cdbff">第 9～24 颗'+(later<0?'':' · 第 '+(later+9)+' 颗有皮丘机会')+'</summary>'+
     (native?'':eggGrid173(seq,enabled,8,24,current))+'</details>':'';
   return head+helper+collection+eggWindow527(seq)+(native&&!nativeSlots?incubatorGrid207(s,seq,current):'')+
     laid+(missing?'<small>'+missing+'</small>':'')+
     sequence+
-    '<details data-rare303><summary>'+(hits.includes(true)?'皮丘倒计时与闪光':next?.count?'刺刺耳皮丘 · 第 '+next.count+' 颗有机会':'皮丘形态与闪光')+'</summary>'+(native?'':planner(s,key)+spiky183(s,key))+'</details>'+
-    '<details data-compare300><summary>对比亲本和用果</summary>＋表示用靛莓果，闪亲指闪光亲本。'+preview+future+'</details>'+
+    '<details data-rare303 data-fold="egg-rare"><summary>'+(hits.includes(true)?'皮丘倒计时与闪光':next?.count?'刺刺耳皮丘 · 第 '+next.count+' 颗有机会':'皮丘形态与闪光')+'</summary>'+(native?'':planner(s,key)+spiky183(s,key))+'</details>'+
+    '<details data-compare300 data-fold="egg-compare"><summary>对比亲本和用果</summary>＋表示用靛莓果，闪亲指闪光亲本。'+preview+future+'</details>'+
     '<details><summary>蛋序说明</summary>'+(s.pen734?'下列基础概率另乘当前辅助倍率 ×'+s.pen734.mult+'。双蛋分别判色，第二颗继承第一颗形态。':'')+'同一颗只判一次，四列用同一结果分别对照普通 1/512、普通用果 1/256、闪亲 1/16、闪亲用果 1/8。不能把四列相加。刺刺耳形态另判，联结期间按亲本来源侧核对，同侧同色重复转糖。奖励蛋也占序号。闪光预测仅单机/离线有效。天气形态以蛋槽记录为准，仓库满时可能已定。雌性形态需要蛋的唯一编号。彩粉蝶进化前就可能锁定地区，花纹还取决于个体和已收集的花纹。</details>'+(native?'':'</section>');
 }
 // The native nursery accepts box occupants only. Family membership, baby
@@ -1120,5 +1131,5 @@ function eggForecast520(s,key){
     !e.known&&!e.shiny).map(e=>({k:e.k,id:e.id,laid:e.laidAt||0,boost:!!e.bx,
     parent:e.sp?(+e.sp===2?2:1):0,expect:slotResult207(e,seq)}));
 }
-PCP.pichu={getSequence166,spikyStatus527,eggForecast520,eggSlots741,eggServerOn,nursery422,eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,form446,owned,plan,planner,mount,updateCountdown};
+PCP.pichu={firstEggs749,getSequence166,spikyStatus527,eggForecast520,eggSlots741,eggServerOn,nursery422,eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,form446,owned,plan,planner,mount,updateCountdown};
 })(PCP);
