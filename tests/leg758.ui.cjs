@@ -38,10 +38,29 @@ async function run(browser,width,height){
  assert.ok(await eta.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().top>=e.previousElementSibling.getBoundingClientRect().bottom-1));
  const guide=page.getByText('Compris',{exact:true}).first();
  if(await guide.isVisible())await guide.click();
- await eta.scrollIntoViewIfNeeded();await page.waitForTimeout(450);
+ await page.waitForTimeout(450);
+ await eta.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+ await page.waitForTimeout(200);await page.screenshot({path:'dist/map758-'+width+'.png'});
  assert.ok(await eta.evaluate(e=>{const b=e.getBoundingClientRect();return e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}));
  assert.ok((await eta.innerText()).includes(info[4]));
- await page.screenshot({path:'dist/map758-'+width+'.png'});
+ const checks=await page.evaluate(()=>{
+   const {Game:G,Adventure:A}=client633;
+   let count=0;
+   for(const tries of [0,249,251,838])for(const mult of [1,1.25,1.5]){
+     const s=structuredClone(G.S);s.adv.zone={id:150};s.adv.battle=null;s.legTries={150:tries};s.bossN=tries%27;s.buffs={};
+     if(mult>1)s.buffs.capture={key:mult===1.5?'golden-razz-berry':'razz-berry',until:Date.now()+1e7};
+     G.sandbox(s,()=>{
+       const mon=G.makeMon(150,100),f=PCP.bossForecast736({...s,client640:true},{tries,mult});
+       if(A.catchProb({mon})!==f.rate)throw Error([tries,mult,A.catchProb({mon}),f.rate].join());for(let n=1;n<=f.first;n++){
+         const r=A.tryCapture(mon,true);
+         if(r.success!==(n===f.first))throw Error('throw mismatch '+tries+' '+mult+' '+n);
+         s.legTries[150]++;count++;
+       }
+     });
+   }
+   return count;
+ });
+ console.log('official throws',checks);assert.ok(checks>12);
  await page.evaluate(()=>{const b=document.querySelector('[data-lz-team]');b.dataset.lzTier='2';b.replaceWith(b.cloneNode(true))});
  await eta.waitFor({state:'detached'});assert.deepEqual(page.errors,[]);
  }finally{await page.close()}
