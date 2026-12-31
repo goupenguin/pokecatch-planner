@@ -1,3 +1,4 @@
+|UI767|???? ???? ??? ?? ????|chrome/app.js chrome/style.css|tests/ui767.test.cjs tests/ui767.ui.cjs QA-UI767.md|
 # 项目知识入口
 
 从仓库根运行 python scripts/knowledge.py 糖厂 配队。多词取交集，无命中先拆词或换别名。默认只返回少量片段，路径与行号用于核实原件。历史记录不代表当前状态。
