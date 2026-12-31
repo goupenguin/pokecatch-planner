@@ -97,6 +97,7 @@ function build(kind,track){
     return r;
   }))}));
 }
+const comparable535=x=>{const y=structuredClone(x);for(const k of ['globalGate535','ownedBaseline535','mixedCandidate535'])delete y?.[k];return y};
 function check(fn,kind){
   const track={rows:0},probes=build(kind,track),used={G0:2,G1:1},opts={bases689:four,priorityGroups:['G0']};
   const a=fn(probes,used,opts),count=track.rows;
@@ -109,7 +110,7 @@ function check(fn,kind){
   opts.priorityGroups=['G1'];
   const c=fn(probes,used,opts);
   assert.equal(c.priorityCount,2);
-  return {count,outputs:JSON.parse(JSON.stringify([a,b,c]))};
+  return {count,outputs:[a,b,c].map(comparable535)};
 }
 for(let k=0;k<3;k++)assert.equal(check(PCP.jointDepartures689,k).count,16*21);
 console.log('PASS 16 lists, 336 rows, fresh daily limit and priority, integer, mixed and tied bounds');
@@ -123,7 +124,7 @@ if(process.argv.includes('--perf')){
     assert.deepEqual(b.outputs,a.outputs);
     const probes=build(k),times=[[],[]],opts={bases689:four,priorityGroups:k===3?[]:['G0']},used={G0:2,G1:1};
     const repeat=k===3?60:3;
-    assert.deepEqual(fns[1](probes,used,opts),fns[0](probes,used,opts));
+    assert.deepEqual(comparable535(fns[1](probes,used,opts)),comparable535(fns[0](probes,used,opts)));
     const measure=(i,n)=>{
       const fn=fns[i],t=performance.now();
       for(let j=0;j<n;j++)fn(probes,used,opts);

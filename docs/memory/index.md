@@ -12,6 +12,7 @@
 |FEED759|喂糖 橙线 黄线 红线 神奇糖 等级 预留 队伍 倒计时 悬浮条|chrome/game.js chrome/calc.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feed759-installed.ui.cjs tests/vx648-team-redline.ui.cjs tests/feed714.ui.cjs QA-FEED759.md|
 |NIGHT689-Z|夜算 预计算 批量读取 经验 占用 糖厂 方块|chrome/game.js chrome/grad-view403.js|tests/night689-read.test.cjs tests/night689.test.cjs QA-NIGHT689-Z.md|
 |NIGHT689-Y|次日 预计算 夜间 升级 重复 进度 糖厂 方块 地下 对战塔|chrome/idle416.js chrome/grad-view403.js|tests/idle416.test.cjs tests/night689.test.cjs QA-NIGHT689-Y.md|
+|UG535|Underground full-batch all-owned baseline gate and strict friend comparison|chrome/joint-loans.js chrome/game.js|tests/ug-global-gate.test.cjs QA-UG535.md|
 |UG762|地下 双队 重排 候补 站位 晶洞 备选|chrome/compute.js chrome/calc.js chrome/core.js chrome/app.js chrome/game.js|tests/ug762-pairs.test.cjs tests/ug762-pairs.official.cjs tests/ug762-pairs.ui.cjs QA-UG762.md|
 
 |UI767|界面 导航 首页 饲育屋 孵化屋 双蛋 喂果 下一窝 chrome/style.css|chrome/app.js chrome/hud-style.js chrome/pichu.js|tests/ui767.test.cjs tests/ui767.ui.cjs tests/reg749-pen.ui.cjs QA-UI767.md| 316a4c6a ([ready] UI767 Player navigation, daily actions and per-egg nursery advice)

@@ -1,3 +1,7 @@
+## REL85 - 6.5.85 - 2026-12-31
+
+Underground friend selection is now gated by a full-batch all-owned baseline in `e631d3f1`. `jointLoans535` and fixed-order `jointDepartures689` solve owned and mixed candidates with the same objective. Mixed wins only on a strict `gain -> floors -> loot` improvement. Ties keep owned teams. Explicit friend priority remains available. The underground UI shows both totals. See `QA-UG535.md`. Latest private save, real friend list, Android handset, and live dispatch remain untested.
+
 ## REL84 · 6.5.84 · 2026-12-31 北京时间
 
 已发布 UI767。导航、首页待办和培育屋双蛋信息层级统一，安卓小窗更新提示收紧。`QA-REL84.md` 记录两轮核心 `36/36`、附加 `6/6`、UI `20/20`、UI767 专项和三端构建校验。实体安卓长挂、真实账号、服务器交易和 AMO 签名仍未测。

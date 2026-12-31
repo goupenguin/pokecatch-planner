@@ -28,3 +28,30 @@ const preferred=PCP.globalOwnedGate535(pools,{},
 assert.equal(preferred.globalGate535,undefined,'explicit friend priority bypasses the maximize-output gate');
 
 console.log('PASS underground all-owned baseline gate, strict improvement and explicit priority override');
+
+
+// End-to-end batch solve: the gate must compare the complete batch, not each bay.
+const mk=(name,gain,group='')=>({
+  team:group?[`f:${name}:loan`,`${name}:b`,`${name}:c`]:[`${name}:a`,`${name}:b`,`${name}:c`],
+  group,gain,floors:0,loot:0,retained:gain===0
+});
+const batchPools=[
+  [mk('A',10),mk('A-own',11),mk('A-friend',20,'friend')],
+  [mk('B',10),mk('B-own',11),mk('B-friend',20,'friend')]
+];
+const batch=PCP.jointLoans535(batchPools,{});
+assert.equal(batch.globalGate535,'mixed');
+assert.equal(batch.ownedBaseline535.gain,22);
+assert.equal(batch.mixedCandidate535.gain,40);
+assert.equal(batch.borrow,2);
+
+const tiePools=[
+  [mk('C',10),mk('C-own',11),mk('C-friend',11,'friend')],
+  [mk('D',10),mk('D-own',11),mk('D-friend',11,'friend')]
+];
+const tieBatch=PCP.jointLoans535(tiePools,{});
+assert.equal(tieBatch.globalGate535,'owned');
+assert.equal(tieBatch.borrow,0);
+assert.deepEqual(tieBatch.picks.map(p=>p.team),[['C-own:a','C-own:b','C-own:c'],['D-own:a','D-own:b','D-own:c']]);
+
+console.log('PASS end-to-end batch solver compares total owned vs mixed output and rejects friend ties');
