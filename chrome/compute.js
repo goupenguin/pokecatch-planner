@@ -775,7 +775,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   const unlockedStarts=fixedStart602>0?[fixedStart602]:[1,...[25,50,75,100,150].filter(s=>s<=peak)];
   fixed=!!(fixed&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&under.seqKnown252!==false&&PCP.ugDice252(snap.seed,under.seq,'plan'));
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
-  const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
+  const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map(),poolInputs=new WeakMap();
   // Equal eligible rosters share biome ranks within this plan only.
   const rosters=new Map();
   for(const bay of bays){
@@ -822,7 +822,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     const points=new Map();
     for(const [biome,weight] of odds.entries){
       const key=biome+'|'+eligible.id;
-      if(!ranks.has(key))ranks.set(key,calc.ugPool(biome,eligible.list,shiny,54));
+      if(!ranks.has(key))ranks.set(key,calc.ugPool(biome,eligible.list,shiny,54,null,poolInputs));
       ranks.get(key).forEach((mon,rank)=>points.set(mon,(points.get(mon)||0)+weight/(rank+5)));
     }
     const sorted=[...points.keys()].sort((left,right)=>points.get(right)-points.get(left));

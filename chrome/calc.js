@@ -32,7 +32,13 @@ C.setData=d=>{
   lastPlan590=null;
   if(['bloc','moves','species','taste','evo','live','story'].some(k=>k in d&&d[k]!==D[k]))leagueMemo689=null;
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
-  if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
+  if(['ug','bloc','moves'].some(k=>k in d&&d[k]!==D[k])){
+    for(const k of Object.keys(grids))delete grids[k];
+    plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;
+    synthBiomeCache562.clear();synthAtkCache568.clear();
+    resetUgEngCaches();
+  }
+  if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.bloc?.tc)effMat569=G.PCPCombatCore569?.buildEffMatrix?G.PCPCombatCore569.buildEffMatrix(d.bloc.tc):null;
   if(d.species){
     // The ordinary regional dex also recognises Unown letters. The stat
@@ -720,7 +726,7 @@ function synthBiome562(b){
   synthBiomeCache562.set(b,bc);
   return bc;
 }
-function synthGrid562(b,id){
+function synthGrid562(b,id,mask,out){
   const Q=D.ug?.Q,sp=D.bloc?.sp?.[id],bc=synthBiome562(b);
   if(!bc||!Q||!sp)return null;
   const nO=bc.nO,nQ=Q.length,rows=bc.rows,tc=bc.tc,N=tc.N,mat=tc.mat;
@@ -736,7 +742,11 @@ function synthGrid562(b,id){
     synthAtkCache568.set(id,atkRec);
   }
   const {aMaxHp0,atk:aAtk0,invDef:aInvDef,invSpd:aInvSpd,spe:aSpe0,at0,at1,at2,am}=atkRec;
-  const baseDa=new Float64Array(nO),baseAcc=new Float64Array(nO),baseDf=new Float64Array(nO),baseFhp=new Float64Array(nO),baseFspe=new Float64Array(nO);
+  // The shortlist usually needs only two neighboring strength rows. Keep
+  // the same Float32 rounding as a complete grid and fill gaps on demand.
+  out??=new Float32Array(nQ*nO);
+  const {da:baseDa,acc:baseAcc,df:baseDf,hp:baseFhp,spe:baseFspe}=bc.scratch??={
+    da:new Float64Array(nO),acc:new Float64Array(nO),df:new Float64Array(nO),hp:new Float64Array(nO),spe:new Float64Array(nO)};
   const critAvg=0.925*(1+0.5/24);
   for(let o=0;o<nO;o++){
     const row=rows[o];
@@ -778,8 +788,8 @@ function synthGrid562(b,id){
     baseDa[o]=Math.max(1,bestA*critAvg);baseAcc[o]=accA*0.01;
     baseDf[o]=Math.max(0.5,bestF*critAvg*fDmg);baseFhp[o]=fMaxHp;baseFspe[o]=fSpe;
   }
-  const out=new Float32Array(nQ*nO);
   for(let q=0;q<nQ;q++){
+    if(!(mask&(1<<q)))continue;
     const r=Q[q],invR=1/r,aHp=Math.max(1,aMaxHp0*r),invAhp=1/aHp,aSpe=aSpe0*r,off=q*nO;
     for(let o=0;o<nO;o++){
       const da=baseDa[o]*r,df=baseDf[o]*invR,acc=baseAcc[o];
@@ -792,10 +802,17 @@ function synthGrid562(b,id){
       out[off+o]=Math.log(ratio<1e-4?1e-4:ratio>25?25:ratio);
     }
   }
+  out.filled689=(out.filled689||0)|mask;
   return out;
 }
-function grid(b,id){const key=b+':'+id;if(key in grids)return grids[key];const s=D.ug.biomes[b].cand[id];
-  if(!s)return grids[key]=synthGrid562(b,id);
+function grid(b,id,mask=-1){
+  const key=b+':'+id,prior=grids[key];
+  if(prior!==undefined){
+    if(!prior||prior.filled689===undefined||!(mask&~prior.filled689))return prior;
+    return synthGrid562(b,id,mask&~prior.filled689,prior);
+  }
+  const s=D.ug.biomes[b].cand[id];
+  if(!s)return grids[key]=synthGrid562(b,id,mask);
   const bin=atob(s),a=new Float32Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=(bin.charCodeAt(i)-190)/20;return grids[key]=a}
 let LQc=null,LQd=null,LQinv=null;
 const LQ=()=>{if(LQd!==D.ug){LQd=D.ug;LQc=D.ug.Q.map(Math.log);LQinv=new Float64Array(LQc.length-1);for(let i=0;i<LQinv.length;i++)LQinv[i]=1/(LQc[i+1]-LQc[i])}return LQc};
@@ -2700,9 +2717,11 @@ C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{
   if(!C.compat&&(D.bloc||D.moves))return null;
   return C.ugDepthFast(b,team,sh,start,n,seed,samples)};
 C.late=()=>false;
-C.ugPool=(b,mons,sh,top=18,bestByUid=null)=>{
+C.ugPool=(b,mons,sh,top=18,bestByUid=null,workspace=null)=>{
   const B=D.ug.biomes[b],nw=B.wild.length,nO=nw+B.guards.length,lq=LQ(),invO=1/nO;
   const byS=new Map();
+  let prepared=workspace?.get(mons);
+  if(!prepared||prepared.top!==top||prepared.sh!==sh||prepared.all!==!!bestByUid){
   let smFloor583=0;
   if(!bestByUid&&mons.length>80){
     const sms=[];
@@ -2715,6 +2734,7 @@ C.ugPool=(b,mons,sh,top=18,bestByUid=null)=>{
     sms.sort((x,y)=>y-x);
     if(sms.length>=48)smFloor583=sms[Math.min(sms.length-1,Math.max(48,top*3))]*0.62;
   }
+  const rows=[],masks=new Map();
   for(let mi=0;mi<mons.length;mi++){
     const m=mons[mi],o=m._o||EMPTY_O,sm=ugStatMult(m,sh,o);
     if(smFloor583>0&&!m._o&&m.sb==null){
@@ -2722,10 +2742,26 @@ C.ugPool=(b,mons,sh,top=18,bestByUid=null)=>{
       const bst=sp?sp[0][0]+sp[0][1]+sp[0][2]+sp[0][3]+sp[0][4]+sp[0][5]:450;
       if(sm*bst<smFloor583&&!ENG_SM[m.i])continue;
     }
-    const g=grid(b,m.i);if(!g)continue;
-    const cm=ugTasteCm(m,o),pk=b+'|'+m.i+'|'+sm+'|'+cm;
+    const cm=ugTasteCm(m,o),lx=Math.log(sm/1.75);
+    let q=0;
+    while(q<lq.length-2&&lx>lq[q+1])q++;
+    masks.set(m.i,(masks.get(m.i)||0)|(3<<q));
+    const t=Math.max(0,Math.min(1,(lx-lq[q])*LQinv[q]));
+    rows.push({m,sm,cm,q,t,key:m.i+'|'+sm+'|'+cm});
+  }
+  prepared={top,sh,all:!!bestByUid,rows,masks};
+  workspace?.set(mons,prepared);
+  }
+  for(const {m,sm,cm,q,t,key} of prepared.rows){
+    const g=grid(b,m.i,prepared.masks.get(m.i));if(!g)continue;
+    const pk=b+'|'+key;
     let u=ugPoolMemo.get(pk);
-    if(u===undefined){const lx=Math.log(sm/1.75);let s=0;for(let oi=0;oi<nO;oi++)s+=costX(g,nO,oi,lx,lq)*cm;u=s*invO;if(ugPoolMemo.size>=8192)ugPoolMemo.clear();ugPoolMemo.set(pk,u)}
+    if(u===undefined){
+      let s=0;
+      const offset=q*nO;
+      for(let oi=offset;oi<offset+nO;oi++)s+=Math.exp(g[oi]+(g[oi+nO]-g[oi])*t)*cm;
+      u=s*invO;if(ugPoolMemo.size>=8192)ugPoolMemo.clear();ugPoolMemo.set(pk,u);
+    }
     // A score belongs to a biome, never to the shared monster snapshot.
     if(bestByUid)bestByUid[m.u]=Math.min(bestByUid[m.u]??1e9,u);
     const e=byS.get(m.i);
