@@ -180,7 +180,7 @@ async function blocRefresh752(){
   async function run(input,old,expectHit=false,mode=''){
     const signal=new AbortController(),before=blocHits;
     let saved,attempts=0;
-    const storage={get:async name=>({[name]:name.includes('_advice_')?undefined:old}),set:async patch=>{
+    const storage={get:async keys=>Object.fromEntries([keys].flat().map(name=>[name,name.includes('_advice_')?undefined:old])),set:async patch=>{
       attempts++;
       const [card,advice]=Object.values(patch);
       if(mode==='quota'&&attempts===1){assert.ok(card.rank752);throw Error('full')}
@@ -294,7 +294,10 @@ async function growth689(){
   const stop=new AbortController(),read=[],initial=events,oldTrials=trials;
   const refresh=V.warmNight689(latest,{...opts,bosses,resume:{},signal:stop.signal,store:{...store,
     async get(slot){
-      if(!slot.includes('advice')&&!slots.includes(slot))stop.abort();
+      // The short run stops before the first unprepared slot. Exercise
+      // single-key fallback here and native batch reads in the full pass.
+      if(!full&&Array.isArray(slot))throw Error('single key');
+      if(!full&&!slot.includes('advice')&&!slots.includes(slot))stop.abort();
       return store.get(slot);
     },
     async set(patch){read.push(Object.keys(patch)[0]);await store.set(patch)}

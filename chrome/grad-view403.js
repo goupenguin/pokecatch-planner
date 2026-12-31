@@ -51,8 +51,13 @@ function hash(text){
   for(let i=0;i<text.length;i++){a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b,33)^text.charCodeAt(i)}
   return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
 }
-function reserved689(mons){
-  return mons.filter(m=>m.td||m.protected||m.pickType735).map(m=>m.pickType735?[m.u,m.td,!!m.protected,true]:[m.u,m.td,!!m.protected]);
+function reserved689(mons,links){
+  const reserved=[];
+  for(const m of mons){
+    if(links&&m.link89)links.push(m.u);
+    if(m.td||m.protected||m.pickType735)reserved.push(m.pickType735?[m.u,m.td,!!m.protected,true]:[m.u,m.td,!!m.protected]);
+  }
+  return reserved;
 }
 function signature(job,selected,reserved){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
@@ -1401,7 +1406,7 @@ async function packTrials689(job,partial){
     if(data.length<=65536)return {scope:trialScope689(job),data};
   }catch(err){swallow403('grad.night.pack',err)}
 }
-function nightItem689(snap,now=Date.now()){
+function nightItem689(snap,now=Date.now(),boxes){
   const source=PCP.ugDate(now),reset=PCP.resetAt479(now,source),day=PCP.ugDate(reset);
   const owner=PCP.ugOwner(snap);
   if(!source||!Number.isFinite(reset)||!day||!owner||snap.lockOnly||snap.linkSide==='to'||!snap.mons?.length)return;
@@ -1414,11 +1419,19 @@ function nightItem689(snap,now=Date.now()){
   }
   if(!jobs.candy&&!jobs.bloc)return;
   // Scope controls whether the batch may continue, never a cache hit.
-  // Reuse one scan of the immutable roster for all cards in this snapshot.
-  const reserved=reserved689(snap.mons),list=Object.values(jobs);
+  // Only the idle queue supplies immutable worker snapshots. A verified
+  // XP-only patch shares a token. Never retain the roster or the activity.
+  const box=boxes&&PCP.quickBox693(snap.mons);
+  let flags=box&&boxes.get(box);
+  if(!flags){
+    const links=[];
+    flags={reserved:reserved689(snap.mons,links),links};
+    if(box)boxes.set(box,flags);
+  }
+  const {reserved,links}=flags,list=Object.values(jobs);
   const nightScope689=JSON.stringify([owner,day,reset,!!snap.client640,snap.god736?.bonus,snap.linkSide,
     list.map(j=>[j.kind,j.left,j.held,snap.eventTeams?.[j.kind]]),snap.under?.slots?.map(x=>x.mons),reserved,
-    snap.mons.filter(m=>m.link89).map(m=>m.u)]);
+    links]);
   return {reset,day,jobs,reserved,nightScope689,key:day+'|'+list.map(j=>signature(j,undefined,reserved)).join('|')};
 }
 function nightCases689(item,bosses){
@@ -1444,10 +1457,12 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
   let computed=0,failed=0,advice,sent,active;
   try{
     const cases=nightCases689(item,bosses);
-    for(const {kind,arg,taste} of cases){
+    let page,end=0,single=false;
+    for(const [index,{kind,arg,taste}] of cases.entries()){
       check();
       const current=valid.item||item;
       if(current.key!==active?.key){
+        end=0;
         active=current;
         if(active.jobs.bloc){
           advice=advice689(active.jobs.bloc);
@@ -1459,7 +1474,14 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
       const job={...active.jobs[kind],arg,taste};
       try{
         const key=signature(job,undefined,active.reserved)+'|',slot=nightSlot689(job),id=nightKey689(job,key);
-        const old=(await store.get(slot))?.[slot];
+        // Only read the next group of compressed cards. Keep all per-card
+        // checks and writes independent, including after a failed batch.
+        if(!single&&index>=end){
+          const keys=cases.slice(index,index+12).map(nightSlot689);
+          try{page=await store.get(keys);end=index+keys.length}
+          catch(err){check();single=true;swallow403('grad.night.read',err)}
+        }
+        const old=(single?await store.get(slot):page)?.[slot];
         check();
         if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready))continue;
         // At most one unfinished comparison per game tab. Reuse its exact
