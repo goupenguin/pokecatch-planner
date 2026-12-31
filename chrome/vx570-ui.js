@@ -950,7 +950,7 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
 function idleText575(idle){
   const idleAgeMin = idle?.at ? Math.max(0, Math.round((Date.now() - idle.at) / 60000)) : null;
   const idleMap = { ug:'地下', under:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔',
-    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-under':'明日地下','next-tower':'明日对战塔' };
+    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-bloc':'明日方块','next-candy':'明日糖厂','next-under':'明日地下','next-tower':'明日对战塔' };
   const done = Array.isArray(idle?.done) ? new Set(idle.done).size : Number(idle?.done)||0;
   const job = idleMap[idle?.kind] || '队伍';
   const finished = idle?.total > 0 ? '已预热 '+done+'/'+idle.total+' 项' : '已完成 '+done+' 项';

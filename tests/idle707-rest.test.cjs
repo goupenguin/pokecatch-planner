@@ -28,7 +28,7 @@ function make(start,night=false){
     Object.assign(ctx,{CompressionStream,DecompressionStream,PCF:{TYPES:['fire']},readToday689(){},
       smooth74:{limited:()=>false,noPrecompute:()=>ctx.safe},loadDataOnce:async()=>({bosses:{}})});
     Object.assign(ctx.PCGraduateView,{
-      nightItem689:s=>({key:'next'+s.seed.id+(s.mons[0].l===30?'':'.'+s.mons[0].l),jobs:{bloc:true},reset:ctx.PCP.resetAt479(t)}),
+      nightItem689:(s,now,boxes,kind)=>kind==='candy'?null:({key:'next'+s.seed.id+(s.mons[0].l===30?'':'.'+s.mons[0].l),jobs:{bloc:true},reset:ctx.PCP.resetAt479(t)}),
       warmNight689:(item,{valid,signal})=>{
         assert.ok(valid());runs.push(item.key);
         if(!ctx.hold)return true;
@@ -152,6 +152,26 @@ async function complete(q){
     const s=make('2026-12-30T23:10:00',true);
     await s.advance(threshold-1);assert.deepEqual(s.runs,[]);
     await s.advance(1);assert.deepEqual(s.runs,['next1'],'skip expiring jobs before the night window');
+    s.events.pagehide();
+  }
+  {
+    const s=make('2026-12-30T23:10:00',true);
+    const {ctx}=s;
+    // Reinstall the real host with all four overnight modes eligible.
+    ctx.idleQueue416.stop();
+    ctx.B.runtime.getManifest=()=>({version:'test'});
+    ctx.PCT={report418:()=>true};ctx.towerIdle418=null;
+    const item=key=>({key,reset:ctx.PCP.resetAt479(s.now())});
+    ctx.PCPIdle416.nextTower689=()=>item('tower');
+    ctx.PCPIdle416.prepareTower418=async()=>{s.runs.push('tower');return true};
+    ctx.idleUnder418={kind:'under',next:()=>item('route'),run:async()=>{s.runs.push('route');return true}};
+    ctx.PCGraduateView.nightItem689=(snap,now,boxes,kind)=>({
+      ...item(kind),jobs:{[kind]:{}},day:ctx.PCP.ugDate(ctx.PCP.resetAt479(s.now()))
+    });
+    ctx.PCGraduateView.warmNight689=async it=>{s.runs.push(it.key);return true};
+    vm.runInContext('(function(){'+game.slice(i,j)+'})();',ctx);
+    await s.advance(threshold+4000);
+    assert.deepEqual(s.runs,['bloc','tower','route','candy'],'long factory sweep cannot starve the two shorter jobs');
     s.events.pagehide();
   }
   for(const [start,delay] of [['2026-12-30T20:00:00',2*h],['2026-07-06T20:00:00',h],['2026-12-30T23:00:00',threshold]]){

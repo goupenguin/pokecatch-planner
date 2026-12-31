@@ -1406,12 +1406,13 @@ async function packTrials689(job,partial){
     if(data.length<=65536)return {scope:trialScope689(job),data};
   }catch(err){swallow403('grad.night.pack',err)}
 }
-function nightItem689(snap,now=Date.now(),boxes){
+function nightItem689(snap,now=Date.now(),boxes,only){
   const source=PCP.ugDate(now),reset=PCP.resetAt479(now,source),day=PCP.ugDate(reset);
   const owner=PCP.ugOwner(snap);
   if(!source||!Number.isFinite(reset)||!day||!owner||snap.lockOnly||snap.linkSide==='to'||!snap.mons?.length)return;
   const jobs={};
   for(const kind of ['candy','bloc']){
+    if(only&&kind!==only)continue;
     const ev=PCP.eventDaily(snap,kind,reset,day);
     if(!ev.left||ev.used||snap[kind]?.run)continue;
     const held=kind==='candy'?PCP.raidGuard106(snap,day).held:[];
@@ -1456,7 +1457,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
     const cases=nightCases689(item,bosses),pending=resume.night??={};
     // Repair blocks first. The unfinished factory type then gets the first
     // factory slot, before any newly stale types can replace its history.
-    if(pending.candy){
+    if(item.jobs.candy&&pending.candy){
       const first=cases.findIndex(j=>j.kind==='candy');
       const index=cases.findIndex(j=>j.kind==='candy'&&trialScope689(j)===pending.candy.scope);
       if(index<0)pending.candy=null;

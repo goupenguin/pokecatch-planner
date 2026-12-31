@@ -24728,26 +24728,31 @@ const now=Date.now();
       kind:'market',prepare:({snap})=>PCPIdle416.marketIdle577(snap,saveRaw,marketStamp578(snap)),
       run:(item,signal,valid)=>PCPIdle416.prepareMarketIdle577(item,{store,makeWorker,valid,signal})
     });
-    if(cardsNight689)jobs.push({
-      kind:'night',overnight:true,
-      prepare:state=>state.nightReady?view.nightItem689(state.snap,Date.now(),nightBoxes689):null,
+    // Give the short block comparisons, the tower and the route a turn
+    // before the long series of factory trials. A change to one event must
+    // not invalidate another event's progress or share its retry budget.
+    const tomorrow=kind=>({
+      kind:'next-'+kind,overnight:true,
+      prepare:state=>state.nightReady?view.nightItem689(state.snap,Date.now(),nightBoxes689,kind):null,
       async run(item,signal,valid){
         const bosses=item.jobs.bloc?(await loadDataOnce('bloc')).bosses:null;
         if(!valid())return false;
         return view.warmNight689(item,{store,url,makeWorker,signal,valid,resume,bosses});
       }
     });
-    if(routeNight689)jobs.push({
-      kind:'next-under',overnight:true,
-      prepare:state=>state.nightReady?idleUnder418.next(state):null,
-      run:(item,signal,valid)=>idleUnder418.run(item,{store,makeWorker,url,signal,valid})
-    });
+    if(cardsNight689)jobs.push(tomorrow('bloc'));
     if(towerNight689)jobs.push({
       kind:'next-tower',overnight:true,
       prepare:state=>state.towerReady?PCPIdle416.nextTower689(state.snap,B.runtime.getManifest().version):null,
       run:(item,signal,valid)=>PCPIdle416.prepareTower418(item,{store,makeWorker,url,signal,valid,
         plans:PLAN,idle:towerIdle418,accept:report=>{towerIdle418=report}})
     });
+    if(routeNight689)jobs.push({
+      kind:'next-under',overnight:true,
+      prepare:state=>state.nightReady?idleUnder418.next(state):null,
+      run:(item,signal,valid)=>idleUnder418.run(item,{store,makeWorker,url,signal,valid})
+    });
+    if(cardsNight689)jobs.push(tomorrow('candy'));
     if(typeof view.precomputeDeep679==='function')jobs.push({
       kind:'candy-deep',
       prepare({snap,program,info}){
