@@ -10,12 +10,12 @@ const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=
 let deadline=0,expired=false,partial176=false,route176;
 // Both the daily advice and the route use the same ordered battle inputs.
 // The statistical model does not level up mid-trip. The fixed simulation
-// does, so keep each member's exact XP there. Inventory is priced separately
-// in the training view. The roster stamp already includes stone availability.
+// does, so validate XP separately against the actors in the completed search
+// via roster.matches. The roster stamp already includes stone availability.
 function dispatchInputs646(snap,fixed){
   const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,
     casino,capture505,tradeDeadlines214,_sig,_calcSig,items,mons,...state}=snap;
-  const party=fixed?mons:(mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.sb,m.r,m.c,m.w,m.taste,m.fav,
+  const party=fixed?(mons||[]).map(m=>m.x===undefined?m:{...m,x:undefined}):(mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.sb,m.r,m.c,m.w,m.taste,m.fav,
     m.o,m.b,m._o,!!m.borrowed,!!m.lent,m.statMult]);
   return [state,party];
 }
@@ -27,16 +27,19 @@ function reusableRoute176(snap,roster,sh,ver,fixed=false,planAt689){
   if(planAt689!==undefined||typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed,planAt689);
   const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,dispatchInputs646(snap,fixed)]);
   const now=Date.now();
-  const fresh=!fixed||route176&&now>=route176.at&&now-route176.at<30000&&
+  const fresh=!fixed||route176&&now>=route176.at&&(now<route176.until||now-route176.at<30000)&&
     !(snap.under.slots||[]).some(s=>s?.end>route176.at&&s.end<=now);
   if(fresh&&route176?.key===key&&route176.data===D&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
     const result=structuredClone(route176.result);
     if(roster.matches({tag:'ugday',res:{...result,ugSig:roster.stamp()}},'ugday'))return result;
   }
-  const result=dispatchDay(snap,roster,sh,fixed);
+  const lifetime={},result=dispatchDay(snap,roster,sh,fixed,undefined,lifetime);
   if(result.fixedPlan252)result.ugXp646=roster.fixedStamp646();
-  if(!result.over&&!partial176&&!expired&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
-    route176={key,at:Date.now(),data:D,result:structuredClone(result)};
+  if(!result.over&&!partial176&&!expired&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
+    const saved=refresh479(result,snap.under,result.fixedPlan252?.day226?.plannedAt??now);
+    const until=saved.search?.reset?.miss===0?lifetime.until:undefined;
+    route176={key,at:Date.now(),until,data:D,result:structuredClone(saved)};
+  }
   return result;
 }
 J.setDeadline=at=>{deadline=at;expired=false};
@@ -838,7 +841,7 @@ function linkLoot499(snap,route,score){
   }
   return chain.length;
 }
-function dispatchDay(snap,roster,shiny,fixed=false,planAt689){
+function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   const dailyKey=roster.dailyKey||((m)=>String(m.u));
   const goal=PCP.ugGoal(snap);
   const fixedStart602=PCP.ugStart(snap),peak=PCP.ugPeak611(snap.under);
@@ -1455,7 +1458,11 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689){
   }
   let day226=null;
   if(fixedComplete&&best.length&&best.length<=10&&best.every(r=>r.fixedChoice)&&!late()){
-    const now=planAt689??Date.now(),left=(PCP.resetAt479(now)-now)/1000,n=best.length,all=dispatchThemes(calc),live= bays.map(b=>under.slots?.find(s=>s.bay===b));
+    const now=planAt689??Date.now(),resetAt=PCP.resetAt479(now),left=(resetAt-now)/1000,n=best.length,all=dispatchThemes(calc),live= bays.map(b=>under.slots?.find(s=>s.bay===b));
+    // With empty bays, absolute time enters only in the launch cutoffs.
+    // Bound reuse by the slowest explored alternative, including ones that
+    // lost and the known-batch gate. A live expedition can change bay order.
+    let latestStart=5*n;
     const idle=bays.filter(b=>!live[b]),zero=bays.map(b=>{
       const slot=live[b];
       if(!slot||slot.rc!=null)return 0;
@@ -1508,12 +1515,14 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689){
       ready[bay]=t+f.seconds;shown[bay]=b;
       next[bay]=calc.ugThemePool(b?[b]:[],visible,queued);
       const r={...base,bay,b,wave,odds:dest.odds,fixedChoice:f,offset252:i,delay226:t,priorPlates:state.plates};
-      const batch=state.batch+(!wave&&t+5*(i+1)<left?(f.known?.loot?.geo?.[4]||0):0);
+      const delay=t+5*(i+1),today=delay<left;
+      latestStart=Math.max(latestStart,delay);
+      const batch=state.batch+(!wave&&today?(f.known?.loot?.geo?.[4]||0):0);
       let earned=state.prizes;
       while(earned<prizes.length&&prizes[earned]<=batch)earned++;
       return {batch,immediate:state.immediate+Number(!wave),prizes:earned,ready,shown,next,plates:f.supply,used:state.used|(1<<j),t,rows:state.rows.concat(r),
-        scheduled:state.scheduled+(t+5*(i+1)<left?f.value:0),target:state.target+f.value,mega:state.mega+f.mega,layers:state.layers+Math.max(0,f.floor-f.start+1),
-        legend:state.legend+f.legend,miss:state.miss+(t+5*(i+1)>=left?1:0),wall:Math.max(state.wall,ready[bay])}
+        scheduled:state.scheduled+(today?f.value:0),target:state.target+f.value,mega:state.mega+f.mega,layers:state.layers+Math.max(0,f.floor-f.start+1),
+        legend:state.legend+f.legend,miss:state.miss+(today?0:1),wall:Math.max(state.wall,ready[bay])}
     }
     // Always keep the original order as a complete alternative. For the last three
     // runs examine all legal bay strings and every permutation of the chosen trios.
@@ -1636,11 +1645,14 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689){
         return result;
       };
       if(!late()){
-        const fast=beam.find(s=>!s.rows[0].wave);
+        // An immediate and a deferred route can tie before refitting, yet
+        // only the deferred map may let a substitute cross the next payout.
+        // Compare both finalists before breaking ties in favour of dispatch.
+        const rival=n<=3&&(winner.rows[0].wave||live.some(Boolean))&&beam.find(s=>s.rows[0].wave!==winner.rows[0].wave);
         winner=fit(winner);
-        if(fast&&winner.rows[0].wave&&n<=3){
-          const nowPlan=fit(fast);
-          if(cmp(nowPlan,winner)<=0)winner=nowPlan
+        if(rival&&!late()){
+          const alternative=fit(rival);
+          if(cmp(alternative,winner)<0)winner=alternative;
         }
       }
 
@@ -1813,6 +1825,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689){
       day226={tailBays,before:original.target,after:winner.target,beforeScheduled:original.scheduled,scheduled:winner.scheduled,prior:before,examined,skipped,exec,wait:winner.rows[0].delay226,
         wall:winner.wall,miss:winner.miss,mega:winner.mega,layers:winner.layers,legend:winner.legend,
         path:best.map(r=>r.bay),full:n<=3,plannedAt:now};
+      if(lifetime&&!under.slots?.length&&latestStart<left)lifetime.until=resetAt-Math.ceil(latestStart*1000);
       if(!order224||exec.join()!==order224.bays.join())order224={checked:order224?.checked||[1,1,2,6,24][exec.length],bays:exec,before:original.target,after:winner.target,day:true};
     }
   }

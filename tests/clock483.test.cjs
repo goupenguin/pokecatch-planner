@@ -99,8 +99,15 @@ function twelveThemes(){
   assert(new Set(hold.path).size<3&&hold.after>hold.before);
   assert.deepEqual(hold.path,[2,2,0]);
   assert.equal(hold.wait,1200);
-  assert.deepEqual(run(2).exec,[]);
-  assert.deepEqual(run(17).exec,[0]);
+  assert.equal(hold.before,0);assert.equal(hold.scheduled,1);
+  // Sequence 2 ties at one geode. Sequence 17 has a better expected
+  // payout after refitting the delayed route, despite clearing fewer floors.
+  const tie=run(2),refit=run(17);
+  assert.equal(tie.scheduled,1);assert.equal(tie.beforeScheduled,tie.scheduled);
+  assert.deepEqual(tie.exec,[0]);assert.equal(tie.wait,0);
+  assert.deepEqual(refit.exec,[]);assert.equal(refit.wait,600);
+  assert.ok(Math.abs(refit.beforeScheduled-7/6)<1e-8);
+  assert.ok(Math.abs(refit.scheduled-9/7)<1e-8);
   clock=Date.parse('2026-12-18T22:55:00Z');
   snap.under.slots.forEach((s,i)=>s.end=clock+(i+1)*600000);
   const urgent=run(1);

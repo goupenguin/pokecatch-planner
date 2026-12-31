@@ -42,6 +42,30 @@ for(second of [0,2,4]){
   assert.equal(res.fixedPlan252.day226.scheduled,res.search.reset.scheduled);
   assert.equal(res.search.scheduled,res.search.reset.scheduled);
 }
+// The same cached roster crosses a real dispatch deadline within 30 seconds.
+// The first party must now be short enough to collect the second prize.
+{
+  second=4;
+  now=reset-85000;
+  const s=make(),early=solve(s),roster=PCP.ugRoster(s),entry={tag:'ugday',res:early};
+  const job={k:'ugday',fixed252:true,routeOnly:true};
+  assert.equal(early.search.reset.count,2);assert.ok(Math.abs(early.search.scheduled-7)<1e-9);
+  const request=PCPIdle416.route418(s,roster,'standard',true,'test');
+  const saved=PCPIdle416.record418(request,entry);
+  now=reset-80001;
+  assert.ok(PCPIdle416.savedRoute689(request,saved));
+  now=reset-80000;
+  const stale=!!PCPIdle416.savedRoute689(request,saved);
+  const late=PCJ.run(job,structuredClone(s),'test');
+  const warm=PCJ.run({...job,warm:early},structuredClone(s),'test');
+  const cold=solve(s);
+  console.log('window',early.search.reset.scheduled,late.search.reset.scheduled,warm.search.reset.scheduled,cold.search.reset.scheduled,'stale',stale);
+  assert.ok(Math.abs(cold.search.reset.scheduled-5)<1e-9);
+  assert.equal(stale,false,'do not trust the old two-trip plan after its second departure expires');
+  assert.deepEqual(late.route,cold.route);assert.deepEqual(warm.route,cold.route);
+  assert.ok(Math.abs(early.search.reset.scheduled-7)<1e-9);
+  now=reset-60000;
+}
 PCC.ugFixed252=battle;PCP.ugPreview=preview;
 // Statistical plans cannot depend on a future server roll. Check a missed
 // launch against the full-precision output of every shortlisted first trio.

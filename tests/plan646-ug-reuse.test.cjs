@@ -73,6 +73,34 @@ f.under.sent=6;f.under.next=['flooded','crystal','volcanic','dark'];
 f.under.seqKnown252=true;
 f.mons=f.mons.slice(0,72).map(m=>({...m,l:65,x:0}));
 const fr=J.run(fixed,f,version);
+// Idle bays, same day, plenty of time. Only the actors the solver actually
+// sent into a fixed battle can affect its level-ups. Do not guess from rank.
+{
+  const extra=structuredClone(f);
+  extra.mons.push({u:'newbie',i:10,l:1,r:0,w:'box',x:0});
+  const start=J.run(fixed,extra,version);
+  assert(start.fixedPlan252?.day226&&!start.search.reset.miss);
+  assert(!start.search.checkedXp689.some(([u])=>u==='newbie'));
+  const times=[],begin=count;
+  for(let i=1;i<=8;i++){
+    const next=structuredClone(extra);
+    next.mons.at(-1).x=i;clock=now+i*61000;
+    const t=performance.now(),out=J.run(fixed,next,version);
+    times.push(performance.now()-t);
+    assert.deepEqual(out.route,start.route);
+    assert.deepEqual(out.search.reset,PCP.ugReset479(start,next.under,clock));
+    assert.equal(out.ugXp646,PCP.ugRoster(next).fixedStamp646());
+  }
+  console.log('eight idle XP changes',count-begin,'shortlists',times.reduce((n,v)=>n+v,0).toFixed(2),'ms');
+  assert.equal(count,begin,'unrelated XP and a minute between reads cannot expire a fully open route');
+  extra.mons.at(-1).x=8;
+  const check=J.run(fixed,extra,'independent');
+  assert.deepEqual(check.route,start.route);
+  assert.deepEqual(check.search.checkedXp689,start.search.checkedXp689);
+  const before=count;clock=now;
+  J.run(fixed,extra,'independent');
+  assert(count>before,'clock reversal requires a fresh search');
+}
 // The search may legitimately skip an arbitrary box index. Use an actor
 // that can actually level up on this route for the mandatory invalidation.
 const xp=structuredClone(f),actor=xp.mons.find(m=>m.u===fr.route[0].team[0]);
