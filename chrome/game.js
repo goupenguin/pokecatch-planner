@@ -11379,12 +11379,14 @@ function undergroundProgress(data){
           const stats=result.res.search,order=result.res.fixedPlan252?.order224,steps=[];
           if(order?.checked>1)steps.push('比较了 '+order.checked+' 种出发顺序');
           const pairs=historical||savedOnly689?'':PCP.ugPairs762(result.res,reset483,names,monNm,escUg);
+          if(stats?.pairs762?.allKnown)steps.push('已核对全部 '+stats.pairs762.allKnown+' 只在已知洞窟中的合法分队和站位');
+          if(stats?.pairs762?.limited)steps.push('接近计算时限，已保留复核过的最佳路线');
           if(stats?.pairs762?.tested)steps.push('两队一起重排，比较 '+stats.pairs762.tested+' 种搭配，复核 '+stats.pairs762.replayed+' 条全天路线');
           if(stats?.blocks)steps.push('多队重组 '+stats.blocks+' 次，采用 '+stats.blockWins+' 次');
           if(stats?.enumerated)steps.push('末场检查了 '+stats.enumerated+' 种组合');
           else if(stats?.tested)steps.push('比较 '+stats.tested+' 种调整，采用 '+stats.accepted+' 种');
           const process=steps.length?'<details data-ug-steps441><summary style="cursor:pointer;line-height:34px;color:#a9bfdc">计算过程</summary>'+steps.map(escUg).join('<br>')+'</details>':'';
-          sig=`ok|${ugSearch}|${ugExpanded?1:0}|${roster.stamp()}|${result.res.income}|${JSON.stringify([pairs,stats?.policy,reset483?.count,reset483?.scheduled,reset483?.occupied,reset483?.pending,Math.ceil(reset483?.freeAt/60),reset483?.estimated,stats?.ceiling])}|${route.map(r=>r.team.join(',')).join(';')}|${activeSlots.length}|${Math.floor(elapsed/60)}|${rowHtmls.join('').length}|${PCP.inputHash(rowHtmls.join(''))}`;
+          sig=`ok|${ugSearch}|${ugExpanded?1:0}|${roster.stamp()}|${result.res.income}|${JSON.stringify([pairs,process,stats?.policy,reset483?.count,reset483?.scheduled,reset483?.occupied,reset483?.pending,Math.ceil(reset483?.freeAt/60),reset483?.estimated,stats?.ceiling])}|${route.map(r=>r.team.join(',')).join(';')}|${activeSlots.length}|${Math.floor(elapsed/60)}|${rowHtmls.join('').length}|${PCP.inputHash(rowHtmls.join(''))}`;
           // A changed loan can leave the owned team text unchanged.
           if(anyUnified568||savedOnly689)sig+='|'+rowKey;
           const sum=fixedRows.reduce((a,l)=>({sup:a.sup+(l.geo?.[4]||0),legend:a.legend+(l.geo?.[3]||0),candy:a.candy+(l.candy||0)}),{sup:0,legend:0,candy:0});

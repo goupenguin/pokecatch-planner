@@ -1273,7 +1273,9 @@ function ugPairs762(result,reset,names,member,escape){
   for(const option of options){
     if(option.head?.length!==result.plan.length||option.until<=reset.plannedAt)continue;
     const delta=option.value-reset.scheduled;
-    const diff=Math.abs(delta)<1e-7?'目标收益相同':(delta>0?'多 ':'少 ')+amount(Math.abs(delta));
+    const change=(n,name)=>Math.abs(n)<1e-7?'':(n>0?'多 ':'少 ')+num(Math.abs(n))+' '+name;
+    const diff=goal==='mega'?[change(option.mega-reset.totals.mega,'至尊'),change(option.direct-reset.totals.direct,'直出传说')].filter(Boolean).join('，')||'晶洞数量相同':
+      Math.abs(delta)<1e-7?'目标收益相同':label+(delta>0?'多 ':'少 ')+amount(Math.abs(delta));
     const rows=option.head.map((r,i)=>{
       const label=(i+1)+'. '+(r.bay+1)+' 号位 · '+(names[r.b]||r.b)+' · '+r.start+' → '+Math.round(r.floor)+' 层';
       return '<div style="margin-top:4px">'+escape(label)+'<br>'+r.team.map(uid=>escape(member(uid))).join('、')+'</div>';
@@ -1281,8 +1283,11 @@ function ugPairs762(result,reset,names,member,escape){
     const target=result.gem745;
     const gem=target?.state==='local'&&Number.isFinite(option.batch)?
       ' · 本批'+(target.hits.some(x=>x>target.own&&x<=target.own+option.batch)?'够开到目标':'未覆盖目标'):'';
+    const used=new Set(option.head.flatMap(r=>r.team));
+    const freed=result.plan.flatMap(r=>r.team).filter(u=>!used.has(u));
+    const spare=freed.length?'<div style="margin-top:4px">本批可留出 '+freed.map(u=>escape(member(u))).join('、')+'</div>':'';
     cards.push('<section style="border-top:1px solid #819aca55;margin-top:7px;padding-top:6px"><b>'+
-      escape('备选 '+(cards.length+1)+' · '+diff+gem)+'</b><div>'+escape(rewards(option))+'</div>'+rows.join('')+'</section>');
+      escape('备选 '+(cards.length+1)+' · '+diff+gem)+'</b><div>'+escape(rewards(option))+'</div>'+rows.join('')+spare+'</section>');
   }
   if(!cards.length)return '';
   const scope='按今天剩余 '+result.route.length+' 趟估算'+(reset.estimated?'，联机结果会波动':result.route.length>result.plan.length?'，未揭晓洞窟按概率计入':'');
