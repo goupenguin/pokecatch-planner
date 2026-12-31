@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|BACK693|PLAN693 AWAY690 计时 返回 连点 断网 结算 多标签 away309.html|chrome/away309.js chrome/away310.js|tests/back693.test.cjs tests/away690.live.cjs tests/boss677.chrome.cjs tests/boss677.firefox.cjs tests/boss677.browser-fixture.cjs tests/away699.android.test.cjs QA-BACK693.md|
 |PERF752|方块 次日 预热 复用 培养 重新排名|chrome/evtworker.js chrome/graduation403.js chrome/grad-view403.js|tests/night689.test.cjs QA-PERF752.md|
 |REL80 FF682-R|6.5.80 安卓 Firefox 旧版 文件安装 夜间 排队 产出|scripts/classic-build.cjs chrome/app.js|tests/legacy-update-bridge682.test.cjs tests/ff682-update.ui.cjs tests/night689.test.cjs QA-REL80.md|
 |UG689-W|地下 经验 换日 收益 候位 排队 重算 进度|chrome/core.js chrome/compute.js chrome/game.js|tests/ug689-window.ui.cjs tests/ug689-yield.test.cjs tests/clock483.test.cjs tests/plan646-ug-reuse.test.cjs QA-UG689-W.md|

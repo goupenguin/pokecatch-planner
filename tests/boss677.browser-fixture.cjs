@@ -31,7 +31,7 @@ async function battle({ticks,seed,change,live,packed,runtime,account,auto685}){
     document.querySelectorAll('.title-fx,#title-screen').forEach(x=>x.remove());
     document.body.classList.remove('titled');
     window.wasArmed677=!!localStorage.getItem('pcpAwayReceipt677');
-    const before=existing?JSON.parse(existing).lastTick:0;
+    const before=existing?JSON.parse(existing):null;
     if(!existing)window.addEventListener('pagehide',()=>{
       const save=JSON.parse(localStorage.getItem(a.CONFIG.SAVE_KEY));
       if(window.pre677)localStorage.setItem('test-delta677',JSON.stringify({
@@ -41,8 +41,10 @@ async function battle({ticks,seed,change,live,packed,runtime,account,auto685}){
     });
     await window.start677();
     if(existing){
-      const span=Date.now()-before;
-      window.timing677={span,wall:span,sure:a.Clock.sure,kept:a.Clock.kept};
+      // The official clock can retain an earlier time when HEAD fails.
+      // Measure what the game credited independently of wall time.
+      const span=G.S.stats.awayMs-(before.stats?.awayMs||0);
+      window.timing677={span,wall:Date.now()-before.lastTick,sure:a.Clock.sure,kept:a.Clock.kept};
       window.result677=[!!G.saveFailed,!!G.S.mons.find(m=>m.id===150),G.S.mons.some(m=>m.id===150&&m.tries>0),G.S.stats.awayMs];
     }
     return;

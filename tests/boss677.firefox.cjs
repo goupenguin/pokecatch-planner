@@ -30,6 +30,14 @@ async function test(){
     'network.proxy.ssl':'127.0.0.1','network.proxy.ssl_port':9,'network.proxy.no_proxies_on':'localhost, 127.0.0.1',
     'browser.shell.checkDefaultBrowser':false,'browser.startup.page':0,'browser.startup.homepage':'about:blank',
     'browser.aboutwelcome.enabled':false,'datareporting.policy.dataSubmissionEnabled':false,'network.captive-portal-service.enabled':false};
+  const sizeTimer=has('back693')&&!has('native');
+  if(sizeTimer&&width<500){
+    // Desktop Firefox normally limits its outer window to at least 500 px.
+    // Only adjust the shell of this disposable profile, never page styles.
+    prefs['toolkit.legacyUserProfileCustomizations.stylesheets']=true;
+    fs.mkdirSync(path.join(profile,'chrome'));
+    fs.writeFileSync(path.join(profile,'chrome','userChrome.css'),':root#main-window{min-width:0!important}');
+  }
   fs.writeFileSync(path.join(profile,'user.js'),Object.entries(prefs).map(([k,v])=>'user_pref('+JSON.stringify(k)+', '+JSON.stringify(v)+');').join('\n'));
   const child=spawn(firefox,['-headless','-no-remote','-profile',profile,'--remote-debugging-port='+port,'about:blank'],
     // Firefox requires this process-local setting to inspect our own extension
@@ -94,6 +102,18 @@ async function test(){
     assert.equal(inst.extension,require('../manifests/firefox-classic.json').browser_specific_settings.gecko.id);
     const game=(await tabs())[0].context;
     await send('browsingContext.activate',{context:game});
+    if(sizeTimer){
+      // setViewport affects only the game. The timer is an extension tab,
+      // so size the browser window before opening it. Restoring a maximized
+      // window can change the frame border on the first pass.
+      for(let n=0;n<2;n++){
+        const {clientWindows:[win]}=await send('browser.getClientWindows');
+        const [w,h]=JSON.parse(await evaluate(game,'JSON.stringify([innerWidth,innerHeight])'));
+        if(w===width&&h===height)break;
+        await send('browser.setClientWindowState',{clientWindow:win.clientWindow,state:'normal',
+          width:width+win.width-w,height:height+win.height-h});
+      }
+    }
     if(!has('native'))await send('browsingContext.setViewport',{context:game,viewport:{width,height}});
     if(flow)await send('script.addPreloadScript',{contexts:[game],
       functionDeclaration:'()=>('+flow.settings+')('+has('fx')+')'});
@@ -126,21 +146,34 @@ async function test(){
       if(session)await session.afterCapture();
       assert.equal(failed,'');return;
     }
-    const btn='[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent.includes("筛选"))';
+    const btn=has('timer')?'[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent==="只计时")':
+      '[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent.includes("筛选"))';
     await until(()=>evaluate(game,'!!('+btn+')'),'native UI');
     await wait(1600);
     await evaluate(game,'document.querySelector("[aria-label=离线捕获目标]").value='+JSON.stringify(mode));
     console.log('ready',await evaluate(game,'document.querySelector("[data-pcp=boss-live]").innerText.slice(-130)'));
     await evaluate(game,"window.vis677=[];document.addEventListener('visibilitychange',()=>vis677.push(document.hidden))");
     await shot(game,'start');await click(game,btn);
-    const timer=(await until(async()=>(await tabs()).find(t=>t.url.includes('/away310.html')),'timer')).context;
+    const timer=(await until(async()=>(await tabs()).find(t=>t.url.includes(has('timer')?'/away309.html':'/away310.html')),'timer')).context;
     const status=()=>evaluate(timer,'document.body.innerText');
     await wait(1800);
+    if(has('timer')){
+      assert.match(await status(),/北京时间/);
+      assert(await evaluate(game,'document.hidden'));
+      if(has('back693'))await require('./away690.live.cjs').checkReturn693(expr=>evaluate(timer,expr),has);
+      await shot(timer,'timer-only');
+      await click(timer,'document.querySelector("a")');
+      await until(()=>evaluate(game,'!document.hidden'),'original game');
+      assert(await evaluate(game,'localStorage.getItem("pcpAwayReceipt677")===null'));
+      assert.equal(loads,1);assert.equal(failed,'');
+      console.log('PASS Firefox timer only, original game kept',width);return;
+    }
     console.log('hidden',await evaluate(game,'JSON.stringify([document.hidden,document.hasFocus(),window.vis677])'),'timer',await status());
     await until(async()=>{const t=await status();assert(!t.includes('已停止'),t);return t.includes('预计第')},'hit',38000);
     await shot(timer,'timer');
     await until(async()=>{const t=await status();assert(!t.includes('已停止'),t);return /倒计时|可以回游戏/.test(t)},'close',44000);
     assert(!(await tabs()).some(t=>t.context===game),'original game is still open');
+    if(has('back693'))await require('./away690.live.cjs').checkReturn693(expr=>evaluate(timer,expr),has);
     await click(timer,'document.querySelector("a")');
     await until(async()=>(await tabs()).some(t=>t.context===timer&&t.url===host),'return');
     const result=await until(()=>evaluate(timer,'JSON.stringify(window.result677)'),'settlement');
