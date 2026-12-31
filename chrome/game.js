@@ -6001,7 +6001,7 @@ function cycle166(p,s,now){
   if(!a.owns&&(shop||cs||!q('#screen-adventure.active')))return false;
   if(!pilotReady7(true)||panelActive||document.hidden||!document.hasFocus()||!gap83(p)||travelling||p.resume||s.lockOnly||
      q('#modal-root.open,#evt-pick.open')||
-     s.linkSide==='to'||s.story?.pending||s.story?.activity||s.candy?.run||s.bloc?.run||s.tower?.runFloor||
+     s.linkSide==='to'||s.story?.pending||s.story?.activity||s.candy?.run||s.bloc?.run||s.tower?.runFloor&&PCT.runFloor749(s)||
      wildDomGuard207(s.rst))return !!a.owns;
   if(!a.owns&&(!p.plan?.leadUid||p.plan.ci!==s.story?.chapter||p.plan.leadUid!==s.team?.[0]||s.cur?.foe))return false;
   const bag=saveObject?.bag166,coins=bag?.coin??0;
@@ -6164,7 +6164,7 @@ function slots164(p,s,now){
   const plan=p.plan;
   const safe=()=>p===pilot7&&s===saveSnapshot&&pilotReady7()&&gap83(p,true)&&!panelActive&&document.hasFocus()&&
     p.owner===PCP.ugOwner(s)&&p.end>Date.now()+15000&&!travelling&&!p.resume&&
-    s.linkSide!=='to'&&!s.story?.pending&&!s.story?.activity&&!s.cur?.foe&&!s.candy?.run&&!s.bloc?.run&&!s.tower?.runFloor&&
+    s.linkSide!=='to'&&!s.story?.pending&&!s.story?.activity&&!s.cur?.foe&&!s.candy?.run&&!s.bloc?.run&&(!s.tower?.runFloor||!PCT.runFloor749(s))&&
     !(wildDomGuard207(s.rst)||qs588('#modal-root.open,#evt-pick.open'));
   if(!safe())return false;
   const yieldMap=!plan||!['resources','xp','home'].includes(plan.task)||plan.ci!==s.story?.chapter||
@@ -6963,6 +6963,7 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
         if(state){
           const point=PCT.checkpoint184(state);
           if(!point)error=state.tower?.run?'checkpoint':'no-run';
+          else if(point.run.week!==PCT.weekKey(Date.now()))error='no-run';
           else if(!PCP.sameSaveOwner702(state.trainer,saveSnapshot.seed))error='owner';
           else {
             const full=PCP.slim(state);
@@ -24558,7 +24559,7 @@ const now=Date.now();
     const active=()=>!manual()&&!dead()&&!paused&&!document.hidden&&!tabOwner.blocked&&!conflict103()&&
       !saving110()&&host.isConnected&&host.closest('#screen-raid.active,#screen-tower.active')&&!document.querySelector('#evt-pick.open');
     const safe=(x=snapshot20(),enabled=false)=>active()&&
-      x?.autoSwitch===enabled&&PCP.sameSaveOwner702(x.seed,s.seed)&&current(enabled?{...x,autoSwitch:false}:x);
+      x?.autoSwitch===enabled&&!x.story?.activity&&PCP.sameSaveOwner702(x.seed,s.seed)&&current(enabled?{...x,autoSwitch:false}:x);
     if(!safe()||document.querySelector('#modal-root.open'))return;
     stop706();
     const j=pending706={key},valid=(x,enabled)=>pending706===j&&safe(x,enabled);
@@ -24592,7 +24593,7 @@ const now=Date.now();
   }
   const towerKeys706=new WeakMap();
   function tower706(host,s,week){
-    if(s.autoSwitch!==false||!s.seed||!s.tower||s.tower.runFloor||!host.querySelector('[data-tw-go]:enabled')||host.querySelector('[data-tw-quit]'))return;
+    if(s.autoSwitch!==false||!s.seed||!s.tower||PCT.runFloor749(s,week)||!host.querySelector('[data-tw-go]:enabled')||host.querySelector('[data-tw-quit]'))return;
     const keyOf=x=>{
       let k=towerKeys706.get(x);
       if(!k){k=JSON.stringify([PCP.ugOwner(x),PCT.signature(x)]);towerKeys706.set(x,k)}
@@ -24601,7 +24602,7 @@ const now=Date.now();
       return week+k+JSON.stringify([t?.bestWeek,t?.bestFloor,t?.top,t?.paid?.[week]??0]);
     };
     const key=keyOf(s);
-    const current=x=>week===PCT.weekKey(Date.now())&&!x.tower?.runFloor&&host.querySelector('[data-tw-go]:enabled')&&
+    const current=x=>week===PCT.weekKey(Date.now())&&!PCT.runFloor749(x,week)&&host.querySelector('[data-tw-go]:enabled')&&
       !host.querySelector('[data-tw-quit]')&&(x===s||keyOf(x)===key);
     check706('tower',host,s,key,{t:'run',kind:'tower',arg:week,snap:s,compare184:true,pairedOnly706:true,
       base:B.runtime.getURL('data/'),deadline:Date.now()+28000},current,({res:r})=>
@@ -24609,7 +24610,7 @@ const now=Date.now();
   }
   function floor721(box,snap,week){
     let fold=box.querySelector('[data-floor721]');
-    const floor=snap.tower?.runFloor,owner=PCP.ugOwner(snap);
+    const floor=PCT.runFloor749(snap,week),owner=PCP.ugOwner(snap);
     if(!floor||!owner||conflict103()){fold?.remove();return}
     if(fold&&fold.owner721!==owner){fold.remove();fold=null}
     if(!fold){

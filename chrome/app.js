@@ -1512,13 +1512,13 @@ function breedPlan107(s,F,windows){
   if(!s.pen734&&slots<2)return ['还需开放第二个寄养位','百变怪和产蛋亲本各占一个位置。'];
   if(!ditto)return [mons.some(m=>+m.i===132)?'先让百变怪空闲':'还缺百变怪',s.pen734?'百变怪放辅助位，产蛋亲本放寄养位。':'百变怪要和产蛋亲本一起寄养。'];
   if((s.eggs||[]).length>=(s.incubators||1))return ['先腾出一个孵化位','满槽时暂停产蛋。'];
-  const rows=[],layers=new Set();
+  const rows=[],layers=new Set(),first=PCP.pichu.firstEggs749(s,windows);
   for(const f of F.families.values()){
     for(const m of f.parents)if(m.w==='pension')layers.add(String(m.u));
     if(F.seen.has(f.base))continue;
     for(const m of f.parents){
       if(!available(m))continue;
-      const k=m.s?2:0,boost=windows[k+1],n=boost&&boost<=s.belue?boost:windows[k];
+      const n=first[m.s?1:0];
       rows.push({m,id:f.base,n,known:f.known,change:+(m.w!=='pension')});
     }
   }
@@ -8610,6 +8610,8 @@ function penEtaRows(){
 }
 
 // ---------- 培育 ----------
+// The shell can remain identical while a support changes rows 2–24.
+let breedRevision749=0;
 function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now();
   const state=x?`<p>饲育屋 Lv.${x.lv} · ${x.pts} 点 · ${x.next?'还差 '+(x.next-x.pts)+' 点开放新'+({eggs:'孵化位',support:'辅助位',slots:'寄养位'})[x.unlock]:'已满级'}</p>
   <p>辅助 ${x.aid.length}/${x.open} · ${x.aid.map(a=>(a.shiny?'✨ ':'')+esc(nm(a.id))+' '+a.rank+' 阶'+(a.until>now?'（北京时间 '+esc(BJ(a.until))+' 可领回）':'')).join('、')||'空闲'} · 寄养 ${SNAP.mons.filter(m=>m.w==='pension'&&!m.penSupport).length}/${x.slots} · 蛋窝 ${SNAP.eggs?.length||0}/${x.eggs}</p>
@@ -8623,7 +8625,7 @@ function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now();
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；选中的产蛋亲本为异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（每枚消耗一次，可预存 ${B.belueMax} 次）。</p>
   
   <p class="note">暂无可靠的交易价格，优先孵能补齐图鉴的蛋。</p></details></section>`+
-  `<details open class="card" data-fold="breed-predictions"><summary>${esc(PCP.pichu.eggAdvice300(SNAP,D.wild?.key))}</summary><div data-breed-lazy="eggs"></div></details><details class="card" data-fold="breed-eta"><summary>寄养倒计时 · 喂糖 / 100 级</summary><div data-breed-lazy="eta"></div></details>`+familyBook()}
+  `<details open class="card" data-fold="breed-predictions"><summary>${esc(PCP.pichu.eggAdvice300(SNAP,D.wild?.key))}</summary><div data-breed-lazy="eggs" data-rev="${breedRevision749}"></div></details><details class="card" data-fold="breed-eta"><summary>寄养倒计时 · 喂糖 / 100 级</summary><div data-breed-lazy="eta" data-rev="${breedRevision749}"></div></details>`+familyBook()}
 // Build the original details only on demand; on save repaint, open folds are restored.
 function fillBreedCompact(main){
   if(TAB!=='breed')return;
@@ -11582,7 +11584,7 @@ function scheduleFullRun(fresh){
     extraRun={bloc:blocId};
     if(CFB?.runtime?.id){
       if(candy){extraRun.candy=candy;cfAsk(candy,true)}
-      if(window.PCT?.weekKey){extraRun.week=PCT.weekKey(SNAP.lastTick||Date.now());twAsk(extraRun.week,true)}
+      if(window.PCT?.weekKey){extraRun.week=PCT.weekKey();twAsk(extraRun.week,true)}
     }
     giantJob?.worker?.terminate();giantJob=null;giantRetryKey='';
     scoreJob=null;
@@ -11722,7 +11724,7 @@ function fundamentalChange572(prev,next,tab){
   if((tab==='candy'||tab==='tower')&&(prev.autoSwitch??prev.training?.autoSwitch)!==(next.autoSwitch??next.training?.autoSwitch))return true;
   if(tab==='bloc')return prev.bloc?.played!==next.bloc?.played||prev.bloc?.runs!==next.bloc?.runs||prev.bloc?.last?.at!==next.bloc?.last?.at||!!prev.bloc?.run!==!!next.bloc?.run||JSON.stringify(prev.eventTeams?.bloc||[])!==JSON.stringify(next.eventTeams?.bloc||[]);
   if(tab==='candy')return prev.candy?.played!==next.candy?.played||prev.candy?.runs!==next.candy?.runs||prev.candy?.last?.at!==next.candy?.last?.at||!!prev.candy?.run!==!!next.candy?.run||JSON.stringify(prev.eventTeams?.candy||[])!==JSON.stringify(next.eventTeams?.candy||[]);
-  if(tab==='tower')return prev.tower?.bestWeek!==next.tower?.bestWeek||prev.tower?.bestFloor!==next.tower?.bestFloor||prev.tower?.runFloor!==next.tower?.runFloor||prev.tower?.top!==next.tower?.top||JSON.stringify(prev.tower?.paid)!==JSON.stringify(next.tower?.paid);
+  if(tab==='tower')return prev.tower?.bestWeek!==next.tower?.bestWeek||prev.tower?.bestFloor!==next.tower?.bestFloor||prev.tower?.runFloor!==next.tower?.runFloor||prev.tower?.runWeek!==next.tower?.runWeek||prev.tower?.top!==next.tower?.top||JSON.stringify(prev.tower?.paid)!==JSON.stringify(next.tower?.paid);
   if(tab==='ug'){
     if(!!prev.localUnder689!==!!next.localUnder689||!!prev.eggServer!==!!next.eggServer)return true;
     if(prev._calcSig&&prev._calcSig===next._calcSig)return false;
@@ -11754,7 +11756,9 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   s.ugGoal=ugPreference;s.ugGem745=ugGem745;s.ugStart=ugStartPref602;s.release106=release106;s.src=src||s.src||'';
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
   const ownerChanged588=SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s);
-  const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&!ownerChanged588&&sig===SNAPSIG&&src!=='manual'){if(!SNAP.readAt||s.readAt>=SNAP.readAt){
+  // The game adds eggServer after the save worker computes both signatures.
+  const resolverChanged749=SNAP&&!!SNAP.eggServer!==!!s.eggServer;
+  const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&!ownerChanged588&&!resolverChanged749&&sig===SNAPSIG&&src!=='manual'){if(!SNAP.readAt||s.readAt>=SNAP.readAt){
     SNAP.readAt=s.readAt;SNAP.savedAt435=s.savedAt435;
     refreshStamp435(SNAP);
   }
@@ -11764,10 +11768,14 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(panelChanged638)clearPanelCache600();
   const checklistChanged638=SNAP&&!calcChanged&&dexExtras638(SNAP)!==dexExtras638(s);
   // VX572/578：非基本面变动（仅金币/经验/战斗计数/背包掉落，!calcChanged）在重计算规划页、盒子及饲育屋蛋数不变时直接跳过重排与 900 怪遍历
-  const breedStatic578=SNAP&&!calcChanged&&TAB==='breed'&&JSON.stringify((SNAP?.eggs||[]).map(e=>[e.uid,e.id,e.hatchAt]))===JSON.stringify((s.eggs||[]).map(e=>[e.uid,e.id,e.hatchAt]))&&SNAP?.eggLaid===s.eggLaid&&SNAP?.belue===s.belue;
+  const breedChanged749=SNAP&&TAB==='breed'&&(SNAP.eggLaid!==s.eggLaid||SNAP.belue!==s.belue||
+    SNAP.pen734?.autoBelueFrom!==s.pen734?.autoBelueFrom||
+    s.pen734?.autoBelueFrom&&SNAP.items?.['belue-berry']!==s.items?.['belue-berry']||
+    JSON.stringify(SNAP.pen734?.aid)!==JSON.stringify(s.pen734?.aid)||
+    JSON.stringify(SNAP.eggs||[])!==JSON.stringify(s.eggs||[]));
   const idlePanel583=Date.now()-lastPanelInput583>=180000;
   const throttle590=src==='live572'&&(HEAVY_PLAN_TABS572.has(TAB)||idlePanel583);
-  const stable590=SNAP&&!document.hidden&&src!=='manual'&&!checklistChanged638&&(!calcChanged||throttle590)&&!fundamentalChange572(SNAP,s,TAB);
+  const stable590=SNAP&&!resolverChanged749&&!breedChanged749&&!document.hidden&&src!=='manual'&&!checklistChanged638&&(!calcChanged||throttle590)&&!fundamentalChange572(SNAP,s,TAB);
   if(stable590&&TAB==='ug'&&!fullRun){
     // No separate five-minute timer for ordinary growth. Preserve the new
     // snapshot for the one explicit recheck and for a later tab switch.
@@ -11778,7 +11786,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     refreshStamp435(s);return;
   }
   if(stable590&&!calcChanged&&
-     (HEAVY_PLAN_TABS572.has(TAB)||TAB==='dex'||TAB==='mega'||TAB==='box'||breedStatic578||TAB==='giant'&&giantViewMode!=='box')){
+     (HEAVY_PLAN_TABS572.has(TAB)||TAB==='dex'||TAB==='mega'||TAB==='box'||TAB==='breed'||TAB==='giant'&&giantViewMode!=='box')){
     SNAPSIG=sig;
     if(TAB==='dex'||TAB==='box'){
       // The sorted cards don't show in-level XP. Their detail actions always
@@ -11810,6 +11818,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     }
   }
   clearDeferred572();lastLiveCalcAt572=Date.now();
+  if(TAB==='breed')breedRevision749++;
   trainingView165=null;homeStoneCache=null;
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
   if(ownerChanged588){
@@ -12167,19 +12176,19 @@ function cfAsk(ty,manual,deadline=Date.now()+28900){
   try{const msg={pcp:'evtPlan',deadline,kind:'candy',type:ty,preview314:PCF.preview108(SNAP,CFST,PCP.ugDate()).c?.type!==ty,force:!!manual};const p=globalThis.browser?CFB.runtime.sendMessage(msg):CFB.runtime.sendMessage(msg,fin);if(p&&p.then)p.then(fin,e=>fin({err:String(e&&e.message||e)}))}catch(e){fin({err:String(e&&e.message||e)})}}
 function twAsk(week,manual,deadline=Date.now()+19500,reuse721=false){
   if(!week||TWST.busy||!SNAP?.mons)return;
-  const owner=PCP.ugOwner(SNAP),startWeek=PCT.weekKey(SNAP.lastTick||Date.now());
+  const owner=PCP.ugOwner(SNAP),startWeek=PCT.weekKey();
   if(manual){TWST.err[week]='';TWST.tries[week]=0;clearTimeout(TWST.timers[week]);TWST.timers[week]=0}
   else if(TWST.err[week]||TWST.timers[week])return;
   TWST.busy=week;const ticket=TWST.ticket={};
   ticket.timer=setTimeout(()=>fin({err:"timeout"}),Math.max(0,deadline-Date.now()));
   const fin=r=>{if(TWST.ticket!==ticket)return;clearTimeout(ticket.timer);TWST.ticket=null;TWST.busy='';
-    if(!SNAP?.mons||owner!==PCP.ugOwner(SNAP)||startWeek!==PCT.weekKey(SNAP.lastTick||Date.now())){
+    if(!SNAP?.mons||owner!==PCP.ugOwner(SNAP)||startWeek!==PCT.weekKey()){
       if(TAB==='tower'&&!document.hidden&&SNAP?.mons)render();
       return;
     }
     if(r&&r.ok){TWST.err[week]='';TWST.tries[week]=0;if(r.res&&r.key){CFST.plan=CFST.plan||{};CFST.plan[r.key]={res:r.res,at:r.at||Date.now()};CFST.plan['last|tower|'+week]={key:r.key,at:Date.now()}}}
     else{const err=(r&&r.err)||'nores';const n=(TWST.tries[week]||0)+1;TWST.tries[week]=n;
-      if(!['paused','timeout','owner','stage-changed'].includes(err)&&n<=EVT_RETRY_MS.length&&Date.now()+EVT_RETRY_MS[n-1]+500<deadline){TWST.timers[week]=setTimeout(()=>{TWST.timers[week]=0;if(!document.hidden&&TAB==='tower'&&SNAP?.mons&&owner===PCP.ugOwner(SNAP)&&startWeek===PCT.weekKey(SNAP.lastTick||Date.now()))twAsk(week,false,deadline)},EVT_RETRY_MS[n-1])}
+      if(!['paused','timeout','owner','stage-changed'].includes(err)&&n<=EVT_RETRY_MS.length&&Date.now()+EVT_RETRY_MS[n-1]+500<deadline){TWST.timers[week]=setTimeout(()=>{TWST.timers[week]=0;if(!document.hidden&&TAB==='tower'&&SNAP?.mons&&owner===PCP.ugOwner(SNAP)&&startWeek===PCT.weekKey())twAsk(week,false,deadline)},EVT_RETRY_MS[n-1])}
       else TWST.err[week]=err==='paused'?'后台计算已暂停':('计算失败：'+err)}
     if(!document.hidden&&TAB==='tower')try{render()}catch(e){report588('tower.ask',e)}};
   try{const msg={pcp:'evtPlan',deadline,kind:'tower',week,force:!!manual&&!reuse721};const p=globalThis.browser?CFB.runtime.sendMessage(msg):CFB.runtime.sendMessage(msg,fin);if(p&&p.then)p.then(fin,e=>fin({err:String(e&&e.message||e)}))}catch(e){fin({err:String(e&&e.message||e)})}}
@@ -12866,8 +12875,8 @@ function run184(j,snap,live,error){
     const w=j.worker=spawnWorker588('evtworker.js','tower');
     w.onmessage=({data})=>{
       if(data.t==='progress'){
-        if(j===tower184&&data.lineup721&&data.lineup721.floor===SNAP?.tower?.runFloor&&
-           j.owner===PCP.ugOwner(SNAP)&&j.week===PCT.weekKey(SNAP.lastTick||Date.now())){
+        if(j===tower184&&data.lineup721&&data.lineup721.floor===PCT.runFloor749(SNAP,j.week)&&
+           j.owner===PCP.ugOwner(SNAP)&&j.week===PCT.weekKey()){
           j.lineup721=data.lineup721;
           if(TAB==='tower'&&!document.hidden)render();
         }
@@ -12903,10 +12912,11 @@ pcpAppBus588.on(window,'message',e=>{
 pcpAppBus588.on(document,'visibilitychange',()=>{if(document.hidden)clear184()});
 pcpAppBus588.on(document,'click',e=>{
   if(TAB!=='tower'||!e.target.closest?.('[data-compare184]'))return;
-  start184(PCT.weekKey(SNAP.lastTick||Date.now()),SNAP.tower?.runFloor||0);render();
+  const week=PCT.weekKey();
+  start184(week,PCT.runFloor749(SNAP,week));render();
 });
 function compareCard184(week,prior){
-  const floor=SNAP.tower?.runFloor||0,owner=PCP.ugOwner(SNAP),auto=SNAP.autoSwitch!==false,target=PCT.nextTarget(SNAP,week,prior?.floor||190);
+  const floor=PCT.runFloor749(SNAP,week),owner=PCP.ugOwner(SNAP),auto=SNAP.autoSwitch!==false,target=PCT.nextTarget(SNAP,week,prior?.floor||190);
   let j=tower184;
   if(j&&(j.owner!==owner||j.week!==week||j.auto!==auto||!!j.floor!==!!floor||floor<j.floor||
      !floor&&j.sig!==PCT.signature(SNAP)))clear184();
@@ -12976,7 +12986,7 @@ pcpAppBus588.on(document,'click',event=>{
   if(event.target.closest?.('[data-tower-stop]')){stopTowerTrial();render();return}
   const button=event.target.closest?.('[data-tower-train]');
   if(!button||TAB!=='tower'||towerTrial?.worker)return;
-  const week=PCT.weekKey(SNAP.lastTick||Date.now());
+  const week=PCT.weekKey();
   const result=towerReport418(week);
   if(!result||button.dataset.trialKey!==week+'|'+result.signature)return;
   const owned=new Map(SNAP.mons.map(mon=>[mon.u,mon]));
@@ -13022,7 +13032,7 @@ function towerWeeks721(weeks,target){
 pcpAppBus588.on(document,'click',e=>{
   const week=e.target.closest?.('[data-week721]')?.dataset.week721;
   if(!week||TAB!=='tower'||TWST.busy||!SNAP?.mons||document.hidden)return;
-  const diff=Date.parse(week)-Date.parse(PCT.weekKey(SNAP.lastTick||Date.now()));
+  const diff=Date.parse(week)-Date.parse(PCT.weekKey());
   if(diff!==604800000&&diff!==1209600000)return;
   twAsk(week,true,undefined,true);render();
 });
@@ -13034,7 +13044,7 @@ function fillTowerRoster721(main){
   if(!out)return;
   if(!report.open||!list.open){out.replaceChildren();return}
   if(out.childElementCount||!SNAP?.mons)return;
-  const week=PCT.weekKey(SNAP.lastTick||Date.now());
+  const week=PCT.weekKey();
   const r=PCT.report418(SNAP,week,CFB.runtime.getManifest().version,CFST.plan,TWST.idle);
   if(!r||out.dataset.roster721!==[week,r.signature,r.samples].join('|'))return;
   const entries=new Map(r.entered),byU=new Map(SNAP.mons.map(m=>[m.u,m]));
@@ -13047,8 +13057,8 @@ pcpAppBus588.on(document,'toggle',e=>{
   if(TAB==='tower'&&e.target?.isConnected&&['tower-sim','tower-roster'].includes(e.target.dataset?.fold))fillTowerRoster721($('#main'));
 },true);
 function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
-  const week=window.PCT&&PCT.weekKey?PCT.weekKey((SNAP&&SNAP.lastTick)||Date.now()):new Date().toISOString().slice(0,10);
-  const hist=SNAP&&SNAP.tower;
+  const week=PCT.weekKey();
+  const hist=SNAP&&SNAP.tower,runFloor=PCT.runFloor749(SNAP,week);
   const target=PCT.nextTarget(SNAP,week);
   const weeks=PCT.weeks721(SNAP,week,CFB.runtime.getManifest().version,CFST.plan,TWST.idle,target);
   const r=weeks[0].report;
@@ -13056,9 +13066,9 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
   const weekInfo=towerWeeks721(weeks,target)+'<p class="sub">'+esc(weekly.themeText)+'</p>';
   const histTxt=hist&&hist.bestFloor&&hist.bestWeek===week?('本周存档最高第 '+hist.bestFloor+' 层'):(hist&&hist.top?('历史最高第 '+hist.top+' 层'):'');
   let body='';
-  const compare='<details data-fold="tower-current"><summary>'+(hist?.runFloor?'本层名单与后备 · 按存档续算':'对比自动换人开关')+'</summary>'+compareCard184(week,r)+'</details>';
-  if(hist?.runFloor){
-    return '<div id="towercard" class="card hero-mini"><div class="hm-t"><b>对战塔 · 本轮续算</b><span>'+esc(histTxt)+'</span></div><p>当前第 '+hist.runFloor+' 层 · 已过 '+(hist.runFloor-1)+' 层 · '+(hist.runFloor>target?'已达 '+target+' 层目标':'离目标还差 '+(target+1-hist.runFloor)+' 层')+'</p>'+compare+weekInfo+
+  const compare='<details data-fold="tower-current"><summary>'+(runFloor?'本层名单与后备 · 按存档续算':'对比自动换人开关')+'</summary>'+compareCard184(week,r)+'</details>';
+  if(runFloor){
+    return '<div id="towercard" class="card hero-mini"><div class="hm-t"><b>对战塔 · 本轮续算</b><span>'+esc(histTxt)+'</span></div><p>当前第 '+runFloor+' 层 · 已过 '+(runFloor-1)+' 层 · '+(runFloor>target?'已达 '+target+' 层目标':'离目标还差 '+(target+1-runFloor)+' 层')+'</p>'+compare+weekInfo+
       (r?'<details data-fold="tower-batch"><summary>高级：批量培养试算（不改变当前塔）</summary><p>自动换人开启 · 中位 '+r.floor+' 层 · P10–P90 为 '+r.range.join('–')+' 层。培养仅在重打生效。</p>'+towerTraining(r,Object.fromEntries(SNAP.mons.map(m=>[m.u,m])))+'</details>':'<button class="chip" data-evt-retry="tower" data-evt-arg="'+esc(week)+'">按目标层数试算重打</button>')+'</div>';
   }
   if(!r){

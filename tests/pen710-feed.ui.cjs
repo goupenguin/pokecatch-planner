@@ -18,7 +18,14 @@ function setupPension710(){
   window.setup710=(kind='need',mins=239,bx=0,fruit=5)=>{
     Object.assign(S.items,{'berry-oran':100,'berry-pecha':100,'berry-sitrus':100,'belue-berry':fruit});
     S.pension={laid:keys[kind],egg:mins*60000,tick:G.time(),open:{slots:4,eggs:4},mons:[mon(132,true),mon(25,kind!=='normal')],eggs:[],bx};
+    // 0.6.40 requires a support Ditto. Keep the original roll thresholds
+    // by pairing the same parent with a non-shiny support (no multiplier).
+    if(G.penSupports){
+      Object.assign(S.pension,{supIn:1,pts:44000,lvSeen:8});
+      S.pension.mons[0]={...mon(132,false),sup:1};
+    }
     G.save();a.Screens.pension.render();window.refresh710?.();
+    if(!G.pensionHasDitto()||!document.querySelector('#pen-berries [data-berry="berry-oran"]:enabled'))throw Error('missing native acceleration');
     return S.pension.laid;
   };
   window.state710=()=>[S.pension.laid,G.itemCount('berry-oran'),G.itemCount('belue-berry'),S.pension.eggs.length,S.pension.eggs.at(-1)?.bx||0,G.itemCount('berry-sitrus')];
@@ -63,8 +70,16 @@ async function run(browser,engine,w,h){
     await d.waitFor({state:'hidden',timeout:800});await tap();await d.locator('button').first().tap();
     assert.deepEqual(await state(),[k,100,5,0,0,100]);
     await fruit.focus();await page.keyboard.press('Enter');await d.waitFor();
-    await page.evaluate(()=>{client633.Game.S.trainer.id++;client633.Game.save()});
-    await d.locator('button').last().click();
+    // Switch before the accept handler, without racing the native repaint
+    // that can already dismiss the stale dialog while Playwright is aiming.
+    const accept=d.locator('button').last();
+    const owner=await page.evaluate(()=>client633.Game.S.trainer.id);
+    await accept.evaluate(b=>b.addEventListener('click',()=>{
+      client633.Game.S.trainer.id++;client633.Game.save();
+    },{capture:true,once:true}));
+    await accept.click();
+    assert.equal(await page.evaluate(()=>saved633().trainer.id),owner+1);
+    assert.equal(await d.count(),0);
     assert.deepEqual(await state(),[k,100,5,0,0,100]);
     await page.evaluate(()=>{client633.Game.S.trainer.id--;client633.Game.save()});
     await fruit.evaluate(b=>b.click());await d.waitFor();
@@ -73,7 +88,7 @@ async function run(browser,engine,w,h){
     if(w===390){
       const settle=()=>page.waitForTimeout(1600);
       await settle();
-      await setup();await page.locator('#pen-berries [data-myrte]').click();await tap();
+      await setup();await page.locator('#pen-berries [data-myrte], #pen-berries [data-berry="belue-berry"]').click();await tap();
       assert.deepEqual(await state(),[k+1,99,4,1,1,100]);assert.equal(await d.count(),0);
       await settle();
       for(const kind of ['natural','plain']){

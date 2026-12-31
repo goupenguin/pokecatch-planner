@@ -158,7 +158,7 @@ async function run(b,width){
     const own=await open();await p.evaluate(()=>ctx708.result());
     assert.equal(await own.getAttribute('aria-checked'),'false');
     assert.equal((await read()).opened,true);await close();
-    for(const field of ['paused','hidden708','blocked708','fault708','offline708','other-tab','team','owner','started','detached','left']){
+    for(const field of ['paused','hidden708','blocked708','fault708','offline708','other-tab','team','owner','started','new activity','detached','left']){
       await reset();
       await p.evaluate(async f=>{
         const q=ctx708;await q.start();
@@ -166,6 +166,7 @@ async function run(b,width){
         else if(f==='team')q.snap={...q.snap,team:'B'};
         else if(f==='owner')q.snap={...q.snap,seed:{id:33,since:8}};
         else if(f==='started')q.card.firstElementChild.disabled=true;
+        else if(f==='new activity')q.snap={...q.snap,story:{activity:'event'}};
         else if(f==='detached')q.card.remove();
         else if(f==='left')q.root.classList.remove('active');
         else window[f]=true;

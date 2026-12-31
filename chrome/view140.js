@@ -371,7 +371,7 @@ function request(kind,snap,info,allowReceipt=false){
   const day=PCP.ugDate(),p=snap.program8?.day===day?snap.program8:{};
   const d=info?.[kind]?.day===day?info[kind]:null;
   const b=d?.boss?d:p.bloc,ev=kind==='tower'?{left:1,used:0}:PCP.eventDaily(snap,kind);
-  const arg=kind==='tower'?PCT.weekKey(snap.lastTick||Date.now()):kind==='candy'?d?.type||p.candy:b?.boss;
+  const arg=kind==='tower'?PCT.weekKey():kind==='candy'?d?.type||p.candy:b?.boss;
   const taste=kind==='bloc'?(b?.taste||(p.bloc?.boss===arg?p.bloc?.taste:null)):null;
   if(kind==='tower'&&!snap.tower?.bestWeek&&!snap.tower?.runFloor&&!(snap.story?.unlocked>47)&&!snap.story?.badges?.includes('Maître Hoenn'))return '对战塔尚未解锁。';
   if(kind==='candy'&&snap.candy?.run)return '挑战进行中，结束后再比较下一趟。';

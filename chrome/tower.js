@@ -123,8 +123,13 @@
   // Fall back to the last saved week before using the all-time record. Never
   // round to a reward milestone or substitute a simulated run for a record.
   const validGoal635=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000;
+  // A Monday rollover can clear the in-memory run before the next game save.
+  function runFloor749(snap,week=weekKey()){
+    const t=snap?.tower;
+    return validGoal635(t?.runFloor)&&(!t.runWeek||t.runWeek===week)?t.runFloor:0;
+  }
   function record635(snap,week){
-    const t=snap.tower||{},live=validGoal635(t.runFloor)?t.runFloor-1:0;
+    const t=snap.tower||{},live=Math.max(0,runFloor749(snap,week)-1);
     const best=validGoal635(t.bestFloor)&&(!t.bestWeek||t.bestWeek<=week)?t.bestFloor:0;
     if(live>best)return {floor:live,label:'本趟已过'};
     if(best)return {floor:best,label:t.bestWeek===week?'本周纪录':'上次纪录'};
@@ -237,7 +242,7 @@
       adventure.chapter = snap.towerInput?.chapter ?? 0;
       adventure.unlocked = snap.towerInput?.unlocked ?? engine.STORY.CHAPTERS.length;
     });
-    if (snap.towerInput?.to) state.link = {to:snap.towerInput.to};
+    if (snap.towerInput?.to) state.link = {to:snap.towerInput.to, side:'from', stash:{money:0, items:{}, team:[], teamSets:null}};
     return state;
   }
   // 0.6.313 picks level-appropriate survivors first. Overlevel reserves
@@ -272,7 +277,7 @@
   // Read only the saved run, never substitute a new run or infer the order
   // from the player's current box. Keep trainer and individual IDs local.
   function lineup721(snap,run,week){
-    if(!run||run.week!==week||!validGoal635(run.floor)||run.floor!==snap?.tower?.runFloor||
+    if(!run||run.week!==week||!validGoal635(run.floor)||run.floor!==runFloor749(snap,week)||
        !Array.isArray(snap.mons)||!Array.isArray(run.mons)||!run.mons.length)return null;
     const {Game:g,Tower,CONFIG}=catalog721(snap),uid=new Set(),sources=new Set(),groups=new Set(),unique=[];
     const group=id=>g.singleOf(id)||id;
@@ -734,7 +739,7 @@
     const start=live?.run.floor||1,auto=switching(snap),pairs=[[],[]],mixed=[],begin=Date.now();
     const target=validGoal635(goal)?goal:nextTarget(snap,week);
     let eligibleAlive=null;
-    if(live&&(live.run.week!==week||start!==snap.tower?.runFloor||!live.run.mons.every(m=>m.uid!=null&&m.src!=null&&m.id&&m.level)))throw Error('invalid checkpoint');
+    if(live&&(live.run.week!==week||start!==runFloor749(snap,week)||!live.run.mons.every(m=>m.uid!=null&&m.src!=null&&m.id&&m.level)))throw Error('invalid checkpoint');
     const session=sessionC05(snap,week);
     for(let i=1;i<=11;i++){
       if(i>1&&Date.now()+(Date.now()-begin)/(i-1)>until-400)break;
@@ -910,7 +915,7 @@
     if(!r||r.rows.length<2||r.next.before===s.values.length||r.rows[0].hits===s.values.length)return r;
     return route640(r);
   }
-  root.PCT = {planSteps689,quick736,trained736,place739,rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {planSteps689,quick736,trained736,place739,runFloor749,rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     roster459,reasons721,weeks721,floorOf:(week, floor, snap={client640:root.PCP?.client640?.()}) => tower(snap).floorOf(floor, week),
     themeOf:theme478,
