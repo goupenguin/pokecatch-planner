@@ -1,7 +1,7 @@
 'use strict';
 const {chromium,firefox}=require(process.env.PW706||'playwright'),fs=require('fs'),assert=require('assert/strict');
 const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
-const {selected}=require('./client673.cjs');
+const {selected,towerClock749}=require('./client673.cjs');
 const client640=selected?.id==='0640';
 const src=fs.readFileSync('chrome/game.js','utf8');
 const helper=src.slice(src.indexOf('  function gain706'),src.indexOf('  function showTower()'));
@@ -15,7 +15,7 @@ const helper=src.slice(src.indexOf('  function gain706'),src.indexOf('  function
  r.fulfill({path:'chrome/'+r.request().url().split('/').pop(),contentType:'text/javascript'}):r.abort());
  page.on('console',m=>{if(m.text().startsWith('[')||m.text().includes('706'))console.log(m.text().slice(0,250))});
  page.on('pageerror',e=>console.error(e.message.slice(0,130)));
- await page.clock.setFixedTime(new Date('2026-12-30T12:00:00Z'));
+ await page.addInitScript(towerClock749);
  await page.goto(host);
  await page.evaluate(()=>{const a=client677;a.Game.load();document.querySelector('#options-btn').onclick=()=>a.Options.open()});
  for(const f of ['core','cf','tower-engine','tower'])await page.addScriptTag({path:'chrome/'+f+'.js'});
@@ -30,12 +30,7 @@ const helper=src.slice(src.indexOf('  function gain706'),src.indexOf('  function
    window.snap706={...window.snap706,autoSwitch:saved?.autoSwitch===true};
    window.dispatchEvent(new Event('pcp-save-ready'));
  };
- // Playwright's fixed page time does not change worker clocks.
- const createPCPWorker=async f=>{
-   const w=new Worker('/sim/'+f),post=w.postMessage.bind(w);
-   w.postMessage=m=>post(m.deadline?{...m,deadline:performance.timeOrigin+performance.now()+(m.deadline-Date.now())}:m);
-   return w;
- };
+ const createPCPWorker=async f=>new Worker('/sim/'+f);
  `+helper});
  for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
  await page.setViewportSize({width,height});

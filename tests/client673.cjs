@@ -35,4 +35,15 @@ function expose(source,prop){
  assert(source.trimEnd().endsWith(selected.tail),'unexpected offline client entry point');
  return source.slice(0,source.lastIndexOf(selected.tail))+'window.'+prop+'='+selected.name+'}()})();';
 }
-module.exports={client,byHash,selected,expose};
+// Paired switching depends on this week's enemies. Keep browser scenarios
+// reproducible and translate deadlines for workers on the real clock.
+function towerClock749(){
+ const now=Date.now,delta=Date.parse('2026-12-30T12:00:00Z')-now();
+ Date.now=()=>now()+delta;
+ const post=Worker.prototype.postMessage;
+ Worker.prototype.postMessage=function(m,...args){
+   if(m?.deadline)m={...m,deadline:m.deadline-delta};
+   return post.call(this,m,...args);
+ };
+}
+module.exports={client,byHash,selected,expose,towerClock749};

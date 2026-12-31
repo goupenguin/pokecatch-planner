@@ -8,7 +8,7 @@ process.env.PCP_CLIENT??='0640';
 process.env.REF515='working';process.env.BOX515='8';
 const pw=require(process.env.PCP_PLAYWRIGHT||process.env.PW706||'playwright');
 const setup=require('./heat515.ui.cjs');
-const {selected}=require('./client673.cjs');
+const {selected,towerClock749}=require('./client673.cjs');
 const dir=path.resolve(process.env.CHROME515||'chrome');
 global.self=global;
 for(const f of ['core','tower-engine','tower'])require(path.join(dir,f+'.js'));
@@ -54,7 +54,8 @@ async function seed(p,scenario){
     if(scenario==='other-activity-zone'){
       s.adv.zone={id:150,back:83};
     }else if(scenario==='other-activity-event'){
-      s.adv.event={id:150,back:83};
+      s.eventTeams[150]=['m3','m4','m5','m6','m7','m8'];
+      s.adv.event={id:150,back:83,loops:0,level:a.CONFIG.EVENT.LEVEL};
     }else if(scenario==='other-activity-league'){
       s.adv.league={reg:'kanto',tier:1,back:83};
     }else if(scenario==='other-activity-candy'){
@@ -79,8 +80,6 @@ async function seed(p,scenario){
     },true);
     const original=Worker.prototype.postMessage;
     Worker.prototype.postMessage=function(m,...args){
-      // Workers keep the system clock when Playwright fixes page time.
-      if(m?.deadline)m={...m,deadline:performance.timeOrigin+performance.now()+(m.deadline-Date.now())};
       if(m?.kind==='tower'&&m.pairedOnly706){
         audit.asked++;
         const reply=this.onmessage;
@@ -253,7 +252,7 @@ async function runScenario(b,scenario,width){
       assert.deepEqual(after.eventsAfter,after.origEvents);
     }
     console.log('PASS REG749',selected?.version,b.browserType().name(),width,scenario);
-  },p=>seed(p,scenario),p=>p.clock.setFixedTime(new Date('2026-12-30T12:00:00Z')));
+  },p=>seed(p,scenario),p=>p.addInitScript(towerClock749));
 }
 
 (async()=>{
