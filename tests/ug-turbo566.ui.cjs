@@ -46,7 +46,7 @@ function loadApp() {
   return raw.replace(',qt()}()})();', ',window.real440=a}()})();');
 }
 
-async function runScenario(browser, { name, isolated, kind, doSend = false }) {
+async function runScenario(browser, { name, isolated, kind, doSend = false, control = false }) {
   const errors = [];
   const page = await browser.newPage({ viewport: kind==='recoverData'?{width:820,height:1180}:kind==='recoverHang'?{width:1280,height:800}:{ width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(20000);
@@ -97,7 +97,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   },client.hash.slice(0,10));
   await page.addScriptTag({ content: appCode });
 
-  await page.evaluate(({ day, isolated, kind }) => {
+  await page.evaluate(({ day, isolated, kind, control }) => {
     const a = window.real440, E = a.Game; E.load(); const S = E.S;
     const ids = [1,4,7,65,130,149,3,6,9,74,111,112,93,94,56,55,248,376,445,462,530,609,635,637,212];
     const mons = [];
@@ -118,8 +118,12 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       eventTeams: {},
       under: { day, best: 150, extra: 3, used: {}, slots: [], sent: 0, n: 1, next: ['flooded','ancient','crystal','volcanic'] }
     });
-    // Use the current 0.6.401 chapter layout so native migration cannot change story progress during XP tests.
-    if(kind.endsWith('Xp'))S.adv.layout=6;
+    // The native client also grants missing badges for earlier chapters.
+    // Finish that work before taking the first XP comparison snapshot.
+    if(kind.endsWith('Xp')){
+      S.adv.layout=6;
+      a.Adventure.ensure();
+    }
     if(kind==='partialXp')S.eventTeams['under:1']=['u0','u1','u2'];
     if (kind === 'priorLoan' || kind === 'priorGone') {
       const m = list[0].lend[1], key = 'f:fA:z1';
@@ -174,7 +178,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       if (isOpen && !wasOpen) {
         window.__t566.opens++;
         if(kind==='partialXp'&&window.__t566.opens===2){
-          S.mons.find(m=>m.uid==='box0').xp++;
+          if(!control)S.mons.find(m=>m.uid==='box0').xp++;
           E.save();window.__t566.faulted=true;
         }
         if (window.__t566.inSend) window.__t566.sendOpens++;
@@ -206,7 +210,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
           window.__t566.faulted = true;
           if (kind === 'otherXp' || kind === 'actorXp') {
             const uid=kind==='otherXp'?'box0':x.jobs.find(j=>j.job?.lend440).job.lend440.base[0];
-            S.mons.find(m=>m.uid===uid).xp++;
+            if(!control)S.mons.find(m=>m.uid===uid).xp++;
             E.save();
           }
           if (kind === 'withdraw') a.Cloud.friends.list[0].lend = [];
@@ -217,7 +221,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       }
       return origPost.call(this, x, ...args);
     };
-  }, { day, isolated, kind });
+  }, { day, isolated, kind, control });
 
   if(kind.startsWith('recover')){
     await page.addScriptTag({path:path.join(root,'pcplanner.user.js')});
@@ -243,6 +247,31 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   for (const f of JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).content_scripts[0].js) {
     await page.addScriptTag({ path: path.join(extDir, f) });
   }
+  if(kind==='otherXp'||kind==='partialXp')await page.evaluate(()=>{
+    const solve=PCP.jointDepartures689;
+    PCP.jointDepartures689=(probes,used,opts)=>{
+      const best=solve(probes,used,opts);
+      if(best&&document.querySelector('[data-batch8=cancel]')){
+        // Defer the independent checks until all picker receipts arrive.
+        window.checkLoans82=()=>{
+          let high=-Infinity,owned=-Infinity;
+          for(let mask=0;mask<1<<probes.length;mask++){
+            const fixed=probes.map((p,i)=>{
+              const filter=pool=>pool.filter(x=>!!x.cmp===!!(mask&(1<<i)));
+              return {...p,choices:filter(p.choices),turns689:p.turns689?.map(filter),
+                plates689:p.plates689?.map(rows=>rows.map(pool=>pool&&filter(pool)))};
+            });
+            const row=solve(fixed,used,opts);
+            if(!row)continue;
+            if(!mask)owned=row.gain;
+            high=Math.max(high,row.gain);
+          }
+          return {high,owned,gain:best.gain,borrow:best.borrow};
+        };
+      }
+      return best;
+    };
+  });
   await page.locator('[data-pcp-ug-toggle]').waitFor({ state: 'visible' });
   await page.locator('[data-pcp-ug-toggle]').tap();
   await page.waitForFunction(() => /路线详情|收起详情/.test(document.querySelector('[data-pcp-ug-toggle]')?.innerText), null, { timeout: 20000 });
@@ -327,7 +356,15 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   assert.equal(flat.length, 3*bays, name + ': all 4 bays filled');
   assert.equal(new Set(flat).size, 3*bays, name + ': no duplicate mons');
   if (kind === 'priorLoan') assert.ok(!flat.includes('f:fA:z1'), name + ': weak prior loan replaced');
-  if (kind !== 'empty') assert.ok(flat.filter(u => u.startsWith('f:')).length >= Math.min(3,bays), name + ': borrowed friends');
+  // A fixed reward can favor the owned trio. For the XP scenarios compare
+  // every borrowed and owned slot with a clean run in the same browser.
+  if (kind === 'otherXp'||kind === 'partialXp'){
+    const joint=await page.evaluate(()=>window.checkLoans82());
+    assert.equal(flat.filter(u=>u.startsWith('f:')).length,joint.borrow,name+': applied loan count');
+    assert.ok(joint.borrow>0&&Number.isFinite(joint.owned)&&joint.gain>joint.owned,name+': positive loan benefit');
+    assert.ok(Math.abs(joint.gain-joint.high)<1e-9,name+': highest gain across all borrowing patterns');
+    assert.equal(await page.evaluate(()=>real440.Game.S.mons.find(m=>m.uid==='box0').xp),control?0:1);
+  }else if (kind !== 'empty') assert.ok(flat.filter(u => u.startsWith('f:')).length >= Math.min(3,bays), name + ': borrowed friends');
 
   if (doSend === 'withdrawBeforeSend') {
     await page.evaluate(() => {
@@ -351,6 +388,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   assert.deepEqual(errors, []);
   await page.close();
   console.log('PASS', name, prepMs + 'ms', 'opens=' + st.t.opens, 'workers=' + st.t.workers);
+  return st.teams;
 }
 
 (async () => {
@@ -361,7 +399,13 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     const browser = await pw[engine].launch({ headless: true });
     try {
       if(process.env.GROWTH82){
-        for(const kind of process.env.GROWTH82.split(','))await runScenario(browser,{name:engine+'-'+kind,isolated:false,kind,doSend:kind==='otherXp'?'dispatch':undefined});
+        for(const kind of process.env.GROWTH82.split(',')){
+          const name=engine+'-'+kind;
+          const before=(kind==='otherXp'||kind==='partialXp')&&
+            await runScenario(browser,{name:name+'-control',isolated:false,kind,control:true});
+          const after=await runScenario(browser,{name,isolated:false,kind,doSend:kind==='otherXp'?'dispatch':undefined});
+          if(before)assert.deepEqual(after,before,name+': identical lineups after unrelated XP');
+        }
         continue;
       }
       if(process.env.COLD709){
