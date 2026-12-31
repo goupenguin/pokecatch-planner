@@ -70,19 +70,33 @@ function Ea(){o.S.adv||(o.S.adv=b(),st(0));const c=X();if(o.S.pcpReady403===c&&c
   return st(We),o.healTeam(),o.save(),ze}function mt(c=!1){const w=X(),We=z(),na=w.tower.kind||"tower",ze=We.left(),lt=We.cleared(),Qa={type:"towerFloor",kind:na,floor:lt.floor,record:lt.record,bp:lt.bp,...lt.step?{step:lt.step}:{},...lt.got?{got:lt.got,camp:lt.camp,...c?{drop:c,node:w.nodes[w.node]}:{}}:{}};return!We.run()||!We.left()?na==="candy"?[Qa,...Ht()]:Ht():(be(),o.save(),a.Update?.between(),[{...Qa,next:We.run().floor,left:We.left(),rested:Math.max(0,ze-We.left())}])}function Ht(){const c=X().tower?.kind||"tower",w=$a();return[{type:"towerEnd",kind:c,floor:w?.floor??0,best:c==="candy"?a.CandyRun.best():w?.best?.floor??0,...c==="candy"?{got:w?.got||{},from:w?.from}:{}}]}function Ss(){const c=a.LegendZones.get(X().zone.id);if(c.region&&o.enterRegion(c.region),X().zone.riddle){const Et=a.LegendZones.riddle(X().zone.riddle);Object.assign(X(),{nodes:[{name:Et.place,bg:c.bg,fallback:c.fallback,scene:Et.scene,ch:X().zone.back,type:"riddle",riddle:Et}],node:0,battle:null,pending:null});return}if(c.mch){const Et=a.MegaChapters.node(c.mch);Object.assign(X(),{nodes:Et?[{name:Et.name,bg:Et.bg,fallback:Et.fallback,scene:Et.scene,indoor:Et.indoor,climate:Et.climate,habitat:Et.habitat,ch:Et.ch,type:"wild",areas:Et.areas,megaRaid:c.mch}]:[],node:0,battle:null,pending:null});return}const w={name:c.zone,bg:c.bg,fallback:c.fallback,scene:c.scene,sky:c.sky,habitat:c.habitat,ch:X().zone.back,..."weather"in c?{weather:c.weather}:{}},We=s.LEGEND_ZONE,na=X().zone.elite,ze=!na&&c.areas?.length?Array.from({length:We.WILD},()=>({...w,type:"wild",way:!0,dexCh:l.firstChapterOf(c.region),dex:[1,c.dex[1]],areas:c.areas,lv:[c.level-We.WILD_LV[0],c.level-We.WILD_LV[1]]})):[],lt=X().zone.foe??c.id;X().zone.chroma===1&&(X().zone.chroma=2);const Qa=X().zone.chroma;Object.assign(X(),{nodes:[...ze,{...w,type:"static",id:lt,level:na?s.MAX_LEVEL:c.level,zone:c.id,...na?{elite:na}:{},...Qa?{chroma:Qa,shiny:!0}:{},...c.mega?{where:a.MegaRaid?.PLACE}:{},text:e("{name} t'attend !",{name:o.DEX[lt].name})}],node:0,battle:null,pending:null})}function vt(c){const w=o.S.legTries||={};w[c]=(w[c]||0)+1}function rs(c,w,We,na){const ze=o.S.elite?.[c];if(a.LegendZones.eliteBest(c)>=w)return null;const lt=(na||[]).map($s=>o.getMon($s)).filter(Boolean).map($s=>({id:$s.id,rank:o.rankOf($s),uid:$s.uid})),Qa=o.time(),Et=!ze||(ze.t||0)<w,Nt={t:w,ats:{...ze?.r?.ats,[w]:Qa}};(o.S.elite||={})[c]={...ze,...Et?{t:w,at:Qa,ats:{...ze?.ats,[w]:Qa},team:lt}:{},r:Nt,got:{...ze?.got}};const Zt=o.S.elite[c],xs=Zt.got[w];(c===643||c===644)&&w===1&&!o.keyHeld("dna-splicers")&&o.addItem("dna-splicers",1);const gs=o.eliteItems(),Dt=gs.length?{items:gs}:{},rt=a.LegendZones.eliteReward(w,c);if(xs===rt||xs&&rt==="frame")return{...Dt,again:!0};if(Zt.got[w]=rt,rt==="gem"){const $s=a.LegendZones.eliteGem(We,w),js=o.S.under||={day:null,sent:0,used:{},slots:[]};return(js.gems||={})[$s]=(js.gems[$s]||0)+1,js.eliteGems=(js.eliteGems||0)+1,{gem:$s,...Dt}}if(rt==="capture"||rt==="shiny"){const $s={...o.makeMon(We,s.MAX_LEVEL,{shiny:rt==="shiny"}),where:a.MegaRaid?.PLACE||"Raid Méga légendaire"},js=o.receive($s,{home:"kalos",rise:!1});return o.S.stats.caught++,o.tally("caught",$s.reg),a.Cloud?.rush(),{mon:$s.uid,shiny:!!$s.shiny,isNew:!!js.isNew,...js.dup?{dup:!0}:{},...Dt}}return rt==="frame"?{frame:w,...Dt}:{...Dt}}function Us(c,w){const We=(o.S.elite||={})[c]||={};return a.LegendZones.get(c)?.forms?(We.cxf||={})[w]||={}:We.cx||={}}function $n(c,w,We){if(!o.S.elite?.[c])return;const na=Us(c,We);na.won||Object.assign(na,{won:o.time(),team:(w||[]).map(ze=>o.getMon(ze)).filter(Boolean).map(ze=>({id:ze.id,rank:o.rankOf(ze),uid:ze.uid}))})}function Vn(c,w,We){const na=Us(c,We.id);if(na.tries=(na.tries||0)+1,!w.success)return;Object.assign(na,{caught:o.time(),uid:w.enemy.uid});const ze=o.getMon(w.enemy.uid);ze&&(ze.level=s.MAX_LEVEL,ze.xp=0,delete ze.rank,ze.tries=na.tries)}function Na(c,w){const We=(o.S.elite||={})[c]||={},na=We.mc||={};if(na.tries=(na.tries||0)+1,!w.success)return;Object.assign(na,{caught:o.time(),uid:w.enemy.uid});const ze=o.getMon(w.enemy.uid);ze&&(ze.level=s.MAX_LEVEL,ze.xp=0,delete ze.rank,ze.tries=na.tries),a.Cloud?.rush()}function yt(c,w){const We=Ea(),na=a.LegendZones,ze=na?.get(c),lt=ze&&na.state(ze),Qa=w===6&&na?.chromaStage(c),Et=a.MegaRaid;if(ze?.mega&&(w===7?!na.eliteOpen(ze)||Et?.capDone(c):w>=1&&w<=6&&!Et?.capDone(c)))return!1;const Nt=w===7;if(Nt&&(w=1),w===6?!(ze?.chromaOf?Qa===2:na.eliteOpen(ze)&&(Qa===1||Qa===2)):w?!na.eliteOpen(ze)||!na.eliteCan(c,w):lt!=="open"&&lt!=="sealed")return!1;Qa&&(w=5),Pe();const Zt=We.league?.back??We.zone?.back??We.event?.back??We.chapter;return We.event=null,We.tower=null,We.league=null,We.zone=w?{id:c,foe:na.eliteFoe(ze),level:s.MAX_LEVEL,back:Zt,elite:w,...Qa?{chroma:Qa}:{},...Nt?{mcap:!0}:{}}:lt==="sealed"?{id:c,riddle:ze.cond.key,level:ze.level,back:Zt}:{id:c,foe:na.foe(ze),level:ze.level,back:Zt,...ze.mch?{mch:ze.mch}:{}},ze.wb&&a.WorldBoss?.newTry(),Ss(),o.healTeam(),o.save(),!0}const xt=c=>l.chaptersOf(c).filter(w=>l.CHAPTERS[w].league);function Ft(){const c=X(),{reg:w,tier:We}=c.league,na=s.ELITE.LEAGUE;o.enterRegion(w);const ze=[];for(const lt of xt(w)){const Qa=l.CHAPTERS[lt].steps,Et=Qa.find(xs=>xs.kind==="heal"),Nt=pe(Qa.find(xs=>xs.kind==="gym"));if(!Nt)continue;const Zt={name:Nt.name,bg:Nt.bg,fallback:Nt.fallback,scene:Nt.scene,ch:lt};Et&&ze.push({...Zt,name:Et.name,type:"heal",bg:"pokecenter",fallback:Et.bg}),ze.push({...Zt,type:"gym",gym:{...Nt,badge:null,keep:!1,power:(Nt.power||1)*(na.POWER[We]??1)},leagueElite:We,team:Nt.team.map(([xs])=>[xs,s.MAX_LEVEL])})}Object.assign(c,{nodes:ze,node:0,battle:null,pending:null})}function ns(c,w,We){const na=o.S.eliteLeague?.[c];if(na&&na.t>=w)return null;const ze=(We||[]).map(Qa=>o.getMon(Qa)).filter(Boolean).map(Qa=>({id:Qa.id,rank:o.rankOf(Qa),uid:Qa.uid})),lt=o.time();return(o.S.eliteLeague||={})[c]={t:w,at:lt,ats:{...na?.ats,[w]:lt},team:ze,gems:{...na?.gems,[w]:null}},{gem:!0,...s.ELITE.LEAGUE.FRAMES.includes(w)?{frame:w}:{}}}function zs(c,w){const We=Ea(),na=a.LegendZones;if(!na?.leagueOpen(c)||!na.leagueCan(c,w)||!xt(c).length)return!1;Pe();const ze=We.league?.back??We.zone?.back??We.event?.back??We.chapter;return We.event?.raid&&a.Raids.clear(),We.event=null,We.zone=null,We.tower=null,We.league={reg:c,tier:w,back:ze,tries:1},Ft(),o.healTeam(),We.league.team=[...o.S.road],o.save(),!0}function bn(){const c=X();c.league&&(st(c.league.back),o.healTeam(),o.save())}function tn(c){if(!c||!a.LegendZones.get(c.id)?.mega)return!1;const w=a.MegaRaid,We=a.LegendZones;return c.mcap?!!w?.capDone(c.id):c.chroma?We.chromaStage(c.id)!==2:!!c.elite&&(!w?.capDone(c.id)||!We.eliteCan(c.id,c.elite))}function Ks(){const c=X();if(!c.zone)return;const w=c.zone.back;st(w),o.healTeam(),o.save()}const Ws=c=>{const w=a.Events.get(c);return w?w.by||"time":a.Events.state.last?.seq===c?a.Events.state.last.by:"time"};function fs(c,w,We=!1){const tc=a.TYPE_CHART[c];let na=1;if(tc){const n=w.length;if(n===1){const v=tc[w[0]];if(v!==undefined)na=v}else if(n===2){const v0=tc[w[0]],v1=tc[w[1]];na=(v0===undefined?1:v0)*(v1===undefined?1:v1)}else for(let i=0;i<n;i++){const v=tc[w[i]];if(v!==undefined)na*=v}}return We?na:na>s.TYPE_EFF_MAX?s.TYPE_EFF_MAX:na<s.TYPE_EFF_MIN?s.TYPE_EFF_MIN:na}const kn=132,Yn=(c,w)=>{const We=s.STATUS_FX.STAT[c.status];return We&&We[0]===w?We[1]:1};
 if(__pcpK590?.levelCap590)a.STORY.levelCap=__pcpK590.levelCap590(a.STORY,a.CONFIG);
 const moves590=__pcpK590?.battleMoves590?.(a,Yn,true);
-// Only a conditional attacker needs an HP-aware score and KO threshold.
-// Opponent identities remain safe for the full-health switch comparison.
+// Reuse the ordinary clear-weather tables only while every conditional
+// attack has exactly the same multiplier as at full HP with no status.
+// All other states still go through the live selectors on each hit.
 const variableSets736=new WeakMap();
-function conditional736(m){
+function conditional736(m,t){
   if(!a.client640)return false;
   const learn=o.DEX[m.id].learnAll;
-  let first=variableSets736.get(learn);
-  if(first==null){
-    first=Infinity;
-    for(const [lv,key] of learn)if(lv<first&&__pcpK590.dynamic736(key))first=lv;
-    variableSets736.set(learn,first);
+  let mask=variableSets736.get(learn);
+  if(mask==null){
+    mask=0;
+    for(const [,key] of learn){
+      const kind=__pcpK590.dynamic736(key);
+      if(kind)mask|=1<<kind;
+    }
+    variableSets736.set(learn,mask);
   }
-  return first<=m.level;
+  if(!mask)return false;
+  if(!o.S.pcpFast415||!t||Array.isArray(t)||t.learn||t.id===kn||m.status||t.status)return true;
+  if(m.hp!=null){
+    if(mask&(1<<7)&&m.hp<o.maxHp(m))return true;
+    if(mask&(1<<9)&&__pcpK590.power736(9,0,0,m.hp,o.maxHp(m),0,0,1)!==20)return true;
+  }
+  if(t.hp!=null){
+    if(mask&(1<<8)&&t.hp<o.maxHp(t))return true;
+    if(mask&(1<<4)&&t.hp*2<=o.maxHp(t))return true;
+  }
+  return false;
 }
 function mult736(key,m,t,select=false){
   if(!a.client640||!__pcpK590.dynamic736(key))return 1;
@@ -96,7 +110,7 @@ function clear736(hit,t){
 function Za(){const c=a.MOVES.struggle;return{key:"struggle",name:c.name,type:c.type,cat:c.cat,power:o.movePower("struggle"),acc:o.moveAcc("struggle"),typeless:!0}}function Rt(c,w){
   // Factory runs are indoors under clear weather. Cache the chosen move only. No
   // hit checks, damage, targeting, changes of state or random draws are memoized.
-  if(!o.S.pcpReady403||!o.S.candy?.run||!o.pcpReplay123||c.learn||c.id===kn||conditional736(c))return uncachedMove403(c,w);
+  if(!o.S.pcpReady403||!o.S.candy?.run||!o.pcpReplay123||c.learn||c.id===kn||conditional736(c,w))return uncachedMove403(c,w);
   const key403=o.pcpReplay123;
   // A single opponent without stat changes is the common case. Reuse
   // the verified matchup identity instead of building a second string key.
@@ -166,7 +180,7 @@ const cn=c=>c.kind==="gym"?s.GYM_DAMAGE*(c.gym.power||1):(s.ENEMY_DAMAGE[c.kind]
   }
   function On(c,w,We,na,hp){
     const cache=o.pcpReplay123;
-    if(!cache?.matchup405||!o.S.pcpStats405||!o.S.candy?.run||w.learn||We.learn||w.id===kn||We.id===kn||conditional736(w))return originalOn405(c,w,We,na,hp);
+    if(!cache?.matchup405||!o.S.pcpStats405||!o.S.candy?.run||w.learn||We.learn||w.id===kn||We.id===kn||conditional736(w,We))return originalOn405(c,w,We,na,hp);
     const ai405=w.unit439??unit405(w,cache),bi405=We.unit439??unit405(We,cache);
     const plain481=!w.status&&!We.status&&o.S.pcpFast415;
     let row405=plain481?cache.direct481[ai405]:cache.move405.get(ai405);
