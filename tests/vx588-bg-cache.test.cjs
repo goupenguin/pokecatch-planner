@@ -2,7 +2,7 @@
 // Synthetic fixtures only. Compare CPU before transport against the 5.7.1 source.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
-const src=(file,base=false)=>base?execFileSync('git',['show','30c19d3:chrome/'+file+'.js'],{encoding:'utf8'}):fs.readFileSync('chrome/'+file+'.js','utf8');
+const src=(file,base=false)=>base?execFileSync('git',['show','30c19d3:chrome/'+file+'.js'],{encoding:'utf8',windowsHide:true}):fs.readFileSync('chrome/'+file+'.js','utf8');
 const tick=()=>new Promise(r=>setImmediate(r));
 const event=()=>{const set=new Set();return {addListener:f=>set.add(f),removeListener:f=>set.delete(f),emit:(...a)=>{for(const f of set)f(...a)}}};
 const midnight=Date.parse('2026-12-26T23:00:00Z');
@@ -170,7 +170,16 @@ async function compare(){
   equal(old.check(),next.check());
   await bench('cache.schedule (3 boss hits, 320 mons, 6 -> 3 key calls)',80,[old.run,next.run]);
   const start=now,posted=old.deferred();now=start;
-  equal(posted,next.deferred());now=start;
+  // Boss simulations now bind their cache to the owner. Verify both
+  // snapshots explicitly, including the account change during the debounce.
+  const owners=[1,3];let count=0;
+  const expected=posted.map(m=>{
+    if(m.t!=='run'||!m.snap)return m;
+    assert.equal(m.snap.seed,undefined);
+    return {...m,snap:{seed:{since:10,id:owners[count++]},...m.snap}};
+  });
+  assert.equal(count,owners.length);
+  equal(expected,next.deferred());now=start;
   const before=worker(true),after=worker(false),local=worker(false,false);
   const save={trainer:{id:1,since:10},adv:{chapter:1},stats:{battles:2},team:[1],updatedAt:now,
     mons:Array.from({length:320},(_,i)=>({uid:i+1,id:i+1,level:80,rank:2})),

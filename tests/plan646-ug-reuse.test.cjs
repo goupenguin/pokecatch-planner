@@ -72,7 +72,12 @@ f.travelTo=['kanto','johto','hoenn','sinnoh','unova','kalos'];
 f.under.sent=6;f.under.next=['flooded','crystal','volcanic','dark'];
 f.under.seqKnown252=true;
 f.mons=f.mons.slice(0,72).map(m=>({...m,l:65,x:0}));
-const xp=structuredClone(f);xp.mons[12].x=100;
+const fr=J.run(fixed,f,version);
+// The search may legitimately skip an arbitrary box index. Use an actor
+// that can actually level up on this route for the mandatory invalidation.
+const xp=structuredClone(f),actor=xp.mons.find(m=>m.u===fr.route[0].team[0]);
+assert(actor&&actor.l<100&&fr.search.checkedXp689.some(([u])=>u===actor.u));
+actor.x=100;
 const extraSugar=structuredClone(f);extraSugar.items['exp-candy-s']=100;
 assert(C.candyRules(f)?.cap>65,'level-up fixture is live');
 assert.equal(key(f,normal),key(xp,normal));
@@ -81,7 +86,6 @@ assert.notEqual(key(f,job),key(f,{...job,fixed252:true}),'full jobs must disting
 assert.equal(key(f,fixed),key(extraSugar,fixed));
 assert.equal(idle(f,false).key,idle(xp,false).key);
 assert.notEqual(idle(f).key,idle(xp).key,'idle key must include member XP');
-const fr=J.run(fixed,f,version);
 assert.equal(fr.fixedPlan252?.count,4);
 assert(I.usable418(idle(f),{tag:'ugday',res:fr}));
 assert(!I.usable418(idle(xp),{tag:'ugday',res:fr}),'fixed route must expire with XP');
