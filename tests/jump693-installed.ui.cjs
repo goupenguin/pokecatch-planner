@@ -41,6 +41,8 @@ async function check(page){
     window.browser?.runtime?.id!=='simulation'&&(await chrome.storage.local.get('pcpSnap')).pcpSnap?.mons?.length===1544);
   await page.waitForTimeout(750);
   await at(f,'ug');
+  if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,
+    'jump693-'+engine+'-'+page.viewportSize().width+'-underground.png')});
   await action('闪光').evaluate(b=>b.click());
   await at(f,'wild');
   await action('找功能').evaluate(b=>b.click());
@@ -60,6 +62,8 @@ async function check(page){
   await action('找功能').evaluate(b=>b.click());
   const reopened=await frame();
   await reopened.locator('dialog[open] [data-tasks]').waitFor();
+  if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,
+    'jump693-'+engine+'-'+page.viewportSize().width+'-search.png')});
   assert.equal(await page.locator(panel).count(),1);
   assert.ok(await save()===before,'native save changed');
   assert.equal(wrongOrigin,0,'layout or hunt state sent to a frame before it was ready');
