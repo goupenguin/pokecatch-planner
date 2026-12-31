@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FRIEND773|好友 借出 跨日 亲密度 过期 切号 地下 队伍|chrome/core.js chrome/game.js|tests/friend773-lend.test.cjs tests/audit677-bonus.test.cjs tests/crew440.test.cjs QA-FRIEND773.md|
 |ARC774|阿尔宙斯 世界首领 借宠 禁借 精英重打 异色捕获 计算器|chrome/core.js chrome/calc.js chrome/boss-calc584.js chrome/raid417.js|tests/arc774.test.cjs tests/arc774.official.cjs tests/arc774.ui.cjs QA-ARC774.md|
 |BLOC758|能量方块 回放 寄养 培育屋 帮手 警告 缺员 动画|chrome/game.js chrome/core.js|tests/bloc758.official.cjs tests/bloc758.ui.cjs tests/pen734.ui.cjs tests/pen731-guard.ui.cjs QA-BLOC758.md|
 |REG753 REG755 REG756 REG757|测试 目标 页签 返回章节 读档 挂机 能耗 营地|chrome/game.js chrome/app.js|tests/return452.ui.cjs tests/away685.ui.cjs tests/vx637-camp.test.cjs tests/heat515.ui.cjs tests/vx640-goals.ui.cjs tests/pages443.ui.cjs tests/save466.test.cjs QA-REG753.md|
