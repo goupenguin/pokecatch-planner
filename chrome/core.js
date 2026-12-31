@@ -1851,7 +1851,9 @@ function ugRoster(snap,day=ugDate()){
   // exact stamp and XP checks below can authorize a lineup or departure.
   function rosterKey739(review){
       const nextThemes=Array.from({length:size},(_,bay)=>under.next?.[bay]||null);
-      const resList=[...reserved].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+      // Bay traversal is stable. Keep the order of eligible reservations:
+      // putting a removed member back last can change a tied battle.
+      const resList=[...reserved];
       const st602=ugStart(snap);
       const gem=gemKey745(snap);
       return (review?'ugView739:':'ug762:')+inputHash(JSON.stringify([ugOwner(snap),...(gem?['gem:'+gem]:[]),...(modern?['640',ugRuleStamp736(snap,review)]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,

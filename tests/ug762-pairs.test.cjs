@@ -52,3 +52,56 @@ for(const [s,direct,mega] of [[A,6,0],[B,9,2],[{...B,ugGoal:'legend'},10,0]]){
   }
   console.log(s.ugGoal,s.under.seq,o,r.totals);
 }
+
+// An alternative must differ in membership, not just in seating. It must
+// vanish at the cutoff and never overwrite the actionable recommendation.
+for(const mode of ['standard','deep','max']){
+  const s={...B,ugSearch:mode},r=solve(s);
+  assert.equal(r.totals.mega,2);
+  const q=r.search.pairs762;
+  assert(q.tested>=1120&&q.replayed<q.tested);
+  assert(q.alternatives.some(x=>x.direct===10&&x.mega===0));
+  const keys=new Set(),roster=PCP.ugRoster(s);
+  for(const head of [r.plan,...q.alternatives.map(o=>o.head)]){
+    assert.equal(head.length,2);
+    assert(roster.unique(head.flatMap(x=>x.team)));
+    for(const x of head)assert(roster.valid(x.team,x.bay));
+    keys.add(JSON.stringify(head.map(x=>[x.bay,x.team.slice().sort()]).sort()));
+  }
+  assert.equal(keys.size,3);
+  const html=reset=>PCP.ugPairs762(r,reset,{},String,String);
+  assert(html(r.search.reset).includes('直出传说 10'));
+  assert.equal(html({...r.search.reset,miss:1}),'');
+  assert.equal(html({...r.search.reset,plannedAt:r.search.reset.at}),'');
+}
+assert(!solve({...A,ugSearch:'fast'}).search.pairs762);
+const locked=structuredClone(A);
+locked.eventTeams={'under:0':['m0','m1','m2']};locked.under.used.m7=1;
+const lockedRoster=PCP.ugRoster(locked),l=solve(locked);
+for(const head of [l.plan,...(l.search.pairs762?.alternatives||[]).map(o=>o.head)]){
+  assert(lockedRoster.unique(head.flatMap(r=>r.team)));
+  for(const r of head)assert(lockedRoster.valid(r.team,r.bay));
+}
+const stamp=lockedRoster.stamp();locked.eventTeams['under:0'].reverse();
+assert.notEqual(PCP.ugRoster(locked).stamp(),stamp);
+// Different goals may reuse a fight, but not its reward or selected order.
+PCJ.setData({...D});
+const run=g=>{PCC.resetUgStats();const r=solve({...B,ugGoal:g});return [r,{...PCC.ugStats}]};
+const [first,cold]=run('mega'),[second,warm]=run('legend');
+assert.equal(first.totals.mega,2);assert.equal(second.totals.direct,10);
+assert(warm.simulations<cold.simulations*.8);
+PCJ.setData({...D});
+assert.deepEqual(run('legend')[0],second);
+console.log('same box, new goal',cold,warm);
+const online=make(undefined,24,'legend','standard',false);
+const original=PCC.ugFixed252,engine=PCC.ugDepth,seen=new Set();
+try{
+  PCC.ugFixed252=()=>assert.fail('online route used local dice');
+  PCC.ugDepth=(b,t,sh,st,n,seed,...args)=>{seen.add(seed);return engine(b,t,sh,st,n,seed,...args)};
+  const r=solve(online);
+  assert(!r.fixedPlan252&&r.search.model==='samples');
+  assert(r.search.pairs762.tested&&seen.has(7)&&seen.has(229));
+  assert(r.route.every(x=>!x.fixed252&&x.trials308===48));
+  assert.deepEqual(r.route,solve({...online,seed:{id:'unrelated',since:20},under:{...online.under,seq:903}}).route);
+}finally{PCC.ugFixed252=original;PCC.ugDepth=engine}
+console.log('PASS UG762 independent oracle, modes, reserves, seat order, clock and hidden server');

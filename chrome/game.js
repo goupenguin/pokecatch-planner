@@ -10976,6 +10976,7 @@ function undergroundProgress(data){
     const coreNow570=ready&&!candidate&&ugUnified568?.planEntry570&&ugUnified568.core570?ugCore565(snap):'';
     const cancelPlan570=coreNow570&&ugUnified568.planEntry570.tag==='ugday'&&coreNow570===ugUnified568.core570&&currentSearch(ugUnified568.planEntry570)&&
       (useFixed||!ugUnified568.planEntry570.res?.fixedPlan252)&&roster.freshXp646(ugUnified568.planEntry570.res)&&roster.freshWindow689(ugUnified568.planEntry570.res)&&
+      savedRows689?.rows?.length&&savedRows689.rows.every(r=>same8(snap.eventTeams?.['under:'+r.bay],r.team))&&
       (ugUnified568.rows570||[]).length>0&&
       ugUnified568.rows570.every(r=>roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay)&&
         r.team.every((u,idx)=>{const m=roster.byUid.get(String(u));return m&&JSON.stringify(ugStats514(m))===JSON.stringify(r.stats514?.[idx])}))?

@@ -1581,6 +1581,7 @@ function ugEncounterKey(scales,id,lv,mult){
 // Exact, bounded reuse across substitutions. One compiled ally may occur
 // in many teams. Neither HP, turn order nor status lives in this table.
 const allies176=new Map();
+let actorSerial762=0;
 const foePool570={byKey:new Map(),scales:new Map(),foes:[],foeDmg:NaN,generation:0};
 function resetFoePool570(){
   foePool570.generation++;
@@ -1602,7 +1603,7 @@ function intern176(al){
   let old=allies176.get(al.key);
   if(old)return old;
   if(allies176.size>=512)allies176.delete(allies176.keys().next().value);
-  al.rows176=new Map();al.fastScore210=null;
+  al.rows176=new Map();al.fastScore210=null;al.serial762=++actorSerial762;
   al.scores570=new Float64Array(2048);al.instant570=new Uint8Array(2048);al.pairsArr579=[];
   allies176.set(al.key,al);
   return al;
@@ -2602,6 +2603,20 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   // orders) by immutable actor identity. Avoid a second full string key,
   // result copy and three typed arrays for each of those single trials.
   const one=fixed?.owned689===true&&N===1&&!samples&&!fixed.trace;
+  // A change of payout goal can use the same proven fight. Paths already
+  // isolate owner, data, cave, dex limit, start and departure number. Only
+  // reuse fully compiled actors in their original order; never carry over
+  // an XP transition, form change, loot, timing decision or positional trace.
+  let repeated,key762;
+  if(one&&fixed.path&&K===3&&!growing&&!changes){
+    repeated=fixed.path.results762??=new Map();
+    key762=allies[0].serial762+','+allies[1].serial762+','+allies[2].serial762+(sh?.ugCoin252?'c':'');
+    const prev=repeated.get(key762);
+    if(prev){
+      C.ugStats.hits++;
+      metaOut.seconds=prev.seconds;metaOut.sameOrders689=prev.mask;return prev.floor;
+    }
+  }
   const mk=one?null:[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(changes?'|forms:'+faces.map(a=>a.key).join(';'):'')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh?.ugCoin252]):'')+
     (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>ugIsBorrowed(m)?['b']:[m.x,m.r,m.taste,m.s,ugShinyBonus(m,sh)])]):'');
   const hit=one?null:engUgMemo.get(mk);
@@ -3000,7 +3015,13 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(samples)samples.push(cleared);
   }
   }
-  if(one){metaOut.seconds=totSec;metaOut.sameOrders689=sameOrders;return totFloors}
+  if(one){
+    if(repeated){
+      if(repeated.size>=128)repeated.delete(repeated.keys().next().value);
+      repeated.set(key762,{seconds:totSec,mask:sameOrders,floor:totFloors});
+    }
+    metaOut.seconds=totSec;metaOut.sameOrders689=sameOrders;return totFloors;
+  }
   const out={floor:totFloors/N,floors,secs,stepArr,totals:[totFloors,totSec,totSteps,totKo],meta:{...(fixed?.trace?{trace:fixed.trace}:{}),seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N,...(growing?{growth:true}:{})}};
   if(fixed)out.meta.sameOrders689=sameOrders;
   if(!hit||N>hit.meta.n||fixed?.trace){
