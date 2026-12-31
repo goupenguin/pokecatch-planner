@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|NIGHT689-Z|夜算 预计算 批量读取 经验 占用 糖厂 方块|chrome/game.js chrome/grad-view403.js|tests/night689-read.test.cjs tests/night689.test.cjs QA-NIGHT689-Z.md|
 |NIGHT689-Y|次日 预计算 夜间 升级 重复 进度 糖厂 方块 地下 对战塔|chrome/idle416.js chrome/grad-view403.js|tests/idle416.test.cjs tests/night689.test.cjs QA-NIGHT689-Y.md|
 |LEG758|地图 传说 首领 投球 命中 胜场 预计用时|chrome/game.js chrome/calc.js chrome/app.js|tests/leg758.ui.cjs tests/away736.official.cjs QA-LEG758.md|
 |NAV693 HUD694|PLAN693 手机 活动 菜单 交换 首次解锁 洛托姆 地下 时钟 遮挡|chrome/game.js|tests/nav693-hud.ui.cjs tests/hunt441-return.test.cjs tests/flow693.live.cjs QA-NAV693.md|
