@@ -5961,7 +5961,7 @@ function activeOfQueueUi(q){
     const apply=(nq,nn)=>{
       const normQ=normQueueUi(nq,null);
       const nl=activeOfQueueUi(normQ);
-      const cleanN=nn&&nn.msg?nn:null;
+      const cleanN=nn?.msg?PCP.captureNotice(nn,SNAP):null;
       const changed=JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE])!==JSON.stringify([normQ,nl||null,cleanN]);
       WQUEUE=normQ;
       WLOCK=nl;
@@ -6083,25 +6083,25 @@ pcpAppBus588.on(window,'message',e=>{
   if(!e.data||typeof e.data!=='object')return;
   const fromHost=(e.source===window.parent)||(window.PCP_TK&&e.data.tk===window.PCP_TK);
   if(!fromHost)return;
-  if(['wild-lock-sync','wild-lock-status'].includes(e.data.pcp)&&e.data.queue&&PCP.wildQueueOrder31(e.data.queue,WQUEUE)<0)return;
-  if(!e.data.queue&&WQUEUE.edit31&&['wild-lock-sync','wild-lock-status'].includes(e.data.pcp))return;
+  if(e.data.pcp!=='wild-lock-sync'&&e.data.pcp!=='wild-lock-status')return;
+  if(e.data.queue?PCP.wildQueueOrder31(e.data.queue,WQUEUE)<0:WQUEUE.edit31)return;
+  const incoming=e.data.notice?.msg?PCP.captureNotice(e.data.notice,SNAP):null;
+  const message=e.data.notice?.msg&&!incoming?'':e.data.msg||'';
   if(e.data.pcp==='wild-lock-sync'){
     const nl=e.data.lock&&Number.isInteger(+e.data.lock.ci)&&Number.isInteger(+e.data.lock.at)&&typeof e.data.lock.nm==='string'?e.data.lock:null;
     const nq=e.data.queue&&typeof e.data.queue==='object'?normQueueUi(e.data.queue,nl):normQueueUi(null,nl);
-    const nn=e.data.notice&&e.data.notice.msg?e.data.notice:null;
     const prev=JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE]);
-    WQUEUE=nq;WLOCK=activeOfQueueUi(nq);WLOCK_NOTICE=nn;WLOCK_MSG=e.data.msg||'';
+    WQUEUE=nq;WLOCK=activeOfQueueUi(nq);WLOCK_NOTICE=incoming;WLOCK_MSG=message;
     try{localStorage.setItem(WL_QUEUE_LS,JSON.stringify(WQUEUE));if(WLOCK)localStorage.setItem(WL_LS,JSON.stringify(WLOCK));else localStorage.removeItem(WL_LS)}catch(e){report588('lock.receive',e)}
     try{if(WLOCK_NOTICE)localStorage.setItem(WL_NOTICE_LS,JSON.stringify(WLOCK_NOTICE));else localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.receive',e)}
-    const el=document.querySelector('[data-wlock-status]');if(el&&WLOCK_MSG)el.textContent=WLOCK_MSG;
+    const el=document.querySelector('[data-wlock-status]');if(el)el.textContent=WLOCK_MSG;
     if(prev!==JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE])&&['wild','home'].includes(TAB))render();
     return;
   }
-  if(e.data.pcp!=='wild-lock-status')return;
   if(e.data.queue&&typeof e.data.queue==='object'){WQUEUE=normQueueUi(e.data.queue,null);WLOCK=activeOfQueueUi(WQUEUE)}
   else if(e.data.done){WLOCK=null;WQUEUE={v:1,updatedAt:Date.now(),items:[]}}
-  if(e.data.done&&e.data.notice&&e.data.notice.msg)WLOCK_NOTICE=e.data.notice;
-  WLOCK_MSG=e.data.msg||'';
+  if(e.data.done&&incoming)WLOCK_NOTICE=incoming;
+  WLOCK_MSG=message;
   const el=document.querySelector('[data-wlock-status]');if(el)el.textContent=WLOCK_MSG;
   if((e.data.done||e.data.queue)&&TAB==='wild')render();
 });
@@ -7949,8 +7949,8 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   let h=`<section class="card wild-card" id="wildcard">
     <div data-order="当前目标与队列">`;
   WCHOICES=[];
-  if(WLOCK_NOTICE&&WLOCK_NOTICE.msg){
-    WLOCK_NOTICE=PCP.captureNotice(WLOCK_NOTICE);
+  if(WLOCK_NOTICE)WLOCK_NOTICE=PCP.captureNotice(WLOCK_NOTICE,SNAP);
+  if(WLOCK_NOTICE?.msg){
     const nTitle=WLOCK_NOTICE.kind==='rescue'?'✨ 同期补闪':WLOCK_NOTICE.kind==='result'?'本期捕获结果':WLOCK_NOTICE.kind==='settled'?(activeLock?'🎉 队列已推进':'🎉 野生异色锁定已完成'):(activeLock?'⚠️ 已跳过错过期并切到下一期':'⚠️ 野生异色锁定已解除');
     h+=`<div class="wild-now-b wq-notice" data-wlock-notice style="border-color:${['settled','rescue'].includes(WLOCK_NOTICE.kind)?'#4ade80':'#f59e0b'}"><div><b>${nTitle}</b><br>${esc(WLOCK_NOTICE.msg)} <button type="button" data-wlock-notice-x>知道了</button></div></div>`;
   }
@@ -11818,6 +11818,10 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   s.ugGoal=ugPreference;s.ugGem745=ugGem745;s.ugStart=ugStartPref602;s.release106=release106;s.src=src||s.src||'';
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
   const ownerChanged588=SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s);
+  if(ownerChanged588){
+    WLOCK_NOTICE=null;WLOCK_MSG='';WLOCK_TOAST='';
+    try{localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.owner',e)}
+  }
   // The game adds eggServer after the save worker computes both signatures.
   const resolverChanged749=SNAP&&!!SNAP.eggServer!==!!s.eggServer;
   const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&!ownerChanged588&&!resolverChanged749&&sig===SNAPSIG&&src!=='manual'){if(!SNAP.readAt||s.readAt>=SNAP.readAt){

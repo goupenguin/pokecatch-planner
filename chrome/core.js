@@ -4750,7 +4750,12 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
       notice={kind:'settled',queueEvent:'later_caught',msg,sub:'更早一期未受影响 · 队列还剩 '+nextItems.length+' 期',at:now,id:nextActive.id,label:nextActive.label};
     }
   }
-  if(notice)notice.checked=true;
+  if(notice){
+    notice.checked=true;
+    // Attribute delayed results to the original lock, even across a save swap.
+    const source=settled[0]?.item||missed[0]?.item||settledLater[0];
+    if(source?.seed)notice.seed=source.seed;
+  }
   return {queue:nextQueue,active:nextActive,rec:activeRec,changed,advanced,patchedActive,pendingUnlock,settled,missed,settledLater,notice,
     ...(opt.reuseReceipts&&notice&&caughtByAt?{receipts:{source:snap.mons,byAt:caughtByAt}}:{})};
 }
@@ -5415,8 +5420,11 @@ G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
 // Older queue notices treated combat completion as a catch.
-G.PCP.captureNotice=n=>n&&/已抓到 |已遇到并结算目标异色|途中已捕获队列中更晚一期/.test(n.msg||'')&&!n.checked
-  ?{...n,kind:'result',msg:'旧版战斗已结束，捕获结果请查看狙击战报',sub:'点这里核对捕获记录'}:n;
+G.PCP.captureNotice=(n,s)=>{
+  if(n?.seed&&s?.seed&&n.seed!==s.seed.since+':'+s.seed.id)return null;
+  return n&&!n.checked&&/已抓到 |已遇到并结算目标异色|途中已捕获队列中更晚一期/.test(n.msg||'')
+    ?{...n,kind:'result',msg:'旧版战斗已结束，捕获结果请查看狙击战报',sub:'点这里核对捕获记录'}:n;
+};
 G.PCP.stoneCheck=function(live,key,s){
   const r=live?.spots?.find(x=>x.gem===key),a=s?.adv||s?.story||{},m=s?.mega||{};
   const ready=a.unlocked>100||a.badges?.includes?.('Maître Kalos')||a.badges?.['Maître Kalos']||a.paidLeaders?.['100:Dianthéa']||a.paid?.includes?.('100:Dianthéa');

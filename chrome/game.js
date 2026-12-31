@@ -4997,7 +4997,7 @@ function tryRescue(head,s,now,reason='原目标窗口变化'){
   const target=pick.formId||pick.id;
   const msg=wildNm(id)+' · '+reason+(id===target?'，换路线继续追':'，本期改抓 '+wildNm(target))+' · '+(PCP.shinyTier105(target,false)===0?'稀有形态':pick.freshFamily?'家族首闪':'补缺闪')+
     (pick.newChance<.999999?' · 随机进化，补新约 '+Math.round(pick.newChance*100)+'%':'');
-  persistWildLockQueue(q,{rec:null,msg,notice:{kind:'rescue',msg,at:now,id:target,checked:true}});
+  persistWildLockQueue(q,{rec:null,msg,notice:{kind:'rescue',msg,at:now,id:target,checked:true,seed:result.item.seed}});
   noteLockTrail(wildLock,s,msg,now,'rescue');
   wildLast=0;
   return true;
@@ -5181,7 +5181,7 @@ function reviewNear306(head,s,now){
   const result=PCP.wildLockQueueAdd(wildLockQueue,{...pick,rescue102:true},wildData,s,{now,automatic31:true});
   if(!result.added)return false;
   const target=pick.formId||pick.id,msg='自动补闪 · '+wildNm(target);
-  persistWildLockQueue(result.queue,{rec:null,msg,notice:{kind:'rescue',msg,at:now,id:target,checked:true}});
+  persistWildLockQueue(result.queue,{rec:null,msg,notice:{kind:'rescue',msg,at:now,id:target,checked:true,seed:result.item.seed}});
   wildLast=0;return true;
 }
 function wildLockTick(){
@@ -5423,13 +5423,13 @@ window.__pcpWildLockHud=()=>{
     const left=rawLeft;
     return {portrait,ordinary:!!wildLock.normal506,following,icon:'✨',kind:'wild',wlActive:true,targetAt:wildLock.at,priority,wlStatus:'hold',warn:false,txt:'✨ 已锁定 '+who+(left>0?' · 还差 '+left+' 只':left===null?'':' · 待结算')+'（同步中）',sub:place+counter+qTag,queueLen:qLen};
   }
-  if(wildLockNotice&&wildLockNotice.msg){
+  if(wildLockNotice?.msg&&PCP.captureNotice(wildLockNotice,saveSnapshot)){
     return {icon:wildLockNotice.kind==='rescue'?'✨':wildLockNotice.kind==='settled'?'🎉':'⚠️',kind:'wild',wlNotice:true,warn:!['settled','rescue'].includes(wildLockNotice.kind),txt:wildLockNotice.msg,sub:wildLockNotice.kind==='settled'?'目标异色已完成结算':'锁定已解除 · 点右上角 × 关闭提示'};
   }
   return null;
 };
 window.__pcpWildLockNoticeHud=()=>{
-  if(wildLock&&wildLockNotice&&wildLockNotice.msg){
+  if(wildLock&&wildLockNotice?.msg&&PCP.captureNotice(wildLockNotice,saveSnapshot)){
     return {icon:wildLockNotice.kind==='rescue'?'✨':wildLockNotice.kind==='settled'?'🎉':'⚠️',kind:'wild',wlNotice:true,warn:!['settled','rescue'].includes(wildLockNotice.kind),txt:wildLockNotice.msg,sub:wildLockNotice.sub||'点右上角 × 关闭提示'};
   }
   return null;

@@ -67,10 +67,11 @@ process.env.BOX515='6';
       }));
       await page.waitForFunction(()=>!readQueue690().items.length);
       const result=await page.evaluate(()=>({
-        notice:JSON.parse(localStorage.getItem('pcp-wild-lock-notice')||'null')?.msg,
+        notice:JSON.parse(localStorage.getItem('pcp-wild-lock-notice')||'null'),
         same:saved690===localStorage.getItem('gachamon-save-v1'),writes:gameWrites690
       }));
-      assert.match(result.notice,modern?/已捕获 大岩蛇/:/已捕获 飞天螳螂/);
+      assert.equal(result.notice.seed,'42:offline','game receipt belongs to the trainer who booked it');
+      assert.match(result.notice.msg,modern?/已捕获 大岩蛇/:/已捕获 飞天螳螂/);
       assert(result.same);assert.equal(result.writes,0);
       console.log('PASS WILD690 runtime',engine,'automatic keep +1, manual booking retained, cancel, disabled capture, re-enable, observed, caught, no planner save writes');
     }catch(error){

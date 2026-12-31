@@ -17,12 +17,12 @@ async function openWild(browser,width,height){
     return r.abort();
   });
   await page.addInitScript(version=>{
-    const store=window.testStore={};
+    const store=window.testStore={};window.storageListeners690=[];
     const write=Storage.prototype.setItem;
     window.saveWrites=0;
     Storage.prototype.setItem=function(k,v){if(k==='gachamon-save-v1')throw new Error('attempted save write '+(++saveWrites));return write.call(this,k,v)};
     window.browser={runtime:{id:'offline',getManifest:()=>({version}),getURL:p=>location.origin+'/'+p,sendMessage:async()=>({}),onMessage:{addListener(){}}},
-      storage:{local:{get:async()=>store,set:async m=>Object.assign(store,m),remove:async()=>{}},onChanged:{addListener(){}}}};
+      storage:{local:{get:async()=>store,set:async m=>Object.assign(store,m),remove:async()=>{}},onChanged:{addListener(f){storageListeners690.push(f)}}}};
   },manifest.version);
   await page.goto('http://localhost/planner.html');
   await page.waitForFunction(()=>window.PCP_APP?.data()?.capture&&PCP_APP.data().endgame565);
