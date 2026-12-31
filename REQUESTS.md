@@ -1,3 +1,5 @@
+WILD771 · P0 · 换号后只显示当前训练家的捕获和补闪通知。已复现旧通知残留。9c4bcf1a 在两浏览器的面板、事件与官方 0.6.401 本地回放通过，见 QA-WILD835.md。
+
 WILD835 · P1 · 闪光狙击 · 先看到要抓谁、时间、进章位置和阻碍，一次预约。7a730e8d → 5513555f。双浏览器三尺寸和历史路径已验，见 QA-WILD835.md。换号后的旧通知单独跟进 WILD771。
 
 UG535 - P0 - 2026-12-31 - Underground friend selection now uses a full-batch all-owned baseline. Borrowing is allowed only when mixed output, depth, or loot is strictly higher. Implemented in e631d3f1 for 6.5.86. Evidence: QA-UG535.md. Real save, friend list, and Android handset remain untested.

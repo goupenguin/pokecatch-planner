@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|WILD771|闪光狙击 切换训练家 捕获通知 延迟回执|chrome/app.js chrome/core.js chrome/game.js|tests/wild771.ui.cjs tests/wild690.runtime.cjs QA-WILD835.md|
 |WILD835|闪光狙击 七期预览 预约 改选 操作顺序 样式|chrome/app.js|tests/wild835.ui.cjs tests/wild690.bench.cjs tests/wild719.ui.cjs tests/wild722.ui.cjs QA-WILD835.md|
 
 
