@@ -24737,7 +24737,7 @@ const now=Date.now();
       async run(item,signal,valid){
         const bosses=item.jobs.bloc?(await loadDataOnce('bloc')).bosses:null;
         if(!valid())return false;
-        return view.warmNight689(item,{store,url,makeWorker,signal,valid,resume,bosses});
+        return view.warmNight689(item,{store,url,makeWorker,signal,valid,resume,bosses,durable:true});
       }
     });
     if(cardsNight689)jobs.push(tomorrow('bloc'));

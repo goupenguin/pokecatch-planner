@@ -363,7 +363,62 @@ async function resume775(){
   assert.equal(starts,stops);
   console.log('PASS NIGHT775-R interrupted factory, level up, second interruption, full receipts');
 }
+async function restart843(){
+  // Drop all in-memory state between launches. Only planner storage survives.
+  const next=structuredClone(snap);
+  next.mons.push({u:'bench',i:10,l:1,r:0,s:0,w:'box',x:0});
+  const run=async(input,mode,db)=>{
+    const item=V.nightItem689(input,now,new WeakMap(),'candy');
+    assert.ok(item.jobs.candy&&!item.jobs.bloc);
+    const stop=new AbortController(),begin=trials;
+    let first,stored,attempts=0;
+    const storage={
+      get:async keys=>Object.fromEntries([keys].flat().map(k=>[k,structuredClone(db[k])])),
+      set:async patch=>{
+        assert.ok(!Object.keys(patch).some(k=>/Checked|Graduate|Replay404/.test(k)));
+        if(patch.pcpNightWork843){
+          attempts++;
+          if(mode==='quota')throw Error('full storage');
+          stored=structuredClone(patch.pcpNightWork843);
+        }
+        Object.assign(db,structuredClone(patch));
+        const slot=Object.keys(patch).find(k=>k.includes('_candy_'));
+        if(slot){
+          first=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(db[slot].data,'base64')));
+          stop.abort();
+        }
+      }
+    };
+    const rest=async()=>{if(mode==='pause'&&trials-begin>=384)stop.abort()};
+    await assert.rejects(V.warmNight689(item,{...opts,durable:true,signal:stop.signal,resume:{},store:storage,rest}),/night expired|interrupted|中断|已停止/);
+    console.log(mode,'trials',trials-begin,'checkpoint writes',attempts);
+    return {n:trials-begin,first,stored,attempts};
+  };
+  const disk={},pause=await run(snap,'pause',disk);
+  assert.equal(pause.n,384);assert.equal(pause.first,undefined);
+  assert.ok(pause.stored,'need a durable checkpoint before restarting');
+  assert.equal(Object.keys(disk).length,1);
+  const draft=disk.pcpNightWork843;
+  assert.ok(draft.trials689.data.length<=65536);
+  const rows=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(draft.trials689.data,'base64')));
+  assert.ok(rows.every(r=>r.floors.length===12&&r.receipts.length===12&&!('team'in r)));
+  const after=await run(next,'restart',disk);
+  assert.equal(disk.pcpNightWork843,null);
+  const cold=await run(next,'cold',{});
+  assert.deepEqual(after.first,cold.first);
+  assert.equal(after.n+rows.length*12,cold.n,'restart must skip exactly the settled lineups');
+  assert.ok(after.n<cold.n);
+  const corrupt=await run(next,'corrupt',{pcpNightWork843:{trials689:{...draft.trials689,data:'*'}}});
+  assert.equal(corrupt.n,cold.n);assert.deepEqual(corrupt.first,cold.first);
+  const quota=await run(next,'quota',{});
+  assert.equal(quota.n,cold.n);assert.deepEqual(quota.first,cold.first);assert.equal(quota.attempts,1);
+  const other=await run({...next,seed:{id:'other',since:1}},'pause',{pcpNightWork843:draft});
+  assert.notEqual(other.stored.trials689.scope,draft.trials689.scope);
+  assert.equal(starts,stops);
+  console.log('PASS NIGHT843 interrupted factory, reload, unchanged battles, owner, quota, corruption, independent rewards');
+}
 async function main(){
+  if(process.argv.includes('--restart'))return restart843();
   if(process.argv.includes('--resume'))return resume775();
   if(process.argv.includes('--growth'))return growth689();
   const night=V.nightItem689(snap),bosses=D.bloc.bosses;

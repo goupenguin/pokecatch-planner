@@ -1448,18 +1448,29 @@ function nightCases689(item,bosses){
   const blocks=ids.flatMap(arg=>order.map(taste=>({...bloc,taste,arg})));
   return blocks.concat(types.map(arg=>({...candy,arg,taste:null})));
 }
-async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosses,rest}){
+// One bounded record for an unfinished type. It contains only the same
+// settled histories as a completed card, never a publishable recommendation.
+// Loading it still goes through replay404's ordered lineup and reward checks.
+const work843='pcpNightWork843';
+async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosses,rest,durable=false}){
   const idle=G.PCPIdle416,workers=workers644(makeWorker);
   rest??=idle.nightPace689(signal);
   const check=()=>{if(signal.aborted||!valid()||Date.now()>=item.reset)throw Error('night expired')};
   let computed=0,failed=0,advice,sent,active;
   try{
     const cases=nightCases689(item,bosses),pending=resume.night??={};
-    // Repair blocks first. The unfinished factory type then gets the first
-    // factory slot, before any newly stale types can replace its history.
-    if(item.jobs.candy&&pending.candy){
+    let draft;
+    if(durable&&item.jobs.candy){
+      check();
+      try{draft=(await store.get(work843))?.[work843]}catch(err){swallow403('grad.night.checkpoint',err)}
+      check();
+    }
+    // Restore the incomplete type first, even if a newly stale card precedes
+    // it. The disk copy covers a reload, RAM also covers the latest slice.
+    const interrupted=pending.candy?.scope||draft?.trials689?.scope;
+    if(item.jobs.candy&&interrupted){
       const first=cases.findIndex(j=>j.kind==='candy');
-      const index=cases.findIndex(j=>j.kind==='candy'&&trialScope689(j)===pending.candy.scope);
+      const index=cases.findIndex(j=>j.kind==='candy'&&trialScope689(j)===interrupted);
       if(index<0)pending.candy=null;
       else if(index>first)cases.splice(first,0,cases.splice(index,1)[0]);
     }
@@ -1500,6 +1511,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         if(partial?.id!==id){
           const scope=candy?trialScope689(job):null;
           const rows=candy?await readTrials689(job,old):{};
+          if(candy&&scope===draft?.trials689?.scope)Object.assign(rows,await readTrials689(job,draft));
           check();
           if(scope&&partial?.scope===scope)Object.assign(rows,partial.rows);
           partial=pending[kind]={id,scope,rows,used:new Set()};
@@ -1526,14 +1538,37 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         check();
         const res=partial.res;
         if(!res.now){pending[kind]=null;continue}
+        let settled=0;
         const checkpoints={
           get:async keys=>{
             for(const key of keys)partial.used.add(key);
             return partial.rows;
           },
-          set:async patch=>{Object.assign(partial.rows,patch)}
+          set:async patch=>{
+            Object.assign(partial.rows,patch);
+            if(durable&&Object.values(patch)[0]?.floors?.length===12)settled++;
+          }
         };
-        const exact=job.kind==='candy'?await batch453(job,res,12,{store:checkpoints,signal,valid,rest,refine448:true,joint453:true},workers.lane):null;
+        const pause=async()=>{
+          // Group writes so a phone never has to commit on every battle.
+          if(durable&&settled>=32){
+            settled=0;
+            check();
+            const trials689=await packTrials689(job,partial);
+            check();
+            if(trials689){
+              try{
+                await store.set({[work843]:{trials689}});
+                draft={trials689};
+              }catch(err){
+                durable=false;swallow403('grad.night.checkpoint',err);
+              }
+            }
+            check();
+          }
+          await rest();
+        };
+        const exact=candy?await batch453(job,res,12,{store:checkpoints,signal,valid,rest:pause,refine448:true,joint453:true},workers.lane):null;
         check();
         if(job.kind==='candy'&&(!exact?.rows?.[0]||exact.n!==12))throw Error('night replay');
         const entry=entry495(job,key,res,exact),patch={};
@@ -1547,6 +1582,8 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         const data=await packNight689(entry),card={id,data};
         const trials=candy&&await packTrials689(job,partial);
         if(trials)card.trials689=trials;
+        // Clear only this type's checkpoint in the same write as the card.
+        if(candy&&draft?.trials689?.scope===partial.scope)patch[work843]=null;
         if(!candy&&partial.rank752)card.rank752={key:partial.rank752,seal:blocSeal752(job,card,partial.rank752)};
         check();
         try{await store.set({[slot]:card,...patch})}
@@ -1557,6 +1594,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
           await store.set({[slot]:{id,data},...patch});
         }
         if(advice&&patch[advice.name])advice.ready=true;
+        if(patch[work843]===null)draft=null;
         computed++;pending[kind]=null;
         await rest();
       }catch(err){
