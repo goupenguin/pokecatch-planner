@@ -342,12 +342,24 @@ B.spread=(team,boss,taste,shb,n=24)=>{const r=DAYS(n).map(day=>B.plan(team,{day,
   const st=r.map(x=>x.step+(1-x.pct)).sort((a,b)=>a-b),dm=r.map(x=>x.dmg).sort((a,b)=>a-b);const q=(a,p)=>a[Math.min(a.length-1,Math.floor(p*(a.length-1)+.5))];const mid=k=>r.map(x=>x[k]).sort((a,b)=>a-b)[r.length>>1];
   return {med:q(st,.5),lo:st[0],hi:st[st.length-1],dmg:q(dm,.5),medStep:Math.floor(q(st,.5)),loStep:Math.floor(st[0]),hiStep:Math.floor(st[st.length-1]),allKo:r.filter(x=>x.allKo).length/r.length,got:mid('got'),rb:mid('rb'),dur:mid('dur')}};
 // 选 10 只：先按「单打一下的伤害 × 耐打程度」挑 20 个候选，再在候选里两两换人，按 n 天的平均档位（含当前档打掉的比例）找最好的一队
+// In an isolated overnight worker the same immutable snapshot is used for
+// the advice, the picker and the other tastes. Only reuse base stats and
+// learned moves for the current boss. Rank, order and rolls depend on taste.
+const nightUnits689=new WeakMap();
+function units689(box,boss){
+  if(!box)return new Map();
+  const previous=nightUnits689.get(box);
+  if(previous?.boss===boss&&previous.data===X&&previous.moves===MD&&previous.modern===modern736)return previous.units;
+  const units=new Map();
+  nightUnits689.set(box,{boss,data:X,moves:MD,modern:modern736,units});
+  return units;
+}
 B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const size=X.cfg.TEAM,M0=bossAt(boss,0,taste);
   // The worker receives fresh objects on every message. An exact combat
   // input match can skip rebuilding and sorting all units. Save positions,
   // not monster references, and keep separate slots for current/returning.
   let boxKey;
-  if(o.today&&o.owner&&!o.rankOnly){
+  if(o.today&&o.owner&&!o.rankOnly&&!o.box689){
     boxKey=JSON.stringify([o.owner,o.today,o.attempt??1,boss,taste,o.cand||20,mons.map(m=>{
       const t=m.taste,u=t?.up;
       return [m.u,m.i,m.l,m.r,m.b,!!m.s,modern736&&m.god736,m.s&&X.sp[m.i]?shb(m):0,
@@ -366,9 +378,14 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
     }
     return {team,res};
   }
-  // Only the HP and knockout time mutate. Keep templates local to this search.
-  const pool=mons,prepared=new Map();
-  const sc=pool.map(m=>{const c=unit(m,shb,M0.types);if(!c)return null;c.hits=[];c.incoming=[];prepared.set(m,c);const q=c.cat==='atk'?M0.stats.def:M0.stats.spd;const d=dmgF(c.L,c.mv.power,c.st[c.cat],q)*c.stab*Math.max(.25,eff(c.mv.type,M0.types));
+  const pool=mons,prepared=units689(o.box689,boss);
+  const sc=pool.map(m=>{
+    let c=prepared.get(m);
+    if(!c){
+      c=unit(m,shb,M0.types);if(!c)return null;
+      c.hits=[];c.incoming=[];prepared.set(m,c);
+    }
+    const q=c.cat==='atk'?M0.stats.def:M0.stats.spd;const d=dmgF(c.L,c.mv.power,c.st[c.cat],q)*c.stab*Math.max(.25,eff(c.mv.type,M0.types));
     const tough=c.hp*Math.min(c.st.def,c.st.spd);return {m,v:d*Math.sqrt(tough)}}).filter(Boolean).sort((a,b)=>b.v-a.v);
   if(o.rankOnly)return sc.map(x=>x.m);
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）

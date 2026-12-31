@@ -2,6 +2,7 @@
 importScripts(...['combat-core569.js','calc.js','bloc.js','cf.js'].map(file=>(self.__PCP_BASE||'')+file));
 let loaded=null,base=null,tables403,blocDirect581=false;
 let towerSteps689;
+let nightBox689;
 function advanceTower689(){
   try{
     if(!towerSteps689)throw Error('no tower session');
@@ -14,7 +15,7 @@ function advanceTower689(){
 // ordered team and battle seeds. The advice is independent of boss and taste.
 function blocSummary581(m,shb,progress,advice=true){
   const pool=PCB.pool?PCB.pool(m.mons):m.mons;
-  const t=PCB.best(m.bid,m.taste||'atk',pool,shb,{days:4,cand:14,today:m.today,attempt:m.attempt,owner:m.owner});
+  const t=PCB.best(m.bid,m.taste||'atk',pool,shb,{days:4,cand:14,today:m.today,attempt:m.attempt,owner:m.owner,box689:m.box689});
   if(!t)return null;
   const rows=m.tastes.map(([k,zh],i)=>{
     progress?.(i+1);
@@ -26,6 +27,14 @@ function blocSummary581(m,shb,progress,advice=true){
 }
 async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);tables403=D;PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
 onmessage=async e=>{const m=e.data;if(!m)return;
+  // A snapshot is private to a single overnight worker. Never recover a
+  // missing input for an interactive calculation or a different game day.
+  if(m.t==='run'&&m.graduate403&&m.night689&&m.nightKey689){
+    if(m.snap)nightBox689={key:m.nightKey689,base:m.base,day:m.day,source:m.night689,snap:m.snap};
+    else if(nightBox689?.key===m.nightKey689&&nightBox689.base===m.base&&
+      nightBox689.day===m.day&&nightBox689.source===m.night689)m.snap=nightBox689.snap;
+    else nightBox689=null;
+  }else nightBox689=null;
   if(m.t==='towerStep689'){advanceTower689();return}
   // The panel sends its block tables once before requesting summaries.
   if(m.t==='data'){PCB.set(m.bloc);if(m.moves)PCB.setMoves(m.moves);blocDirect581=true;return}
@@ -134,11 +143,12 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     const now=Date.now(),current=PCP.ugDate(now);
     if(preview?preview!==current||m.used!==0||m.day!==PCP.ugDate(PCP.resetAt479(now,current)):current!==m.day)throw Error('expired-day');
     if(m.kind==='candy'&&!m.road441&&!tables.endgame565?.candy?.[m.arg])throw Error('missing-candy-reference');
-    const result=PCGraduate[m.kind]({...m,boss:+m.arg},tables);
+    const box689=preview&&m.kind==='bloc'&&nightBox689?.snap===snap?snap:null;
+    const result=PCGraduate[m.kind]({...m,boss:+m.arg,box689},tables);
     let summary689;
     if(preview&&m.kind==='bloc'&&result.now){
       const sh=PCC.shinyCtx(snap);
-      summary689=blocSummary581({mons:snap.mons,bid:+m.arg,taste:m.taste,owner:PCP.ugOwner(snap),
+      summary689=blocSummary581({mons:snap.mons,bid:+m.arg,taste:m.taste,owner:PCP.ugOwner(snap),box689,
         today:m.day,attempt:1,tastes:['atk','def','spa','spd','spe','all'].map(k=>[k])},x=>sh.bonus(x)||0,null,m.advice689);
     }
     postMessage({t:'done',res:result,summary689});return;

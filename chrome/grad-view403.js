@@ -1342,7 +1342,9 @@ function nightCases689(item,bosses){
   // the offline client. It never decides which card a live player sees.
   const order=Object.keys(tastes);
   if([0,6].includes(new Date(item.day+'T12:00Z').getUTCDay()))order.unshift(order.pop());
-  const blocks=order.flatMap(taste=>ids.map(arg=>({...bloc,taste,arg})));
+  // Finish one boss at a time. Six tastes share the same attack templates
+  // and the next boss can release them. Candy types still alternate below.
+  const blocks=ids.flatMap(arg=>order.map(taste=>({...bloc,taste,arg})));
   for(let i=0;i<Math.max(blocks.length,types.length);i++){
     if(types[i])all.push({...candy,arg:types[i],taste:null});
     if(blocks[i])all.push(blocks[i]);
@@ -1353,7 +1355,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
   const idle=G.PCPIdle416,workers=workers644(makeWorker);
   rest??=idle.nightPace689(signal);
   const check=()=>{if(signal.aborted||!valid()||Date.now()>=item.reset)throw Error('night expired')};
-  let computed=0,failed=0,advice;
+  let computed=0,failed=0,advice,sent;
   try{
     const cases=nightCases689(item,bosses);
     if(item.jobs.bloc){
@@ -1372,10 +1374,14 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         // replay prefixes after input without evicting today's 320 checkpoints.
         const partial=resume.night?.id===id?resume.night:(resume.night={id,rows:{}});
         if(!partial.res){
-          const m={...job,base:url,graduate403:true,picks:[],deep:false,advice689:!advice?.ready};
+          // This pass owns the worker. Bind it to the exact snapshot and
+          // day once; only the individual event inputs change thereafter.
+          const m={...job,base:url,graduate403:true,picks:[],deep:false,advice689:!advice?.ready,
+            nightKey689:item.key,snap:sent===job.snap?undefined:job.snap};
           const data=await idle.execute(workers.search,'evtworker.js',m,signal,null,true);
           check();
           if(data?.res?.kind!==job.kind)throw Error('night result');
+          sent=job.snap;
           partial.res=data.res;partial.summary=data.summary689;
           await rest();
         }
@@ -1407,7 +1413,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         check();
         // A single unavailable event must not block the other 113. Drop
         // terminated workers before asking the next one to handle a case.
-        workers.close();resume.night=null;failed++;
+        workers.close();sent=null;resume.night=null;failed++;
         swallow403('grad.night.case',err);
         await rest(true);
       }
