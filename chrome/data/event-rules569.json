@@ -1,6 +1,7 @@
 {
   "schema": "5.0.0-event-rules569",
-  "gameVersion": "0.6.332",
+  "gameVersion": "0.6.401",
+  "legacyGameVersion": "0.6.332",
   "loanQuota": {
     "perFriendPerDay": 3,
     "maxBonusPct": 15
@@ -11,6 +12,12 @@
     "elite": "elite",
     "dailyRaid": "daily",
     "leagueAgainAllowsBorrow": false
+  },
+  "chapterMegaRowap": {
+    "extendHours": 1,
+    "totalHours": 2,
+    "minGapHours": 1,
+    "legacyMinGapHours": 0
   },
   "chapterMegaNatural": [
     { "gem": "slowbronite", "chapter": 4, "weather": "rain", "excludeStorm": true, "rowapHours": 2 },
@@ -24,10 +31,12 @@
     {
       "id": "world-boss-arceus-rotating-2027",
       "title": "世界首领多期轮换挑战",
-      "status": "announced_unreleased",
-      "effectiveFrom": "2027-01-01",
-      "source": "0.6.33 官方公告",
-      "note": "捕获阿尔宙斯后不再结束，每期开放不同挑战与新奖励；完整限制与奖励表待实装后按配置接入，当前不做预排。"
+      "status": "scheduled",
+      "effectiveAt": "2027-01-01T17:00:00Z",
+      "effectiveFrom": "2027-01-02 01:00（北京时间）",
+      "source": "0.6.40 开放公告及 0.6.401 规则",
+      "note": "打破首面护盾后有 24 小时捕获。首人捕获触发第二面护盾，已捕获者每天可用不同成员挑战 3 次，克制伤害 ×1.5。及时破盾后延长 24 小时。精英 I 至 IV 每档可选 1 颗当期属性的至尊宝石。通过 V 后，异色每球 1%，每期最多 1 只，树果和保底无效。",
+      "legacyNote": "此客户端仅支持首面护盾和普通捕获。更新游戏后可查看轮换挑战。"
     }
   ]
 }
