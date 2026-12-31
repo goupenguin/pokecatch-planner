@@ -4,6 +4,10 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG739 UG745|地下 重算 逐层 地图 轮换 至尊 属性 派遣|chrome/core.js chrome/calc.js chrome/compute.js chrome/game.js chrome/app.js|tests/ug739.ui.cjs tests/ug745-target.test.cjs tests/ug745-target.ui.cjs tests/ug745-theme.official.cjs tests/ug745-floors.official.cjs QA-REL79.md|
+|ARC736 FRIEND746 SW743|阿尔宙斯 护盾 捕获 好友 首领 换队 触控|chrome/core.js chrome/calc.js chrome/worker.js chrome/game.js|tests/arc736.official.cjs tests/world736.official.cjs tests/friend746.official.cjs tests/sw743-party.ui.cjs tests/sw743-boss.ui.cjs tests/sw743-events.ui.cjs|
+|PEN741 NPC737 NPC740|饲育屋 帮手 双蛋 交换 心愿 上下架|chrome/pichu.js chrome/outcomes.js chrome/game.js|tests/pen741.official.cjs tests/npc718-native.ui.cjs tests/perf739-trade-npc.ui.cjs|
+|IDLE744 PERF739 SIZE748 UX742 REG738 HISTORY747|闲置 预计算 压缩 包体 动线 回归|chrome/idle416.js chrome/glue.js chrome/cache.js scripts/classic-build.cjs|tests/idle744.test.cjs tests/size748.test.cjs tests/ux742-tower.ui.cjs tests/life724-speed.ui.cjs QA-REL79.md|
 |UG689-S NIGHT-UG689-S|地下 招式 临界值 血量 口味 传输 换号|chrome/calc.js chrome/grad-view403.js chrome/evtworker.js chrome/bloc.js chrome/graduation403.js|tests/ug689-cold.test.cjs tests/night689-transport.test.cjs tests/night689.test.cjs QA-UG689-S.md|
 |LOAN740|好友撤回 借宠 团战倍率 选队 原生提示|chrome/game.js|tests/loan740.ui.cjs tests/friends472.ui.cjs tests/friendcache507.ui.cjs QA-LOAN740.md|
 |STAT735|0.6.40 宝石 升阶 选属性 阿尔宙斯 请假王 种族值|chrome/core.js chrome/calc.js chrome/combat-core569.js chrome/game.js chrome/tower.js chrome/view140.js chrome/graduation403.js|tests/stats735.test.cjs tests/gems735.test.cjs tests/choice735.test.cjs tests/gems735.ui.cjs tests/bag726.official.cjs QA-STAT735.md|
