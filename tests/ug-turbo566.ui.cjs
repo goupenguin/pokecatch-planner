@@ -92,6 +92,9 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   await page.goto('https://pokecatch-online.app/');
   await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: zh });
+  if(kind.endsWith('Xp'))await page.evaluate(hash=>{
+    const tag=document.createElement('script');tag.type='application/json';tag.src='/bundle/app.'+hash+'.js';document.head.append(tag);
+  },client.hash.slice(0,10));
   await page.addScriptTag({ content: appCode });
 
   await page.evaluate(({ day, isolated, kind }) => {
@@ -115,6 +118,9 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       eventTeams: {},
       under: { day, best: 150, extra: 3, used: {}, slots: [], sent: 0, n: 1, next: ['flooded','ancient','crystal','volcanic'] }
     });
+    // Use the current 0.6.401 chapter layout so native migration cannot change story progress during XP tests.
+    if(kind.endsWith('Xp'))S.adv.layout=6;
+    if(kind==='partialXp')S.eventTeams['under:1']=['u0','u1','u2'];
     if (kind === 'priorLoan' || kind === 'priorGone') {
       const m = list[0].lend[1], key = 'f:fA:z1';
       S.fl.copies[key] = { ...m, uid: key, xp: 0, lent: { from: 'fA', u: 'z1' } };
@@ -167,6 +173,10 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       const isOpen = !!document.getElementById('evt-pick')?.classList.contains('open');
       if (isOpen && !wasOpen) {
         window.__t566.opens++;
+        if(kind==='partialXp'&&window.__t566.opens===2){
+          S.mons.find(m=>m.uid==='box0').xp++;
+          E.save();window.__t566.faulted=true;
+        }
         if (window.__t566.inSend) window.__t566.sendOpens++;
       }
       wasOpen = isOpen;
@@ -188,8 +198,17 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       if (x?.jobs?.some(j => j.job?.lend440)) {
         window.__t566.workers++;
         if (/f:fA:|f:fB:|秘密好友/.test(JSON.stringify(x))) window.__t566.leaked = true;
-        if (!window.__t566.faulted && ['withdraw', 'priorGone', 'switch', 'wild'].includes(kind)) {
+        if(kind.endsWith('Xp')){
+          window.__t566.fixed=x.snap.localUnder689&&x.jobs[0].job.fixed252;
+          if(!document.querySelector('[data-batch8=cancel]'))return origPost.call(this,x,...args);
+        }
+        if (!window.__t566.faulted && ['withdraw', 'priorGone', 'switch', 'wild', 'actorXp', 'otherXp'].includes(kind)) {
           window.__t566.faulted = true;
+          if (kind === 'otherXp' || kind === 'actorXp') {
+            const uid=kind==='otherXp'?'box0':x.jobs.find(j=>j.job?.lend440).job.lend440.base[0];
+            S.mons.find(m=>m.uid===uid).xp++;
+            E.save();
+          }
           if (kind === 'withdraw') a.Cloud.friends.list[0].lend = [];
           if (kind === 'priorGone') a.Cloud.friends.list[0].lend = a.Cloud.friends.list[0].lend.filter(m => m.u !== 'z1');
           if (kind === 'switch') { S.trainer.id++; E.save(); }
@@ -246,7 +265,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   const t0 = Date.now();
   await prepare.tap();
 
-  if (['withdraw', 'priorGone', 'switch', 'wild'].includes(kind)) {
+  if (['withdraw', 'priorGone', 'switch', 'wild', 'actorXp'].includes(kind)) {
     await page.waitForFunction(() => window.__t566.faulted, null, { timeout: 15000 });
     await page.locator('[data-batch8=cancel]').waitFor({ state: 'hidden', timeout: 8000 });
     const st = await page.evaluate(() => ({ t: window.__t566, et: window.real440.Game.S.eventTeams, sent: window.real440.Game.S.under.sent }));
@@ -294,6 +313,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     picker: !!document.querySelector('#evt-pick.open')
   }));
   assert.equal(st.t.leaked, false, name + ': zero privacy leak');
+  if(kind.endsWith('Xp'))assert.ok(st.t.faulted&&st.t.fixed,JSON.stringify(st.t));
   assert.equal(st.picker, false, name + ': picker closed');
   assert.equal(st.sent, cold?8+Math.min(2,bays-1)-bays:0, name + ': prepare never dispatches');
   assert.ok(st.t.opens <= 4, name + ': opens <= 4 (got ' + st.t.opens + ')');
@@ -340,6 +360,10 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   for (const engine of engines) {
     const browser = await pw[engine].launch({ headless: true });
     try {
+      if(process.env.GROWTH82){
+        for(const kind of process.env.GROWTH82.split(','))await runScenario(browser,{name:engine+'-'+kind,isolated:false,kind,doSend:kind==='otherXp'?'dispatch':undefined});
+        continue;
+      }
       if(process.env.COLD709){
         for(const kind of process.env.COLD709.split(','))await runScenario(browser,{name:engine+'-'+kind,isolated:true,kind});
         continue;
