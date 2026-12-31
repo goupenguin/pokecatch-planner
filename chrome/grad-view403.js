@@ -1435,20 +1435,17 @@ function nightItem689(snap,now=Date.now(),boxes){
   return {reset,day,jobs,reserved,nightScope689,key:day+'|'+list.map(j=>signature(j,undefined,reserved)).join('|')};
 }
 function nightCases689(item,bosses){
-  const {candy,bloc}=item.jobs,all=[];
+  const {candy,bloc}=item.jobs;
   const types=candy?PCF.TYPES:[],ids=bloc?Object.keys(bosses||{}).map(Number):[];
   // Cover every type, boss and taste. Weekend ordering is only a hint from
   // the offline client. It never decides which card a live player sees.
   const order=Object.keys(tastes);
   if([0,6].includes(new Date(item.day+'T12:00Z').getUTCDay()))order.unshift(order.pop());
-  // Finish one boss at a time. Six tastes share the same attack templates
-  // and the next boss can release them. Candy types still alternate below.
+  // A factory type can need thousands of battles. Persist the short block
+  // jobs first so a suspended phone can already show every boss and taste.
+  // All six tastes of a boss share its attack templates.
   const blocks=ids.flatMap(arg=>order.map(taste=>({...bloc,taste,arg})));
-  for(let i=0;i<Math.max(blocks.length,types.length);i++){
-    if(types[i])all.push({...candy,arg:types[i],taste:null});
-    if(blocks[i])all.push(blocks[i]);
-  }
-  return all;
+  return blocks.concat(types.map(arg=>({...candy,arg,taste:null})));
 }
 async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosses,rest}){
   const idle=G.PCPIdle416,workers=workers644(makeWorker);
@@ -1456,7 +1453,15 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
   const check=()=>{if(signal.aborted||!valid()||Date.now()>=item.reset)throw Error('night expired')};
   let computed=0,failed=0,advice,sent,active;
   try{
-    const cases=nightCases689(item,bosses);
+    const cases=nightCases689(item,bosses),pending=resume.night??={};
+    // Repair blocks first. The unfinished factory type then gets the first
+    // factory slot, before any newly stale types can replace its history.
+    if(pending.candy){
+      const first=cases.findIndex(j=>j.kind==='candy');
+      const index=cases.findIndex(j=>j.kind==='candy'&&trialScope689(j)===pending.candy.scope);
+      if(index<0)pending.candy=null;
+      else if(index>first)cases.splice(first,0,cases.splice(index,1)[0]);
+    }
     let page,end=0,single=false;
     for(const [index,{kind,arg,taste}] of cases.entries()){
       check();
@@ -1483,17 +1488,20 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         }
         const old=(single?await store.get(slot):page)?.[slot];
         check();
-        if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready))continue;
-        // At most one unfinished comparison per game tab. Reuse its exact
-        // replay prefixes after input without evicting today's 320 checkpoints.
+        if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready)){
+          if(pending[kind]?.id===id)pending[kind]=null;
+          continue;
+        }
+        // One unfinished comparison per event kind, in memory only.
+        // replay404 checks each ordered lineup and reward before reuse.
         const candy=job.kind==='candy';
-        let partial=resume.night;
+        let partial=pending[kind];
         if(partial?.id!==id){
           const scope=candy?trialScope689(job):null;
           const rows=candy?await readTrials689(job,old):{};
           check();
           if(scope&&partial?.scope===scope)Object.assign(rows,partial.rows);
-          partial=resume.night={id,scope,rows,used:new Set()};
+          partial=pending[kind]={id,scope,rows,used:new Set()};
         }
         if(!partial.res){
           // Send a new box only after the snapshot's inputs really change.
@@ -1516,7 +1524,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         }
         check();
         const res=partial.res;
-        if(!res.now){resume.night=null;continue}
+        if(!res.now){pending[kind]=null;continue}
         const checkpoints={
           get:async keys=>{
             for(const key of keys)partial.used.add(key);
@@ -1548,13 +1556,13 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
           await store.set({[slot]:{id,data},...patch});
         }
         if(advice&&patch[advice.name])advice.ready=true;
-        computed++;resume.night=null;
+        computed++;pending[kind]=null;
         await rest();
       }catch(err){
         check();
         // A single unavailable event must not block the other 113. Drop
         // terminated workers before asking the next one to handle a case.
-        workers.close();sent=null;resume.night=null;failed++;
+        workers.close();sent=null;pending[kind]=null;failed++;
         swallow403('grad.night.case',err);
         await rest(true);
       }

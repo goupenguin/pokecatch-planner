@@ -62,14 +62,14 @@
 
   // Global cross-activity resource optimizer:
   // Ranks actionable upgrades achievable with current inventory + daily friend loan allocation.
-  function globalPlan(snap, D, ctx = {}) {
+  function globalPlan(snap, D, ctx = {}, activity) {
     if (!snap || !D) return { actions: [], loanPlan: null, upcoming: [], summary: '' };
     const items = snap.items || {};
     const gems = snap.under?.gems || {};
     const endgame = D.endgame565 || null;
     const todayCandy = snap.program8?.candy || null;
     const todayBloc = snap.program8?.bloc?.boss || null;
-    const {loanPlan,upcoming}=loanOutlook699(snap,D,ctx);
+    const outlook=loanOutlook699(snap,D,ctx,activity);
 
     // 1. Index player's best owned copy per (speciesId, shiny)
     const bestOwned = new Map();
@@ -195,7 +195,47 @@
       ? '当前库存立即可兑现 ' + readyCount + ' 项终极核心升级，首选 ' + top[0].name + '（覆盖 ' + top[0].coverage + ' 场）'
       : '手里已有终极核心均已接近毕业或暂无可立即投入库存';
 
-    return { actions: top, totalPending: actions.length, readyCount, loanPlan, upcoming, summary };
+    return { actions: top, totalPending: actions.length, readyCount, ...outlook, summary };
+  }
+
+  // Use the same Paris day boundary as the battle engine, even when the
+  // snapshot predates a rollover. A scheduled opening is not live progress.
+  function activity569(snap, rules, now) {
+    const modern = !!snap.client640, w = snap.world736, rowap = rules?.chapterMegaRowap;
+    const chapterMegaRowap = rowap && {extendHours:rowap.extendHours, totalHours:rowap.totalHours,
+      minGapHours:modern ? rowap.minGapHours : rowap.legacyMinGapHours};
+    const upcoming = (Array.isArray(rules?.upcomingEvents) ? rules.upcomingEvents : []).map(ev => {
+      if (ev?.id !== 'world-boss-arceus-rotating-2027') return ev;
+      if (!modern) return {...ev, status:'announced_unreleased', statusLabel:'旧客户端 · 未开放预告',
+        effectiveFrom:'', effectiveAt:null, note:ev.legacyNote};
+      const announced = Date.parse(ev.effectiveAt);
+      const first = Number.isSafeInteger(w?.first) && w.first >= announced && w.first < 864e13 ? w.first : announced;
+      const stamp = t => new Date(t+8*36e5).toISOString().slice(0,16).replace('T',' ')+'（北京时间）';
+      if (!Number.isFinite(first) || !Number.isSafeInteger(now) || now<0 || now>=864e13) return {...ev, statusLabel:'开放时间待同步', effectiveFrom:''};
+      if (now < first) return {...ev, statusLabel:'首次开放', effectiveFrom:stamp(first),
+        detail:'每周六开放，冬令时 01:00，夏令时 00:00（北京时间）。'};
+      const cal = G.PCP?.worldState736?.({}, {first}, now);
+      const start = cal && G.PCR?.nextParis?.(5,18,0,(G.PCP.wbDay736(now)-cal.day)*864e5);
+      const effectiveFrom = start && start <= now ? stamp(start) : '';
+      const synced = cal && w?.n===cal.n && !w.stale;
+      const shield = w?.stage==='shield' || w?.two;
+      const valid = synced && (!shield || w.day===cal.day) &&
+        (w.stage!=='shield' || cal.day<3) && (w.stage!=='capture' || w.captureEnd>now);
+      let stage = '进度待同步', detail = '';
+      if (valid) {
+        if (w.stage==='shield') stage='第一面护盾';
+        else if (w.stage==='capture') stage=w.two?'第二面护盾':w.second?'精英与异色挑战':'普通捕获';
+        else if (w.stage==='gone'||w.stage==='over') stage='本期已结束';
+        if (shield && Number.isInteger(w.left)) detail='今天还可挑战 '+w.left+' 次。';
+        if (w.stage==='capture') {
+          const types = w.live || w.types;
+          if (Array.isArray(types)&&types.length===3) detail+='当期属性 '+types.map(t=>TYPE_ZH600[t]||'未知').join(' / ')+'。';
+          detail+='捕获截止 '+stamp(w.captureEnd)+'。';
+        }
+      }
+      return {...ev,status:'active',effectiveFrom,statusLabel:(cal?'第 '+cal.n+' 期 · ':'')+stage,detail};
+    });
+    return {upcoming,chapterMegaRowap};
   }
 
   function project(snap, D, cache) {
@@ -206,17 +246,19 @@
       snap.items?.['rare-candy'], snap.items?.['mystery-candy']
     ].join('|');
     const prev = memoCache.get(snap);
-    if (prev && prev.key === key && prev.D === D) return prev.val;
-    const val = {
-      key,
-      global: globalPlan(snap, D, cache),
-      events: D?.eventRules569 || null
-    };
-    memoCache.set(snap, { key, D, val });
+    const events = D?.eventRules569 || null;
+    const activity = activity569(snap, events, cache?.now ?? Date.now());
+    const eventKey = JSON.stringify(activity);
+    // A clock-only change never warrants a second inventory ranking.
+    const reuse = prev && prev.key===key && prev.D===D && prev.val.events===events;
+    if (reuse && prev.eventKey===eventKey) return prev.val;
+    const global = reuse ? {...prev.val.global,...activity} : globalPlan(snap,D,cache,activity);
+    const val = {key,global,events};
+    memoCache.set(snap,{key,D,eventKey,val});
     return val;
   }
 
-  function loanOutlook699(snap,D,ctx={}){
+  function loanOutlook699(snap,D,ctx={},activity){
     const rules=D.eventRules569;
     const perFriend=rules?.loanQuota?.perFriendPerDay||3;
     const known=ctx.ugCurrent!==false&&(ctx.ugRuns!=null||!!snap.under);
@@ -228,20 +270,24 @@
       ugRuns>0&&raidCount>0?'地下还剩 '+ugRuns+' 趟，团战 '+raidCount+' 场。建议同一位好友留 '+ugShare+' 次给地下，'+raidShare+' 次给团战或传说。':
       ugRuns>0?'今日地下还剩 '+ugRuns+' 趟。借用前先核对这位好友的剩余次数。':
       '今日地下已派完，可把剩余借用次数留给团战、传说或联盟。';
-    return {loanPlan:{perFriend,ugShare,raidShare,ugRuns,raidCount,note},upcoming:Array.isArray(rules?.upcomingEvents)?rules.upcomingEvents:[]};
+    return {loanPlan:{perFriend,ugShare,raidShare,ugRuns,raidCount,note},...(activity||activity569(snap,rules,ctx.now??Date.now()))};
   }
 
   function renderGlobalCard(snap,D,cache){
     if(!snap||!D)return '';
     // The queue above already checks this inventory. No second roster ranking.
     const g=loanOutlook699(snap,D,cache);
-    const upcomingHtml = g.upcoming.length
-      ? '<div class="gs569-up">' + g.upcoming.map(ev =>
-        '<span>📅 <b>' + escHtml(ev.title) + '</b>（' + escHtml(ev.effectiveFrom || '待定') + ' · 未开放预告）：' + escHtml(ev.note) + '</span>'
-      ).join('') + '</div>'
-      : '';
+    const upcomingHtml = g.upcoming.map(ev => {
+      const label=[ev.title,ev.statusLabel].filter(Boolean).join(' · ');
+      const clock=[ev.effectiveFrom,ev.detail].filter(Boolean).join(' ');
+      return '<div class="gs569-up"><b>'+escHtml(label)+'</b>'+
+        (clock?'<p>'+escHtml(clock)+'</p>':'')+'<span>'+escHtml(ev.note)+'</span></div>';
+    }).join('');
+    const q=g.chapterMegaRowap;
+    const berry=q?'<p class="sub">雾莲果让章节超级团战多开 '+escHtml(q.extendHours)+' 小时，共 '+escHtml(q.totalHours)+
+      ' 小时。'+(q.minGapHours?'延长结束后至少间隔 '+escHtml(q.minGapHours)+' 小时。':'旧版可接续下一场。')+'</p>':'';
     return '<details class="card gs569-card" data-global569="1" data-fold="loans699">' +
-      '<summary>好友借用与活动预告</summary><p class="sub">'+escHtml(g.loanPlan.note)+'</p>'+upcomingHtml+'</details>';
+      '<summary>好友借用与活动预告</summary><p class="sub">'+escHtml(g.loanPlan.note)+'</p>'+upcomingHtml+berry+'</details>';
   }
 
   // ===== VX600: Cross-Mode "Today's Top ROI" Priority Engine =====

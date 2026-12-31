@@ -492,15 +492,37 @@ async function main() {
     sliceBetween(patchedSrc, 'function syncWildFastTimer(', 'function readRawWildLive('),
     'T0: wildFastTimer 250ms must remain byte-for-byte untouched'
   );
-  const candyMount = sliceBetween(patchedSrc, 'function mount224(', 'function raid304(');
-  assert(candyMount.includes("globalThis.PCInvestView?.switchAdvice635?.(card224,s,'candy',true);"));
-  assert(candyMount.includes('按自动换人估算'));
-  assert.equal(
-    // PLAN679 added the return bar. SW708 reads the actual starting floor.
-    sliceBetween(gitShow('chrome/game.js', 'b6d2c82e'), 'function mount224(', 'function raid304('),
-    candyMount,
-    'T0: candy mount224 must remain byte-for-byte untouched'
-  );
+  // BLOC758 adds an unrelated helper between mount224 and trainingNative140.
+  // Compare the complete candy function and its original caller independently.
+  const candyRef = gitShow('chrome/game.js', 'b6d2c82e');
+  const mountSource = src => sliceBetween(src, 'function mount224(', 'function trainingNative140(');
+  const mount = (src, ctx) => vm.runInNewContext(mountSource(src) + '\nmount224', ctx);
+  const native = src => sliceBetween(src, 'function trainingNative140(', 'function raid304(');
+  assert.equal(native(patchedSrc), native(candyRef), 'T0: candy mount/cleanup wiring');
+  const ctx224 = {};
+  const mount224 = mount(patchedSrc, ctx224);
+  assert.equal(mount224.toString(), mount(candyRef, {}).toString(), 'T0: candy mount224 must remain byte-for-byte untouched');
+  // PLAN679 return bar and SW708 live start floor. A jump must stop the
+  // previous simulation without starting a new one or leaving old numbers.
+  {
+    const host = { setAttribute() {} }, s = { seed: { id: 1 }, eventTeams: { candy: [1] } };
+    const card = { parentNode: host, children: Array.from({ length: 6 }, () => ({ textContent: 'old' })) };
+    const calls = [];
+    Object.assign(ctx224, {
+      card224: card, context224: '', last224: false, TZH: { fire: '火' }, dayL: () => '2026-12-24',
+      syncPenReturnBar679: (root, snap) => calls.push(['return', root, snap]),
+      candyStart708: (root, day) => { assert.equal(root, host); return { day, type: 'fire', from: 41 }; },
+      PCInvestView: { switchAdvice635: (...args) => calls.push(['advice', ...args]) },
+      receipt441() {}, stop224: () => calls.push(['stop'])
+    });
+    mount224(host, s);
+    assert.deepEqual(calls, [['return', host, s], ['advice', card, s, 'candy', true], ['stop']]);
+    const [head, out, foot, , more] = card.children;
+    assert.match(head.textContent, /火系.*按自动换人估算/);
+    assert.equal(out.textContent, '跳层挑战暂不支持复算');
+    assert.equal(foot.textContent, '');
+    assert.equal(more.hidden, true);
+  }
   assert.equal(
     sliceBetween(baseSrc, 'function previewFactory456(', '  const kick=()=>{').trimEnd(),
     sliceBetween(patchedSrc, 'function previewFactory456(', '  const kick=()=>{').trimEnd(),
@@ -563,8 +585,11 @@ async function main() {
       return { jumps, visCount: dom.doc._target.listenerCount('visibilitychange') };
     };
     const rBase = runRoutes(baseSrc), rPatched = runRoutes(patchedSrc);
-    // 5.5.0 (150cc04) consolidated dex:trade into the trade page.
-    assert.deepEqual(rPatched.jumps, rBase.jumps.filter(route => route !== 'dex:trade'));
+    // 5.5.0 merged trade. 6.5.85 removed pilot and away shortcuts,
+    // retaining a single home link on the adventure page.
+    assert.equal(rBase.jumps[0], 'home:pilot');
+    const kept=rBase.jumps.slice(1).filter(route => !['dex:trade','home:rare','home:pilot'].includes(route));
+    assert.deepEqual(rPatched.jumps, ['home', ...kept]);
     assert.ok(rPatched.jumps.includes('trade'));
     assert.equal(rBase.visCount, 10, 'baseline routes169 registers 9 watchScreen + 1 ug update = 10 visibilitychange listeners');
     assert.equal(rPatched.visCount, 1, 'patched routes169 shares 1 visibilitychange listener');
@@ -940,6 +965,7 @@ async function main() {
           if (tid != null) { clk.clear(tid); hudTimers.delete(id); }
         },
         raidHud416: () => {},
+        pcpSlotRegistry600: { unmount(key) { assert.equal(key, 'bloc758'); } },
         showTower: () => {},
         scanRaid: () => {},
         clear224: () => {},
@@ -962,6 +988,8 @@ async function main() {
         : "  document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid'))";
       const switchCode=source.includes('  let pending706,')?
         sliceBetween(source,'  let pending706,','  cleanup588(stop706);'):'';
+      const blocCode = source.includes('let blocStage758=')
+        ? sliceBetween(source, 'let blocStage758=', 'function trainingNative140(') : '';
       const raidCode = sliceBetween(source, '  function queueRaid8(){', raidEnd);
       const ugVisLine = source.includes("document.addEventListener('visibilitychange',refreshBays);")
         ? "document.addEventListener('visibilitychange',refreshBays);" : '';
@@ -971,6 +999,7 @@ async function main() {
         ${wsCode}
         let raidTimer8=0;
         ${switchCode}
+        ${blocCode}
         ${ugVisLine}
         watchScreen('screen-underground',()=>{raidHud416?.();refreshBays()},'#ug-root');
         ${raidCode.replace('function queueRaid8(){', 'function queueRaid8(){ __onQ();')}

@@ -4,8 +4,10 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const root=path.resolve(__dirname,'..');
 const file=name=>path.join(root,'chrome',name+'.js');
 const game=fs.readFileSync(file('game'),'utf8');
+const start=game.indexOf('const set519='),end=game.indexOf('strip.onclick=',start);
+assert.ok(start>=0&&end>start,'native push lobby controls');
 const lobby=game.slice(game.indexOf('function text519('),game.indexOf('function time222('))+
-  game.slice(game.indexOf('const set519='),game.indexOf('if(manual166?.refresh218?.(strip))'));
+  game.slice(start,end);
 assert.ok(lobby.includes('function text519(')&&lobby.includes('const set519='));
 assert.ok(lobby.includes('push425.enter440'));
 (async()=>{

@@ -14,32 +14,27 @@ const BASE_REV='945151d';
 const readText = file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 const plain = v => JSON.parse(JSON.stringify(v));
 const gitShow = spec => execFileSync('git', ['-C', REPO, 'show', spec], {
-  encoding: 'utf8', maxBuffer: 16 * 1024 * 1024
+  windowsHide: true, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024
 }).replace(/\r\n/g, '\n');
 
 // =========================================================================
 const current=name=>readText(path.join(REPO,'chrome',name));
-const baseCore=gitShow(BASE_REV+':chrome/core.js');
-const baseSaveWorker=gitShow(BASE_REV+':chrome/save-worker.js');
-const baseGame=gitShow(BASE_REV+':chrome/game.js');
-const baseCalc=current('calc.js'),baseCompute=current('compute.js'),baseTower=current('tower.js');
+const historical=name=>gitShow(BASE_REV+':chrome/'+name);
+const baseSaveWorker=historical('save-worker.js');
+const baseGame=historical('game.js');
 const patchedCore=current('core.js'),patchedSaveWorker=current('save-worker.js');
 // Syntax check both patched modules
 new vm.Script(patchedCore, { filename: 'chrome/core.js (patched)' });
 new vm.Script(patchedSaveWorker, { filename: 'chrome/save-worker.js (patched)' });
 
-// Verify VX487 tower174/towerBase487 & VX486 pachi blocks are preserved verbatim
+// VX487 is checked against the actual 945151d predictions in R1 below.
+// Keep the separate VX486 ball-queue guard exact.
 function extractSlice(src, startMarker, endMarker) {
   const a = src.indexOf(startMarker);
   const b = src.indexOf(endMarker, a);
   assert(a >= 0 && b > a, 'missing slice markers: ' + startMarker + ' .. ' + endMarker);
   return src.slice(a, b);
 }
-assert.equal(
-  extractSlice(patchedCore, 'const towerLists487=new WeakMap();', 'G.PCP.rewards174='),
-  extractSlice(baseCore, 'const towerLists487=new WeakMap();', 'G.PCP.rewards174='),
-  'VX487 towerBase487/tower174 must be preserved verbatim (tower egg conflict cleanly resolved)'
-);
 assert.equal(
   extractSlice(patchedSaveWorker, 'const shots218=D0.casino?.fly,stash486=', 'pageSave.casinoCount='),
   extractSlice(baseSaveWorker, 'const shots218=D0.casino?.fly,stash486=', 'pageSave.casinoCount=')
@@ -104,13 +99,27 @@ function loadOfficialApp(bundle) {
 // =========================================================================
 // 2. In-Memory Planner, Save-Worker & Game Harnesses (read-only 945151d data)
 // =========================================================================
-const DATA = Object.fromEntries(
+const BASE_DATA = Object.fromEntries(
   ['species', 'bloc', 'boss', 'xp', 'evo', 'live', 'moves', 'taste', 'ug', 'farm', 'story', 'mega', 'wild', 'guides', 'rewards']
-    .map(k => [k, JSON.parse(gitShow(BASE_REV + ':chrome/data/' + k + '.json'))])
+    .map(k => [k, JSON.parse(historical('data/' + k + '.json'))])
 );
+// The old client has six biomes. Keep its tables intact, adding only the
+// missing opponents for themes the current planner can roll on later trips.
+const DATA = structuredClone(BASE_DATA);
+for (const [key, biome] of Object.entries(JSON.parse(current('data/ug.json')).biomes)) {
+  DATA.ug.biomes[key] ??= biome;
+}
 const REWARDS_DATA = DATA.rewards;
+const baseline = { read: historical, data: BASE_DATA, scripts: ['core.js', 'calc.js'] };
+const candidate = { read: current, data: DATA, scripts: ['core.js', 'combat-core569.js', 'calc.js'] };
 
-function createPlannerRuntime(coreSrc) {
+function loadScripts(ctx, build, ...extra) {
+  for (const name of [...build.scripts, ...extra]) {
+    vm.runInNewContext(build.read(name), ctx, { filename: 'chrome/' + name });
+  }
+}
+
+function createPlannerRuntime(build = candidate) {
   const fixedNow = Date.parse('2026-12-24T12:00:00Z');
   class FixedDate extends Date {
     constructor(...a) { super(...(a.length ? a : [fixedNow])); }
@@ -124,16 +133,14 @@ function createPlannerRuntime(coreSrc) {
   };
   ctx.self = ctx;
   ctx.window = ctx;
-  vm.runInNewContext(coreSrc, ctx, { filename: 'chrome/core.js' });
-  vm.runInNewContext(baseCalc, ctx, { filename: 'chrome/calc.js' });
-  vm.runInNewContext(baseCompute, ctx, { filename: 'chrome/compute.js' });
-  vm.runInNewContext(baseTower, ctx, { filename: 'chrome/tower.js' });
-  ctx.PCJ.setData(DATA);
+  loadScripts(ctx, build, 'compute.js', 'tower.js');
+  ctx.PCC.validateCombat(build.data);
+  ctx.PCJ.setData(build.data);
   ctx.PCJ.setLate();
   return ctx;
 }
 
-function createSaveWorkerHarness(coreSrc, workerSrc) {
+function createSaveWorkerHarness(build = candidate) {
   const ctx = {
     self: null, console, Date, Math, JSON, Array, Object, Number, String,
     Boolean, RegExp, Error, Map, Set, WeakMap, Promise, setTimeout, clearTimeout,
@@ -141,9 +148,7 @@ function createSaveWorkerHarness(coreSrc, workerSrc) {
     postMessage(m) { this.last = m; }
   };
   ctx.self = ctx;
-  vm.runInNewContext(coreSrc, ctx, { filename: 'chrome/core.js' });
-  vm.runInNewContext(baseCalc, ctx, { filename: 'chrome/calc.js' });
-  vm.runInNewContext(workerSrc, ctx, { filename: 'chrome/save-worker.js' });
+  loadScripts(ctx, build, 'save-worker.js');
   const handler = ctx.__pcpCreateSaveProcessor(ctx);
   let seq = 0;
   async function sendRaw(rawStr, extra = {}) {
@@ -245,9 +250,9 @@ const makeSlot = ({
   // -----------------------------------------------------------------------
   // 3a. Baseline 945151d Defect Reproduction (Proves Necessity of Joint Patch)
   // -----------------------------------------------------------------------
+  const baseRt = createPlannerRuntime(baseline);
   {
-    const baseRt = createPlannerRuntime(baseCore);
-    const baseWorker = createSaveWorkerHarness(baseCore, baseSaveWorker);
+    const baseWorker = createSaveWorkerHarness(baseline);
 
     // D1: Recalled slot fossils dropped in baseline save-worker
     const rawRec = {
@@ -345,9 +350,9 @@ const makeSlot = ({
     const hoennIds = REWARDS_DATA.by.hoenn.ids;
     const sinnohIds = REWARDS_DATA.by.sinnoh.ids;
 
-    const rt = createPlannerRuntime(patchedCore);
+    const rt = createPlannerRuntime();
     const PCP = rt.PCP;
-    const saveWorker = createSaveWorkerHarness(patchedCore, patchedSaveWorker);
+    const saveWorker = createSaveWorkerHarness();
 
     function setup(unlocked = 101, opened = allRegions, trainer = { id: 1, since: 2 }) {
       const s = G.reset();
@@ -1003,7 +1008,7 @@ const makeSlot = ({
   // 3c. audit488 save-worker ugTrace488 Verification + VX486 Pachi Preservation
   // -----------------------------------------------------------------------
   {
-    const saveWorker = createSaveWorkerHarness(patchedCore, patchedSaveWorker);
+    const saveWorker = createSaveWorkerHarness();
 
     // T1: CE-I2 with rewards174=false: emits ugTrace488, never leaks raw under, caches via WeakMap on updatedAt refresh
     const rawTrace1 = {
@@ -1044,7 +1049,7 @@ const makeSlot = ({
     };
     const off=await saveWorker(rawTrace1,{rewards174:false});
     assert.equal(off.save.ugTrace488,undefined);
-    const id=createPlannerRuntime(patchedCore).PCP.ugOwner(off.snapshot);
+    const id=createPlannerRuntime().PCP.ugOwner(off.snapshot);
     const req={rewards174:false,trace499:[[id,0,100000],[id,1,100000],[id,2,100000],[id,3,100000]]};
     for(const trace499 of [[],[['other',0,100000]],[[id,0,100100]],[[id,0,-1000000]]]){
       assert.equal((await saveWorker(rawTrace1,{trace499})).save.ugTrace488,undefined);
@@ -1139,11 +1144,11 @@ const makeSlot = ({
   }
 
   // -----------------------------------------------------------------------
-  // 3d. Full In-Memory Regression Suite on 945151d Tests (incl. Tower Eggs!)
+  // 3d. Legacy and current regressions with independent 945151d inputs
   // -----------------------------------------------------------------------
   {
-    const rt = createPlannerRuntime(patchedCore);
-    const { PCP, PCJ, PCT } = rt;
+    const rt = createPlannerRuntime();
+    const { PCP, PCT } = rt;
 
     // R1: VX487 Tower Egg regression (945151d:tests/hatch487.test.cjs — 1000 weekly queues!)
     {
@@ -1151,7 +1156,15 @@ const makeSlot = ({
       const names = Object.keys(data.by);
       const all = names.flatMap(k => data.by[k].eggs);
       const week = '2026-12-28', old = '2026-12-21';
+      // Form and dex-history support changed tower174 after VX487. Ordinary
+      // legacy queues must still agree on every field, including FIFO and size.
       const draw = (s, p) => PCP.rewards174(s, p, data, week);
+      const checkQueue = (s, p) => {
+        const expected = baseRt.PCP.rewards174(plain(s), plain(p), BASE_DATA.rewards, week);
+        const actual = draw(s, p);
+        assert.deepEqual(plain(actual), plain(expected), 'VX487 legacy tower queue');
+        return actual;
+      };
       const held = id => ({ i: id, s: true, reg: data.home[id] });
       const state = i => ({ seed: { since: 5, id: 1000 + i }, story: { unlocked: 101, chapter: 95 }, travelTo: names, mons: [] });
       const keys = () => [old, week].flatMap(w => data.floors.map(f => ({ w, f })));
@@ -1161,7 +1174,7 @@ const makeSlot = ({
         s.mons = all.filter((_, j) => (j * 7 + i) % 11 < i % 10).map(held);
         if (i % 4 === 2) s.towerInput = { to: names[i % 6] };
         if (i % 4 === 3) { s.story.unlocked = 47; s.story.chapter = 35; s.travelTo = names.slice(0, 3); }
-        const init = JSON.stringify([s, p]), ref = draw(s, p);
+        const init = JSON.stringify([s, p]), ref = checkQueue(s, p);
         assert.equal(init, JSON.stringify([s, p]));
         for (const x of ref) {
           const head = draw(s, p)[0];
@@ -1177,10 +1190,11 @@ const makeSlot = ({
         }
         assert.deepEqual(plain(draw(s, p)), []);
       }
+      assert.equal(rows, 6000, 'all 1000 two-week queues must be exercised');
       const s = state(1);
       s.mons = all.filter(id => id !== 233 && id !== 474 && id !== 1).map(held);
       const p = { eggs: keys(), paid: { [week]: 200 } };
-      const first = draw(s, p);
+      const first = checkQueue(s, p);
       assert.deepEqual(plain(first.map(r => r.chainSize)), [3, first[0].id === 1 ? 2 : 1, 1, 0, 0, 0]);
       for (const row of first.slice(0, 3)) {
         assert.equal(row.chainId, draw(s, p)[0].id);
@@ -1188,6 +1202,12 @@ const makeSlot = ({
         s.mons.push(held(row.chainId));
       }
       assert.equal(draw(s, p)[1].chainId, null);
+      const pending = checkQueue(state(2), {
+        eggs: [{ w: old, f: 200 }, { w: week, f: 80 }], paid: { [week]: 80 }, best: { week, floor: 150 }
+      });
+      assert.deepEqual(plain(pending.map(x => [x.w, x.f, x.waiting, x.catchUp])), [
+        [old, 200, true, false], [week, 80, true, false], [week, 150, false, true], [week, 200, false, false]
+      ]);
       const weekly = PCT.week477(week, { bestWeek: week, bestFloor: 150 }, 80, 150);
       assert.equal(weekly.catchUp.eggs, 2);
       stats.towerEggChecks = rows;
@@ -1211,8 +1231,8 @@ const makeSlot = ({
       stats.legacyRegressions.push('drops476');
     }
 
-    // R3: Run 945151d:tests/fossil444.test.cjs (with CE-F2 8->9 expectation updated),
-    //     tests/rewards441.test.cjs & tests/eggs444.test.cjs (against public478-app.js 0.6.32) in memory
+    // R3: Current tests and their complete JS dependency trees run in fresh
+    // contexts. The historical revision predates combat-core569.
     for (const testFile of ['tests/fossil444.test.cjs', 'tests/rewards441.test.cjs', 'tests/eggs444.test.cjs']) {
       let testSrc = readText(path.join(REPO,testFile));
       const argv = ['node', testFile];
@@ -1224,24 +1244,29 @@ const makeSlot = ({
         argv.push(path.join(FIX, 'public478-app.js'));
       }
       const logs = [];
+      const modules = new Map();
       const ctx = {
         console: { log: (...a) => logs.push(a.join(' ')), warn() {}, error: console.error },
         process: { ...process, argv, exit(code = 0) { if (code) throw new Error('exit ' + code); } },
         Buffer, setTimeout, clearTimeout, URL, URLSearchParams, TextEncoder, TextDecoder,
         crypto: global.crypto, performance, Intl, atob, btoa,
         require: id => {
-          if (id === '../chrome/core.js') { vm.runInContext(patchedCore, ctx, { filename: 'chrome/core.js' }); return {}; }
-          if (id === '../chrome/calc.js') { vm.runInContext(baseCalc, ctx, { filename: 'chrome/calc.js' }); return {}; }
-          if (id === '../chrome/compute.js') { vm.runInContext(baseCompute, ctx, { filename: 'chrome/compute.js' }); return {}; }
-          if (id === '../chrome/tower.js') { vm.runInContext(baseTower, ctx, { filename: 'chrome/tower.js' }); return {}; }
-          if (/^\.\/[^/]+\.js$/.test(id)) {
-            const rel = 'chrome/' + id.slice(2);
-            vm.runInContext(gitShow(BASE_REV + ':' + rel), ctx, { filename: rel });
-            return {};
+          const script = /^(?:\.\.\/chrome\/|\.\/)([\w-]+\.js)$/.exec(id);
+          if (script) {
+            const name = script[1];
+            if (!modules.has(name)) {
+              const mod = { exports: {} };
+              modules.set(name, mod);
+              const load = vm.compileFunction(current(name), ['require', 'module', 'exports'], {
+                parsingContext: ctx, filename: 'chrome/' + name
+              });
+              load(ctx.require, mod, mod.exports);
+            }
+            return modules.get(name).exports;
           }
           if (id.startsWith('../chrome/data/') && id.endsWith('.json')) {
             const name = path.basename(id, '.json');
-            const raw = DATA[name] || JSON.parse(gitShow(BASE_REV + ':chrome/data/' + name + '.json'));
+            const raw = DATA[name] || JSON.parse(historical('data/' + name + '.json'));
             return parseInCtx(JSON.stringify(raw));
           }
           if (id.startsWith('./') || id.startsWith('../')) return require(path.resolve(REPO, 'tests', id));
@@ -1277,12 +1302,25 @@ const makeSlot = ({
           seen: { 493: 1 }, travel: { to: Object.keys(REWARDS_DATA.by) }, team: [],
           mons: [445, 149, 373, 248, 376, 289].map((id, idx) => ({ id, uid: 'u' + idx, level: 100, rank: 5, shiny: false }))
         };
-        const snap = PCP.slim(raw);
-        snap.ugGoal = 'mega';
-        snap.under.regionBlocked = [];
-        snap.bossNight = false;
-        const res = PCJ.run({ k: 'ugday', routeOnly: true, fixed252: true }, snap, 'fossjoin492');
-        assert(res && Array.isArray(res.route) && res.route.length >= 1, 'compute ugday route with have=' + have);
+        function replay({ PCP, PCJ }) {
+          const snap = PCP.slim(plain(raw));
+          snap.ugGoal = 'mega';
+          snap.under.regionBlocked = [];
+          snap.bossNight = false;
+          assert.equal(snap.under.plateRemaining252, 17 - have);
+          const res = PCJ.run({ k: 'ugday', routeOnly: true, fixed252: true }, snap, 'fossjoin492');
+          assert(res && Array.isArray(res.route) && res.route.length >= 1, 'compute ugday route with have=' + have);
+          const batch = res.route.filter(row => !row.wave);
+          assert.deepEqual(plain(batch.map(row => row.fixed252.seq)), [25, 26]);
+          return { snap, batch };
+        }
+        const legacy = replay(baseRt);
+        const { snap, batch } = replay(rt);
+        assert.equal(legacy.batch[1].fixed252.loot == null, have === 16, 'old planner could not chain a remaining plate');
+        const steps = batch.map(row => ({ start: row.start, last: row.fixed252.floor }));
+        const loot = batch.map(row => row.fixed252.loot);
+        assert.deepEqual(plain(loot), plain(PCP.ugPreviewChain(snap, steps)));
+        assert.deepEqual(plain(loot.map(row => row.plateRolls)), [17 - have, 0]);
       }
       stats.legacyRegressions.push('compute-ugday(16,17)');
     }
