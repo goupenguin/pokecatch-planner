@@ -7795,7 +7795,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       if(gap&&gap.width>=w&&gap.top>=h/2)
         return FDC=limit(Math.round(gap.left+(gap.width-w)/2),Math.round(gap.top-h/2));
       const edge=bar?.getBoundingClientRect().bottom;
-      if((hudPage418==='screen-team'||hudPage418==='screen-trade')&&edge>0&&edge<innerHeight/3)
+      if((hudPage418==='screen-team'||hudPage418==='screen-trade'||hudPage418==='screen-pension')&&edge>0&&edge<innerHeight/3)
         return FDC={...limit(Math.round((innerWidth-w)/2),Math.ceil(edge)),reserve:h+4};
       if(innerWidth<=640&&edge>0&&edge<innerHeight/3&&h<=38)
         return FDC=limit(8,Math.ceil(edge));
@@ -7881,7 +7881,14 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(same&&line.style.getPropertyPriority(key)==='important')return;
     line.style.setProperty(key,value,'important');
   }
-  let dock694=null;
+  let dock694=null,receipts734=null;
+  function clockClearance734(px){
+    const next=px?el588('toasts'):null;
+    if(receipts734&&receipts734!==next)receipts734.style.removeProperty('--pcp-note734');
+    receipts734=next;
+    if(next&&next.style.getPropertyValue('--pcp-note734')!==px+'px')
+      next.style.setProperty('--pcp-note734',px+'px');
+  }
   function reserveTeam694(px){
     // The native mini team is a sibling of the app, not a team descendant.
     const target=px?document.body:null;
@@ -7906,6 +7913,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     else if(teamFit653)line.style.removeProperty('max-height');
     teamFit653=d.fit||null;
     const c=d.fit?d:box.limit(d.right?innerWidth-box.width-4:d.x,d.bottom?innerHeight-box.height-4:d.y);
+    // The native receipts start at y=16, in the same strip as the clock.
+    // Reuse the current measurements and let the game own the toast stack.
+    clockClearance734(MINI&&!POS&&raidView416&&box.height&&c.y<innerHeight/3?Math.ceil(c.y+box.height+4):0);
     placeStyle443('left',c.x+'px');
     placeStyle443('top',c.y+'px');
     placeStyle443('bottom','auto');
@@ -7924,7 +7934,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(!POS&&(!positioned||changed))applyPos();
   }
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
-  cleanup588(()=>reserveTeam694(0));
+  cleanup588(()=>{reserveTeam694(0);clockClearance734(0)});
   onGlobal588(line,'pcp-hud-layout',applyPos);
   // Game dialogs can hide the HUD while its position is being calculated.
   // Measure again once it has a real box, preserving an explicit drag position.
@@ -7933,7 +7943,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const resize=observe588(ResizeObserver,([entry])=>{
       if(dead()||!line.isConnected){resize.disconnect();return}
       const box=entry.contentRect,stamp=box.width+'x'+box.height;
-      if(!box.width||!box.height){lastBox='';if(dock694)reserveTeam694(0);return}
+      if(!box.width||!box.height){lastBox='';if(dock694)reserveTeam694(0);clockClearance734(0);return}
       if(stamp===lastBox||dg||rz)return;
       lastBox=stamp;applyPos();
     });
@@ -8089,7 +8099,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar][data-mode]:not(.mini){border-color:rgba(128,158,255,.28)!important;
   background:linear-gradient(180deg,rgba(26,33,56,var(--pcp-op,.86)),rgba(20,25,43,var(--pcp-op,.86)))!important}
 [data-pcp=minbar][data-mode].mini{border-color:rgba(128,158,255,.28)!important;background:linear-gradient(135deg,#1c2440,#12172a)!important}
-body[data-pcp-dock694] :is(#screen-team,#screen-trade).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
+body[data-pcp-dock694] :is(#screen-team,#screen-trade,#screen-pension).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
+#toasts[style*="--pcp-note734"]{top:var(--pcp-note734)}
 body[data-pcp-dock694] #screen-trade.active #trade-root>.ot-headonly{margin-top:0}
 body[data-pcp-dock694] #screen-trade.active :is(button,input,select,summary){scroll-margin-top:calc(var(--topbar-h,56px) + var(--pcp-gap694))}
 body[data-pcp-dock694] #team-mini{top:calc(var(--topbar-h,0px) + var(--pcp-gap694))}
