@@ -1,18 +1,22 @@
 'use strict';
-// Local 0.6.354 browser fixture. All pages and saves belong to a fresh test profile.
+// Pinned local clients. All pages and saves belong to a fresh test profile.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {official,worker}=require('./boss677.official.cjs');
 const {selected,expose}=require('./client673.cjs');
 const root=path.resolve(process.env.PCP_DIST633||'dist/boss677');
-const read=f=>fs.readFileSync(path.join(root,'public-06354'+f),'utf8');
+assert(['06354','0640'].includes(selected?.id));
+const read=f=>fs.readFileSync(path.join(root,'public-'+selected.id+f),'utf8');
 const boot=read('-boot.js').replaceAll('\r\n','\n'),start=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app"')+3;
-assert(start>3&&selected?.id==='06354');
-const shell=boot.slice(start,boot.indexOf(String.fromCharCode(96),start)),css=read('.css'),app=expose(read('-app.js'),'client677').replace('window.client677=Rs}', 'window.client677=Rs;window.start677=ht}');
-const host='https://pokecatch-online.app/',gameFile=host+'bundle/app.a1d85fb417.js';
-function settings(){
+assert(start>3);
+const shell=boot.slice(start,boot.indexOf(String.fromCharCode(96),start)),css=read('.css');
+const entry=selected.tail.split('(')[0];
+const app=expose(read('-app.js'),'client677').replace('window.client677='+selected.name+'}', 'window.client677='+selected.name+';window.start677='+entry+'}');
+const host='https://pokecatch-online.app/',gameFile=host+'bundle/app.'+selected.hash.slice(0,10)+'.js';
+assert(boot.includes(gameFile)&&boot.includes(selected.build)&&app.includes('window.start677='+entry+'}'));
+function settings(build){
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now());
   localStorage.setItem('pokecatch.dayfile',JSON.stringify({day}));
-  window.ONLINE=1;window.BUILD='94ea9c5723';window.LANG_PICK={pref:'fr',lang:'fr',LANGS:['fr']};
+  window.ONLINE=1;window.BUILD=build;window.LANG_PICK={pref:'fr',lang:'fr',LANGS:['fr']};
   window.Theme={on(){},get:()=> 'dark',pref:'dark',resolved:()=> 'dark',set(){},apply(){}};
 }
 async function battle({ticks,seed,change,live,packed,runtime,account,auto685}){
@@ -94,13 +98,21 @@ function document677({mode='5',live=false,retry=false,script=false,abort=false,p
   }
   if(!live)assert.equal(ticks.length,retry?2:1);
   return '<!doctype html><html lang="fr" class="px"><meta charset=utf-8><style>'+css+'</style><body>'+shell+
-    '<script>('+settings+')()</script><script src="'+gameFile+'"></script><script>('+battle+')('+JSON.stringify({seed,ticks,change:abort,live,packed,runtime,account,auto685})+')</script>'+
+    '<script>('+settings+')('+JSON.stringify(selected.build)+')</script><script src="'+gameFile+'"></script><script>('+battle+')('+JSON.stringify({seed,ticks,change:abort,live,packed,runtime,account,auto685})+')</script>'+
     (script?'<script src="/fixture.js"></script>':'')+'</body></html>';
 }
 // Opt-in test-only observer. The game still chooses both clock readings and
 // performs its normal settlement. Export only the difference from the prior
 // lower bound, never a player's clock or an absolute replay anchor.
 function observedClock699(src){
+  if(selected.id==='0640'){
+    const read='const K=S.awayDice(Math.round(Ki??S.S.lastTick??S.time()));';
+    const after='Ki=S.time());const nt=I()?.tower';
+    assert.equal(src.split(read).length,2);assert.equal(src.split(after).length,2);
+    return src.replace(read,'const used699=Math.round(Ki??S.S.lastTick??S.time()),K=S.awayDice(used699);')
+      .replace(after,`Ki=S.time());(window.deltas699??=[]).push(used699-window.next699);
+        window.next699=S.S.lastTick+R;const nt=I()?.tower`);
+  }
   const read='const S=n.awayDice(Math.round(jr??n.S.lastTick??n.time()));';
   const after='jr=n.time());const Je=G()?.tower';
   assert.equal(src.split(read).length,2);assert.equal(src.split(after).length,2);

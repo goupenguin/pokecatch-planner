@@ -1,10 +1,10 @@
 'use strict';
-// Public 0.6.354 client, isolated synthetic battles. No live game or player data.
+// Public clients, isolated synthetic battles. No live game or player data.
 const assert=require('node:assert/strict');
 global.self=global.window=global;
 for(const f of ['combat-core569','core','calc'])require('../chrome/'+f+'.js');
 const {official,worker,verify}=require('./boss677.official.cjs');
-const {make,cold,A}=official(true),replay=worker({meter:true});
+const {make,cold,A,build}=official(true),replay=worker({meter:true});
 const fs=require('node:fs'),vm=require('node:vm'),source=fs.readFileSync('chrome/game.js','utf8');
 const choose=vm.runInNewContext(source.slice(source.indexOf('  function choose699('),source.indexOf('  function observe699('))+'\nchoose699');
 const decision=d=>{const r=choose({turn:2,round:1,cost:1500,model:{shift:.125}},d);return [r.pick.anchor,r.wait,r.covered,r.backup?.balls]};
@@ -13,16 +13,20 @@ const input=(s,anchor,mode=5)=>({raw:JSON.stringify(s),window310:mode,safe685:tr
   chroma685:s.adv.zone.chroma===2?PCC.awayChroma685(s.adv.zone.id,s.adv.zone.foe??s.adv.zone.id):null});
 const shot=(r)=>[r.elapsed,r.balls,r.target];
 const ref=(s,t,ms)=>{const r=cold(JSON.stringify(s),ms,true,t);return [r.elapsed,r.balls,r.id]};
-const x=make({id:150,tries:0}),at=x.lastTick-802;
+// Both fixtures have a first ball hit at the primary clock, a later first
+// throw at +1 ms, and no hit inside the adjacent short settlement.
+const edge=build.id==='0640'?{tries:590,elapsed:42561,balls:1}:{tries:0,elapsed:57121,balls:4};
+const x=make({id:150,tries:edge.tries}),at=x.lastTick-802;
 const msg=input(x,at);
 const d=replay.message({...msg,clock699:{upper:at+1}});
-assert.equal(d.elapsed,57121);
+assert.equal(d.elapsed,edge.elapsed);
+assert.deepEqual(shot(d),ref(x,at,d.ms));
 assert(d.adjacent,'the earlier implementation trusted one clock reading');
 assert.deepEqual(shot(d.adjacent),ref(x,at+1,d.adjacent.ms));
 assert.equal(d.adjacent.elapsed,null);
 assert.equal(d.adjacent.anchor,at+1);
-assert.equal(cold(msg.raw,58721,false,at+1).balls,0);
-assert.equal(cold(msg.raw,300000,false,at+1).balls,4);
+assert.equal(cold(msg.raw,edge.elapsed+1600,false,at+1).balls,0);
+assert.equal(cold(msg.raw,300000,false,at+1).balls,edge.balls);
 assert.equal(replay.message({...msg,clock699:{upper:at}}).adjacent,undefined);
 assert.equal(replay.message({...msg,clock699:{upper:x.lastTick+1}}).target,undefined);
 let pairs=0,forecasts=0,landings=0;

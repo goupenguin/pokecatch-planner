@@ -76,7 +76,29 @@ const tmult=(ta,k)=>K581?K581.tasteMult(ta,k,X.dis):(!ta||k==='hp'?1:1+tcurve((t
 B.tasteMult=tmult;
 // 一只宝可梦在这个玩法里的能力：游戏 statsOf / maxHp（不在冒险区域里时，血量乘 HP_BOOST）
 // 0.2.9.5：带「禁用技能」时按游戏 Game.bestMoveAgainst（源码 gs）逐行照搬来挑技能；没禁用就用预先算好的表（两者结果一样）
-let MD=null;B.setMoves=d=>{searches689.clear();MD=d;MD._L={}};B.movesReady=()=>!!MD;
+let MD=null,modern736=false,adjusted736=new Set();
+B.useClient736=snap=>{
+  const modern=snap?.client640===true;
+  if(modern===modern736)return;
+  modern736=modern;
+  if(MD)B.setMoves(MD);
+};
+B.setMoves=d=>{
+  searches689.clear();
+  MD=K581?.moveData736?K581.moveData736(d,modern736):d;
+  MD._L={};
+  adjusted736=new Set();
+  // The historical best-move table is still valid for unchanged rows.
+  // Revisit only the updated learnsets, move power and revised species.
+  if(modern736&&K581?.moveData736){
+    const old=K581.moveData736(MD,false);
+    for(const [id,list] of Object.entries(MD.learn)){
+      if(list!==old.learn[id]||list.some((mi,j)=>j%2&&MD.mv[mi]!==old.mv[mi]))adjusted736.add(+id);
+    }
+    for(const id of [184,289,308,660])adjusted736.add(id);
+  }
+};
+B.movesReady=()=>!!MD;
 function learnOf(id,lv,ban){const row=MD.learn[id]||[];const out=[];for(let j=0;j<row.length;j+=2)out.push([row[j],row[j+1]]);
   if(!ban||!ban.length)return out;const bs=new Set(ban);const La=out.filter(([,mi])=>!bs.has(MD.mv[mi][0]));return La.some(([L,mi])=>L<=lv&&MD.mv[mi][3]>0)?La:out}
 function pick(id,lv,ban,ty){if(!MD)return null;const s=X.sp[id];if(!s)return null;const st=s[0],types=s[1];let best=null,bv=-1;
@@ -122,10 +144,10 @@ B.options433=(m,boss,general)=>{
   return {choices,open:index(open.key),general:index(common.key)};
 };
 function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.min(100,m.l||1),rk=Math.min(X.rmax,Math.max(0,Math.floor(+m.r||0)));
-  const La=(1+(m.s?shb(m):0))*X.rs**rk;const st={};SK.forEach((k,i)=>{st[k]=k==='hp'?Math.floor((Math.floor(2*s[0][0]*lv/100)+lv+10)*La):Math.floor((Math.floor(2*s[0][i]*lv/100)+5)*La*tmult(m.taste,k))});
+  const La=(1+(m.s?shb(m):0))*(1+(m.god736||0))*X.rs**rk;const st={};SK.forEach((k,i)=>{st[k]=k==='hp'?Math.floor((Math.floor(2*s[0][0]*lv/100)+lv+10)*La):Math.floor((Math.floor(2*s[0][i]*lv/100)+5)*La*tmult(m.taste,k))});
   const hp=Math.floor(st.hp*Math.min(X.hlm,1+X.hls*lv/100)*X.hpb);
   const br=X.best[m.i]&&X.best[m.i][X._tk[btypes.join('/')]];let mi=null;if(br)for(let j=0;j<br.length;j+=2){if(br[j]<=lv)mi=br[j+1];else break}
-  let mv=mi==null?null:X.moves[mi];if(m.b&&m.b.length&&MD){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
+  let mv=mi==null?null:X.moves[mi];if(MD&&(m.b?.length||adjusted736.has(+m.i))){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
   return {m,st,mv:{key:mv[0],type:mv[1],cat:mv[2],power:mv[3]},cat:mv[2]==='spec'?'spa':'atk',L:lv,stab:s[1].includes(mv[1])?1.5:1,hp,max:hp,ko:null,types:s[1]}}
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
 // One battle template per variant and boss. Only reuse synchronously, inside this search.

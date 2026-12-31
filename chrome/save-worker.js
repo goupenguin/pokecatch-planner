@@ -375,7 +375,7 @@ function parseSave(raw){
 // byte-for-byte comparison excluding validated root updatedAt.
 let slimSource174,rosterHash174,slimHour221,slimEpoch221,slimBlocks639;
 const traces488=new WeakMap(),drops499=new WeakMap(),boxFacts547=new WeakMap();
-let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
+let slimClient736,slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
 // 0.4.21 轻量内容指纹 + 0.4.25 P-21 拆分 calcSig（剔除仅影响显示的 XP/钱/场次/节点，避免挂机练级触发重算调度）
 const strH=new Map();
 function hs(s){let h=strH.get(s);if(h!==undefined)return h;let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}h=[a>>>0,b>>>0];if(strH.size>20000)strH.clear();strH.set(s,h);return h}
@@ -813,7 +813,7 @@ self.onmessage=async event=>{
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
     const epoch221=Math.floor(Date.now()/3600000);
-    if(save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
+    if(m.client640===slimClient736&&save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
       snapshot={...slimSnapshot,readAt:Date.now(),savedAt435:saveTime435};signature=slimSignature;calcSignature=slimCalcSig;
     }else{
       const now=decodedSave(save),old=slimSource174;
@@ -826,7 +826,7 @@ self.onmessage=async event=>{
       // Patch only a known one-to-one prefix with an unchanged appended tail.
       const changed639=!sameBox&&sameStorage&&decodedPatch639&&decodedPatch639.prev===old.mons&&decodedPatch639.next===now.mons&&
         aligned639.has(slimSnapshot.mons)&&decodedPatch639.indices.every(i=>now.mons[i]?.uid&&now.mons[i].id)?decodedPatch639.indices:null;
-      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
         old:sameRun?old.mons:null,rows:slimSnapshot?.mons,aligned639,changed639,dex:match&&now.dex===old.dex?slimSnapshot:null});
       if(changed639)patch639={prev:slimSnapshot.mons,next:snapshot.mons,indices:changed639};
       snapshot.savedAt435=saveTime435;
@@ -834,7 +834,7 @@ self.onmessage=async event=>{
       [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true,blocks639,patch639);
       if(patch639)carryParty639(patch639.prev,patch639.next,changed639);
       slimBlocks639=blocks639;
-      slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
+      slimClient736=m.client640;slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
     const sameOwner702=PCP.sameSaveOwner702(snapshot.seed,lastOwner702);
     if(!sameOwner702){wildReady=false;lvKey=null;smartPlan=null}
@@ -917,6 +917,8 @@ self.onmessage=async event=>{
     const tradeKey=[D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
       D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)];
     if(sole)tradeKey.push(sole.uid);
+    if(snapshot.client640)tradeKey.push(D0.shinyNew,snapshot.wildGifts,
+      D0.pension?.mons?.map(x=>[x.mon?.id,!!x.mon?.shiny,!!x.mon?.fav,!!(x.sup&&x.at&&x.at+(x.hold||21600000)>snapshot.readAt)]));
     pageSave.tradeKey72=JSON.stringify(tradeKey);
     if(save.adv?.zone?.id)pageSave.zoneAvailability220=[
       D0.mons?.length,D0.candy?.run?.mons?.map(m=>m?.src),D0.pension?.mons?.map(m=>m?.mon?.uid)

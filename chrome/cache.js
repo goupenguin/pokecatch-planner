@@ -289,7 +289,9 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
     if(snap.ugSearch)slim.ugSearch=snap.ugSearch;
     slim.release106=snap.release106;slim.zoneTeam218=snap.zoneTeam218;
     slim.program8=snap.program8?{day:snap.program8.day,mega:snap.program8.mega}:null;
-    slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')||key==='zone:'+slim.program8?.mega));
+    if(snap.client640){slim.client640=true;slim.megaPick640=snap.megaPick640}
+    const weekly=snap.client640?PCP.megaEvent417(snap.program8,snap.program8?.day,snap)?.id:slim.program8?.mega;
+    slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')||key==='zone:'+weekly));
     slim.candy={run:{mons:snap.candy?.run?.mons||[]}};
   }
   // Preserve only requested zone presets. Without this the worker compares

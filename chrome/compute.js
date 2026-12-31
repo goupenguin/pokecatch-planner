@@ -690,6 +690,7 @@ J.ugCopyReview=(rows,roster,shiny)=>{
       if(used&&used.row.wave<=row.wave||!calc.ugBetterCopy(other,orig,shiny))continue;
       const next=row.team.slice();next[i]=other;
       if(!legal(row,next))continue;
+      if(!used&&roster.dailyKey&&roster.dailyKey(orig)!==roster.dailyKey(other)&&rows.some(r=>r!==row&&r.team.some(m=>roster.dailyKey(m)===roster.dailyKey(other))))continue;
       if(used){
         const later=used.row.team.slice();later[used.index]=orig;
         if(!legal(used.row,later))continue;
@@ -764,6 +765,7 @@ function linkLoot499(snap,route,score){
   return chain.length;
 }
 function dispatchDay(snap,roster,shiny,fixed=false){
+  const dailyKey=roster.dailyKey||((m)=>String(m.u));
   const goal=PCP.ugGoal(snap);
   const fixedStart602=PCP.ugStart(snap),peak=PCP.ugPeak611(snap.under);
   // Optional weights are used only in the read-only comparison worker.
@@ -932,15 +934,15 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     for(let turn=0;turn<(balanced?3:1);turn++){
       for(const row of turn===1?rows.slice().reverse():rows){
         for(const mon of row.pool){
-          if(taken.has(mon.u)||!calc.canAdd(row.team,mon,rule))continue;
-          row.team.push(mon);taken.add(mon.u);
+          if(taken.has(dailyKey(mon))||!calc.canAdd(row.team,mon,rule))continue;
+          row.team.push(mon);taken.add(dailyKey(mon));
           if(balanced||row.team.length===3)break;
         }
       }
     }
     for(const row of rows){
       if(!legal(row,row.team)){row.team=[];row.value=0;continue}
-      row.team.forEach(mon=>taken.add(mon.u));Object.assign(row,score(row,row.team));
+      row.team.forEach(mon=>taken.add(dailyKey(mon)));Object.assign(row,score(row,row.team));
       if(!fixedStart602)for(const start of [75,150])if(start<=peak){const trial=score(row,row.team,12,start);if(trial.value>row.value)Object.assign(row,trial)}
     }
     return rows;
@@ -972,17 +974,17 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     candidates.push(copies(balanced));
     if(prefer(balanced,best))best=balanced;
   }
-  const filled=best.filter(row=>row.team.length),taken=new Set(filled.flatMap(row=>row.team.map(mon=>mon.u)));
+  const filled=best.filter(row=>row.team.length),taken=new Set(filled.flatMap(row=>row.team.map(dailyKey)));
   report?.(1);
   for(let pass=0;pass<2&&!late();pass++){
     let moved583=false;
     for(const row of filled){
       for(let slot=0;slot<3&&!late();slot++){
         for(const mon of row.pool.slice(0,14)){
-          if(taken.has(mon.u))continue;
+          if(taken.has(dailyKey(mon)))continue;
           const trial=row.team.slice();trial[slot]=mon;if(!legal(row,trial))continue;
           const result=score(row,trial);if(result.value<=row.value)continue;
-          taken.delete(row.team[slot].u);taken.add(mon.u);Object.assign(row,result,{team:trial});moved583=true;
+          taken.delete(dailyKey(row.team[slot]));taken.add(dailyKey(mon));Object.assign(row,result,{team:trial});moved583=true;
         }
       }
     }
@@ -1020,7 +1022,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   trials.sort((a,b)=>b.count-a.count||b.total-a.total);
   best=trials[0].rows;
   taken.clear();
-  for(const row of best)for(const mon of row.team)taken.add(mon.u);
+  for(const row of best)for(const mon of row.team)taken.add(dailyKey(mon));
   // A compressed table is not an eligibility list. Only fill missing teams,
   // leaving every already scored assignment intact, including later waves.
   const reserves=new Map();
@@ -1033,12 +1035,12 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     }
     const team=[];
     for(const m of reserves.get(eligible.id)){
-      if(taken.has(m.u)||!calc.canAdd(team,m,rule))continue;
+      if(taken.has(dailyKey(m))||!calc.canAdd(team,m,rule))continue;
       team.push(m);if(team.length===3)break;
     }
     if(!legal(row,team)||!Object.keys(row.odds).every(b=>calc.canEngUg(b,team)))continue;
     row.team=team;row.start=1;
-    for(const m of team)taken.add(m.u);
+    for(const m of team)taken.add(dailyKey(m));
   }
   // Validate the most promising replacements against the same battles.
   // Exclude everyone already assigned to any other trip, including future waves.
@@ -1047,7 +1049,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     if(!row.team.length||late()||row.wave||!row.b)continue;
     const options=[];
     for(const mon of row.pool.slice(0,24)){
-      if(taken.has(mon.u))continue;
+      if(taken.has(dailyKey(mon)))continue;
       for(let k=0;k<3;k++){
         const trial=row.team.slice();trial[k]=mon;
         if(!legal(row,trial))continue;
@@ -1062,7 +1064,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       // Include eligible individuals outside the 54-member coarse pool.
       for(const mon of rosters.get(row.bay).list){
         if(late())break;
-        if(taken.has(mon.u))continue;
+        if(taken.has(dailyKey(mon)))continue;
         const gains=probe(mon);if(!gains)continue;
         for(let k=0;k<3;k++){
           if(!(gains[k]>0)||short.some(x=>x.team[k]===mon))continue;
@@ -1105,8 +1107,8 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       verified=test;win=check;chosen={team:option.team,...score(row,option.team)};
     }
     if(!chosen)continue;
-    row.team.forEach(m=>taken.delete(m.u));
-    chosen.team.forEach(m=>taken.add(m.u));
+    row.team.forEach(m=>taken.delete(dailyKey(m)));
+    chosen.team.forEach(m=>taken.add(dailyKey(m)));
     Object.assign(row,chosen);
   }
   // Re-evaluate starting floor and drops using final UIDs after copy selection.
@@ -1135,7 +1137,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     if(options.length&&!late()){
       options.sort((a,b)=>b.total-a.total||a.rows.reduce((n,r)=>n+r.fixedChoice.seconds,0)-b.rows.reduce((n,r)=>n+r.fixedChoice.seconds,0));best=options[0].rows;fixedComplete=true;
       // One local improvement pass on each conditional cave mixture; never duplicate a UID.
-      const used=new Set(best.flatMap(r=>r.team.map(m=>m.u)));
+      const used=new Set(best.flatMap(r=>r.team.map(dailyKey)));
       for(const [i,row] of best.entries()){
         if(late())continue;
         let win=row.fixedChoice,winTeam=row.team;
@@ -1143,13 +1145,13 @@ function dispatchDay(snap,roster,shiny,fixed=false){
         for(const st of unlockedStarts){if(late())break;const v=previewScore(row,winTeam,st,i);if(better(v,win))win=v;}
         row.start=win.start;row.fixedChoice=win;
         const shortlist=[];
-        for(const m of row.pool.slice(0,12))if(!used.has(m.u))for(let k=0;k<3;k++){
+        for(const m of row.pool.slice(0,12))if(!used.has(dailyKey(m)))for(let k=0;k<3;k++){
           const t=row.team.slice();t[k]=m;if(!legal(row,t))continue;shortlist.push({t,value:score(row,t,12,row.start).value});
         }
         for(const {t} of shortlist.sort((a,b)=>b.value-a.value).slice(0,3)){
           if(late())break;const v=previewScore(row,t,row.start,i);if(better(v,win)){win=v;winTeam=t}
         }
-        if(winTeam!==row.team){row.team.forEach(m=>used.delete(m.u));winTeam.forEach(m=>used.add(m.u));row.team=winTeam;row.copyNotes=[];row.fixedChoice=win;}
+        if(winTeam!==row.team){row.team.forEach(m=>used.delete(dailyKey(m)));winTeam.forEach(m=>used.add(dailyKey(m)));row.team=winTeam;row.copyNotes=[];row.fixedChoice=win;}
       }
     }
   }
@@ -1187,7 +1189,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       }
       visit([],0,0,0,0);
       if(winner&&winner.total>=before&&checked===[1,1,2,6,24][n]&&!late()){
-        const used=new Set(best.flatMap(r=>r.team.map(m=>m.u)));
+        const used=new Set(best.flatMap(r=>r.team.map(dailyKey)));
         const selected=winner.order.map((j,i)=>{
           const row=rows[j];let win=matrix[j][i],team=row.team;
           const consider=t=>{
@@ -1198,11 +1200,11 @@ function dispatchDay(snap,roster,shiny,fixed=false){
           const [a,b,c]=row.team;
           for(const t of [[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]])consider(t);
           const base=team;
-          for(const m of row.pool.filter(x=>!used.has(x.u)).slice(0,4)){
+          for(const m of row.pool.filter(x=>!used.has(dailyKey(x))).slice(0,4)){
             for(let k=0;k<3;k++){const t=base.slice();t[k]=m;consider(t)}
           }
           if(team!==row.team){
-            row.team.forEach(m=>used.delete(m.u));team.forEach(m=>used.add(m.u));
+            row.team.forEach(m=>used.delete(dailyKey(m)));team.forEach(m=>used.add(dailyKey(m)));
             for(const st of unlockedStarts){if(late())break;const v=previewScore(row,team,st,i);if(better(v,win))win=v}
           }
           return {...row,team,copyNotes:team===row.team?row.copyNotes:[],start:win.start,fixedChoice:win};
@@ -1240,7 +1242,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
         if(!legal(row,team))return;
         next[i]=row;
       }
-      if(new Set(next.flatMap(r=>r.team.map(m=>String(m.u)))).size!==3*n)return;
+      if(new Set(next.flatMap(r=>r.team.map(dailyKey))).size!==3*n)return;
       search.tested++;
       if(attempt(next,changes.map(c=>c[0]),rows)){rows=next;search.accepted++}
     };
@@ -1264,8 +1266,8 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       advance();
     }
     for(let i=0;i<n&&!late();i++){
-      const used=new Set(rows.flatMap(r=>r.team.map(m=>m.u)));
-      const spare=rosters.get(rows[i].bay).list.filter(m=>!used.has(m.u));
+      const used=new Set(rows.flatMap(r=>r.team.map(dailyKey)));
+      const spare=rosters.get(rows[i].bay).list.filter(m=>!used.has(dailyKey(m)));
       // Include unranked reserves outside the compressed biome table.
       for(let j=0;j<Math.min(6,spare.length);j++){
         const m=spare[(pass+Math.floor(j*spare.length/Math.min(6,spare.length)))%spare.length];
@@ -1474,7 +1476,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       // Refit teams to their new sequence, including a reserved later departure.
       // Use spare legal members only; never borrow a member from another trip.
       const fit=(state,tailOnly=false)=>{
-        const occupied=new Set(state.rows.flatMap(r=>r.team.map(m=>m.u)));
+        const occupied=new Set(state.rows.flatMap(r=>r.team.map(dailyKey)));
         let result=state;
         for(const {i} of state.rows.map((r,i)=>({i,priority:r.fixedChoice.value})).sort((a,b)=>a.priority-b.priority)){
           if(tailOnly&&i!==n-1)continue;
@@ -1497,12 +1499,12 @@ function dispatchDay(snap,roster,shiny,fixed=false){
           };
           const [a,b,c]=team;
           for(const t of [[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]])consider(t);
-          const spare=pool(row).filter(x=>!occupied.has(x.u));
+          const spare=pool(row).filter(x=>!occupied.has(dailyKey(x)));
           if(checkWhale){
             const slot=row.team.findIndex(m=>m.i===73821&&m.r<5);
             const rivals=new Set(spare.filter(m=>m.r===5).slice(0,6));
             for(const m of rosters.get(row.bay).list)
-              if((n===1||m.i===382||m.i===73821)&&m.r===5&&!occupied.has(m.u))rivals.add(m);
+              if((n===1||m.i===382||m.i===73821)&&m.r===5&&!occupied.has(dailyKey(m)))rivals.add(m);
             for(const m of rivals){
               const t=row.team.slice();t[slot]=m;consider(t);
             }
@@ -1534,7 +1536,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
           const next={...result,rows,wall,miss,scheduled,t:clock,target:result.target+win.value-old.value,
             mega:result.mega+win.mega-old.mega,layers:result.layers+win.floor-old.floor,legend:result.legend+win.legend-old.legend};
           if(cmp(next,result)<0){
-            row.team.forEach(m=>occupied.delete(m.u));team.forEach(m=>occupied.add(m.u));result=next
+            row.team.forEach(m=>occupied.delete(dailyKey(m)));team.forEach(m=>occupied.add(dailyKey(m)));result=next
           }
         }
         return result;

@@ -8,7 +8,7 @@ const root=path.resolve(process.env.PCP_SHOTS||process.env.PCP_DIST633||'dist/bo
 const has=x=>process.argv.includes(x),runtime=has('runtime'),packed=has('packed'),account=has('account');
 const timerOnly=has('timer'),blocked=has('blocked'),unknown=has('unknown');
 const probe=has('probe');
-const scriptURL=unknown?gameFile.replace('a1d85fb417','deadbeef00'):gameFile;
+const scriptURL=unknown?gameFile.replace(/app\.[a-f0-9]{10}\.js$/,'app.deadbeef00.js'):gameFile;
 const script=process.argv.includes('script'),mode=has('fast')?'fast':process.argv.includes('first')?'first':process.argv.includes('ten')?'10':'5';
 const retry=process.argv.includes('retry'),abort=process.argv.includes('abort'),cancel=process.argv.includes('cancel'),live=process.argv.includes('live');
 const outage=process.argv.includes('outage'),tablet=process.argv.includes('tablet'),desktop=process.argv.includes('desktop');

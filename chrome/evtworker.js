@@ -6,6 +6,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   // The panel sends its block tables once before requesting summaries.
   if(m.t==='data'){PCB.set(m.bloc);if(m.moves)PCB.setMoves(m.moves);blocDirect581=true;return}
   if(m.t==='blocSummary581'){
+    PCB.useClient736?.(m);
     if(!blocDirect581&&!PCB.ready())return;
     try{
       const bon=m.bonus||{};const shb=x=>bon[x.u]||0;
@@ -24,6 +25,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.taste680){
     if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
     await ensure(m.base);
+    PCB.useClient736?.(snap);PCF.useClient736?.(snap);
     const {uid,builds,mode,day,bloc}=m,match=u=>String(u)===String(uid);
     const selected=snap.mons.find(x=>match(x.u));
     if(!selected||day!==PCP.ugDate()||!builds?.length||builds.length>4)throw Error('invalid taste comparison');
@@ -63,7 +65,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(mode==='boss'){
       const curFoe=+snap.cur?.foe;
       const inBoss=curFoe>0&&PCC.bossIdx(curFoe)>=0;
-      const id=inBoss?curFoe:+(snap.program8?.mega||0);
+      const id=inBoss?curFoe:snap.client640?PCP.raidPriority105(snap,day).id:+(snap.program8?.mega||0);
       if(!id||PCC.bossIdx(id)<0)return finish('请先进入要比较的首领区域。');
       PCC.setTiers(snap);
       const ids=inBoss&&snap.zoneTeam218?.length?snap.zoneTeam218:PCC.raidIds417(snap,id);
@@ -174,6 +176,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     postMessage({t:'done',res});return;
   }
   await ensure(m.base);
+  PCB.useClient736?.(snap);PCF.useClient736?.(snap);
   const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();let res;
   const taste=['atk','def','spa','spd','spe','all'].includes(m.taste)?m.taste:'atk';
   const today=PCF.today(),attempt=snap.bloc?.played===today?Math.min(2,(snap.bloc.runs??1)+1):1;

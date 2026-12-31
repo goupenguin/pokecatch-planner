@@ -3,7 +3,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 global.window=global.self=global;
 for(const f of ['combat-core569','core','calc'])require('../chrome/'+f+'.js');
 const {official,worker,verify}=require('./boss677.official.cjs');
-const {A,make,cold,ids}=official(),predict=worker();
+const {A,make,cold,ids,build}=official(),predict=worker();
+if(build.id==='0640')PCC.setTiers(null,null,{client640:true});
 const src=fs.readFileSync('chrome/game.js','utf8');
 const part=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
 const guards=vm.runInNewContext('(()=>{'+part('  const owner685=', '  function check685(')+part('  function receipt685(', '  async function resume685(')+';return {target685,match685,receipt685}})()', {PCP,PCC});

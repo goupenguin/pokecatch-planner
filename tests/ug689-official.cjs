@@ -4,7 +4,8 @@
 const assert=require('node:assert/strict');
 const file=process.argv[2]||process.env.PCP_PUBLIC_APP;
 if(!file){console.log('SKIP UG689 optional public 0.6.354 bundle');process.exit(0)}
-assert.equal(require('./client673.cjs').client(file).version,'0.6.354');
+const client=require('./client673.cjs').client(file),client640=client.id==='0640';
+assert(['06354','0640'].includes(client.id));
 global.self=global;
 for(const f of ['combat-core569','engine-data570','core','calc','compute'])require('../chrome/'+f);
 const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file,{timeout:f=>setTimeout(f,0)}).win;
@@ -32,7 +33,9 @@ function make(seq,mode){
     if(mode===2)trio[1].taste={h:'spe',up:{atk:25}};
   }
   S.mons=trio.filter(m=>!m.lent); S.team=S.mons.map(m=>m.uid);
-  const snap=PCP.slim(S),ctx=PCC.shinyCtx(snap);
+  const snap=PCP.slim(S,{client640});
+  PCC.setTiers({...snap,client640});
+  const ctx=PCC.shinyCtx(snap);
   const team=trio.map(m=>m.lent?{i:m.id,u:m.uid,s:1,l:m.level,r:m.rank,borrowed:true,sb:m.sb,taste:m.taste}:snap.mons.find(x=>x.u===m.uid));
   for(let i=0;i<3;i++)assert.equal(ctx.bonus(team[i]),G.shinyStat(trio[i]),'dex or lender bonus '+mode+'/'+i);
   if(mode)assert.equal(PCC.ugShinyBonus689(team[1],ctx),G.shinyDex('hoenn').bonus);
@@ -57,5 +60,5 @@ function make(seq,mode){
     checked++;clears+=actual.floors-start+1;
   }
   assert.equal(failures.length,0,JSON.stringify(failures.slice(0,8)));
-  console.log('PASS 0.6.354',checked,'trips',clears,'cleared floors, HP, time, own dex, lender sb, loot');
+  console.log('PASS',client.version,checked,'trips',clears,'cleared floors, HP, time, own dex, lender sb, loot');
 })().catch(e=>{console.error(e);process.exitCode=1});

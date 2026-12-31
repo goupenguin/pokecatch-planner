@@ -38,6 +38,7 @@ function tradeLedgerView590(snap,data,now){
   if(!t||!Array.isArray(t.offers)||typeof G.PCP?.tradeLedger107!=='function')return null;
   try{
     return G.PCP.tradeLedger107({
+      client640:snap.client640===true,
       adv:{badges:snap.story?.badges},worldDay:{d:t.day,ns:t.used},worldReset1912:Array.isArray(t.used),
       worldOuts:t.offers.map(o=>({mon:{id:o.id},day:o.day,expires:o.expires,status:o.status,
         sending:o.sending,settled:o.settled,accepted:o.accepted,cancelled:o.cancelled,rejected:o.rejected}))

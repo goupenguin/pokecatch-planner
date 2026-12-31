@@ -217,7 +217,7 @@ function blocRun(bid,key,manual=false){
     BLOCW.onerror=BLOCW.onmessageerror=()=>{if(worker===BLOCW)blocFailure(BLOCBUSY,'后台线程中断')};
     BLOCW.onmessage=e=>{if(worker!==BLOCW)return;const m=e.data;if(!m)return;if(m.t==='progress'){if(m.key===BLOCBUSY){BLOCPROG=m.label;const el=document.querySelector('[data-bloc-progress]');if(el&&!document.hidden)el.textContent=BLOCPROG}return}if(m.t!=='done'||m.key!==BLOCBUSY)return;if(m.err||!m.r||m.r.err)return blocFailure(m.key,m.err||m.r?.err||'没有结果');BLOCBUSY='';blocRetryKey='';blocArmIdle();const r=m.r;BLOCC={[m.key]:r};try{localStorage.setItem('pcp-bloc',JSON.stringify({key:m.key,r}))}catch(e){report588('bloc.cache.write',e)}if(!document.hidden)try{render()}catch(e){report588('bloc.render',e)}}}
   BLOC_IDLE_T=setTimeout(()=>{if(BLOCBUSY===key){blocRetryKey=key;blocFailure(key,'本轮未算完，请重试')}},Math.max(0,blocUntil-Date.now()));
-  const bonus={};for(const m of SNAP.mons||[])bonus[m.u]=SH.bonus(m)||0;BLOCW.postMessage({t:'blocSummary581',key,bid,owner:PCP.ugOwner(SNAP),today:PCP.ugDate(),attempt:Math.min(2,PCP.eventDaily(SNAP,'bloc').used+1),taste:PCP.blocTaste81(SNAP,bid,CFST.day?.bloc),mons:PCB.pool?PCB.pool(SNAP.mons):SNAP.mons,bonus,tastes:BLOC_TASTE})}catch(e){blocFailure(key,'后台线程开不了：'+e.message)}}
+  const bonus={};for(const m of SNAP.mons||[])bonus[m.u]=SH.bonus(m)||0;BLOCW.postMessage({t:'blocSummary581',client640:SNAP.client640===true,key,bid,owner:PCP.ugOwner(SNAP),today:PCP.ugDate(),attempt:Math.min(2,PCP.eventDaily(SNAP,'bloc').used+1),taste:PCP.blocTaste81(SNAP,bid,CFST.day?.bloc),mons:PCB.pool?PCB.pool(SNAP.mons):SNAP.mons,bonus,tastes:BLOC_TASTE})}catch(e){blocFailure(key,'后台线程开不了：'+e.message)}}
 function banCard(r,byU){
   const head=`<h4 class="bh">🚫 技能禁用建议（仅方块）</h4>`;
   const note=`<details class="why"><summary>换玩法前要恢复吗？</summary><p class="sub">这里比较这只宝可梦面对各个方块首领的平均相对伤害。方块选招会看威力、命中、属性和种族值，实际伤害还受口味和对手防御影响。打首领可在「通用技能」里点「单场对比」。请在游戏里手动调整。</p></details>`;
@@ -974,12 +974,12 @@ function ugBody302(s){
   }
   for(const id of pool.main)plan(index.get(id+':1'));
   for(const row of teams)for(const m of row.team)plan(m);
-  const raid=PCP.raidPriority105(s,day);
+  const raid=PCP.raidPriority105(s,day),event=PCP.megaEvent417(s.program8,day,s);
   if(raid.id&&typeof C.bossZone==='function')Object.assign(raid,PCP.raidPriority105(s,day,C.bossZone(raid.id)));
   for(const r of D.guides.megaRaids||[]){
     const m=index.get(r.foe+':1');
     if(m)plan(m);
-    else events.push(target(r.foe,raid.id===+r.foe?raid.stage:s.program8?.day!==day?'等活动 · 本期未同步':'等轮换')+'<small>'+esc(have(r.foe))+'</small>');
+    else events.push(target(r.foe,raid.id===+r.foe?raid.stage:event?.ids?.includes(+r.foe)?(event.slot===day?'本期可选':event.slot.slice(5)+' 预告'):s.program8?.day!==day?'等活动 · 本期未同步':'等轮换')+'<small>'+esc(have(r.foe))+'</small>');
   }
   const extra=[];
   for(const id of new Set([...pool.reserve.keys(),...[...pool.main].map(i=>megaOf(i)?.base).filter(Boolean),...D.guides.megaRaids.map(x=>x.foe)])){
@@ -2478,7 +2478,7 @@ function replayCard(team,opts){
   const mons=team.slice(0,6).map(row=>monBy(row.u)||row).map(({u,i,l,r,s,taste,b})=>({u,i,l,r,s,taste,b,x:0}));
   if(mons.some(m=>!m.u||!m.i||!m.l))return '';
   const candy=opts.mode==='candy',story=SNAP.story||{};
-  const spec={...opts,mons,seed:SNAP.seed,night:!!SNAP.bossNight,weather:SNAP.bossWeather?.[opts.bid],
+  const spec={...opts,mons,client640:SNAP.client640===true,god736:SNAP.god736?.bonus,faces736:candy?undefined:SNAP.god736?.faces,seed:SNAP.seed,night:!!SNAP.bossNight,weather:SNAP.bossWeather?.[opts.bid],
     chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],autoSwitch:candy||SNAP.autoSwitch!==false,
     dexCaught:SNAP.dexCaught||[],dexShiny:SNAP.dexShiny||[],buddy:SNAP.buddy};
   const key=PCP.inputHash(JSON.stringify([apiBuildId(),D.meta?.game?.bundle,spec])),r=replayCache.get(key);
@@ -2670,6 +2670,7 @@ function bossTier(bid,caught=new Set((SNAP?.dexCaught||[]).map(Number)),drives){
   return {elite:5,best,txt:'5 档都打过了，现在是「捕捉 ✨」那一场（按精英 V 打），每队最多 1 只传说或幻兽'}}
 // 读取存档中的传说捕获尝试次数。
 function legendCaptureInfo(b,T){
+  if(SNAP?.client640&&PCP.megaIds417?.includes(+b.bid))return '<p class="sub">'+megaOdds640(b.bid)+'。'+megaOdds640(b.bid,true)+'。两阶段分别计数，树果不加成。</p>';
   if(T.drive==='locked')return '<p class="sub">卡带无精英档：需先捕获本体盖诺赛克特异色后才解锁卡带异色捕捉。</p>';
   if(T.elite){const E=(SNAP&&SNAP.elite)||{};const zone=C.bossZone(b.bid)??b.bid;const e=E[zone]||E[b.bid]||{};const cx=e.cx||{};const ct=SNAP?.cxTries?.[zone]||SNAP?.cxTries?.[b.bid];const n=Math.max(0,Math.floor(+((ct&&ct.tries)??cx.tries)||0));
     const own=(SNAP.mons||[]).filter(m=>+m.i===+b.bid);const ownT=own.length?'你箱子里有 '+own.length+' 只'+esc(nm(b.bid))+(own.some(m=>m.s)?'（含异色 ✨）':'')+'。':'';
@@ -2972,7 +2973,7 @@ function megaJump630(bid){
 function bossDetailMode(b){BOSS_LAST_REC=null;const roaming=b.cat==='传说首领'&&PCP.roamTarget222(SNAP,b.bid);if(roaming)return roamingBoss222(b,roaming)+theoBossSection(b);if(b.cat==='宝可方块首领')return blocCard(b);if(b.cat==='世界首领')return arceusCard()+(b.model?currentBossTeamInfo(b)+bossDetail(b):'');if(b.cat==='传说超级团体战'){
     const step=C.bossStage('boss|'+b.bid+'|6',SNAP)?.split(':')[1];
     const phase=step==='initial'?'普通捕获 · 每胜一球':step==='done'?'已完成':step==='capture'?'异色捕获 · 每胜一球':step?'精英 '+step:'请核对游戏内阶段';
-    return '<div class="hero-mini">'+phase+'</div>'+megaJump630(b.bid)+raidWindow84(b,step)+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);
+    return '<div class="hero-mini">'+phase+(SNAP.client640&&(step==='initial'||step==='capture')?' · '+megaOdds640(b.bid,step==='capture'):'')+'</div>'+megaJump630(b.bid)+raidWindow84(b,step)+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);
   }
   if(!b.isLeg)return (b.raidKey&&raidWinInfo(b.raidKey).live?raidButton90(b.raidKey):'')+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);const T=b.tier||bossTier(b.bid);const ST0=legStage(b.bid);
   if(T.drive==='locked')return '<p class="tier-chip">'+esc(ST0.lab)+'</p>'+legendCaptureInfo(b,T);
@@ -3009,7 +3010,27 @@ function bossScope(list,isRaid,F){
 }
 // The official schedule, in-game card and planner use one six-tier replay.
 let panel417=null;
-function event304(s,day){return PCP.megaEvent417(s?.program8,day)}
+function event304(s,day){return PCP.megaEvent417(s?.program8,day,s)}
+function megaOdds640(id,shiny=false){
+  const c=PCP.megaCapture640(SNAP,id,shiny);
+  const name=shiny?'异色':'普通';
+  return c.caught?name+'已捕获':name+'已投 '+c.tries+' 球，下一球 '+(Math.round(c.rate*1000)/10)+'%'+
+    (c.rate>=1?'':'，再赢 '+c.q50+' 场累计≥50%');
+}
+function megaSchedule640(event,day){
+  if(!SNAP?.client640||!event?.ids)return '';
+  const live=event.slot===day;
+  const title=live?'本期首领':'下期预告 · '+event.slot.slice(5);
+  const list=event.ids.map(id=>{
+    const e=SNAP.elite?.[id];
+    const stage=!event.ready.includes(id)?'需先持有基础形态':e?.cx?.caught?'已完成':
+      !e?.mcCaught?megaOdds640(id):e.t>=5?megaOdds640(id,true):'精英 '+['I','II','III','IV','V'][e.t||0];
+    return '<div style="margin:4px 0;overflow-wrap:anywhere">'+(live&&event.id===id&&event.left.includes(id)?'当前 · ':'')+esc(nm(id))+' · '+esc(stage)+'</div>';
+  }).join('');
+  const prompt=live&&!event.id&&event.left.length>1?'请在游戏里选一只。下方试算不会更改游戏选择。':
+    event.ids.length>1?'各首领进度独立，可以切换。':'';
+  return '<div data-mega640><b>'+title+'</b>'+list+(prompt?'<small>'+prompt+'</small>':'')+'</div>';
+}
 // There is only one selected mega boss. Search, the day schedule and the
 // selector below share the same panel and the same six verified teams.
 let choice440=null,ordinary440=false,lastTier440;
@@ -3025,13 +3046,13 @@ function selected440(){
 function prep304(daily='',choices=D.guides.megaRaids.map(x=>({bid:+x.foe,title:x.zh}))){
   const day=PCP.ugDate(),event=event304(SNAP,day),at=PCR.nextParis(5,18,0,Date.now());
   const chosen=selected440(),live=activeRaid105(),available=choices.some(b=>b.bid===chosen);
-  const options=choices.map(b=>'<option value="'+b.bid+'"'+(b.bid===chosen?' selected':'')+'>'+esc(b.title)+(b.cleared?' · 已完成':b.bid===event?.id?' · '+(event.slot===day?'今天':event.slot.slice(5)):'')+'</option>').join('');
+  const options=choices.map(b=>'<option value="'+b.bid+'"'+(b.bid===chosen?' selected':'')+'>'+esc(b.title)+(b.cleared?' · 已完成':(event?.ids||[event?.id]).includes(b.bid)?' · '+(event.slot===day?'今天':event.slot.slice(5)):'')+'</option>').join('');
   const ordinary=available&&C.bossStage('boss|'+chosen+'|6',SNAP)?.endsWith(':initial');
   const current=ordinary&&ordinary440&&+BOPEN===chosen?choices.find(b=>b.bid===chosen):null;
   const phase=current?'<div id="bdetail"><b>普通捕获</b>'+bossDetailMode(current)+'</div>':'';
   const currentEvent=live.active&&+live.id===chosen;
   const note=currentEvent?esc(live.stage)+' · 北京时间 '+BJ(PCR.nextParis(null,0,0,Date.now()))+' 截止':'';
-  const selector=options?`<div class="raid-picker699">
+  const selector=options?`<div class="raid-picker699">${megaSchedule640(event,day)}
     ${available?'<div class="raid-title699"><b>传说超级团战</b><small>'+note+'</small></div>':''}
     <div class="raid-choose699"><select aria-label="试算首领" id="foe304">${available?'':'<option value="">选择传说超级首领 · 比较六档</option>'}${options}</select>
     <button type="button" class="chip" data-prep304${available?'':' hidden'}>比较六档</button>
@@ -3039,10 +3060,10 @@ function prep304(daily='',choices=D.guides.megaRaids.map(x=>({bid:+x.foe,title:x
     <div id="result304" aria-live="polite"></div><div id="actions440"></div>${phase}
   </div>`:'';
   const rules=panelFold699('raidRules86','捕获规则、奖励与官方备选',()=>
-    '<p>普通捕获 → 精英 I 至 V → 异色捕获。每胜一球，每球 1%。第 3 档拿边框，其余精英档拿至尊宝石。</p>'+legend103(),'');
+    '<p>普通捕获 → 精英 I 至 V → 异色捕获。'+(SNAP.client640?'两个捕获阶段分开计数，每胜一球，基础 1%。连续 250 球未中，下一球起每球再加 0.1 个百分点。树果不加成。':'每胜一球，每球 1%。')+'第 3 档拿边框，其余精英档拿至尊宝石。</p>'+legend103(),'');
   const shield='<button class="chip shield699" data-jump="bosses" data-bo="493">阿尔宙斯 · '+esc(PCR.bjWhen(at))+' 北京时间 · 查看护盾队 ›</button>';
   return '<section class="card" id="raid440" data-order="今日团体战">'+
-    (currentEvent||current||MEGA_RAID_L.includes(+BOPEN)?selector+daily:daily+selector)+rules+shelf94().replace('class="card"','')+shield+'</section>';
+    (event?.ids||currentEvent||current||MEGA_RAID_L.includes(+BOPEN)?selector+daily:daily+selector)+rules+shelf94().replace('class="card"','')+shield+'</section>';
 }
 function end417(){
   const job=panel417;panel417=null;
@@ -3110,7 +3131,7 @@ function refresh417(){
   if(job.live!==SNAP||!job.rows){
     job.live=SNAP;
     const rows=PCMega417.price(job.result.rows,job.result.rules,SNAP);
-    const cost=PCMega417.costKey(rows);
+    const cost=PCMega417.costKey(rows)+'|'+(SNAP.elite?.[id]?.mcTries||0)+'|'+(SNAP.elite?.[id]?.cx?.tries||0);
     if(job.cost!==cost){job.cost=cost;job.rows=rows;job.output=null}
   }
   if(job.output!==out){
@@ -3591,6 +3612,13 @@ function raidComparison110(c,g,end){
   if(c.unavailable)return '<small>请核对本期六人队的成员、占用和阶段，团战试算暂不可用。</small>';
   if(!c.raid||c.end!==end)return '';
   const cycle=c.cycle||60,timed=cycle===-1;
+  if(SNAP.client640){
+    const counters={0:PCP.megaCapture640(SNAP,g.id).tries,6:PCP.megaCapture640(SNAP,g.id,true).tries};
+    const last=c.raid.counters640;
+    if(!last||last[0]!==counters[0]||last[6]!==counters[6]){
+      c.raid={...c.raid,counters640:counters};c.byCycle=null;
+    }
+  }
   const saved=c.byCycle||=new Map(),delays=c.timing?.map(v=>v?.[0]||60);
   if(!saved.has(cycle))saved.set(cycle,timed?PCDecisions.timedWindow(c.raid,(end-c.now)/1000,delays):PCDecisions.raidWindow(c.raid,(end-c.now)/1000,cycle));
   const rows=saved.get(cycle);
@@ -3622,7 +3650,7 @@ function raidComparison110(c,g,end){
     text+='<p>归队前替补预计打 '+backup.before+' 场。'+ids.map(member).join('、')+'。</p>';
   }
   if(pick)text+='<p>单独培养方案 · '+member(pick.u)+(pick.kind==='rank'?' 升到 '+pick.rank+' 阶再练满':' 练到 100 级')+'。'+esc(pick.cost)+'</p>';
-  return text+'<details data-fold="raid110"><summary>怎么算的</summary><small>从当前进度起算。普通和异色捕获按每胜一球、每球独立 1%，各精英档按胜一次过关。普通捕获沿用精英 I 战斗参数。各档用两轮各 128 场的较低胜率，0% 表示模拟未测到成功。假设天气不变、到点领回、立即换队和完成培养。替补只挑一队，排除所有计划下矿成员。宝石只计尚未出发的计划收益。各方案独立，不自动派遣或用糖。实际耗时和返场日期未知。</small></details></div>';
+  return text+'<details data-fold="raid110"><summary>怎么算的</summary><small>从当前进度起算。普通和异色捕获每胜一球，'+(SNAP.client640?'分别计算保底，连续 250 球未中后每次增加 0.1 个百分点。':'每球独立 1%。')+'各精英档按胜一次过关。普通捕获沿用精英 I 战斗参数。各档用两轮各 128 场的较低胜率，0% 表示模拟未测到成功。假设天气不变、到点领回、立即换队和完成培养。替补只挑一队，排除所有计划下矿成员。宝石只计尚未出发的计划收益。各方案独立，不自动派遣或用糖。实际耗时和返场日期未知。</small></details></div>';
 }
 pcpAppBus588.on(document,'click',e=>{
   const b=e.target.closest?.('[data-cycle110]');
@@ -3726,7 +3754,7 @@ function comparison108(result){
       html+='<p>让主力下矿，传说宝石预计'+(delta>0?'多 '+esc(size106(delta))+' 颗':delta<0?'少 '+esc(size106(-delta))+' 颗':'不变')+'。'+
         (freed.risk?'先保团战，查看替补。':freed.used?'主力预计占用 '+fmtDur(freed.ready)+'。若有可用替补，可先挑战。':'本计划无需动用主力。')+'</p>';
     }
-    if(g.stage.includes('捕获'))html+='<small>每胜一球，按每球 1% 独立估算，约需 69 胜才有一半机会。返场日期待确认。</small>';
+    if(g.stage.includes('捕获'))html+='<small>'+megaOdds640(g.id,g.stage==='异色捕获')+'。返场日期待确认。</small>';
   }
   return html+'<small>按剩余趟数和占用时间比较。起点和分队只改本轮，之后沿用原排程。点开看队员，不会自动派遣。</small></div>';
 }
@@ -4156,7 +4184,7 @@ function trainOne(t){if(!t||!(t.d>0.5))return '';const m=monBy(t.u);
 // ================= 理论最强队 =================
 // 「理论最强队」：图鉴里每只能拿到的宝可梦都按满级、5 阶、异色、口味糖喂满来排（和存档无关，后台每个版本只算一次）；
 // 「要到这一步，先练什么」：拿理论队和他存档里真有的比，只读存档，按每一步能带来的提升排。
-// 游戏源码 a.MegaRaid 里的 8 只「传说超级团体战」首领（每周二按服务器轮到其中一只，捕获阶段每胜一球，每球 1%；要先通关卡洛斯）
+// 传说超级团体战周二开放，按服务端发布的组别列出当期首领。
 const FOSSIL_IDS=[138,140,142,345,347,408,410,564,566,696,698];
 const MEGA_RAID_L=PCP.megaIds417;
 let THEO_IDS=null,THEO_OK=null;const theoOk=()=>THEO_OK||(THEO_OK=new Set(theoIds()));
@@ -4241,7 +4269,7 @@ function theoStepOpts(ids,withTaste){
       out.push({kind:'mega',i,own:need.length?0:1,icon:'💎',stone:st.k,
         txt:[...need,'消耗一颗同色石将'+color+nm(st.base)+'进化为'+nm(i)].join('，'),
         mk:()=>base?{...base,i:+i}:{u:'C'+i,i:+i,l:100,r:0,s:sh}});continue}
-    if(MEGA_RAID_L.includes(+i)){out.push({kind:'catch',i,own:0,icon:'🎯',legend:1,txt:`等传说超级团体战开放 ${nm(i)} 时去打，捕获阶段每胜一球，每球 1%`,mk:()=>({u:'C'+i,i:+i,l:100,r:0,s:false})});continue}
+    if(MEGA_RAID_L.includes(+i)){out.push({kind:'catch',i,own:0,icon:'🎯',legend:1,txt:`等传说超级团体战开放 ${nm(i)} 时去打，捕获阶段每胜一球，${megaOdds640(i)}`,mk:()=>({u:'C'+i,i:+i,l:100,r:0,s:false})});continue}
     out.push({kind:'catch',i,own:0,icon:'🎯',txt:`去捉 ${nm(i)}（${whereShort(i)}），练到 100 级`,mk:()=>({u:'C'+i,i:+i,l:100,r:0,s:false})});continue}
   if(o.r<5)out.push({kind:'rank',lv:1,i,own:1,icon:'💎',txt:`把 ${nm(i)} 升到 5 阶（现在 ${o.r} 阶${o.l<100?'、'+o.l+' 级':''}）`,mk:()=>({...o,_o:{...(o._o||{}),rank:5,level:100}})});
   else if(o.l<100)out.push({kind:'level',i,own:1,icon:'📈',txt:`把 ${nm(i)} 练到 100 级`,mk:()=>({...o,_o:{...(o._o||{}),level:100}})});
@@ -5067,10 +5095,10 @@ function giantCatchHint(id){
 function currentGiantRank(mons,team,force=false){
   const total=mons.length,signature=window.PCGIANT.fingerprint({mons,team},total);
   const checkedAt=Date.now(),buffs=Object.fromEntries(Object.entries(SNAP.buffs||{}).filter(([,b])=>b.until>checkedAt&&PCP.berryVisible510(SNAP,b)));
-  const key=JSON.stringify(['electric412',SNAP.seed,total,signature,SNAP.travelTo,buffs,SNAP.autoSwitch,SNAP.dexShiny,SNAP.dexCaught,SNAP.buddy,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.giantContext]);
+  const key=JSON.stringify(['electric412',SNAP.client640,SNAP.god736?.bonus,SNAP.seed,total,signature,SNAP.travelTo,buffs,SNAP.autoSwitch,SNAP.dexShiny,SNAP.dexCaught,SNAP.buddy,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.giantContext]);
   const resume=giantJob?.resume&&giantJob.key===key?giantJob:null;
   if(!force&&!resume&&giantJob?.key===key)return giantJob.rank;
-  const roster=JSON.stringify([team,SNAP.autoSwitch,mons.map(mon=>[mon.u,mon.i,mon.s,mon.l,mon.r,mon.taste,mon.b,mon.fav])]);
+  const roster=JSON.stringify([team,SNAP.autoSwitch,SNAP.client640,SNAP.god736?.bonus,mons.map(mon=>[mon.u,mon.i,mon.s,mon.l,mon.r,mon.taste,mon.b,mon.fav])]);
   const sameRoster=giantJob?.roster===roster;
   if(sameRoster&&giantJob.worker){
     giantJob.queued=true;
@@ -5124,7 +5152,7 @@ function currentGiantRank(mons,team,force=false){
     const {seed,wildN,autoSwitch,items,dexCaught,dexShiny,story}=SNAP;
     const battle=SNAP.rst?.battleKind==='wild'?SNAP.rst.battleWk:null;
     if(previous)job.rank={...previous,refreshing:true};
-    job.input=resume?.input||{signature,mons,team,seed,travelTo:SNAP.travelTo,readTime:Date.now(),wildN:Number.isInteger(battle)&&battle+1===wildN?battle:wildN,autoSwitch,buffs,items,dexCaught,dexShiny,giantContext:SNAP.giantContext,roam:SNAP.roam,buddy:SNAP.buddy,story,unlocked:story?.unlocked||0,badges:story?.badges||[]};
+    job.input=resume?.input||{signature,client640:SNAP.client640===true,god736:SNAP.god736?.bonus,mons,team,seed,travelTo:SNAP.travelTo,readTime:Date.now(),wildN:Number.isInteger(battle)&&battle+1===wildN?battle:wildN,autoSwitch,buffs,items,dexCaught,dexShiny,giantContext:SNAP.giantContext,roam:SNAP.roam,buddy:SNAP.buddy,story,unlocked:story?.unlocked||0,badges:story?.badges||[]};
     worker.postMessage({...job.input,budget:Math.max(1,giantUntil-Date.now()-900),completedRows:resume?[...resume.rank.rows,...resume.rank.adjusted].filter(r=>r.clean!=null):[]});
   }catch{fail()}
   return job.rank;
@@ -8345,7 +8373,7 @@ function specialSource(id){const mega=(D.mega.stones||[]).find(s=>+s.mega===+id)
   const G=D.guides;
   if(G.legends&&G.legends[id]){const lp=D.legplaces&&(D.legplaces[id]||D.legplaces[String(id)]);if(lp&&(lp.chapter||lp.place)){const ch=lp.chapter||lp.place;const z=lp.zoneZh||'';return '传说区域：'+ch+(z&&!String(ch).includes(z)?' '+z:'');}return '传说首领：在传说区域挑战它，打赢后有机会抓到（精英难度另算）。'}
   if(FOSSIL_IDS.includes(+id))return '地下通道挖到化石，复活出来就有。';
-  if(MEGA_RAID_L.includes(+id))return '每周二的传说超级团体战轮到它时，捕获阶段每胜一球，每球 1%（要先通关卡洛斯）。';
+  if(MEGA_RAID_L.includes(+id))return '通关卡洛斯后，等周二开放对应的传说超级团体战。捕获阶段每胜一球，'+megaOdds640(id,!!SNAP?.elite?.[id]?.mcCaught)+'。';
   if(SNAP?.program8?.bosses&&PCP.dailyTarget727(SNAP)===+id)return '今日闪光团体战抽到了它，获胜后可尝试捕获。';
   return ''}
 function rotomDex(now=Date.now()){
@@ -11371,7 +11399,21 @@ function fundamentalChange572(prev,next,tab){
   if(!prev||!next)return true;
   if(PCP.ugOwner(prev)!==PCP.ugOwner(next))return true;
   if(PCP.programKey106(prev.program8)!==PCP.programKey106(next.program8))return true;
-  if(!!prev.lockOnly!==!!next.lockOnly)return true;
+  if(!!prev.lockOnly!==!!next.lockOnly||!!prev.client640!==!!next.client640)return true;
+  if(next.client640&&['raids','bosses','ug','candy'].includes(tab)){
+    // A saved pick can change without entering a zone or replacing the poster.
+    // Never keep the wrong team reserved until the next five-minute refresh.
+    if(prev.megaPick640?.id!==next.megaPick640?.id||prev.megaPick640?.w!==next.megaPick640?.w)return true;
+    const a=event304(prev,prev.program8?.day),b=event304(next,next.program8?.day);
+    if(a?.id!==b?.id||a?.left?.join()!==b?.left?.join())return true;
+    if(tab==='raids'||tab==='bosses'){
+      for(const id of PCP.megaIds417){
+        const x=prev.elite?.[id],y=next.elite?.[id];
+        if(x?.mcTries!==y?.mcTries||x?.cx?.tries!==y?.cx?.tries||x?.mcCaught!==y?.mcCaught||
+           x?.t!==y?.t||x?.cx?.caught!==y?.cx?.caught)return true;
+      }
+    }
+  }
   if((tab==='candy'||tab==='tower')&&(prev.autoSwitch??prev.training?.autoSwitch)!==(next.autoSwitch??next.training?.autoSwitch))return true;
   if(tab==='bloc')return prev.bloc?.played!==next.bloc?.played||prev.bloc?.runs!==next.bloc?.runs||prev.bloc?.last?.at!==next.bloc?.last?.at||!!prev.bloc?.run!==!!next.bloc?.run||JSON.stringify(prev.eventTeams?.bloc||[])!==JSON.stringify(next.eventTeams?.bloc||[]);
   if(tab==='candy')return prev.candy?.played!==next.candy?.played||prev.candy?.runs!==next.candy?.runs||prev.candy?.last?.at!==next.candy?.last?.at||!!prev.candy?.run!==!!next.candy?.run||JSON.stringify(prev.eventTeams?.candy||[])!==JSON.stringify(next.eventTeams?.candy||[]);
@@ -11475,6 +11517,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     $('#main').replaceChildren();
   }
   prevSnap558=SNAP&&PCP.ugOwner(SNAP)===PCP.ugOwner(s)?SNAP:null;
+  window.PCB?.useClient736?.(s);window.PCF?.useClient736?.(s);
   SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7())shareReserve429();roamRosterMemo223=null;SH=nextShiny;try{C.ensureTiers(s)}catch(e){report588('snap.tiers',e)};ugCache=null;BOSS_EXTRA_TRIED.clear();
   if(detail302&&!ownerChanged588){
     const member715=refreshMember715(detail302.querySelector('details'));

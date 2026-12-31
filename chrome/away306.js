@@ -29,7 +29,38 @@ let first677=false,miss677=false;
 let prob307,safe685,shiny685,shots690,origin690;
 // A warm tab rolls from the previous catch-up or online step. Its battle
 // clock still starts at the hidden save, including the real berry expiry.
-const originalDice690=Game.awayDice,elite690=giantEngine.LegendZones.eliteKnobs;
+const originalDice690=Game.awayDice,elite690=giantEngine.LegendZones.eliteKnobs,normal736=giantEngine.LegendZones.knobs;
+// The planner owns the versioned zone table. Do not retain an encounter's
+// coefficients or move rules when this worker is reused for another party.
+function bind736(input,z){
+  const modern=input?.client640===true,zones=giantEngine.LegendZones;
+  zones.knobs=normal736;
+  zones.eliteKnobs=elite690;
+  giantEngine.client640=modern;
+  self.PCPCombatCore569.species736(Game.DEX,modern);
+  zones.get(716).burst=modern?'geomancy':'moonblast';
+  if(modern||giantEngine.movesBound736){
+    if(typeof self.PCPCombatCore569?.applyMoves736!=='function')throw Error('新版招式规则尚未核对');
+    self.PCPCombatCore569.applyMoves736(giantEngine);
+    giantEngine.movesBound736=modern;
+  }
+  if(!modern&&z.chroma!==2)return;
+  const shiny=z.chroma===2,pair=modern?input.knobs736:input.chroma685;
+  if(!Array.isArray(pair)||pair.length!==2||!pair.every(v=>Number.isFinite(v)&&v>0))
+    throw Error(shiny?'未核对异色首领参数':'未核对普通首领参数');
+  const zone=+z.id,target=+(z.foe??z.id),[hp,power]=pair;
+  if(shiny){
+    CONFIG.ELITE.CHROMA.STAT=.15;
+    zones.eliteKnobs=(id,foe,tier,chroma)=>{
+      if(!chroma)return elite690(id,foe,tier,chroma);
+      if(+id!==zone||+foe!==target||tier!==5)throw Error('异色首领已变化');
+      return {hp,power};
+    };
+  }else zones.knobs=(id,foe)=>{
+    if(+id!==zone||+foe!==target)throw Error('普通首领已变化');
+    return {hp,power};
+  };
+}
 function warm690(s,ms,anchor){
   if(!Number.isSafeInteger(anchor)||anchor<=0||anchor>s.lastTick||s.lastTick-anchor>20000)
     throw Error('无法确认上一轮结算时间');
@@ -215,17 +246,7 @@ self.onmessage=({data:input})=>{
     if(!z||z.mch||z.riddle||z.wb||+z.id===493||z.elite&&z.chroma!==2||s.adv.event||s.adv.pending||s.adv.paused)throw Error('请进入普通传说捕获战');
     if(!s.trainer?.id||s.trainer.since==null||!(s.lastTick>0&&Number.isSafeInteger(s.lastTick))||!s.team?.length||!s.mons?.length)throw Error('缺离线起点或队伍');
     safe685=input?.safe685===true;shiny685=z.chroma===2;
-    if(z.chroma===2){
-      const pair=input.chroma685;
-      if(!Array.isArray(pair)||pair.length!==2||!pair.every(v=>Number.isFinite(v)&&v>0))throw Error('未核对异色首领参数');
-      const zones=giantEngine.LegendZones,base=elite690;
-      CONFIG.ELITE.CHROMA.STAT=.15;
-      zones.eliteKnobs=(id,foe,tier,chroma)=>{
-        if(!chroma)return base(id,foe,tier,chroma);
-        if(+id!==+z.id||+foe!==+(z.foe??z.id)||tier!==5)throw Error('异色首领已变化');
-        return {hp:pair[0],power:pair[1]};
-      };
-    }
+    bind736(input,z);
     const fast=input?.window310===30&&safe685&&input?.anchor690!==undefined&&input?.first===false;
     shots690=fast?[]:null;origin690=s.lastTick;
     first677=input?.first===true&&[5,10].includes(input?.window310);

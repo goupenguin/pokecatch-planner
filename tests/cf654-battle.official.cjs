@@ -2,7 +2,9 @@
 // Public client, synthetic trainers only. Compare all floors and actual rewards,
 // using the same two independent battle random streams as the released worker.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(process.argv[2]||'dist/public-06351-app.js').win;
+const file=process.argv[2]||'dist/public-06351-app.js';
+const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file).win;
+const modern=A.CONFIG.VERSION==='0.6.40'||require('./client673.cjs').byHash(require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'))?.id==='0640';
 const read=f=>fs.readFileSync('chrome/'+f,'utf8');
 global.self=global;
 require('../chrome/core.js');require('../chrome/cf.js');
@@ -12,7 +14,7 @@ Object.assign(ctx,{self:ctx,onmessage:null,postMessage(){},CustomEvent,structure
 vm.runInContext(read('candy-worker.js'),ctx,{filename:'candy-worker.js'});
 const day='2026-12-28',eg=require('../chrome/data/endgame565.json');
 const combos=[eg.candy.rock,[[74451,1],[483,1],[647,1],[484,1],[383,1],[483,0]]];
-const snap={seed:{id:654,since:1},story:{chapter:83,unlocked:101,badges:['Maître Hoenn','Maître Kalos']},dexShiny:[],dexCaught:[]};
+const snap={client640:modern,seed:{id:654,since:1},story:{chapter:83,unlocked:101,badges:['Maître Hoenn','Maître Kalos']},dexShiny:[],dexCaught:[]};
 function original(input,trial){
   const {Game,Adventure,CandyRun,WEATHER,CONFIG}=A;
   const state=ctx.prepare(structuredClone(input));

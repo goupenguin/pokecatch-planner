@@ -4,23 +4,34 @@
 // No network access, browser profile, login, real save or real account.
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const {loadOfficialBundle}=require('../scripts/audit-official569.cjs');
-const {client}=require('./client673.cjs');
+const {client,selected}=require('./client673.cjs');
 const read=f=>fs.readFileSync('chrome/'+f,'utf8');
-const file=process.env.PCP_OFFICIAL677||path.join(process.env.PCP_DIST633||'dist/boss677','public-06354-app.js');
+const file=process.env.PCP_OFFICIAL677||path.join(process.env.PCP_DIST633||'dist/boss677','public-'+(selected?.id||'06354')+'-app.js');
+// Every hook below is pinned to the unchanged bundle hash in client673.
+// The observer runs after the step cost has been subtracted. As in the
+// native loop, a battle step is possible only if at least 1 ms remains.
+const hooks={
+  '06354':{offline:'offline:dr,zonePool',clock:'jr',event:'g(Be)&&h++,Be.type==="victory"',observe:'Rs.observe677?.(Be,u-fs-v+1)',admin:'a'},
+  '0640':{offline:'offline:$i,zonePool',clock:'Ki',event:'Oo(Mo)&&Ka++,Mo.type==="victory"',observe:'hs.observe677?.(Mo,R-Cn-xs+1)',admin:'n'}
+};
 const day=Date.parse('2026-12-29T10:21:02+08:00');
 function official(withFriend=false){
-  assert.equal(client(file).id,'06354');
+  const build=client(file),hook=hooks[build.id];
+  assert(hook,'unsupported battle fixture '+build.id);
+  if(selected)assert.equal(build.id,selected.id,'selected battle fixture');
   const {win:A,storage}=loadOfficialBundle(file,{instrument(src){
-    for(const marker of ['offline:dr,zonePool','g(Be)&&h++,Be.type==="victory"'])assert.equal(src.split(marker).length,2);
+    for(const marker of [hook.offline,hook.event])assert.equal(src.split(marker).length,2);
     if(withFriend){
       // The shared harness normally truncates the UI section before FriendLend.
       // Include the client's own copy resolver for active guest comparisons.
-      const a=src.indexOf('Rs.FriendLend=function()'),b=src.indexOf(',function(){const a=Rs.ADMIN_FILES',a);
+      const a=src.indexOf(build.name+'.FriendLend=function()'),b=src.indexOf(',function(){const '+hook.admin+'='+build.name+'.ADMIN_FILES',a);
       assert(a>0&&b>a);
-      src=src.replace(',Rs.Sfx=new Proxy',()=>','+src.slice(a,b)+',Rs.Sfx=new Proxy');
+      const cut=','+build.name+'.Sfx=new Proxy';
+      assert.equal(src.split(cut).length,2);
+      src=src.replace(cut,()=>','+src.slice(a,b)+cut);
     }
-    return src.replace('offline:dr,zonePool','newPage677:(anchor=null)=>{jr=anchor},offline:dr,zonePool')
-      .replace('g(Be)&&h++,Be.type==="victory"','Rs.observe677?.(Be,u-fs-v+1),g(Be)&&h++,Be.type==="victory"');
+    return src.replace(hook.offline,()=>'newPage677:(anchor=null)=>{'+hook.clock+'=anchor},'+hook.offline)
+      .replace(hook.event,()=>hook.observe+','+hook.event);
   }});
   const {Game:G,Adventure:B,LegendZones:L}=A;
   A.UI={fmt:String};
@@ -69,9 +80,14 @@ function official(withFriend=false){
     if(elapsed!==null)assert(o.sum.captures.some(e=>e.id===id),'official capture absent');
     return {id,balls,elapsed,events,steps:o.sum.steps};
   }
-  return {A,make,cold,ids:L.ZONES.filter(z=>!z.mega&&!z.mch&&!z.wb&&!z.roam).map(z=>z.id)};
+  return {A,make,cold,build,ids:L.ZONES.filter(z=>!z.mega&&!z.mch&&!z.wb&&!z.roam).map(z=>z.id)};
 }
 function worker({meter=false}={}){
+  const modern=(selected||client(file)).id==='0640';
+  if(modern&&!global.PCC){
+    global.self=global;
+    for(const f of ['combat-core569','core','calc'])require('../chrome/'+f+'.js');
+  }
   const c=vm.createContext({performance,console,structuredClone,location:{hostname:'pokecatch-online.app'}});
   c.self=c;let output;
   c.postMessage=m=>{output=m};
@@ -83,14 +99,19 @@ function worker({meter=false}={}){
   // interrupted by capture. Do not infer step counts from the time window.
   if(meter)run('const originalClock699=Game.setClock;self.ticks699=0;Game.setClock=function(t){if(t!=null)self.ticks699++;return originalClock699.call(this,t)}');
   run('const observe677=Adventure.observeAway;Adventure.observeAway=(e,at)=>{if(self.trace)trace.push([at-self.start,e.type,e.enemy?.id,e.damage,e.move?.key,e.success,e.prob]);observe677(e,at)}');
+  const versioned=(data,z)=>{
+    if(!modern||'client640' in data)return data;
+    z??=JSON.parse(data.raw).adv.zone;
+    return {...data,client640:true,knobs736:global.PCC.awayKnobs736(z.id,z.foe??z.id,z.chroma===2,true)};
+  };
   const predict=(raw,minutes,first=false,trace=false,safe685=false,anchor690)=>{
     output=null;c.trace=trace?[]:null;c.start=JSON.parse(raw).lastTick;
     const z=JSON.parse(raw).adv.zone;
-    c.onmessage({data:{raw,window310:minutes,first,safe685,anchor690,chroma685:z.chroma===2?global.PCC.awayChroma685(z.id,z.foe??z.id):null}});
+    c.onmessage({data:versioned({raw,window310:minutes,first,safe685,anchor690,chroma685:z.chroma===2?global.PCC.awayChroma685(z.id,z.foe??z.id):null},z)});
     assert(output&&!output.error,output?.error||'no response');
     return {id:output.target,balls:output.balls,elapsed:output.elapsed,events:c.trace,...(output.shots?{shots:output.shots}:{})};
   };
-  predict.message=data=>{output=null;c.trace=null;c.onmessage({data});return JSON.parse(JSON.stringify(output))};
+  predict.message=data=>{output=null;c.trace=null;c.onmessage({data:versioned(data)});return JSON.parse(JSON.stringify(output))};
   if(meter)predict.ticks=()=>c.ticks699;
   return predict;
 }

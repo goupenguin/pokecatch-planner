@@ -90,6 +90,43 @@ function loadOfficialBundle(bundlePath, { timeout = () => 1, random, instrument 
   return { win: win.__OFF || win, src, storage };
 }
 
+// Use the public client's own selectors for current encounters. Reading the
+// old literal alone misses normal zones, form overrides, and every Elite tier.
+function legendaryZoneRules(official, calcJs) {
+  const { LegendZones:L, MegaChapters:M } = official;
+  const rules = {}, ctx = {};
+  vm.runInNewContext(calcJs, ctx, { filename: 'calc.js' });
+  const C = ctx.PCC, zones = new Map();
+  for (const z of [...L.ZONES, ...L.MEGA_ZONES, ...L.ROAM_ZONES, L.get(493)]) {
+    for (const id of [z.id,...z.forms || []]) zones.set(id,z);
+  }
+  const ids = [...zones.keys(),...M.RAIDS.map(r=>r.mega)];
+  C.setData({boss:{bosses:ids}});
+  C.setTiers({client640:true});
+  const same = (row,expected)=>!!row && row.hp === expected.hp && row.pwr === expected.power;
+  for (const r of M.RAIDS) rules['chapterMega'+r.mega] = same(C.zoneInfo(r.mega),r);
+  for (const [id,z] of zones) {
+    rules['legendaryNormal'+id] = C.setBattleMode(id,0,false) && same(C.zoneInfo(id),L.knobs(z.id,id));
+    for (let i=1;i<=6;i++) {
+      const chroma=i===6, tier=Math.min(i,5);
+      if (z.noElite && !(chroma && z.chromaOf)) continue;
+      const prefix = z.mega ? 'legendaryMega' : 'legendary';
+      const stage = chroma ? 'Chroma' : 'Elite'+tier+'-';
+      rules[prefix+stage+id] = C.setBattleMode(id,tier,chroma) &&
+        same(C.zoneInfo(id),L.eliteKnobs(z.id,id,tier,chroma));
+    }
+  }
+  for (const id of Object.keys(L.ELITE_ADJ).map(Number).filter(k=>k>=49301&&k<=49317)) {
+    for (let i=1;i<=6;i++) {
+      const tier=Math.min(i,5),chroma=i===6;
+      const pair=C.worldPair736(tier,chroma,null,null,id);
+      const expected=L.eliteKnobs(493,id,tier,chroma);
+      rules['worldForm'+id+'-'+i] = pair?.[0]===expected.hp && pair?.[1]===expected.power;
+    }
+  }
+  return rules;
+}
+
 // The Chroma table is closure-local (ve in 0.6.332, Le in 0.6.342).
 // Match its numeric pairs, not the minified name shared with unrelated objects.
 function legendaryMegaChromaRules(src, calcJs) {
@@ -238,7 +275,7 @@ function auditBundle(bundlePath) {
     legendPity250: src.includes('LEGEND_PITY') && core569.RULES.legendPityStart === 250,
     doubleSwitchHarmonic: src.includes('Math.log2') && read('chrome/tower-engine.js').includes('Pa566') && read('chrome/candy-engine.js').includes('Pa566'),
     towerAbove10: src.includes('ABOVE:10') && read('chrome/tower-engine.js').includes('ABOVE:10'),
-    ...legendaryMegaChromaRules(src, calcJs),
+    ...(win.CONFIG?.ARCEUS_ALL_STAT != null ? legendaryZoneRules(win, calcJs) : legendaryMegaChromaRules(src, calcJs)),
     ...undergroundRules(win.CONFIG?.UNDERGROUND, calcJs, readJson('chrome/data/ug.json'))
   };
   let ruleDiffs = 0;
@@ -289,4 +326,4 @@ if (require.main === module) {
   if (check && !report.ok) process.exit(1);
 }
 
-module.exports = { auditBundle, loadOfficialBundle, legendaryMegaChromaRules, undergroundRules };
+module.exports = { auditBundle, loadOfficialBundle, legendaryMegaChromaRules, legendaryZoneRules, undergroundRules };
