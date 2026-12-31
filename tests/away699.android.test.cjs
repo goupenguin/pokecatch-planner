@@ -26,21 +26,25 @@ async function session({os='android',protocol='moz-extension:',keep=true,shared=
   assert.equal(a.platformCalls(),1);
   for(const config of [{os:'linux'},{os:'win'},{os:'mac'},{protocol:'chrome-extension:'},{keep:false}]){
     const b=await session(config);
-    await assert.rejects(b.guard(false),/游戏页或活动标签/);
+    await assert.rejects(b.guard(false),/窗口已变化/);
     const desktop=await session({...config,shared:true});
     await desktop.guard(false);
   }
-  for(const patch of [{windowId:7},{active:true},{incognito:true},{id:19},{pinned:true},{discarded:true},{status:'loading'},{pendingUrl:'https://invalid.invalid/'}]){
+  for(const [patch,reason] of [[{windowId:7},/窗口已变化/],[{active:true},/离开计时页/],[{incognito:true},/窗口已变化/],
+    [{id:19},/窗口已变化/],[{pinned:true},/已固定/],[{discarded:true},/已释放/],[{status:'loading'},/加载/],
+    [{pendingUrl:'https://invalid.invalid/'},/跳转/]]){
     const b=await session();Object.assign(b.state.game,patch);
-    await assert.rejects(b.guard(false),/游戏页或活动标签/);
+    await assert.rejects(b.guard(false),reason);
   }
   for(const patch of [{windowId:9},{active:false},{incognito:true},{id:21}]){
     const b=await session();Object.assign(b.state.timer,patch);
-    await assert.rejects(b.guard(false),/游戏页或活动标签/);
+    await assert.rejects(b.guard(false),'active' in patch?/离开计时页/:/窗口已变化/);
   }
   for(const count of [0,2]){
     const b=await session();b.state.count=count;
-    await assert.rejects(b.guard(false),/游戏页或活动标签/);
+    await assert.rejects(b.guard(false),count?/多个游戏页/:/找不到原游戏页/);
   }
+  const late=await session();
+  await assert.rejects(late.guard(true),/未能确认已切回原游戏页/);
   console.log('PASS AWAY699 Firefox Android, bound game and timer, transitions, desktop and refresh guards, 14 invalid pairs');
 })().catch(e=>{console.error(e);process.exitCode=1});

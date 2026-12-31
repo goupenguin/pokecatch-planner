@@ -178,6 +178,7 @@ async function test(){
   if(timerOnly){
     assert.match(await status(),/北京时间/);
     assert((await tabs()).some(t=>t.targetId===target.targetId&&t.url===host));
+    if(has('back693'))await require('./away690.live.cjs').checkReturn693(h.js,has);
     await h.shot('boss677-timer-'+label);
     await h.click('document.querySelector("a")');
     await until(()=>g.js('!document.hidden'),'original game');
@@ -239,6 +240,7 @@ async function test(){
     await wait(span);
   }
   const back=script?g:h;
+  if(has('back693'))await require('./away690.live.cjs').checkReturn693(back.js,has);
   if(!script)await h.send('Fetch.enable',{patterns:[{urlPattern:host+'*'}]});
   await back.click('document.querySelector("a")');
   const proof=await until(()=>back.js('window.result677'),'native settlement');
@@ -246,6 +248,13 @@ async function test(){
   console.log('native',proof,timing);
   if(outage){
     assert(!timing.sure&&timing.kept&&timing.wall-timing.span>45000);
+    if(runtime){
+      const note=await until(()=>back.js('document.querySelector("[data-pcp=away-receipt]")?.textContent'),'outage receipt');
+      console.log('outage receipt',note);
+      if(!proof[1])assert.match(note,/结算时长不足|未核实预测/);
+      assert.equal(await back.js("localStorage.getItem('pcpAwayReceipt677')"),null);
+      assert.equal(loadCount,2);assert.deepEqual(errors,[]);
+    }
     console.log('PASS clock outage reproduced');return;
   }
   assert(timing.sure&&!timing.kept);

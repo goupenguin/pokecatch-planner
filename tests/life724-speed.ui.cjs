@@ -16,8 +16,8 @@ assert(base&&Number.isInteger(repeat)&&repeat>0&&Number.isInteger(pairs)&&pairs>
 const client=require('./client673.cjs').selected;
 if(process.env.PCP_CLIENT==='0640'){
   assert.equal(client?.id,'0640');
-  assert.equal(client.version,'0.6.40');
-  assert.equal(client.build,'4e68b45bee');
+  const builds={'0.6.40':'4e68b45bee','0.6.401':'facbf5cb7b'};
+  assert.equal(client.build,builds[client.version],'unexpected 0640 client build');
 }else assert.equal(client?.id,'06354');
 console.log('CLIENT',client.version,client.hash);
 let fixture;

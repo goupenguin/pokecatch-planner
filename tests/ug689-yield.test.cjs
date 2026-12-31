@@ -66,6 +66,38 @@ for(second of [0,2,4]){
   assert.ok(Math.abs(early.search.reset.scheduled-7)<1e-9);
   now=reset-60000;
 }
+// The daily route is still inspectable. Only the prefix with enough time
+// for native preparation may be offered for one-click dispatch.
+{
+  const s=make(12,3);
+  for(const [seconds,allowed] of [[21,4],[20,3],[16,3],[15,2],[11,2],[10,1],[6,1],[5,0],[1,0]]){
+    now=reset-seconds*1000;
+    const out=solve(s),day=out.fixedPlan252.day226,rows=out.route;
+    assert.equal(rows.length,4);
+    assert.equal(out.search.reset.count,allowed);
+    assert.equal(out.plan.length,allowed,'actionable teams with '+seconds+'s left');
+    assert.deepEqual(out.plan,rows.slice(0,allowed));
+    assert.deepEqual(day.exec,out.plan.map(r=>r.bay));
+    assert.deepEqual(out.fixedPlan252.order224.bays,day.exec);
+    assert.equal(day.skipped.length,4-allowed);
+    assert.equal(out.total,out.plan.reduce((n,r)=>n+r.floor,0));
+    assert.equal(out.search.scheduled,out.plan.reduce((n,r)=>n+r.value,0));
+  }
+  // A long solve may cross the last launch boundary before delivery.
+  const time=PCJ.ugReset479;
+  now=reset-21000;
+  PCJ.ugReset479=(r,u,t)=>{
+    if(t==null)now=reset-20000;
+    return time(r,u,t);
+  };
+  const delayed=solve(s);
+  PCJ.ugReset479=time;
+  assert.equal(delayed.search.reset.count,3);
+  assert.deepEqual(delayed.plan,delayed.route.slice(0,3));
+  assert.deepEqual(delayed.fixedPlan252.day226.exec,delayed.plan.map(r=>r.bay));
+  assert.deepEqual(delayed.fixedPlan252.order224.bays,delayed.fixedPlan252.day226.exec);
+  now=reset-60000;
+}
 PCC.ugFixed252=battle;PCP.ugPreview=preview;
 // Statistical plans cannot depend on a future server roll. Check a missed
 // launch against the full-precision output of every shortlisted first trio.

@@ -13,7 +13,7 @@ PCC.setData(D);PCC.setTiers({client640:true});
 const {livePair736,liveMove736,ugOptions}=PCC.probe689;
 const a={atk:210,spa:240,def:101,spd:133},d={atk:190,spa:195,def:147,spd:158};
 const found=new Set(),levels=[39,76,100],targets=[['normal'],['fire','rock'],['grass','psychic'],['water']];
-let cases=0,choices=0,reused=0;
+let cases=0,choices=0,reused=0,maxDiscrete=0,maxContinuous=0;
 function key(x){
   return x&&[x.info.key,x.info.level,x.info.pow,x.info.acc,x.k,x.base579,x.ko736,x.boost736].join('|');
 }
@@ -47,10 +47,16 @@ for(const [id,[,ty]] of Object.entries(D.bloc.sp)){
           const want=liveMove736({...pair,range:null,last:null},source,target,hp,foe,scale);
           assert.equal(key(liveMove736(pair,source,target,hp,foe,scale)),key(want));cases++;
         }
+        let count=0;
+        for(let r=pair.range;r;r=r.next)assert(++count<=3,'bounded, acyclic move ranges');
+        if(pair.depends&3)maxContinuous=Math.max(maxContinuous,count);
+        else maxDiscrete=Math.max(maxDiscrete,count);
       }
     }
   }
 }
 assert.deepEqual([...found].sort(),['brine','crush-grip','eruption','facade','flail','hex','reversal','smelling-salts','venoshock','wake-up-slap','water-spout'].sort());
 assert.ok(cases>100000&&reused>0);
+assert.equal(maxDiscrete,3);
+assert.equal(maxContinuous,1);
 console.log('PASS UG689-S',choices,'move sets',cases,'status / HP / scale checks,',reused,'same choices');

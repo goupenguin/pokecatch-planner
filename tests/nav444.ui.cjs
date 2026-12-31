@@ -41,6 +41,20 @@ async function check(page,errors){
  const checkIcons=async()=>{
   for(const icon of await bottom.all())await icon[width<1200?'tap':'click']({trial:true,timeout:1800});
  };
+ if(width===390){
+  // #tabs arrived after the HUD had restored its bottom-right position.
+  // Simulate the native dock growing and then returning to normal.
+  const fits=()=>page.waitForFunction(()=>{
+   const bar=document.querySelector('[data-pcp=minbar]'),tabs=document.querySelector('#tabs');
+   return bar&&bar.getBoundingClientRect().bottom<=tabs.getBoundingClientRect().top;
+  },null,{timeout:2400});
+  await fits();
+  const dock=page.locator('#tabs');
+  const height=await dock.evaluate(t=>t.getBoundingClientRect().height);
+  await dock.evaluate((t,h)=>t.style.setProperty('height',h+'px','important'),height+24);
+  assert(await dock.evaluate(t=>t.getBoundingClientRect().height)>height);
+  await fits();await dock.evaluate(t=>t.style.removeProperty('height'));await fits();
+ }
  await checkIcons();
  await shot('closed');
  await tap(head);

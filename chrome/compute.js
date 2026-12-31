@@ -809,11 +809,27 @@ function refresh479(result,under,now){
   if(!result?.route||!result.search)return result;
   const reset=J.ugReset479(result,under,now),search={...result.search,reset};
   if(!reset||reset.miss)delete search.policy;
-  const plan=result.fixedPlan252;
+  const fixed=result.fixedPlan252,day=fixed?.day226;
   if(reset)search.scheduled=reset.scheduled;else delete search.scheduled;
-  if(reset&&plan?.day226&&(plan.day226.miss!==reset.miss||plan.day226.scheduled!==reset.scheduled))
-    return {...result,search,fixedPlan252:{...plan,day226:{...plan.day226,miss:reset.miss,scheduled:reset.scheduled}}};
-  return {...result,search};
+  const out={...result,search};
+  if(reset&&day&&(day.miss!==reset.miss||day.scheduled!==reset.scheduled))
+    out.fixedPlan252={...fixed,day226:{...day,miss:reset.miss,scheduled:reset.scheduled}};
+  // A local calculation itself can straddle a cutoff. Never publish a
+  // longer actionable batch than the newly timed sequential prefix.
+  if(reset&&fixed&&result.plan?.length>reset.count){
+    const plan=out.plan=result.plan.slice(0,reset.count),exec=plan.map(r=>r.bay);
+    out.total=plan.reduce((n,r)=>n+r.floor,0);
+    out.fixedPlan252={...out.fixedPlan252};
+    if(day)out.fixedPlan252.day226={...out.fixedPlan252.day226,exec,
+      skipped:day.skipped.concat(day.exec.slice(plan.length)),beforeScheduled:undefined};
+    if(fixed.order224)out.fixedPlan252.order224={...fixed.order224,bays:exec};
+    const target=result.gem745;
+    if(target?.state==='local'){
+      const batch=plan.reduce((n,r)=>n+(r.fixed252?.loot?.geo?.[4]||0),0);
+      out.gem745={...target,batch,earned:target.hits.filter(x=>x>target.own&&x<=target.own+batch).length};
+    }
+  }
+  return out;
 }
 // A later trip only inherits a plate pool when every earlier dispatch,
 // biome and floor is known. Never bridge an unknown trip with a guessed offset.
@@ -1462,7 +1478,8 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     // With empty bays, absolute time enters only in the launch cutoffs.
     // Bound reuse by the slowest explored alternative, including ones that
     // lost and the known-batch gate. A live expedition can change bay order.
-    let latestStart=5*n;
+    const prep=PCP.UG_PREP479,limit=Math.max(0,Math.ceil(left/prep)-1);
+    let latestStart=prep*n;
     const idle=bays.filter(b=>!live[b]),zero=bays.map(b=>{
       const slot=live[b];
       if(!slot||slot.rc!=null)return 0;
@@ -1515,7 +1532,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
       ready[bay]=t+f.seconds;shown[bay]=b;
       next[bay]=calc.ugThemePool(b?[b]:[],visible,queued);
       const r={...base,bay,b,wave,odds:dest.odds,fixedChoice:f,offset252:i,delay226:t,priorPlates:state.plates};
-      const delay=t+5*(i+1),today=delay<left;
+      const delay=t+prep*(i+1),today=delay<left;
       latestStart=Math.max(latestStart,delay);
       const batch=state.batch+(!wave&&today?(f.known?.loot?.geo?.[4]||0):0);
       let earned=state.prizes;
@@ -1759,41 +1776,89 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
       // idle, already revealed cave. The tail is priced again before adoption.
       const open=idle.filter(b=>under.next?.[b]&&!live.some(r=>r?.theme===under.next[b])&&
         !idle.some(x=>x<b&&under.next?.[x]===under.next[b]));
-      const width=Math.min(n,open.length);
-      if(rounds&&width>=2&&!late()&&5*width<left){
-        const rows=winner.rows,heads=rows.slice(0,width);
-        const allStarts=rounds>=2||prizes.length>0;
-        const cells=new Set(),choices=heads.map(r=>open.filter(b=>legal({bay:b},r.team)));
-        const permitted=heads.map(r=>allStarts?unlockedStarts:[r.start]);
-        let frontier=[{state:seedState,mask:0}],tested=0,complete=true;
+      const width=Math.min(n,open.length,limit);
+      // A later trio may secure the preferred draw before any new map is
+      // revealed. Only compare the disjoint teams already selected for today.
+      const extend=goal==='mega'&&n>width;
+      if(rounds&&width>=(extend?1:2)&&!late()){
+        const rows=winner.rows,heads=extend?rows:rows.slice(0,width);
+        const allStarts=rounds>=2||goal==='mega';
+        const choices=heads.map(r=>open.filter(b=>legal({bay:b},r.team)));
+        const destinations=bays.map(bay=>({bay,b:under.next?.[bay],odds:weights([under.next?.[bay]])}));
+        const cells=new Set();
+        let frontier=[{...seedState,mask:0}],tested=0,complete=true;
         for(let i=0;i<width&&!late();i++){
-          const next=new Map();
-          for(const {state,mask} of frontier)for(let j=0;j<width;j++){
-            if(state.used&(1<<j)||late())continue;
-            for(const bay of choices[j]){
-              if(mask&(1<<bay))continue;
-              const newMask=mask|(1<<bay),base=heads[j];
-              cells.add((i*4+j)*4+bay);
-              for(const start of permitted[j]){
-                if(late())break;
-                const child=step(state,i,j,bay,start===base.start?base:{...base,start});
-                if(!child||child.rows[i].wave||!child.rows[i].fixedChoice.known){complete=false;continue}
-                tested++;
-                const id=child.used+'/'+newMask+'/'+plateKey(child.plates);
-                const old=next.get(id);
-                if(!old||cmp(child,old.state)<0)next.set(id,{state:child,mask:newMask});
+          // These idle caves are already revealed. Neither another cave's
+          // finish time nor the team order so far changes this battle. Only
+          // the departure index and the remaining plates affect its loot.
+          const next=new Map(),prices=new Map();
+          for(const state of frontier){
+            if(late())break;
+            let table=prices.get(state.plates);
+            if(!table)prices.set(state.plates,table=[]);
+            for(let j=0;j<heads.length;j++){
+              if(state.used&(1<<j))continue;
+              const used=state.used|(1<<j),base=heads[j];
+              for(const bay of choices[j]){
+                if(state.mask&(1<<bay))continue;
+                const mask=state.mask|(1<<bay),cell=j*bays.length+bay;
+                if(!table[cell]){
+                  cells.add(i*heads.length*bays.length+cell);
+                  const outcomes=new Map();
+                  for(const start of allStarts?unlockedStarts:[base.start]){
+                    if(late())break;
+                    const f=previewScore(destinations[bay],base.team,start,i,state.plates);
+                    if(!f?.known){complete=false;continue}
+                    // Starts with the same remaining supply have exactly the
+                    // same continuations. Keep only the best payout and ties.
+                    // A tie on time can depend on a previous cave's duration.
+                    const prior=outcomes.get(f.supply);
+                    const rank={scheduled:f.value,target:f.value,mega:f.mega,layers:Math.max(0,f.floor-f.start+1),
+                      legend:f.legend,wall:0,prizes:0,miss:0,immediate:0,t:0};
+                    const order=prior?cmp(rank,prior.rank):-1;
+                    if(order<0)outcomes.set(f.supply,{rank,list:[f]});
+                    else if(!order&&f.seconds<prior.list.at(-1).seconds)prior.list.push(f);
+                  }
+                  table[cell]=[...outcomes.values()].flatMap(x=>x.list);
+                }
+                for(const f of table[cell]){
+                  tested++;
+                  const id=used+'/'+mask+'/'+plateKey(f.supply),old=next.get(id);
+                  const scheduled=state.scheduled+f.value;
+                  if(old&&scheduled<old.scheduled-1e-7)continue;
+                  // Before reset all departures here are immediate. For a
+                  // preferred type, more geodes can only unlock more draws.
+                  const child={used,mask,plates:f.supply,scheduled,target:scheduled,mega:state.mega+f.mega,
+                    layers:state.layers+Math.max(0,f.floor-f.start+1),legend:state.legend+f.legend,
+                    wall:Math.max(state.wall,f.seconds),prizes:0,miss:0,immediate:i+1,t:0};
+                  if(old&&cmp(child,old)>=0)continue;
+                  child.parent=state;child.trio=j;child.bay=bay;child.start=f.start;
+                  next.set(id,child);
+                }
               }
             }
           }
           frontier=[...next.values()];
         }
         if(complete&&!late()&&frontier.length){
-          const direct=frontier.map(v=>v.state).sort(cmp)[0];
-          search.knownBatch745={teams:width,caves:open.length,starts:allStarts||unlockedStarts.length===1,
+          const direct=frontier.reduce((a,b)=>cmp(a,b)<=0?a:b);
+          search.knownBatch745={teams:width,candidates:heads.length,caves:open.length,starts:allStarts||unlockedStarts.length===1,
             cells:cells.size,transitions:tested,value:direct.scheduled};
-          for(const {state} of frontier){
+          // Keep the previous first-wave alternatives. Move displaced trios
+          // into the vacant tail slots, preserving a legal bay for each.
+          const originalMask=(1<<width)-1;
+          for(const state of frontier){
             if(late())break;
-            const option=n===width?state:replay(state.rows.concat(rows.slice(width)));
+            if(state.used!==originalMask&&state!==direct)continue;
+            const displaced=rows.slice(0,width).filter((_,j)=>!(state.used&(1<<j)));
+            const tail=rows.slice(width).map((row,k)=>{
+              if(!(state.used&(1<<(k+width))))return row;
+              const spare=displaced.shift();
+              return legal(row,spare.team)?{...spare,bay:row.bay}:spare;
+            });
+            const head=[];
+            for(let p=state;p.parent;p=p.parent)head.push({...heads[p.trio],bay:p.bay,start:p.start});
+            const option=replay(head.reverse().concat(tail));
             if(option&&cmp(option,winner)<0)winner=option;
           }
         }
@@ -1807,7 +1872,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
         }
         return {value:state.scheduled,miss:state.miss};
       });
-      const immediate=winner.rows.filter(r=>!r.wave);
+      const immediate=winner.rows.filter((r,i)=>!r.wave&&i<limit);
       const exec=immediate.map(r=>r.bay);
       const skipped=idle.filter(b=>!exec.includes(b));
       for(const r of immediate){
@@ -2005,7 +2070,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     }
     if(!late()&&Number.isFinite(upper)&&upper>=search.after)search.ceiling=upper;
   }
-  const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
+  const plan=route.filter((row,i)=>!row.wave&&row.b&&row.team.length&&(!day226||i<day226.exec.length));
   if(fixedComplete){
     search.checkedXp689=[];
     for(const m of fixedSh.ugActors689.keys()){

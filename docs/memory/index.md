@@ -4,6 +4,15 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|LEG758|地图 传说 首领 投球 命中 胜场 预计用时|chrome/game.js chrome/calc.js chrome/app.js|tests/leg758.ui.cjs tests/away736.official.cjs QA-LEG758.md|
+|NAV693 HUD694|PLAN693 手机 活动 菜单 交换 首次解锁 洛托姆 地下 时钟 遮挡|chrome/game.js|tests/nav693-hud.ui.cjs tests/hunt441-return.test.cjs tests/flow693.live.cjs QA-NAV693.md|
+|WILD753|闪光狙击 培育屋 孵化屋 饲育屋 辅助 自动 手选 优先|chrome/app.js chrome/core.js chrome/game.js|tests/wild753.test.cjs tests/wild753.ui.cjs tests/wild753.official.cjs tests/wild753.bench.cjs tests/wild690.runtime.cjs QA-WILD753.md|
+|REG757|推币机 手机 导航 遮挡 弹珠 触摸 回币|chrome/push425.js|tests/native474.ui.cjs tests/pachi446.ui.cjs tests/push437.ui.cjs tests/push444.ui.cjs tests/push474.ui.cjs tests/reg750-casino.ui.cjs QA-REG757.md|
+|REL81|6.5.81 派遣 车头 经验 盒子 计时 次日 方块|chrome/game.js chrome/calc.js chrome/compute.js chrome/away310.js|tests/ug689-dispatch.ui.cjs tests/ug689-first.test.cjs tests/back693.test.cjs tests/perf756-wallet.ui.cjs tests/night689.test.cjs QA-REL81.md|
+|PERF756 NAV444|导航 悬浮条 底栏 钱包 经验 箱子 格子 评分 可见 换号 位置 复用|chrome/game.js chrome/calc.js|tests/perf557.ui.cjs tests/perf756-wallet.ui.cjs tests/grid697-cells.ui.cjs tests/nav444.ui.cjs tests/life724-speed.ui.cjs QA-PERF756.md|
+|UG689-X|地下 首次 十趟 经验 等级 招式 血量 守卫 强度 内存|chrome/calc.js|tests/ug689-first.test.cjs tests/ug689-cold.test.cjs tests/ug689-grid.test.cjs QA-UG689-X.md|
+|UG754|地下 后排 首批 至尊晶洞 属性 预留 换日 一键派出 焰白酋雷姆 车头|chrome/compute.js chrome/core.js chrome/game.js|tests/ug745-target.test.cjs tests/ug689-window.ui.cjs tests/ug689-yield.test.cjs tests/ug689-dispatch.ui.cjs QA-UG754.md|
+|BACK693|PLAN693 AWAY690 计时 返回 连点 断网 结算 多标签 away309.html|chrome/away309.js chrome/away310.js|tests/back693.test.cjs tests/away690.live.cjs tests/boss677.chrome.cjs tests/boss677.firefox.cjs tests/boss677.browser-fixture.cjs tests/away699.android.test.cjs QA-BACK693.md|
 |PERF752|方块 次日 预热 复用 培养 重新排名|chrome/evtworker.js chrome/graduation403.js chrome/grad-view403.js|tests/night689.test.cjs QA-PERF752.md|
 |REL80 FF682-R|6.5.80 安卓 Firefox 旧版 文件安装 夜间 排队 产出|scripts/classic-build.cjs chrome/app.js|tests/legacy-update-bridge682.test.cjs tests/ff682-update.ui.cjs tests/night689.test.cjs QA-REL80.md|
 |UG689-W|地下 经验 换日 收益 候位 排队 重算 进度|chrome/core.js chrome/compute.js chrome/game.js|tests/ug689-window.ui.cjs tests/ug689-yield.test.cjs tests/clock483.test.cjs tests/plan646-ug-reuse.test.cjs QA-UG689-W.md|
