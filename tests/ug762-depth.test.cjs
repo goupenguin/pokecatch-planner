@@ -94,7 +94,8 @@ console.log('PASS UG762-C tied opening and improved reward');
 PCJ.setData({...D});
 PCC.resetUgStats();
 const box=ids.concat([130,350,462,143,466,243,244,249,250,483,716,644,64602,73081,73761]);
-const auto=make(['dark','flooded','galleries','ancient'],74,'legend','max',true,box);
+const themes=['dark','flooded','galleries','ancient'];
+const auto=make(themes,74,'legend','max',true,box);
 auto.ugStart=0;
 Date.now=()=>now+Math.floor(PCC.ugStats.simulations*.6);
 PCJ.setDeadline(now+14000);
@@ -112,6 +113,18 @@ try{
   assert(z.search.pairs762.transitions>0);
   assert(Date.now()<now+14000);
   console.log('PASS UG762-E completed from proven fights',z.search.scheduled,PCC.ugStats.simulations);
+  PCJ.setData({...D});
+  PCC.resetUgStats();
+  const tie=make(themes,58,'mega','max',true,box.slice(0,12));
+  tie.ugStart=0;
+  const keep=solve(tie);
+  assert(keep.search.pairs762.limited&&!keep.search.pairs762.allKnown);
+  assert(keep.search.pairs762.transitions>0);
+  assert.equal(keep.totals.mega,3);
+  assert(keep.totals.direct>=8);
+  assert.equal(keep.plan.length,4);
+  assert(!keep.over&&!keep.budgetLimited);
+  console.log('PASS UG762-E no loss on a tied main goal',keep.totals);
 }finally{
   PCJ.setDeadline(0);
   Date.now=()=>now;

@@ -2192,6 +2192,9 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
           stats.replayed++;stats.transitions=transitions;
           certificate(field,top);
           remember762(candidate.rows,candidate.scheduled,candidate.miss);
+          // A partial table may improve the requested reward. A tie on
+          // that reward must not replace the previous route for floors alone.
+          if(incomplete&&candidate.prizes<=winner.prizes&&candidate.scheduled<=winner.scheduled+1e-7)return;
           if(cmp(candidate,winner)<0){winner=candidate;stats.wins++}
         }
         if(rounds===4&&width===n&&n>2&&!late()&&!soft762())endgame();
