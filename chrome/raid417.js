@@ -35,7 +35,7 @@ function friends472(snap,bid,own,offers,options={}){
     Number.isInteger(m.r??0)&&(m.r??0)>=0&&(m.r??0)<=5&&Number.isFinite(m.statMult??1)&&(m.statMult??1)>=1;
   const guest=m=>m?.borrowed||m?.npc||m?.bot||/^(?:f:|rl-f-)/.test(m?.u??m?.uid);
   const uid=m=>typeof m?.u==='string'&&m.u.length>0||Number.isSafeInteger(m?.u);
-  if(!snap||!rule||!Number.isInteger(+bid)||bid<=0||!Array.isArray(own)||own.length!==2||
+  if(!snap||!rule||!Number.isInteger(+bid)||bid<=0||G.PCP?.bossLoanIssue774?.(bid)||!Array.isArray(own)||own.length!==2||
     !own.every(m=>valid(m)&&!guest(m))||!C.teamLegal(own,rule)||!Array.isArray(offers))return null;
   const priority=new Set(options.priorityFriends?.groups||[]);
   const only=priority.size&&options.priorityFriends.mode==='only';

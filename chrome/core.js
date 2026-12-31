@@ -299,6 +299,20 @@ function pensionState734(S,noMegaSupport){
   return result;
 }
 const isGod736=id=>+id===493||(+id>=49301&&+id<=49317);
+// LegendZones never offers a loan for a world target. A regular zone's
+// elite V replay is distinct from the first clear and the shiny capture.
+function bossLoanIssue774(id,snap,tier,chroma){
+  if(isGod736(id))return '世界首领不能使用好友借宠';
+  const cur=snap?.cur;
+  if(chroma||(tier==null?!cur:+tier!==5))return '';
+  const zone=G.PCC?.bossZone?.(id)??+id;
+  const here=+cur?.zone===zone||+cur?.foe===+id;
+  if(tier==null&&(!here||cur.chroma||!cur.again&&+cur.elite!==5))return '';
+  if(G.PCP.megaIds417?.includes(zone)||G.PCC?.isDrive93?.(zone))return '';
+  const e=snap?.elite?.[zone];
+  const replay=here&&cur.again||+(e?.r?e.r.t:e?.t)>=5;
+  return replay?'重打精英 V 不能使用好友借宠':'';
+}
 // The same owned-form index feeds the battle bonus and underground plate pool.
 const godRows736=new WeakMap();
 function ownedPlates252(plates,mons,modern){
@@ -1587,7 +1601,7 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
 function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
   if(!day||!ugOwner(snap)||!Array.isArray(rows)||!Array.isArray(selected)||selected.length>6||
      !/^(?:zone:\d+|(?:league|raid):(?:kanto|johto|hoenn|sinnoh|unova|kalos)|under:\d+)$/.test(target)||
-     fl&&fl.day!==day||snap?.cur?.again&&target==='zone:'+snap.cur.zone)return [];
+     fl&&fl.day!==day||target.startsWith('zone:')&&bossLoanIssue774(+target.slice(5),snap))return [];
   const saved=snap.eventTeams?.[target]||[],isUg=target.startsWith('under:'),raid=target.startsWith('raid:');
   const ownSet560=slotMembers689(snap);
   if(selected.length>(isUg?3:6)||!syncedEventSlots560(saved,selected,ownSet560)||
@@ -5374,7 +5388,7 @@ G.PCP.wxEpoch739=wxEpoch739;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
-Object.assign(G.PCP,{isGod736,worldState736,wbDay736,refreshGod736,godBonus736});
+Object.assign(G.PCP,{isGod736,bossLoanIssue774,worldState736,wbDay736,refreshGod736,godBonus736});
 
 Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';

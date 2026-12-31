@@ -154,11 +154,13 @@
     return m;
   }
 
-  function checkLegal(simTeam,entry,mode,C,D){
+  function checkLegal(simTeam,entry,mode,C,D,snap){
     const issues=[];
     if(!simTeam.length)return ['请至少放入 1 只宝可梦'];
     const isDaily=mode==='daily'||entry?.cat==='每日闪光团体战';
     const loans=simTeam.filter(m=>m.borrowed);
+    const blocked=loans.length&&entry?.bid&&loanIssue774(snap,entry.bid,mode);
+    if(blocked)return [blocked];
     const maxLoans=isDaily?4:1;
     if(loans.length>maxLoans)issues.push(isDaily?'每日闪光团战最多 4 只好友借宠（当前 '+loans.length+' 只）':'常规首领/团战最多借 1 只好友宠（当前 '+loans.length+' 只，仍可试算参考）');
     for(const m of loans){
@@ -202,6 +204,10 @@
     if(m)return [+m[1],false];
     return [0,false];
   }
+  function loanIssue774(snap,bid=state.bid,mode=state.mode,slots){
+    const issue=G.PCP?.bossLoanIssue774?.(bid,snap,...modeToTierChroma(mode,bid));
+    return issue&&(!slots||slots.some(G.PCC.bossGuest774))?issue:'';
+  }
 
   function worldIssue736(C,bid,tier,team,snap){
     if(+bid!==493)return '';
@@ -234,7 +240,7 @@
     const [tier]=modeToTierChroma(mode,bid);
     const night=!!(C.bossUsesClockNight559?.(bid,tier)&&sh.night);
     const faces=team.some(m=>!m.borrowed&&G.PCP.isGod736?.(m.i))?C.bossFaces739(sh):null;
-    return [C.bossModel677(snap),C.compat,C.bossStage('boss|'+bid+'|6|e',snap),C.battleStamp736(snap,bid),
+    return [C.bossModel677(snap),C.compat,C.bossStage('boss|'+bid+'|6|e',snap),C.battleStamp736(snap,bid),loanIssue774(snap,bid,mode),
       sh.weather?.[bid],night,faces,team.map(m=>m.s?sh.bonus(m):0)];
   }
   function simulateTeam({bid,mode='normal',entry=null,slots=[],snap=null,C,D,sh,samples=2000,trialSeed=null,panel739=false}={}){
@@ -248,10 +254,10 @@
     }
     const [tier,chroma]=modeToTierChroma(mode,bid);
     if(snap)C.ensureTiers?.(snap);
-    const issue=worldIssue736(C,bid,tier,simTeam,snap);
+    const issue=worldIssue736(C,bid,tier,simTeam,snap)||loanIssue774(snap,bid,mode,slots);
     if(issue)return {ok:false,err:issue,issues:[issue]};
     if(!simTeam.length)return {ok:false,err:'请至少放入 1 只宝可梦',issues:['请至少放入 1 只宝可梦']};
-    const issues=checkLegal(simTeam,entry,mode,C,D);
+    const issues=checkLegal(simTeam,entry,mode,C,D,snap);
     const n=sampleCount(samples);
     const shObj=sh||(snap&&C.shinyCtx?C.shinyCtx(snap):{bonus:()=>0});
     const t0=performance.now();
@@ -319,7 +325,7 @@
     const inOrder=baseSlots.map((slot,k)=>toSimMember(slot,k,isDaily));
     const curTeam=inOrder.filter(Boolean);
     if(snap)C.ensureTiers?.(snap);
-    const issue=worldIssue736(C,bid,tier,curTeam,snap);
+    const issue=worldIssue736(C,bid,tier,curTeam,snap)||loanIssue774(snap,bid,mode);
     if(issue)return {ok:false,err:issue,base:null,ranked:[],stats:{raw:offers.length,unique:0,screened:0,verified:0,ms:performance.now()-t0}};
     const fixed=inOrder.filter((m,k)=>m&&k!==targetIdx);
     const blocked=fixed.filter(m=>m.borrowed).length>=(isDaily?4:1)||
@@ -333,7 +339,7 @@
     for(let idx=0;idx<offers.length;idx++){
       const o=offers[idx];
       if(!o||!Number.isInteger(+o.i)||+o.i<=0||otherKeys.has(o.key))continue;
-      if(D?.species?.sp?.[+o.i]?.L||C.isLegend?.(+o.i)||+bid===493&&G.PCP?.isGod736?.(o.i))continue;
+      if(D?.species?.sp?.[+o.i]?.L||C.isLegend?.(+o.i))continue;
       if(D?.bloc?.sp&&!D.bloc.sp[+o.i])continue;
       const lv=Math.round(clamp(o.l??o.level??100,1,100));
       const rk=Math.round(clamp(o.r??o.rank??0,0,5));
@@ -478,6 +484,8 @@
     return historyMemo662.cards;
   }
   function friendNote662(snap){
+    const issue=loanIssue774(snap);
+    if(issue)return issue+'。';
     if(state.friendsStatus==='ready'){
       const n=state.friends.length;
       const status=state.onlyFriends
@@ -581,7 +589,7 @@
     if(!entry||!SNAP||entry.ruleKind==='daily')return false;
     const ids=explicit?SNAP.eventTeams?.[C.bossPresetKey646(entry.bid)]:C.savedBossIds670(SNAP,entry.bid);
     if(!Array.isArray(ids)||!ids.length)return false;
-    const team=C.zoneTeam164(SNAP,ids,entry.bid,ruleOf(entry,state.mode,C).elite||0);
+    const team=C.zoneTeam164(SNAP,ids,entry.bid,...modeToTierChroma(state.mode,entry.bid));
     if(!team.length)return false;
     state.slots=[0,1,2,3,4,5].map(i=>{
       const m=team[i];if(!m)return null;
@@ -597,7 +605,17 @@
   }
 
   let cancelFriendRead=null,friendSequence=0;
+  function updateLoanControls774(ctx,root){
+    const blocked=loanIssue774(ctx.SNAP);
+    const status=root.querySelector('#bc584-fstatus');
+    if(status)status.textContent=friendNote662(ctx.SNAP);
+    for(const action of ['refresh-friends','rank-loans']){
+      const button=root.querySelector('[data-bc584-act="'+action+'"]');
+      if(button)button.disabled=!!blocked||state.friendsStatus==='loading';
+    }
+  }
   function requestLiveFriends(ctx,root,force=false,after=null){
+    if(loanIssue774(ctx.SNAP)){updateLoanControls774(ctx,root);return}
     if(state.friendsStatus==='loading')return;
     const owner=state.owner;
     const requestId=Date.now().toString(36)+'-'+(++friendSequence);
@@ -607,12 +625,7 @@
     state.friends=[];state.friendsStatus='loading';state.refreshAt=null;state.onlyFriends=state.visibleOnly=false;
     const display=(slots=true)=>{
       if(root.isConnected===false)return;
-      const status=root.querySelector('#bc584-fstatus');
-      if(status)status.textContent=friendNote662(ctx.SNAP);
-      for(const action of ['refresh-friends','rank-loans']){
-        const button=root.querySelector('[data-bc584-act="'+action+'"]');
-        if(button)button.disabled=state.friendsStatus==='loading';
-      }
+      updateLoanControls774(ctx,root);
       if(slots)for(let i=0;i<6;i++)if(state.slots[i]?.borrowed)refreshSlot(ctx,root,i);
     };
     display(!after);
@@ -927,7 +940,7 @@
     const own=roster670(ctx).byUid;
     if(state.slots.some(s=>!s.borrowed&&!s.uid.startsWith('custom-own-')&&own.get(s.uid)?.i!==s.species))return null;
     const original=state.slots.map(toSimMember);
-    if(original.some(m=>!m)||checkLegal(original,entry,state.mode,C,D).length)return null;
+    if(original.some(m=>!m)||checkLegal(original,entry,state.mode,C,D,ctx.SNAP).length)return null;
     const team=original.map((m,i)=>{
       const copy={u:String(i),i:m.i,l:m.l,r:m.r,s:m.s,b:m.b};
       if(m.borrowed)Object.assign(copy,{borrowed:true,statMult:m.statMult,sb:m.sb});
@@ -1067,8 +1080,8 @@
     }
     return true;
   }
-  function ownOptions670(ctx,idx,lists){
-    const {nm}=ctx,q=state.slotQuery[idx]||'',slot=state.slots[idx];
+  function ownOptions670(ctx,idx,lists,slot=state.slots[idx]){
+    const {nm}=ctx,q=state.slotQuery[idx]||'';
     let list=lists?.get(q);
     if(!list){
       const offsets=new Map();
@@ -1098,11 +1111,12 @@
   }
   function renderSlotHtml(ctx,idx,lists){
     const {nm,sprImg,SNAP}=ctx;
-    const slot=state.slots[idx];
-    const loans=getMergedLoans(SNAP);
+    const blocked=loanIssue774(SNAP),stale=blocked&&ctx.C.bossGuest774(state.slots[idx]);
+    const slot=stale?null:state.slots[idx];
+    const loans=blocked?[]:getMergedLoans(SNAP);
     const q=state.slotQuery[idx]||'';
     const isLoan=!!slot?.borrowed;
-    const poolMode=state.slotPoolMode[idx]||'own';
+    const poolMode=stale?'own':state.slotPoolMode[idx]||'own';
     const diff=slotDiffNote(slot);
     const loanWarning=slotWarning662(slot,loans);
     let pickerHtml='';
@@ -1127,7 +1141,7 @@
         </select>
       </div>`;
     }else{
-      const ownOpts=ownOptions670(ctx,idx,lists);
+      const ownOpts=ownOptions670(ctx,idx,lists,slot);
       pickerHtml=`<div class="bc584-pick-row">
         <input type="search" class="bc584-q" data-bc584-q="${idx}" value="${esc(q)}" placeholder="搜能上场的宝可梦" aria-label="槽位${idx+1}搜索">
         <select class="bc584-sel" data-bc584-pick="${idx}" aria-label="槽位${idx+1}选择自有宠">
@@ -1147,18 +1161,18 @@
       }).join('')}</select></label>
       ${isLoan?`<label>友谊<select data-bc584-tier="${idx}"${state.mode==='daily'?'':' disabled'}>${FRIENDS_BONUS.map((b,ti)=>`<option value="${ti}"${slot.tier===ti?' selected':''}>${ti}档${state.mode==='daily'?' +'+b+'%':' · 本场不加属性'}</option>`).join('')}</select></label>
         ${slot.shiny?`<label>主人闪加<input type="number" min="0" max="20" value="${slot.sb}" data-bc584-sb="${idx}">%</label>`:''}`:''}
-    </div>`:'<p class="sub bc584-empty-slot">空槽 · 可选自有宝可梦或切换为借宠</p>';
+    </div>`:'<p class="sub bc584-empty-slot">'+(stale?'这只借宠不能上场，请换成自有宝可梦或清空。':blocked?'空槽 · 可选自有宝可梦':'空槽 · 可选自有宝可梦或切换为借宠')+'</p>';
 
     return `<div class="bc584-slot${isLoan?' is-loan':''}${!slot?' is-empty':''}" data-bc584-slot="${idx}">
       <div class="bc584-slot-h">
         <span class="bc584-idx">${slot&&sprImg?sprImg(slot.species,slot.shiny,'sm'):''}<b>#${idx+1}</b>${slot?' '+esc(nm(slot.species)):''}</span>
         <div class="bc584-slot-acts">
           <button type="button" class="chip bc584-mini ${!isLoan?'on':''}" data-bc584-role="${idx}:own">自有</button>
-          <button type="button" class="chip bc584-mini ${isLoan?'on':''}" data-bc584-role="${idx}:loan">🤝借宠</button>
-          ${!isLoan?`<button type="button" class="chip bc584-mini ${poolMode==='all'?'on':''}" data-bc584-pool="${idx}" title="切换仅看自有盒子或全图鉴模拟">${poolMode==='all'?'全图鉴':'盒子'}</button>`:''}
+          ${!blocked?`<button type="button" class="chip bc584-mini ${isLoan?'on':''}" data-bc584-role="${idx}:loan">🤝借宠</button>`:''}
+          ${!isLoan&&!stale?`<button type="button" class="chip bc584-mini ${poolMode==='all'?'on':''}" data-bc584-pool="${idx}" title="切换仅看自有盒子或全图鉴模拟">${poolMode==='all'?'全图鉴':'盒子'}</button>`:''}
           ${idx>0?`<button type="button" class="chip bc584-mini" data-bc584-move="${idx}:-1" title="上移">↑</button>`:''}
           ${idx<5?`<button type="button" class="chip bc584-mini" data-bc584-move="${idx}:1" title="下移">↓</button>`:''}
-          ${slot?`<button type="button" class="chip bc584-mini" data-bc584-clear="${idx}" title="清空槽位">✕</button>`:''}
+          ${slot||stale?`<button type="button" class="chip bc584-mini" data-bc584-clear="${idx}" title="清空槽位">✕</button>`:''}
         </div>
       </div>
       ${pickerHtml}
@@ -1185,7 +1199,7 @@
     const entry=ensureInit(ctx,list);
     if(!entry)return '<section class="card"><h3>🧮 BOSS 胜率计算器</h3><p class="sub">等待游戏同步存档与首领数据…</p></section>';
     const bossOpts=bossOptions736(list),modeOpts=modeOptions736(entry);
-    const friendNote=friendNote662(ctx.SNAP);
+    const friendNote=friendNote662(ctx.SNAP),loanDisabled=loanIssue774(ctx.SNAP)?' disabled':'';
 
     // Recompute if stale
     if(!state.lastResult){
@@ -1211,8 +1225,8 @@
       <div class="bc584-bar">
         <button type="button" class="chip" data-bc584-act="fill-rec">📋 填入推荐队</button>
         <button type="button" class="chip" data-bc584-act="fill-saved">🎮 填入游戏预设队</button>
-        <button type="button" class="chip" data-bc584-act="rank-loans">🤝 比较借宠</button>
-        <button type="button" class="chip" data-bc584-act="refresh-friends">↻ 重读游戏列表</button>
+        <button type="button" class="chip" data-bc584-act="rank-loans"${loanDisabled}>🤝 比较借宠</button>
+        <button type="button" class="chip" data-bc584-act="refresh-friends"${loanDisabled}>↻ 重读游戏列表</button>
         <button type="button" class="chip" data-bc584-act="set-base">📌 用这队作对照</button>
         <button type="button" class="chip" data-bc584-act="reset-orig">🔄 还原原参数</button>
         <button type="button" class="chip primary" data-bc584-act="recalc">⚡ 立即重算</button>
@@ -1242,6 +1256,7 @@
   }
   function compareLoans(ctx,root,entry){
     invalidateRanking(root);
+    if(loanIssue774(ctx.SNAP))return;
     const host=root.querySelector('#bc584-rank-host');
     if(!host)return;
     const borrowed=state.slots.findIndex(s=>s?.borrowed);
@@ -1308,6 +1323,8 @@
 
   function refreshAllSlots(ctx,root){
     updateHint670(ctx,root);
+    if(state.friendsStatus==='idle'&&!loanIssue774(ctx.SNAP))requestLiveFriends(ctx,root);
+    else updateLoanControls774(ctx,root);
     const grid=root?.querySelector('#bc584-grid');
     if(grid)grid.innerHTML=renderSlots(ctx);
   }
@@ -1382,8 +1399,10 @@
         return;
       }
       if(t.id==='bc584-mode'){
+        const before=loanIssue774(ctx.SNAP);
         state.mode=t.value;
         state.loanRank=null;
+        if(before!==loanIssue774(ctx.SNAP))refreshAllSlots(ctx,root);
         recompute(ctx,root,true,true);
         const rh=root.querySelector('#bc584-rank-host');if(rh)rh.innerHTML='';
         return;
@@ -1395,6 +1414,7 @@
       }
       if(t.dataset.bc584Pick!=null){
         const idx=+t.dataset.bc584Pick,val=t.value;
+        if(loanIssue774(ctx.SNAP)&&(val.startsWith('loan:')||state.slots[idx]?.borrowed&&val.startsWith('sp:')))return;
         if(!val){state.slots[idx]=null}
         else if(val.startsWith('own:')){
           const uid=val.slice(4),m=roster670(ctx).byUid.get(uid);
@@ -1471,7 +1491,7 @@
             refreshAllSlots(ctx,root);recompute(ctx,root,true,true);
           }else{
             const stEl=root.querySelector('#bc584-fstatus');
-            if(stEl)stEl.textContent='没找到能上场的预设队员，可点「填入推荐队」';
+            if(stEl)stEl.textContent=loanIssue774(ctx.SNAP)||'没找到能上场的预设队员，可点「填入推荐队」';
           }
         }else if(act==='refresh-friends'){
           requestLiveFriends(ctx,root,true);
@@ -1512,6 +1532,7 @@
         return;
       }
       if(btn.dataset.bc584Role){
+        if(loanIssue774(ctx.SNAP))return;
         const [iStr,role]=btn.dataset.bc584Role.split(':'),idx=+iStr;
         const cur=state.slots[idx];
         if(role==='loan'){

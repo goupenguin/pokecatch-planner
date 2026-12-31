@@ -3247,8 +3247,8 @@ C.dailyPair=(snap,bid,locked=new Set())=>{
   if(cache.size>=24)cache.clear();cache.set(key,pair);return pair;
 };
 C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0&&!(D.bloc&&D.bloc.sp&&D.bloc.sp[+bid]))return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
-  const useEng=canEngSim(+bid);const c=[];
-  for(const m of mons){if(m.godAway736||ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;
+  const useEng=canEngSim(+bid),ownOnly=activeLoanIssue774(+bid);const c=[];
+  for(const m of mons){if(m.godAway736||ex.has(m.i)||base(m.i)===bb||ownOnly&&bossGuest774(m))continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;
     const u=useEng?engUnitOf(m,+bid,bi,sh):unitOf(m,bi,sh);if(!u)continue;c.push({m,off:u.off,def:u.def})}
   // Same-species candidates have identical legality; a candidate no stronger
   // on either axis can never improve a one-team search. Keep incomparable
@@ -3590,12 +3590,21 @@ const worldForm736=state=>{
   return i>0?49300+i:493;
 };
 const isArceus736=i=>i===493||i>=49301&&i<=49317;
+const bossGuest774=m=>!!(m?.borrowed||m?.lent||m?.npc||m?.bot||
+  /^(?:f:|rl-f-|lend440-|live:|snap:|custom-loan-)/.test(m?.u??m?.uid));
+C.bossGuest774=bossGuest774;
+let loanProgress774;
+function activeLoanIssue774(id,mode=zoneMode().get(zoneIndex736(id))){
+  const current=mode?.active?mode:null;
+  return G.PCP?.bossLoanIssue774?.(id,loanProgress774,current?.tier,current?.chroma);
+}
 const worldReady736=(snap,w=snap?.world736)=>!!(w?.second&&(w.caught||snap.god736?.normal===18||
   w.caught==null&&snap.dexCaught?.some(id=>+id===493)));
 const validTypes736=types=>Array.isArray(types)&&types.length===3&&types.every(t=>worldTypes736.includes(t));
 C.worldIssue736=(bid,tier,team,w=world736)=>{
   if(+bid!==493)return '';
   if(team?.some(m=>isArceus736(+(m.i??m.id))))return '阿尔宙斯的所有形态都不能挑战自己';
+  if(team?.some(bossGuest774))return G.PCP.bossLoanIssue774(bid);
   if(!tier)return '';
   if(!validTypes736(w?.live)&&!(w?.types?validTypes736(w.types):worldTypes736.includes(w?.type)))
     return '第二面护盾的属性尚未全部揭晓，暂不估算精英胜率';
@@ -3635,7 +3644,7 @@ C.worldShield736=(snap,table,sp=D.species?.sp,tc=D.bloc?.tc,opt={})=>{
     const pool=[];
     for(const m of opt.mons||snap.mons||[]){
       const uid=String(m.u);
-      if(m.w&&m.w!=='box'&&m.w!=='candy'||m.link89||isArceus736(+m.i)||dailyGuest505(m)||
+      if(m.w&&m.w!=='box'&&m.w!=='candy'||m.link89||isArceus736(+m.i)||bossGuest774(m)||
           uid.startsWith('c:')||used.has(uid)||opt.locked?.has(uid))continue;
       const x=row(m);if(x.o)pool.push(x);
     }
@@ -3652,7 +3661,8 @@ C.worldShield736=(snap,table,sp=D.species?.sp,tc=D.bloc?.tc,opt={})=>{
       runs.push(plan(team));
     }
   }
-  return {runs,issue,boost,power,estimate:(team,roll)=>plan(team.map(row),roll)};
+  return {runs,issue,boost,power,estimate:(team,roll)=>team.some(bossGuest774)?
+    {invalid:true,reason:G.PCP.bossLoanIssue774(493)}:plan(team.map(row),roll)};
 };
 C.battleStamp736=(s,id)=>{
   if(!s?.client640)return '';
@@ -3910,12 +3920,13 @@ C.zoneStamp507=(s,id)=>{
 };
 // Actual road wins over the saved preset. For an elite/legendary Mega,
 // apply species/forme conflicts first, then the one-legend rule in slot order.
-C.zoneTeam164=(snap,ids,foe=snap.cur?.foe,elite=snap.cur?.elite)=>{
+C.zoneTeam164=(snap,ids,foe=snap.cur?.foe,elite=snap.cur?.elite,chroma)=>{
   const order=ids||C.raidIds417(snap,foe);
   if(!Array.isArray(order)||!order.length)return [];
   const limited=!!(+elite||LZT[+foe]?.mg),team=[];
   const hasGuest=order.some(u=>String(u).startsWith('f:'));
-  if(hasGuest&&(order.length>6||order.filter(u=>String(u).startsWith('f:')).length>1))return [];
+  if(hasGuest&&(order.length>6||order.filter(u=>String(u).startsWith('f:')).length>1||
+      G.PCP.bossLoanIssue774(foe,snap,chroma==null&&+snap.cur?.foe===+foe?undefined:elite,chroma)))return [];
   const own=C.isZoneBoss671(foe)&&C.bossRoster670(snap,foe).byUid;
   for(const u of order.slice(0,6)){
     const guest=String(u).startsWith('f:');
@@ -3986,7 +3997,8 @@ C.ensureTiers=snap=>{
   if(!snap)return C.setTiers(null);
   const drives=snap.elite?.[649]?.cx?.caught?C.driveMask496(snap):0;
   const w=snap.world736;
-  const key=JSON.stringify([snap.seed,snap.dexCaught,snap.elite,drives,C.bossModel677(snap),snap.client640===true,
+  const cur=snap.cur;
+  const key=JSON.stringify([snap.seed,snap.dexCaught,snap.elite,cur&&[cur.zone,cur.foe,cur.elite,cur.chroma,cur.again],drives,C.bossModel677(snap),snap.client640===true,
     w&&[w.n,!!w.second,w.types,w.hpx,w.type,w.live,w.caught,snap.god736?.normal]]);
   if(panelTiers?.snap===snap&&panelTiers.key===key)return;
   C.setTiers(snap,drives);
@@ -3994,6 +4006,7 @@ C.ensureTiers=snap=>{
 };
 C.setTiers=(snap,drives,source=snap)=>{
   const modern=source?.client640===true,legacy=!modern&&!!source?.legacyBoss677;
+  loanProgress774=source&&{elite:source.elite,cur:source.cur};
   world736=modern?source?.world736:null;
   const sig736=world736?JSON.stringify([world736.types,world736.hpx,world736.type,world736.live]):'';
   if(legacy!==legacyBoss677||modern!==client640||sig736!==worldSig736){
@@ -5132,14 +5145,16 @@ C.dailyStrength472=(m,bid,sh)=>{
   return u?u.off*Math.min(1,u.def):0;
 };
 C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
-  const rule=opt?.daily472?C.BOSSRULE.daily:LZT[id]?.mg||zoneMode().get(zoneIndex736(id))?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
-  if(client640&&team?.length){
-    if(id===493){
-      const reason=C.worldIssue736(id,zoneMode().get(zoneIndex736(id))?.tier,team);
-      if(reason)return {invalid:true,win:0,dealt:0,reason};
-    }
-    if(team.some(m=>m.godAway736))return {invalid:true,win:0,dealt:0,reason:'同色阿尔宙斯正在地下派遣'};
+  const mode=opt?.daily472?null:zoneMode().get(zoneIndex736(id))||null;
+  const rule=opt?.daily472?C.BOSSRULE.daily:LZT[id]?.mg||mode?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
+  if(client640&&id===493){
+    const reason=C.worldIssue736(id,mode?.tier,team);
+    if(reason)return {invalid:true,win:0,dealt:0,reason};
+  }else{
+    const reason=activeLoanIssue774(id,mode);
+    if(reason&&team?.some(bossGuest774))return {invalid:true,win:0,dealt:0,reason};
   }
+  if(client640&&team?.some(m=>m.godAway736))return {invalid:true,win:0,dealt:0,reason:'同色阿尔宙斯正在地下派遣'};
   if(!team?.length||team.length>6||!C.teamLegal(opt?.daily472?team.filter(m=>!m.npc):team,rule))return {invalid:true,win:0,dealt:0};
   if(canEngSim(id)&&team&&team.length&&team.every(m=>D.bloc.sp[m.i]))return engBossWin(id,team,sh,n,opt,floorWin,zc,sure);
   if(D.bloc||D.moves)return {invalid:true,reason:'missing-combat-data'};
@@ -5312,7 +5327,7 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0,pace=null)=>{
   const n=512,seed=47201,initial=run(start,n,seed);
   if(initial.invalid||!Number.isFinite(initial.win))return null;
   const result={team:start.map(m=>m.u),win:initial.win,baseWin:initial.win,trial:initial.trial,baseTrial:initial.trial,borrowed:null,n,seed,screened:0,eligible:0,checked:0};
-  if(!offers?.length)return result;
+  if(!offers?.length||activeLoanIssue774(id))return result;
   const score=x=>x.off*Math.min(4,x.def)+(x.status||0)*0.4;
   const seen=new Set(pool.keys()),guests=[],equivalent=new Map();
   for(const m of offers){
@@ -6163,6 +6178,11 @@ C.raidTempo=(bid,mons,sh,rule,initial,initialResult,current)=>{
   return best;
 };
 C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null,quickProbe583=false,current647=null)=>{const id=+bid,bi=C.bossIdx(id);if(bi<0&&!canEngSim(id))return null;
+  if(activeLoanIssue774(id)){
+    mons=mons.filter(m=>!bossGuest774(m));
+    if(g0?.team?.some(x=>bossGuest774(x.m||x)))g0=null;
+    if(current647?.some(bossGuest774))current647=null;
+  }
   const g=g0||C.bossTeam(id,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
   let team=g.team.map(x=>x.m||x);const team0=team.slice();
   const HILL_N=canEngSim(id)?64:400;
