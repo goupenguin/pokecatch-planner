@@ -5211,6 +5211,19 @@ C.bossTime514=(res,speed=1)=>{
   if(!t||res.cut||res.invalid||!(t.wins>0)||!Number.isFinite(t.meanWinSteps)||t.meanWinSteps<=0)return null;
   return t.meanWinSteps*2800/(speed===4?2.5:1);
 };
+C.bossDuration782=(res,fights=1,speed=4)=>{
+  const n=Number(fights),ms=C.bossTime514(res,speed);
+  return ms!=null&&Number.isFinite(n)&&n>=0?ms*n/1000:null;
+};
+C.bossClock782=seconds=>{
+  const n=Number(seconds);
+  if(!Number.isFinite(n)||n<0)return '';
+  if(n<60)return Math.max(1,Math.ceil(n))+' 秒';
+  const minutes=n/60;
+  if(minutes<60)return Math.ceil(minutes)+' 分钟';
+  const hours=minutes/60;
+  return hours<10?hours.toFixed(1)+' 小时':Math.ceil(hours)+' 小时';
+};
 // One throw per win. Never run a squad search on a map repaint.
 C.legendEta758=(s,id,shiny,plan)=>{
   const P=G.PCP;

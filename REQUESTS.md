@@ -5,6 +5,9 @@ UG535 - P0 - 2026-12-31 - Underground friend selection now uses a full-batch all
 ## 当前验收清单
 
 
+HUD782 · P1/P2 · 删除无效长期挂机和旧离线首领捕获。首领规划列出所有已算队伍的 4×耗时并标记最快，HUD 显示剩余场次和基于真实战斗间隔的 ETA。6.5.85 三端包已重建并通过 `verify-release.cjs`，核心回归和知识索引通过。Playwright 依赖缺失，三尺寸截图未测。[证据](QA-HUD782.md)
+
+
 
 SHOP760 · 基线 1fe77360，资讯 9b14770c。d2faad86 · 按分类勾选，每种留 0 可卖完。双浏览器三尺寸，56 种原生物价、库存及钱包全部核对，异常不重试。[证据](QA-SHOP760.md)
 

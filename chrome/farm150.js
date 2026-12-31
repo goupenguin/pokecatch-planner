@@ -450,7 +450,7 @@ function preview162(s,p,now,period=60){
   }
   if(p.mode==='smart'||p.mode==='rare')return smartHtml163(smart163(p,s,now,period),p,s,now);
   const d=plan162(p,s.story?.unlocked,now,period);
-  if(p.mode==='history')return '<small>轮班按历史经验或金币选图。睡前值守留在原图，狙击后返回。</small>';
+  if(p.mode==='history')return '<small>按历史经验或金币选图。预约闪光后回到原图，实际切换请手动确认。</small>';
   if(!d)return '<small>暂未解锁对照地图，沿用原有选图规则。</small>';
   const {a,b,minutes,measured,spent,goal,kalos,score}=d;
   const unit=r=>wan(r.xp+r.candy)+'经验 · '+Math.round(r.coins)+' 币'+(spent?' · '+fmt(r.hourly)+' 神奇糖':'');
