@@ -131,10 +131,10 @@ function open({g,wait,until,tag,loads}){
       await dismissGuide();
       // The announcement can open several seconds after startup. A fast
       // non-animated run must not start dragging just as it takes focus.
-      if(await evalPage(()=>!!client677.WhatsNew?.due?.())){
-        await tap('.nw-modal .dc-x',15000);
-        await check(()=>!document.querySelector('#modal-root.open .nw-modal'),'news acknowledged');
-      }
+      await until(async()=>{
+        await dismissGuide();
+        return evalPage(()=>!client677.WhatsNew?.due?.()&&!document.querySelector('#modal-root.open .nw-modal,#modal-root.open .gd-tip-modal'));
+      },'startup guide and news',17000);
       await tab('team');
       await verify('initial',{...base,level:99,rank:3,stock:94,gems:8});
       await tap('#team-slots > .slot[data-uid="learn693"]');
