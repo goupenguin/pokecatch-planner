@@ -82,9 +82,9 @@ async function native(browser,editing=false){
   p.setDefaultTimeout(30000);
   try{
     await p.evaluate(instrument);
-    await p.evaluate(({hash,editing})=>{
+    await p.evaluate(({hash,build,editing})=>{
       const a=client633,G=a.Game,S=G.S;
-      if(!a.CONFIG.SOLO||a.Cloud.eggServer!==false||window.BUILD!=='4e68b45bee')throw Error('requires public 0.6.40');
+      if(!a.CONFIG.SOLO||a.Cloud.eggServer!==false||window.BUILD!==build)throw Error('requires the selected 0.6.40 family build');
       const script=document.createElement('script');script.type='application/json';script.src='/bundle/app.'+hash+'.js';document.head.append(script);
       S.eventTeams={};S.under.sent=editing?8:7;S.under.n=2;
       S.mons.forEach((m,i)=>Object.assign(m,{level:i<10?1:98,rank:i<10?0:3,xp:0}));
@@ -99,7 +99,7 @@ async function native(browser,editing=false){
       a.App.refresh=()=>a.Screens.underground.render();
       a.Screens.underground.enter();a.Screens.underground.render();
       G.save();observe739(document.querySelector('#ug-root'));
-    },{hash:selected.hash.slice(0,10),editing});
+    },{hash:selected.hash.slice(0,10),build:selected.build,editing});
     await inject(p,s=>s.replace('function publishSnapshot(force=false){','window.publish739=()=>publishSnapshot(true);function publishSnapshot(force=false){')
       .replace('window.test633={',`window.test633={
       live:()=>undergroundSnap106(snapshot20()),

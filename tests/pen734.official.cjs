@@ -3,7 +3,8 @@
 const assert=require('node:assert/strict'),path=require('node:path');
 const {loadOfficialBundle}=require('../scripts/audit-official569.cjs');
 const file=path.join(process.env.PCP_DIST633||'dist','public-0640-app.js');
-assert.equal(require('./client673.cjs').client(file).id,'0640');
+const build=require('./client673.cjs').client(file);
+assert.equal(build.id,'0640');
 const A=loadOfficialBundle(file).win,G=A.Game;
 A.UI={fmt:String};G.load();
 global.self=global;
@@ -15,7 +16,8 @@ Object.assign(S,{adv:{gifts:{},badges:[],unlocked:80},mega:{g:{},s:{}},mons:[],t
 const mon=(id,shiny=false,rank=0,uid='m'+id)=>({id,uid,level:80,xp:0,reg:'kanto',shiny,rank});
 const row=(m,sup=false)=>({mon:m,candy:0,...(sup?{sup:1}:{})});
 const set=(guests=[],aides=[],pts=44000)=>S.pension={pts,mons:[...guests.map(m=>row(m)),...aides.map(m=>row(m,true))],supIn:1,eggs:[],laid:0,tick:G.time(),egg:0};
-const snap=()=>PCP.slim(S,{});
+const noMegaSupport=build.version==='0.6.401';
+const snap=()=>PCP.slim(S,{noMegaSupport});
 let slots=0,checks=0,twins=0,forms=0;
 for(const pts of [0,59,60,799,800,2499,2500,5999,6000,12999,13000,24999,25000,43999,44000]){
   set([],[],pts);
@@ -66,4 +68,35 @@ for(const id of [531,36,226,682,307,322,200])for(const other of [null,151,494])f
   assert.equal(rows.length,2);
   for(const [i,r] of rows.entries())assert.equal(r.family.units,(i?1:5)*(1+G.supportXp(pen.mons[i].mon)));
 }
-console.log('PEN734',JSON.stringify({slots,forms,checks,twins}));
+if(noMegaSupport){
+  const candidates=Object.keys(G.DEX).map(Number).filter(id=>G.DEX[id].mega&&
+    Object.values(A.CONFIG.PENSION.SUPPORTS).some(x=>x.mons.includes(A.FORMS.baseOf(id))));
+  assert.deepEqual(candidates,[71151,73021,75311,77191]);
+  for(const id of candidates){
+    assert.equal(G.supportKey(id),null);
+    const m=mon(id,false,3);
+    S.under={gems:{}};S.mons=[];
+    const p=set([mon(25)],[m,mon(132,true,2)]);
+    const before=JSON.stringify(S),view=snap();
+    assert.equal(JSON.stringify(S),before);
+    assert.equal(view.pen734.returning,1);
+    assert.deepEqual(view.pen734.aid.map(a=>a.id),[132]);
+    assert.equal(view.pen734.xp.length,0);
+    assert.equal(view.pen734.born,5);
+    assert.equal(view.mons.find(x=>x.u===m.uid).w,'pension');
+    G.pensionTick();
+    assert.equal(S.mons.find(x=>x.uid===m.uid).rank,3);
+    assert.equal(p.megaBack,1);
+    const gems=JSON.stringify(S.under.gems);
+    const after=snap();
+    assert.equal(after.pen734.returning,undefined);
+    assert.equal(after.mons.find(x=>x.u===m.uid).w,'box');
+    assert.equal(after.pen734.mult,view.pen734.mult);
+    assert.equal(after.pen734.mult,G.support('eggs'));
+    assert.equal(Object.values(S.under.gems).reduce((a,b)=>a+b,0),id===77191?0:6);
+    G.pensionTick();
+    assert.equal(JSON.stringify(S.under.gems),gems);
+  }
+  console.log('PASS four Mega returns, rank, game refunds, no double count or early box use');
+}
+console.log('PEN734',build.version,JSON.stringify({slots,forms,checks,twins}));

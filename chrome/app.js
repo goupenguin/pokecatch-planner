@@ -8613,7 +8613,7 @@ function penEtaRows(){
 function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now();
   const state=x?`<p>饲育屋 Lv.${x.lv} · ${x.pts} 点 · ${x.next?'还差 '+(x.next-x.pts)+' 点开放新'+({eggs:'孵化位',support:'辅助位',slots:'寄养位'})[x.unlock]:'已满级'}</p>
   <p>辅助 ${x.aid.length}/${x.open} · ${x.aid.map(a=>(a.shiny?'✨ ':'')+esc(nm(a.id))+' '+a.rank+' 阶'+(a.until>now?'（北京时间 '+esc(BJ(a.until))+' 可领回）':'')).join('、')||'空闲'} · 寄养 ${SNAP.mons.filter(m=>m.w==='pension'&&!m.penSupport).length}/${x.slots} · 蛋窝 ${SNAP.eggs?.length||0}/${x.eggs}</p>
-  <p>新蛋孵化 ${x.hatch} 分钟 · 出生最高 Lv.${x.born} · 异色概率 ×${x.mult}${x.twin?' · 双蛋 '+x.twin+'%':''}${x.juice?' · 果汁 '+x.juice+' 次，每次加速效果 +'+Math.round(100*x.jv)+'%':''}${x.autoFruit?' · 谢米每 '+x.autoFruit+' 分钟检查用果':''}</p>`:'';
+  ${x.returning?'<p>'+PCP.penReturn749(x)+'</p>':''}<p>新蛋孵化 ${x.hatch} 分钟 · 出生最高 Lv.${x.born} · 异色概率 ×${x.mult}${x.twin?' · 双蛋 '+x.twin+'%':''}${x.juice?' · 果汁 '+x.juice+' 次，每次加速效果 +'+Math.round(100*x.jv)+'%':''}${x.autoFruit?' · 谢米每 '+x.autoFruit+' 分钟检查用果':''}</p>`:'';
   const rules=x?'百变怪放辅助位，亲本放寄养位。每只寄养成员每 5 分钟给饲育屋 1 点，使用加速树果按每分钟 4 点，孵出每颗蛋加 250 点。异色寄养成员产出 5 倍家族经验。辅助通常需等 6 小时才能领回。双蛋共用一个窝，分别判色和消耗靛莓果。':null;
   const eggs=(SNAP.eggs||[]).map(e=>{const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;const start=+e.laidAt,end=+e.hatchAt;
     const bar=start>0&&end>start?meter(Math.floor(100*(now-start)/(end-start)),100,'孵化进度'):'';

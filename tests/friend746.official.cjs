@@ -2,15 +2,16 @@
 // Read a supplied public bundle in an offline VM, with fake players and a
 // disposable in-memory Game.S. Never call these game mutators on a live page.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const assert=require('node:assert/strict'),{createHash}=require('node:crypto');
+const assert=require('node:assert/strict');
 global.self=global.window=global;
 require('../chrome/core.js');
 const dir=process.env.PCP_DIST633||'dist';
 const file=process.argv[2]||['latest/public-0640-app.js','public-0640b-app.js','public-0640-app.js']
   .map(name=>path.join(dir,name)).find(name=>fs.existsSync(name));
 const src=fs.readFileSync(file,'utf8');
-assert.equal(createHash('sha256').update(src).digest('hex'),'279cf4daccc126b521cc522d9eab0b46a28fc6f61db3fe986e8ccc383f02138b');
-const start=src.indexOf('hs.FriendGifts=function()'),lend=src.indexOf('hs.FriendLend=function()',start);
+const build=require('./client673.cjs').client(file);
+assert.equal(build.id,'0640');
+const start=src.indexOf(build.name+'.FriendGifts=function()'),lend=src.indexOf(build.name+'.FriendLend=function()',start);
 const end=src.indexOf('}(),',lend);
 const config=src.indexOf('FRIENDS:{'),stop=src.indexOf('},WORLD_TRADE:',config);
 assert(start>0&&lend>start&&end>lend&&config>0&&stop>config);
@@ -24,7 +25,7 @@ const Game={S:{trainer:{id:'fixture-746',since:30},eventTeams:{}},time:()=>time,
   DEX:require('../chrome/data/species.json').sp,isLegend:id=>id===150,regionOfDex:()=> 'kanto',regionDone:()=>!closed};
 const t={Game,CONFIG:{FRIENDS,MAX_LEVEL:100,SHINY_DEX:{MAX:.2}},Cloud:{user:{},friends:{loaded:true,list:[a,b]}},
   STORY:{REGIONS:[{key:'kanto',name:'kanto'}]},UI:{esc:String,toast(){}},LegendZones:{get:id=>({wb:id===493})}};
-const env=vm.createContext({hs:t,t,e:x=>x,Yn:()=>{}});
+const env=vm.createContext({[build.name]:t,t,e:x=>x,Yn:()=>{},Kn:()=>{}});
 vm.runInContext(src.slice(start,end+3),env);
 const L=t.FriendLend,F=t.FriendGifts;
 assert.equal(L.MAX,3);assert.equal(L.total(a),79);assert.equal(F.level(79),3);
@@ -32,9 +33,9 @@ const [a1,a2,a3,b1,b2,b3]=L.offers();
 Game.getMon=id=>L.mon(id);
 closed=true;assert(L.lock(a1));assert(L.hereLock('kanto'));closed=false;
 assert.equal(L.lock(a1),null);
-const zone=src.match(/R\.zone&&([\w$]+)\?\.success&&!t\.LegendZones\.get\(R\.zone\)\?\.wb&&t\.FriendLend\?\.step\(`zone:\$\{R\.zone\}`,qs\)/);
+const zone=src.match(/R\.zone&&([\w$]+)\?\.success&&!t\.LegendZones\.get\(R\.zone\)\?\.wb&&t\.FriendLend\?\.step\(`zone:\$\{R\.zone\}`,([\w$]+)\)/);
 assert(zone);
-const settle=vm.runInContext('((R,'+zone[1]+',qs)=>'+zone[0]+')',env);
+const settle=vm.runInContext('((R,'+zone[1]+','+zone[2]+')=>'+zone[0]+')',env);
 assert(!settle({zone:145},{success:false},[a1]));
 assert(!settle({zone:493},{success:true},[a1]));
 assert(!settle({zone:145},{success:true},[]));
@@ -57,7 +58,7 @@ assert(!L.raid([b.uid]));assert.equal(L.st().raid,1);
 assert.match(src,/\.raid&&\w+\?\.success&&!\w+\.event\.fete&&t\.FriendLend\?\.raid\(/);
 assert.match(src,/\.lent&&\w+&&t\.FriendLend\?\.under\(/);
 assert.match(src,/t\.FriendLend&&!\w+\.wb&&\(\w+\.dataset\.lzChroma\|\|!\w+\(\)\.eliteReplay\(/);
-for(const suffix of ['6','7','${R.elite}'])assert(src.includes('FriendLend?.step(`elite:${R.zone}:'+suffix+'`,qs)'));
+for(const suffix of ['6','7','${R.elite}'])assert(src.includes('FriendLend?.step(`elite:${R.zone}:'+suffix+'`,'+zone[2]+')'));
 const owner=PCP.ugOwner({seed:Game.S.trainer});
 function planner(){
   const before=JSON.stringify(Game.S);
@@ -94,4 +95,4 @@ assert(L.under(a1));planner();
 time=Date.parse('2027-06-30T21:59:59Z');assert.equal(L.st().day,'2027-06-30');
 time+=1000;assert.equal(L.st().day,'2027-07-01');assert.equal(PCP.ugDate(time),L.st().day);
 a.since++;assert.equal(L.total(a),a.pts);planner();
-console.log('PASS FRIEND746 official 279cf4dacc: capture only, permanent step, 3 loans per friend, underground, raid, both Paris resets, 80+ points, planner parity and privacy');
+console.log('PASS FRIEND746 official',build.hash.slice(0,10),'capture only, permanent step, 3 loans per friend, underground, raid, both Paris resets, 80+ points, planner parity and privacy');

@@ -19,10 +19,12 @@ vm.runInNewContext(part('  function legBuff(','  const pctL=')+
   part('  const bundle677=', '  function snapshot310(')+
   part('  function legKey(','  // Count only observed transitions.')+
   part('  function encounter201(','  function legNote(')+
-  'this.builds=[bundle677,bundle736,bundle736b];',ui);
-const [old,modern,hotfix]=ui.builds;
+  'this.builds=[bundle677,bundle736,bundle736b,bundle749];',ui);
+const [old,modern,hotfix,current]=ui.builds;
 for(const [files,id,known] of [
   [[old],'94ea9c5723',true],[[modern],'4e68b45bee',true],
+  [[current],'facbf5cb7b',true],[[current],undefined,true],[[current,hotfix],undefined,false],
+  [[current],'4e68b45bee',false],[[hotfix],'facbf5cb7b',false],
   [[hotfix],'4e68b45bee',true],[[hotfix+'?v=1',hotfix],undefined,true],
   [[modern],'94ea9c5723',false],[[old,modern],undefined,false],
   [[hotfix],'94ea9c5723',false],[[hotfix,old],undefined,false],[[hotfix,modern],'4e68b45bee',false],

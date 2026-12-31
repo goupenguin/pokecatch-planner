@@ -245,10 +245,13 @@ function doorFlags445(doors){
 const penLevels734=[[60,'slots'],[800,'eggs'],[2500,'support'],[6000,'slots'],[13000,'eggs'],[25000,'slots'],[44000,'eggs']];
 const penTypeXp734={36:['fairy','normal','dragon'],200:['ghost','dark','electric'],226:['water','ice','flying'],
   307:['fighting','psychic','steel'],322:['fire','rock','ground'],682:['grass','bug','poison']};
-function pensionState734(S){
+function pensionState734(S,noMegaSupport){
   const p=S.pension;
   if(!p||!(p.supIn||p.lvSeen||Number.isFinite(p.pts)||p.open?.support||p.mons?.some?.(x=>x?.sup)))return null;
-  const residents=Array.isArray(p.mons)?p.mons:[],helpers=residents.filter(r=>r?.sup&&r.mon);
+  const residents=Array.isArray(p.mons)?p.mons:[],slots=residents.filter(r=>r?.sup&&r.mon);
+  // The client returns these four formerly eligible forms on its first tick.
+  // Until its receipt arrives, keep them unavailable and omit their effects.
+  const helpers=noMegaSupport?slots.filter(r=>![71151,73021,75311,77191].includes(+r.mon.id)):slots;
   let pts=Number.isFinite(p.pts)?p.pts:Math.max(0,+S.stats?.hatched||0)*500;
   const opened={slots:1,eggs:1,support:1};
   for(const [threshold,kind] of penLevels734)if(++opened[kind]<=p.open?.[kind])pts=Math.max(pts,threshold);
@@ -264,9 +267,10 @@ function pensionState734(S){
     return {id:+m.id,shiny:!!m.shiny,rank:rank+Number(lift),until};
   });
   const result={lv,pts,next:penLevels734[lv-1]?.[0]??null,unlock:penLevels734[lv-1]?.[1]||'',
-    open:places('support',helpers.length),slots:places('slots',residents.length-helpers.length),eggs:places('eggs',p.eggs?.length||0),
+    open:places('support',helpers.length),slots:places('slots',residents.length-slots.length),eggs:places('eggs',p.eggs?.length||0),
     aid,mult:1,hatch:270,born:5,twin:0,juice:Math.max(0,Math.floor(+p.prep?.juice||0)),jv:+p.prep?.jv||.15,
     xp:[],fun:Array.isArray(p.fun)?p.fun.length:0};
+  if(helpers.length!==slots.length)result.returning=slots.length-helpers.length;
   for(const helper of aid){
     const a=helper.id===151?aid.find(x=>x!==helper):helper;
     if(!a)continue;
@@ -377,8 +381,9 @@ function worldState736(s,cache,now=Date.now(),normal=0){
 }
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
-  const pen734=pensionState734(S);
-  const client640=meta?.client640??(G.PCP.client640?.()??!!(pen734||S.wb?.fight?.types||S.megaRaid?.pick||Number.isFinite(S.bossN)));
+  const modern=meta?.client640??G.PCP.client640?.();
+  const pen734=pensionState734(S,meta?.noMegaSupport??G.PCP.client640?.noMegaSupport);
+  const client640=modern??!!(pen734||S.wb?.fight?.types||S.megaRaid?.pick||Number.isFinite(S.bossN));
   const mons=reuse174?.mons||(changed639?reuse174.rows.slice():[]);
   const existing736=client640&&godRows736.get(reuse174?.mons||reuse174?.rows);
   const gods=client640?(reuse174?.mons?existing736:changed639&&existing736?
@@ -5352,6 +5357,7 @@ function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
 const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugRuleStamp736,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
+G.PCP.penReturn749=x=>x?.returning?x.returning+' 只超级进化宝可梦待退回电脑，预报已扣除辅助加成。':'';
 G.PCP.wxEpoch739=wxEpoch739;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
@@ -6389,7 +6395,7 @@ function towerBase487(d,done){
   const info={all,families,baseOf};
   lists.set(key,info);return info;
 }
-function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'||version==='0.6.354'||version==='0.6.40'}
+function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'||version==='0.6.354'||version==='0.6.40'||version==='0.6.401'}
 G.PCP.towerHistory174=towerHistory174;
 function tower174(s,p,d,week,version){
   // openEgg consumes FIFO. Only catchUp appends earned milestones to the queue.
@@ -7709,9 +7715,10 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
-  '279cf4dacc':{ver:'0.6.40',rewards:true,odds:true,solo:false},
-  '89f6c77a6f':{ver:'0.6.40',rewards:true,odds:true,solo:false},
-  'a1d85fb417':{ver:'0.6.354',rewards:true,odds:true,solo:false},
+  '95b6422fe0':{ver:'0.6.401',build:'facbf5cb7b',rewards:true,odds:true,solo:false},
+  '279cf4dacc':{ver:'0.6.40',build:'4e68b45bee',rewards:true,odds:true,solo:false},
+  '89f6c77a6f':{ver:'0.6.40',build:'4e68b45bee',rewards:true,odds:true,solo:false},
+  'a1d85fb417':{ver:'0.6.354',build:'94ea9c5723',rewards:true,odds:true,solo:false},
   'a8d6877e98':{ver:'0.6.353',rewards:true,odds:true,solo:false},
   'a01ad7ce1a':{ver:'0.6.351',rewards:true,odds:true,solo:false},
   '443c0fff1a':{ver:'0.6.35',rewards:true,odds:true,solo:false},
@@ -7734,8 +7741,9 @@ const AUDITED_BUNDLES558=Object.freeze({
 function auditClient558(src='',buildTag='',domOk=true){
   const m=/(?:^|[/])app[.]([0-9a-zA-Z_-]+)[.]js(?:[?#]|$)/.exec(String(src||''));
   const hash=m?m[1]:'';
-  const rec=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
-  const buildVer=hash&&!rec?'':buildTag==='4e68b45bee'?'0.6.40':buildTag==='94ea9c5723'?'0.6.354':buildTag==='fcec65bbe0'?'0.6.353':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
+  const entry=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
+  const rec=entry?.build&&buildTag&&buildTag!==entry.build?null:entry;
+  const buildVer=hash&&!rec?'':buildTag==='facbf5cb7b'?'0.6.401':buildTag==='4e68b45bee'?'0.6.40':buildTag==='94ea9c5723'?'0.6.354':buildTag==='fcec65bbe0'?'0.6.353':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
   const knownBuild=!!buildVer;
   const known=!!rec||knownBuild;
   const driftBlock=!!hash&&!known&&domOk===false;

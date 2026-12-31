@@ -92,6 +92,19 @@ check('single save processor across selection and client changes',async()=>{
   assert.notEqual(a.calcSignature,b.calcSignature);
   assert.equal(a.calcSignature,back.calcSignature);
 });
+check('support eligibility changes with the loaded client, even for identical save bytes',async()=>{
+  const rawPen=JSON.stringify({...raw,pension:{supIn:1,pts:44000,mons:[{sup:1,mon:{
+    id:71151,uid:'test-aide',level:100,rank:5}}]}});
+  let out,id=0;
+  const run=self.__pcpCreateSaveProcessor({PCP,PCC,postMessage:m=>out=m});
+  for(const noMegaSupport of [false,true,true,false]){
+    await run({data:{type:'save',id:++id,raw:rawPen,client640:true,noMegaSupport,active:false}});
+    assert.equal(out.type,'result',out.message);
+    assert.equal(out.snapshot.pen734.aid.length,noMegaSupport?0:1);
+    assert.equal(out.snapshot.pen734.born,noMegaSupport?5:60);
+    assert.equal(out.snapshot.mons.find(m=>m.u==='test-aide').w,'pension');
+  }
+});
 let finished=false;
 process.once('beforeExit',()=>{if(!finished&&!process.exitCode)process.exitCode=1});
 (async()=>{

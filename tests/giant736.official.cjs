@@ -2,13 +2,16 @@
 // Only synthetic states. Expose the two clients' normal send-in functions inside separate VMs.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const file=process.argv[2]||process.env.PCP_PUBLIC_APP;
-assert.equal(require('./client673.cjs').client(file).id,'0640');
+const build=require('./client673.cjs').client(file);
+assert.equal(build.id,'0640');
 const inject=(s,needle,hook)=>{
   assert.equal(s.split(needle).length,2,needle);
   return s.replace(needle,()=>hook+needle);
 };
+const [deploy,head]=build.version==='0.6.401'?['Qr','const U=[],ot=Hs(R).slice(0,Jo(R));']:
+  build.hash.startsWith('279cf4dacc')?['si','const K=[],nt=zs(R).slice(0,er(R));']:['ni','const K=[],nt=Ys(R).slice(0,Zo(R));'];
 const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file,{
-  instrument:s=>inject(s,'function ni(R){const K=[],nt=Ys(R).slice(0,Zo(R));','S.deploy736=ni;')
+  instrument:s=>inject(s,'function '+deploy+'(R){'+head,'S.deploy736='+deploy+';')
 }).win;
 const ctx=vm.createContext(vm.constants.DONT_CONTEXTIFY);
 const read=f=>fs.readFileSync('chrome/'+f,'utf8');

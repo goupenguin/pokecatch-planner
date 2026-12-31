@@ -824,12 +824,13 @@ self.onmessage=async event=>{
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
     const epoch221=Math.floor(Date.now()/3600000);
+    const clientKey736=m.noMegaSupport?'401':m.client640;
     const worldKey736=m.worldCache736?JSON.stringify(m.worldCache736):'';
-    if(worldKey736===slimWorld736&&m.client640===slimClient736&&save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
+    if(worldKey736===slimWorld736&&clientKey736===slimClient736&&save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
       snapshot={...slimSnapshot,readAt:Date.now(),savedAt435:saveTime435};signature=slimSignature;calcSignature=slimCalcSig;
     }else{
       const now=decodedSave(save),old=slimSource174;
-      const match=old&&m.client640===slimClient736&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
+      const match=old&&clientKey736===slimClient736&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
 
       // Arceus mastery belongs to the current rules. Never carry those
       // per-member bonuses into an older client via the unchanged-box path.
@@ -840,7 +841,7 @@ self.onmessage=async event=>{
       // Patch only a known one-to-one prefix with an unchanged appended tail.
       const changed639=!sameBox&&sameStorage&&decodedPatch639&&decodedPatch639.prev===old.mons&&decodedPatch639.next===now.mons&&
         aligned639.has(slimSnapshot.mons)&&decodedPatch639.indices.every(i=>now.mons[i]?.uid&&now.mons[i].id)?decodedPatch639.indices:null;
-      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,noMegaSupport:m.noMegaSupport,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
         old:sameRun?old.mons:null,rows:slimSnapshot?.mons,aligned639,changed639,dex:match&&now.dex===old.dex?slimSnapshot:null});
       // One new five-star form changes every owned Arceus, including the
       // immutable daycare/underground tail. Let the ordinary delta path
@@ -852,7 +853,7 @@ self.onmessage=async event=>{
       [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true,blocks639,patch639);
       if(patch639)carryParty639(patch639.prev,patch639.next,changed639);
       slimBlocks639=blocks639;
-      slimWorld736=worldKey736;slimClient736=m.client640;slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
+      slimWorld736=worldKey736;slimClient736=clientKey736;slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
     const sameOwner702=PCP.sameSaveOwner702(snapshot.seed,lastOwner702);
     if(!sameOwner702){wildReady=false;lvKey=null;smartPlan=null}

@@ -12,7 +12,11 @@ const builds=[
  {id:'0640',version:'0.6.40',liveRage:true,build:'4e68b45bee',tail:'Dn().catch(ja)}()})();',name:'hs',
   hash:'89f6c77a6ff3642bef1512f3d337ff2ad76332e9aac483d473001febdae752c1'},
  {id:'0640',version:'0.6.40',liveRage:true,build:'4e68b45bee',tail:'Gn().catch(ja)}()})();',name:'hs',
-  hash:'279cf4daccc126b521cc522d9eab0b46a28fc6f61db3fe986e8ccc383f02138b'}
+  hash:'279cf4daccc126b521cc522d9eab0b46a28fc6f61db3fe986e8ccc383f02138b'},
+ // The fixture id selects the 0.6.40 battle family. Always use the pinned
+ // hash, actual version and matching boot for a particular client.
+ {id:'0640',version:'0.6.401',liveRage:true,build:'facbf5cb7b',tail:'An().catch(Ka)}()})();',name:'ds',
+  hash:'95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'}
 ];
 const digest=source=>createHash('sha256').update(source).digest('hex');
 const byHash=hash=>builds.find(b=>b.hash===hash);

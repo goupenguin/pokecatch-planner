@@ -116,12 +116,14 @@ function document677({mode='5',live=false,retry=false,script=false,abort=false,p
 // lower bound, never a player's clock or an absolute replay anchor.
 function observedClock699(src){
   if(selected.id==='0640'){
-    const read='const K=S.awayDice(Math.round(Ki??S.S.lastTick??S.time()));';
-    const after='Ki=S.time());const nt=I()?.tower';
+    const latest=selected.version==='0.6.401',name=latest?'U':'K';
+    const read='const '+name+'=S.awayDice(Math.round(Ki??S.S.lastTick??S.time()));';
+    const tick=latest?'const ot=O()?.tower':'const nt=I()?.tower';
+    const after='Ki=S.time());'+tick;
     assert.equal(src.split(read).length,2);assert.equal(src.split(after).length,2);
-    return src.replace(read,'const used699=Math.round(Ki??S.S.lastTick??S.time()),K=S.awayDice(used699);')
+    return src.replace(read,'const used699=Math.round(Ki??S.S.lastTick??S.time()),'+name+'=S.awayDice(used699);')
       .replace(after,`Ki=S.time());(window.deltas699??=[]).push(used699-window.next699);
-        window.next699=S.S.lastTick+R;const nt=I()?.tower`);
+        window.next699=S.S.lastTick+R;`+tick);
   }
   const read='const S=n.awayDice(Math.round(jr??n.S.lastTick??n.time()));';
   const after='jr=n.time());const Je=G()?.tower';
