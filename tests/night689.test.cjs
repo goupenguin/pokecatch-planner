@@ -15,6 +15,10 @@ const mons=Array.from({length:full?1544:60},(_,j)=>({u:'u'+j,i:1+j*317%721,s:+(j
 const snap={seed:{id:'fixture689',since:1700000000000},lastTick:now,dexCaught:Array.from({length:721},(_,i)=>i+1),dexShiny:mons.filter(m=>m.s).map(m=>m.i),
   mons,team:mons.slice(100,106).map(m=>m.u),story:{unlocked:101,chapter:100,badges:['Maître Hoenn','Maître Kalos']},under:{slots:[]},eventTeams:{},items:{},candy:{},bloc:{},buddy:mons[0].u};
 let starts=0,stops=0,trials=0,reads=0,writes=0;
+if(process.argv.includes('--640')){
+  snap.client640=true;
+  PCB.useClient736(snap);PCF.useClient736(snap);PCC.setTiers(null,undefined,snap);
+}
 function runner(){
   const {parentPort,workerData:{dir,file,now}}=require('node:worker_threads');
   global.self=global;global.postMessage=m=>parentPort.postMessage(m);
@@ -51,7 +55,7 @@ async function cold(job,hit){
     worker.postMessage({t:'data',bloc:D.bloc,moves:D.moves});
     const tastes=['atk','def','spa','spd','spe','all'].map(k=>[k]);
     const data=await PCPIdle416.execute(()=>worker,'evtworker.js',{t:'blocSummary581',bid:arg,taste,today:day,attempt:1,
-      owner:PCP.ugOwner(snap),mons:snap.mons,tastes,bonus:Object.fromEntries(snap.mons.map(m=>[m.u,sh.bonus(m)||0]))},opts.signal);
+      owner:PCP.ugOwner(snap),client640:snap.client640,mons:snap.mons,tastes,bonus:Object.fromEntries(snap.mons.map(m=>[m.u,sh.bonus(m)||0]))},opts.signal);
     assert.deepEqual(json(hit.summary689),json(data.r));
   }else{
     const exact=await V.replay416(job,res,12,{...opts,refine448:true,joint453:true});

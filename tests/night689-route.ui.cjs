@@ -5,10 +5,10 @@ const assert=require('node:assert/strict'),page407=require('./page407.cjs');
 const engine=process.env.ENGINE407||'chromium',width=+(process.argv[2]||390);
 const height=width===390?844:width===820?1180:800;
 async function prepare407(page){
-  await page.evaluate(()=>{
-    const tag=document.createElement('script');tag.type='application/json';tag.src='/bundle/app.a1d85fb417.js';document.head.append(tag);
-    window.BUILD='94ea9c5723';
-    const rec=window.night689={runs:0,tower:0,boxes:0,dispatch:0};
+  await page.evaluate(modern=>{
+    const tag=document.createElement('script');tag.type='application/json';tag.src='/bundle/app.'+(modern?'279cf4dacc':'a1d85fb417')+'.js';document.head.append(tag);
+    window.BUILD=modern?'4e68b45bee':'94ea9c5723';
+    const rec=window.night689={modern,runs:0,tower:0,boxes:0,dispatch:0};
     Object.defineProperty(window,'PCPIdle416',{configurable:true,set(api){
       const create=api.create;
       api.create=opts=>{rec.queue=opts;return create(opts)};
@@ -39,7 +39,7 @@ async function prepare407(page){
     root.innerHTML='<div data-ug-bays>'+mock.under.next.map((_,i)=>'<div class="ug-bay idle" data-bay="'+i+'"><select data-ug-from="'+i+'"><option>1</option><option>150</option></select><button data-ug-go="'+i+'">出发</button></div>').join('')+'</div>';
     root.addEventListener('click',e=>{if(e.target.closest('[data-ug-go],[data-batch8=send],[data-batch8=quick]'))rec.dispatch++});
     document.body.style.cssText='margin:10px;padding-top:96px;background:#141827;color:white';
-  });
+  },process.argv.includes('--640'));
 }
 let finished=false;
 process.on('beforeExit',()=>{if(!finished&&!process.exitCode)process.exitCode=1});
@@ -49,6 +49,7 @@ page407(async(page,errors)=>{
     const rec=night689,q=rec.queue;
     const raw=localStorage.getItem('gachamon-save-v1');
     const state={...q.snapshot(16*60000),nightReady:true,towerReady:true};
+    if(!!state.snap.client640!==rec.modern)throw Error('client mismatch');
     for(const kind of ['next-under','next-tower']){
       const job=q.jobs.find(j=>j.kind===kind),item=job?.prepare(state);
       if(!item)throw Error(kind+' missing');
