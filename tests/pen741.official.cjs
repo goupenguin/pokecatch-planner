@@ -16,14 +16,15 @@ for(const build of process.argv.length>2?process.argv.slice(2):['0640','0640b'])
   Object.assign(S,{adv:{gifts:{},badges:[],unlocked:80},mega:{g:{},s:{}},mons:[],team:[],
     travel:{to:['johto']},trainer:{since:1701000000000,id:'fixture741'}});
   const mon=(id,shiny=false,rank=0)=>({id,uid:'m'+id,level:80,xp:0,reg:'kanto',shiny,rank});
-  const snap=()=>PCP.slim(S,{noMegaSupport:info.version==='0.6.401'});
+  const client641=info.version==='0.6.41';
+  const snap=()=>PCP.slim(S,{client641,noMegaSupport:client641||info.version==='0.6.401'});
   const rolls=(s,n=24)=>pred.futureEggs207(s,pred.getSequence166(s,key),n);
   function setup({helper=492,rank=5,seed=8,stock=4,active=0,progress=190,feed=2,guest=true,ditto=true}={}){
     const guests=[{mon:mon(25,guest),candy:0}],helpers=[mon(132,ditto,5)];
     if(helper)helpers.push(mon(helper,false,rank));
     Object.assign(S.items,{'berry-oran':8,'berry-pecha':2,'berry-sitrus':2,'belue-berry':stock});
-    return S.pension={pts:44000,mons:[...guests,...helpers.map(m=>({mon:m,candy:0,sup:1}))],supIn:1,
-      bx:active,eggs:[],laid:seed,tick:G.time(),egg:progress*minute,prep:{feed:feed*minute}};
+    return S.pension={pts:44000,mons:[...guests,...helpers.map(m=>({mon:m,candy:0,sup:1,...client641&&m.id===helper?{feed:feed*minute}:{}}))],supIn:1,
+      bx:active,eggs:[],laid:seed,tick:G.time(),egg:progress*minute,prep:client641?{}:{feed:feed*minute}};
   }
   const expected=e=>G.fixedRoll('egg',e.k)<G.eggRate(e);
   let checked=0,twins=0,auto=0;
@@ -106,9 +107,12 @@ for(const build of process.argv.length>2?process.argv.slice(2):['0640','0640b'])
   const elapsed=uid=>{live.mons.find(r=>r.mon.uid===uid).at=G.time()-21600001};
   for(let repeat=0;repeat<2;repeat++){
     assert.ok(G.toPension('m492',Infinity,true).mon);
-    assert.ok(G.supportLeft('m492')>21590000);
-    assert.ok(G.fromPension('m492').error);
-    assert.ok(G.swapPension('m242','m492').error);
+    if(client641)assert.equal(G.supportLeft('m492'),0);
+    else{
+      assert.ok(G.supportLeft('m492')>21590000);
+      assert.ok(G.fromPension('m492').error);
+      assert.ok(G.swapPension('m242','m492').error);
+    }
     assert.deepEqual(sequence(),before);
     elapsed('m492'); // synthesize only the support hold; no real save or clock
     if(!repeat)assert.ok(G.fromPension('m492').mon);

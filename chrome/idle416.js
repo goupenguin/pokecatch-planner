@@ -514,7 +514,7 @@ function marketIdle577(snap,raw,stamp,now=Date.now()){
   if(!owner||!raw||!stamp||snap.lockOnly||snap.linkSide)return;
   const hour=Math.floor(now/3600000);
   return {owner,raw,stamp,hour,now:hour*3600000,key:owner+'|'+hour+'|'+stamp,
-    client640:snap.client640===true,market354:G.PCP.clientCompat558?.()?.version==='0.6.354'};
+    client640:snap.client640===true,client641:snap.client641===true,market354:G.PCP.clientCompat558?.()?.version==='0.6.354'};
 }
 async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
   const check=()=>{if(signal.aborted||!valid()||Math.floor(Date.now()/3600000)!==item.hour)throw Error('时段或存档已变化')};
@@ -534,7 +534,7 @@ async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
   }
   const request=keep.length?{now:item.now+keep.length*H,minutes:(4-keep.length)*60}:{now:item.now,minutes:240};
   const next=await execute(makeWorker,'market221.js',{raw:item.raw,...request,compact718:true,scoreAt:item.now,
-    client640:item.client640,market354:item.market354},signal);
+    client640:item.client640,client641:item.client641,market354:item.market354},signal);
   check();
   const data=Array.isArray(next?.rows)&&!keep.length?next:
     G.PCP.marketBlocks718(next,request.now,until)?{now:item.now,until,blocks:keep.concat(next.blocks)}:null;

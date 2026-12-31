@@ -9,8 +9,10 @@ function official(id){
   const file=path.join(folder,'public-'+id+'-app.js'),modern=id==='0640';
   const build=client(file),first=build.hash.startsWith('89f6c77a6f');
   assert.equal(build.id,id);
-  const marker=modern?(first?'offline:$i,zonePool':'offline:Ti,zonePool'):'offline:dr,zonePool';
-  const functions=build.version==='0.6.401'?'Kn:Xn,Zn:_n,ys:fs,Tt:zo,ya:ba,ro:Qs,Vn:qn,ao:Bs,Bt:zt':
+  const v41=build.version==='0.6.41';
+  const marker=v41?'offline:Di,zonePool':modern?(first?'offline:$i,zonePool':'offline:Ti,zonePool'):'offline:dr,zonePool';
+  const functions=v41?'Kn:Qn,Zn:ln,ys:as,Tt:Do,ya:wa,ro:qs,Vn:En,ao:Gs,Bt:bt':
+    build.version==='0.6.401'?'Kn:Xn,Zn:_n,ys:fs,Tt:zo,ya:ba,ro:Qs,Vn:qn,ao:Bs,Bt:zt':
     modern?(first?'Kn,Zn,ys,Tt,ya,ro,Vn,ao,Bt':'Kn,Zn,ys,Tt,ya:ga,ro,Vn,ao,Bt'):'Kn:Fs,Tt:co,ro:fo,Vn:zr,ao:Gr,Bt:Nt';
   return loadOfficialBundle(file,{instrument(src){
     assert.equal(src.split(marker).length,2);

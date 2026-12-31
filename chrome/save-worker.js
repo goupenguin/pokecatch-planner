@@ -824,7 +824,7 @@ self.onmessage=async event=>{
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
     const epoch221=Math.floor(Date.now()/3600000);
-    const clientKey736=m.noMegaSupport?'401':m.client640;
+    const clientKey736=m.client641?'41':m.noMegaSupport?'401':m.client640;
     const worldKey736=m.worldCache736?JSON.stringify(m.worldCache736):'';
     if(worldKey736===slimWorld736&&clientKey736===slimClient736&&save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
       snapshot={...slimSnapshot,readAt:Date.now(),savedAt435:saveTime435};signature=slimSignature;calcSignature=slimCalcSig;
@@ -841,7 +841,7 @@ self.onmessage=async event=>{
       // Patch only a known one-to-one prefix with an unchanged appended tail.
       const changed639=!sameBox&&sameStorage&&decodedPatch639&&decodedPatch639.prev===old.mons&&decodedPatch639.next===now.mons&&
         aligned639.has(slimSnapshot.mons)&&decodedPatch639.indices.every(i=>now.mons[i]?.uid&&now.mons[i].id)?decodedPatch639.indices:null;
-      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,noMegaSupport:m.noMegaSupport,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,client641:m.client641,noMegaSupport:m.noMegaSupport,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
         old:sameRun?old.mons:null,rows:slimSnapshot?.mons,aligned639,changed639,dex:match&&now.dex===old.dex?slimSnapshot:null});
       // One new five-star form changes every owned Arceus, including the
       // immutable daycare/underground tail. Let the ordinary delta path
@@ -942,8 +942,8 @@ self.onmessage=async event=>{
     const tradeKey=[D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
       D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)];
     if(sole)tradeKey.push(sole.uid);
-    if(snapshot.client640||D0.shinyNew?.length)tradeKey.push(D0.shinyNew,snapshot.wildGifts,
-      D0.pension?.mons?.map(x=>[x.mon?.id,!!x.mon?.shiny,!!x.mon?.fav,!!(x.sup&&x.at&&x.at+(x.hold||21600000)>snapshot.readAt)]));
+    if(snapshot.client640||D0.shinyNew?.length)tradeKey.push(!!snapshot.client641,D0.shinyNew,snapshot.wildGifts,
+      D0.pension?.mons?.map(x=>[x.mon?.id,!!x.mon?.shiny,!!x.mon?.fav,PCP.penUntil836(x,snapshot.client641,snapshot.readAt)>snapshot.readAt]));
     pageSave.tradeKey72=JSON.stringify(tradeKey);
     if(save.adv?.zone?.id)pageSave.zoneAvailability220=[
       D0.mons?.length,D0.candy?.run?.mons?.map(m=>m?.src),D0.pension?.mons?.map(m=>m?.mon?.uid)

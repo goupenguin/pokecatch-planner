@@ -9,7 +9,7 @@ function signature(s,id,day){
   if(!s?.mons?.length)return '';
   const zone=PCC.bossZone(+id),owner=PCP.ugOwner(s);
   if(!owner||s.lockOnly||!PCP.megaIds417.includes(+id))return '';
-  return PCP.inputHash(JSON.stringify([MODEL,!!s.client640,owner,day,+id,PCC.bossSideStamp671(s,id),PCC.roster91(s),s.mons.map(m=>[m.w||'box',!!m.link89]),
+  return PCP.inputHash(JSON.stringify([MODEL,PCC.bossModel677(s),owner,day,+id,PCC.bossSideStamp671(s,id),PCC.roster91(s),s.mons.map(m=>[m.w||'box',!!m.link89]),
     PCC.raidIds417(s,+id),PCC.zoneStamp507(s,+id),s.elite?.[zone]?.r?.t??s.elite?.[zone]?.t,s.elite?.[zone]?.mcCaught,s.elite?.[zone]?.cx?.caught,s.bossWeather?.[id],
     !!s.bossNight,s.story?.unlocked,s.story?.badges,s.travelTo,s.linkSide,s.under?.slots?.map(x=>x.mons),s.candy?.run?.mons]));
 }

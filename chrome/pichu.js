@@ -650,7 +650,7 @@ function mount(getSnapshot,key,dead,fresh){
     owner=account;eggSnap=snap;
     if(!sameOwner){eggs.open=wasOpen;stamp='';eggs.lastElementChild.replaceChildren()}
     if(!eggs.open&&!wasOpen)return;
-    const sig=JSON.stringify([account,counts,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.items?.['belue-berry'],automaticBelue741(snap),snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,snap.pen734,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
+    const sig=JSON.stringify([account,counts,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.items?.['belue-berry'],snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,snap.pen734,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
       (snap.eggs||[]).map(e=>[e.uid,e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt,e.sd,e.two,e.hl])]);
     if(stamp===sig)return;
     const openNested578=new Set([...eggs.querySelectorAll('details[open]')].map(d=>d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
@@ -750,7 +750,7 @@ function timeline183(s,key,layers){
   layers??=parents183(s);
   const start=s.eggLaid,seed=s.seed;
   if(!key||!seed||!Number.isSafeInteger(start)||start<0||start>Number.MAX_SAFE_INTEGER-100000)return null;
-  const automatic=automaticBelue741(s);
+  const automatic=automaticBelue741(s,s.pen734?.twin&&getSequence166(s,key)?.roll);
   const memoKey=JSON.stringify([key,seed.since,seed.id,start,s.belue,automatic,s.eggProgress,layers,s.pen734?.mult,s.pen734?.twin]);
   if(timelineMemo207?.key===memoKey)return timelineMemo207.result;
   const tag=JSON.stringify([key,seed.since,seed.id]);
@@ -847,8 +847,8 @@ function layerBlock730(s,m,pen){
 }
 function pensionParents207(s,pen=(s.mons||[]).filter(m=>m.w==='pension')){
   const ids=[],colors=[],blocked=[];
-  const support=s.pen734?.aid.find(a=>a.id===132);
-  let ditto=support?1:0,pairShiny=!!support?.shiny,verified=true;
+  const support=s.pen734?.aid.find(a=>a.id===132)||s.pen734?.lay;
+  let ditto=support?1:0,pairShiny=!!support?.shiny&&support!==s.pen734?.lay,verified=true;
   if(s.pen734)pen=pen.filter(m=>!m.penSupport);
   for(const m of pen){
     // The first Ditto pairs even if it has noEgg. Later ones are normal candidates.
@@ -863,28 +863,40 @@ function pensionParents207(s,pen=(s.mons||[]).filter(m=>m.w==='pension')){
   const questOnly=!ids.length&&blocked.some(([,reason])=>reason.startsWith('任务'));
   return {ditto,pairShiny,ids,colors,blocked,verified,questOnly};
 }
-// With two support places Ditto + Shaymin cannot also produce twins.
-// The next free charge takes at most five minutes. Belue has priority
-// over acceleration until charged, well before the next 240-minute egg.
-// Thus one bounded range covers all current stock, even past egg 24.
-function automaticBelue741(s){
-  const from=s.pen734?.autoBelueFrom;
-  if(!from||!s.pen734.aid.some(m=>m.id===132))return null;
+// In 0.6.41 a laying Ditto leaves room for both Shaymin and a twin helper.
+// Both eggs are laid at once. After this nest the 240-minute interval is
+// long enough for two charges. No need to replay the entire feeding clock.
+function twinNest836(s,roll,k,parent){
+  return !!s.pen734?.twin&&roll('two',k,0)*100<s.pen734.twin&&
+    !(s.johtoEgg183!==false&&[25,26].includes(parent)&&roll('egg',k,2)<.01);
+}
+function automaticBelue741(s,roll,parents){
+  const x=s.pen734,from=x?.autoBelueFrom;
+  if(!from||!x.lay&&!x.aid.some(m=>m.id===132))return null;
   const stock=Math.max(0,Math.floor(+s.items?.['belue-berry']||0));
   if(!stock)return null;
-  const first=Math.max(from,(+s.belue||0)+1);
-  return {first,last:first+stock-1};
+  let first=Math.max(from,(+s.belue||0)+1),gap=0;
+  if(roll&&x.twin&&first<=2&&(from===2||x.oneFeed&&!s.belue&&stock>1)){
+    const ids=(parents||pensionParents207(s)).ids;
+    const id=ids[Math.floor(roll('egg',s.eggLaid,1)*ids.length)];
+    if(twinNest836(s,roll,s.eggLaid,id)){
+      if(from===2)first=3;
+      else gap=2;
+    }
+  }
+  return {first,last:first+stock-1+Number(!!gap),gap};
 }
-function autoCovers741(range,n){return !!range&&n>=range.first&&n<=range.last}
-// The banner assumes a single selected parent. If egg one arrives before
-// Shaymin feeds, a later boosted roll may still beat the first natural one.
-function firstEggs749(s,windows){
-  const auto=automaticBelue741(s);
-  const later=auto?.first===2&&!s.belue&&(windows[1]===1||windows[3]===1)
-    ?PCP.eggWindows({...s,eggLaid:s.eggLaid+1}):null;
+function autoCovers741(range,n){return !!range&&n>=range.first&&n<=range.last&&n!==range.gap}
+function firstEggs749(s,windows,key){
+  const roll=s.pen734?.twin&&s.pen734.autoBelueFrom&&getSequence166(s,key)?.roll;
+  const auto=automaticBelue741(s,roll);
+  const skip=auto?.gap||auto?.first-1;
+  const later=skip&&(windows[1]<=skip||windows[3]<=skip)
+    ?PCP.eggWindows({...s,eggLaid:s.eggLaid+skip}):null;
   return [0,2].map(k=>{
-    const first=windows[k+1],fruit=later&&first===1?later[k+1]&&later[k+1]+1:first;
-    return fruit&&(!windows[k]||fruit<windows[k])&&(fruit<=s.belue||autoCovers741(auto,fruit))?fruit:windows[k];
+    const first=windows[k+1],covered=n=>n<=s.belue||autoCovers741(auto,n);
+    const fruit=later&&first<=skip&&!covered(first)?later[k+1]&&later[k+1]+skip:first;
+    return fruit&&(!windows[k]||fruit<windows[k])&&covered(fruit)?fruit:windows[k];
   });
 }
 function futureEggs207(s,seq,count=4,p=pensionParents207(s),useAuto=true){
@@ -892,7 +904,7 @@ function futureEggs207(s,seq,count=4,p=pensionParents207(s),useAuto=true){
   const missing=!p.ditto&&!p.colors.length?'未放亲本':!p.ditto?'缺百变怪':p.questOnly?'任务蛋':
     !p.verified?'亲本未定':!p.colors.length?'缺亲本':'';
   const known=!missing&&!s.eggEstimated165&&!s.eggWait165&&!s.lockOnly;
-  const automatic=known&&useAuto&&automaticBelue741(s);
+  const automatic=known&&useAuto&&automaticBelue741(s,seq.roll,p);
   let second=null;
   return seq.masks.slice(0,count).map((mask,i)=>{
     const autoFruit=autoCovers741(automatic,i+1);
@@ -908,10 +920,7 @@ function futureEggs207(s,seq,count=4,p=pensionParents207(s),useAuto=true){
         parentIndex=second??(p.colors.length===1?0:Math.floor((picks[i]??=seq.roll('egg',seq.start+i,1))*p.colors.length));
         result=p.colors[parentIndex]?shiny:normal;
         second=null;
-        if(!twin&&s.pen734?.twin&&seq.roll('two',seq.start+i,0)*100<s.pen734.twin){
-          const unique=s.johtoEgg183!==false&&[25,26].includes(p.ids[parentIndex])&&seq.roll('egg',seq.start+i,2)<.01;
-          if(!unique)second=parentIndex;
-        }
+        if(!twin&&twinNest836(s,seq.roll,seq.start+i,p.ids[parentIndex]))second=parentIndex;
       }
     }
     const why=result!==null?'':s.eggWait165?'奖励蛋排队':s.eggEstimated165||s.lockOnly?'等蛋序':missing||'亲本未定';
@@ -1182,8 +1191,8 @@ function eggTable166(s,key,native=false,nativeSlots=false,counts=spikyStatus527(
   const frame=view?.snap===s&&view.seq===seq?view:eggView767(s,key);
   const current=frame?.upcoming||current446(s,seq);
   const head=native?'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;color:#97f1da"><b>🥚 孵蛋预测</b><span>下一颗 #'+(start+1)+' · 靛莓果 ×'+(+s.belue||0)+'</span></div>':'<section class="card"><h3>异色蛋 · 本地推算</h3>';
-  const auto=automaticBelue741(s);
-  const helper=auto?'<div data-auto741>谢米预计自动喂靛莓果 · 第 '+auto.first+(auto.first===auto.last?'':'～'+auto.last)+' 颗。按当前库存、及时腾位推算，手动加速可能赶在喂果前。</div>':'';
+  const auto=automaticBelue741(s,seq.roll,frame?.parents);
+  const helper=auto?'<div data-auto741>谢米预计自动喂靛莓果 · 第 '+(auto.gap?'1、3':auto.first)+((auto.gap?3:auto.first)===auto.last?'':'～'+auto.last)+' 颗。按当前库存、及时腾位推算，手动加速可能赶在喂果前。</div>':'';
   const future=futureGrid207(current);
   const missing=current.every(x=>x.result===null)?parentHint518(current[0]?.why):'';
   const preview=native?'<div style="color:#bcd4ed;margin:4px 0">换亲本或用靛莓果，哪颗最早闪？</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">'+first.map((n,i)=>{

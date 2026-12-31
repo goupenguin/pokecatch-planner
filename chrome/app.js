@@ -1463,11 +1463,11 @@ function breedPlan107(s,F,windows){
   const ditto=s.pen734?PCP.pickPensionDitto678(s).mon:pen.find(m=>+m.i===132)||mons.find(m=>+m.i===132&&available(m));
   const slots=s.penSlots107;
   if(!slots)return ['同步饲育屋','读取已开放的寄养位后再排亲本。'];
-  if(s.pen734&&!ditto&&s.pen734.aid.length>=s.pen734.open)return ['辅助位已满','等辅助宝可梦可以领回后，再把百变怪放进辅助位。'];
+  if(s.pen734&&!s.client641&&!ditto&&s.pen734.aid.length>=s.pen734.open)return ['辅助位已满','等辅助宝可梦可以领回后，再把百变怪放进辅助位。'];
   if(!s.pen734&&slots<2)return ['还需开放第二个寄养位','百变怪和产蛋亲本各占一个位置。'];
-  if(!ditto)return [mons.some(m=>+m.i===132)?'先让百变怪空闲':'还缺百变怪',s.pen734?'百变怪放辅助位，产蛋亲本放寄养位。':'百变怪要和产蛋亲本一起寄养。'];
+  if(!ditto)return [mons.some(m=>+m.i===132)?'先让百变怪空闲':'还缺百变怪',s.client641?'普通百变怪放产蛋位，异色百变怪放辅助位才有加成。':s.pen734?'百变怪放辅助位，产蛋亲本放寄养位。':'百变怪要和产蛋亲本一起寄养。'];
   if((s.eggs||[]).length>=(s.incubators||1))return ['先腾出一个孵化位','满槽时暂停产蛋。'];
-  const rows=[],layers=new Set(),first=PCP.pichu.firstEggs749(s,windows);
+  const rows=[],layers=new Set(),first=PCP.pichu.firstEggs749(s,windows,D.wild?.key);
   for(const f of F.families.values()){
     for(const m of f.parents)if(m.w==='pension')layers.add(String(m.u));
     if(F.seen.has(f.base))continue;
@@ -2252,7 +2252,7 @@ function skillMember93(m,i){
 // other available forms of the same colour, preserving native roster order.
 function skillContext736(members,team,bid){
   if(!SNAP?.client640)return SNAP?.legacyBoss677?{legacyBoss677:true}:{};
-  const fields={client640:true};
+  const fields={client640:true,client641:!!SNAP.client641};
   if(bid===493){
     const w=SNAP.world736;
     if(!Number.isSafeInteger(w?.n)||w.n<=0||!(w.captureEnd>Date.now()))return null;
@@ -2562,7 +2562,7 @@ function replayCard(team,opts){
   const mons=team.slice(0,6).map(row=>monBy(row.u)||row).map(({u,i,l,r,s,taste,b})=>({u,i,l,r,s,taste,b,x:0}));
   if(mons.some(m=>!m.u||!m.i||!m.l))return '';
   const candy=opts.mode==='candy',story=SNAP.story||{};
-  const spec={...opts,mons,client640:SNAP.client640===true,god736:SNAP.god736?.bonus,faces736:candy?undefined:SNAP.god736?.faces,seed:SNAP.seed,night:!!SNAP.bossNight,weather:SNAP.bossWeather?.[opts.bid],
+  const spec={...opts,mons,client640:SNAP.client640===true,client641:!!SNAP.client641,god736:SNAP.god736?.bonus,faces736:candy?undefined:SNAP.god736?.faces,seed:SNAP.seed,night:!!SNAP.bossNight,weather:SNAP.bossWeather?.[opts.bid],
     chapter:story.chapter||0,unlocked:story.unlocked||0,badges:story.badges||[],autoSwitch:candy||SNAP.autoSwitch!==false,
     dexCaught:SNAP.dexCaught||[],dexShiny:SNAP.dexShiny||[],buddy:SNAP.buddy};
   const key=PCP.inputHash(JSON.stringify([apiBuildId(),D.meta?.game?.bundle,spec])),r=replayCache.get(key);
@@ -8612,19 +8612,22 @@ function penEtaRows(){
 // ---------- 培育 ----------
 // The shell can remain identical while a support changes rows 2–24.
 let breedRevision749=0,breedView767;
-function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now();
+function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now(),wish=PCP.wish836(SNAP,now);
   const view=breedView767=PCP.pichu.eggView767(SNAP,D.wild?.key);
   const summary=PCP.pichu.eggAdvice300(SNAP,D.wild?.key,view);
   const nest=PCP.pichu.clutch767(view);
   const held=SNAP.eggs?.length||0,capacity=x?.eggs??SNAP.incubators;
   const aides=x?.aid.map(a=>`<span class="aid767">${sprImg(a.id,a.shiny,'ag-face')}<span>${a.shiny?'✨ ':''}${esc(nm(a.id))} ${a.rank} 阶${a.until>now?'<small>北京时间 '+esc(BJ(a.until))+' 可领回</small>':''}</span></span>`).join('');
   const state=x?`<div class="pen-stats767"><span>异色倍率<b>×${x.mult}</b></span><span>双蛋<b>${x.twin}%</b></span><span>新蛋孵化<b>${x.hatch} 分钟</b></span></div>
+    ${SNAP.client641?`<div class="pen-aids767"><span>产蛋位</span><span class="aid767">${x.lay?sprImg(132,x.lay.shiny,'ag-face')+(x.lay.shiny?'异色百变怪 · 此位置不加成':'普通百变怪'):x.aid.some(m=>m.id===132)?'辅助位已有百变怪，可留空':'空闲 · 可放普通百变怪'}</span></div>`:''}
     <div class="pen-aids767"><span>辅助 ${x.aid.length}/${x.open}</span>${aides||'空闲'}</div>
+    ${wish?`<div class="pen-aids767" data-wish836>${sprImg(385,wish.shiny,'ag-face')}基拉祈 ${wish.rank} 阶 · ${wish.ready?'今天可许愿，不占辅助位':'今天已许愿'}</div>`:''}
     ${x.returning?'<p>'+PCP.penReturn749(x)+'</p>':''}
     ${x.autoFruit?'<p>谢米每 '+x.autoFruit+' 分钟检查用果</p>':''}
     ${x.juice?'<p>果汁 '+x.juice+' 次，每次加速效果 +'+Math.round(100*x.jv)+'%</p>':''}
     <div class="pen-level767">饲育屋 Lv.${x.lv} · ${x.pts} 点 · ${x.next?'还差 '+(x.next-x.pts)+' 点开放新'+({eggs:'孵化位',support:'辅助位',slots:'寄养位'})[x.unlock]:'已满级'} · 寄养 ${SNAP.mons.filter(m=>m.w==='pension'&&!m.penSupport).length}/${x.slots} · 出生最高 Lv.${x.born}</div>`:'';
-  const rules=x?'百变怪放辅助位，亲本放寄养位。每只寄养成员每 5 分钟给饲育屋 1 点，使用加速树果按每分钟 4 点，孵出每颗蛋加 250 点。异色寄养成员产出 5 倍家族经验。辅助通常需等 6 小时才能领回。双蛋共用一个窝，分别判色和消耗靛莓果。':null;
+  const rules=x?(SNAP.client641?'普通百变怪用独立产蛋位，异色百变怪放辅助位才加成。产蛋、孵化、初始等级、比克提尼和蒂安希要留满 4 小时。其他辅助可随时领回，搜寻进度会清零。已产出的蛋保留当时的倍率。':'百变怪放辅助位，辅助通常需等 6 小时才能领回。')+
+    '亲本放寄养位。每只寄养成员每 5 分钟给饲育屋 1 点，使用加速树果按每分钟 4 点，孵出每颗蛋加 250 点。异色寄养成员产出 5 倍家族经验。双蛋共用一个窝，分别判色和消耗靛莓果。':null;
   const eggs=(SNAP.eggs||[]).map(e=>{const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;const start=+e.laidAt,end=+e.hatchAt;
     const bar=start>0&&end>start?meter(Math.floor(100*(now-start)/(end-start)),100,'孵化进度'):'';
     return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}${e.two?' · 双蛋':''}${e.sd?' · 产蛋时 ×'+e.sd:''}${+e.id===490?'<br><small class="sub">任务蛋固定颜色 · 无需异色树果</small>':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
@@ -11769,7 +11772,7 @@ function fundamentalChange572(prev,next,tab){
   if(!prev||!next)return true;
   if(PCP.ugOwner(prev)!==PCP.ugOwner(next))return true;
   if(PCP.programKey106(prev.program8)!==PCP.programKey106(next.program8))return true;
-  if(!!prev.lockOnly!==!!next.lockOnly||!!prev.client640!==!!next.client640)return true;
+  if(!!prev.lockOnly!==!!next.lockOnly||!!prev.client640!==!!next.client640||!!prev.client641!==!!next.client641)return true;
   if(next.client640&&['raids','bosses','ug','candy'].includes(tab)){
     // A saved pick can change without entering a zone or replacing the poster.
     // Never keep the wrong team reserved until the next five-minute refresh.
@@ -11836,7 +11839,8 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   const checklistChanged638=SNAP&&!calcChanged&&dexExtras638(SNAP)!==dexExtras638(s);
   // VX572/578：非基本面变动（仅金币/经验/战斗计数/背包掉落，!calcChanged）在重计算规划页、盒子及饲育屋蛋数不变时直接跳过重排与 900 怪遍历
   const breedChanged749=SNAP&&TAB==='breed'&&(SNAP.eggLaid!==s.eggLaid||SNAP.belue!==s.belue||
-    SNAP.pen734?.autoBelueFrom!==s.pen734?.autoBelueFrom||
+    SNAP.wishAt836!==s.wishAt836||SNAP.pen734?.lay?.shiny!==s.pen734?.lay?.shiny||
+    SNAP.pen734?.autoBelueFrom!==s.pen734?.autoBelueFrom||SNAP.pen734?.oneFeed!==s.pen734?.oneFeed||
     SNAP.items?.['belue-berry']!==s.items?.['belue-berry']||
     !!SNAP.eggWait165!==!!s.eggWait165||!!SNAP.eggEstimated165!==!!s.eggEstimated165||
     JSON.stringify(SNAP.pen734?.aid)!==JSON.stringify(s.pen734?.aid)||

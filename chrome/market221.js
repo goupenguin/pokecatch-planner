@@ -133,7 +133,7 @@ function schedule221(S,data,market,now,minutes=180,scoreAt=now,inventoryAt=score
   const wanted=(S.tradeWish||[]).filter(w=>w&&(poolSet.has(w.id)||activeForms[base(w.id)]?.includes(w.id)));
   const team=new Set(S.team||[]),standing=S.mons.filter(m=>team.has(m.uid)&&m.hp!==0);
   const held=new Set(),bright=new Set(),heldArr=new Uint8Array(800);
-  const pension=(S.pension?.mons||[]).filter(x=>!modern||!x?.sup||!x.at||x.at+(x.hold||21600000)<=inventoryAt);
+  const pension=(S.pension?.mons||[]).filter(x=>!modern||!x?.sup||globalThis.PCP.penUntil836(x,S.client641,inventoryAt)<=inventoryAt);
   for(const m of [...S.mons,...pension.map(x=>x.mon)]){
     if(!m||m.fav||m.id===17201||m.shiny&&m.id===132||m===standing[0]&&standing.length===1||
       modern&&team.size===1&&team.has(m.uid)||
@@ -388,6 +388,7 @@ else self.onmessage=async ({data})=>{
     const at=data.compact718&&Number.isFinite(data.scoreAt)?data.scoreAt:now;
     const raw=PCP.unpack(JSON.parse(data.raw));
     raw.client640=data.client640===true;
+    raw.client641=data.client641===true;
     raw.market354=data.market354===true;
     const board=schedule221(raw,species,market,now,clampMinutes221(data?.minutes),at,Date.now());
     postMessage(data.compact718?PCP.packMarket718(board):board);

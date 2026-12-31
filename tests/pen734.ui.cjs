@@ -41,7 +41,8 @@ async function run(b,name,w,h){
   await page.waitForSelector('[data-pcp-pen-shiny679]');
   await page.waitForTimeout(180);
   await shot('empty');
-  assert.match(await page.locator(hint).textContent(),/辅助位缺百变怪/);
+  const v41=await page.evaluate(()=>client633.CONFIG.VERSION==='0.6.41');
+  assert.match(await page.locator(hint).textContent(),v41?/普通放产蛋位/:/辅助位缺百变怪/);
   await page.locator(btn).click({timeout:2500});
   await page.waitForFunction(()=>saved633().pension.mons.some(x=>x.sup&&x.mon.uid==='helper'),null,{timeout:3800});
   await page.evaluate(()=>client633.Screens.pension.render());
@@ -91,6 +92,28 @@ async function run(b,name,w,h){
   const result=await take(false);
   assert.equal(result.ok,true,JSON.stringify(result));
   assert.deepEqual(await page.evaluate(()=>[saved633().pension.mons.length,saved633().pension.mons.filter(x=>x.sup).length]),[2,1]);
+  if(v41){
+    // Native 0.6.41: both support places occupied and no available shiny.
+    // The normal Ditto must land in the laying place, leaving both helpers intact.
+    await page.evaluate(()=>{
+      const G=client633.Game,S=G.S;
+      const aide=(id,uid)=>({mon:{id,uid,level:85,xp:0,rank:5,reg:'kanto'},sup:1,at:G.time(),candy:0});
+      const p=S.pension;p.mons=[...p.mons.filter(r=>!r.sup),aide(113,'hatch'),aide(492,'fruit')];
+      S.mons.unshift({id:385,uid:'wish',level:80,rank:2,xp:0,reg:'kanto'});
+      ack734();
+    });
+    await page.waitForFunction(()=>document.querySelector('[data-pcp-pen-pair730]')?.textContent.includes('产蛋位可用')&&
+      !document.querySelector('[data-pcp-pen-ditto678]')?.disabled,null,{timeout:5500});
+    await shot('layEmpty');
+    await page.locator(btn).click({timeout:2900});
+    await page.waitForFunction(()=>saved633().pension.mons.find(x=>x.lay)?.mon.uid==='plain',null,{timeout:3900});
+    await page.waitForFunction(()=>document.querySelector('[data-pcp-pen-status678]')?.textContent.includes('已放入百变怪'),null,{timeout:4200});
+    const after=await page.evaluate(()=>[client633.Game.penLay()?.mon.uid,
+      ...client633.Game.penSupports().map(x=>x.mon.uid),client633.Game.penGuests().length]);
+    assert.deepEqual(after,['plain','hatch','fruit',1]);
+    await shot('layFull');
+    assert.equal(await page.locator(btn).isDisabled(),true);
+  }
   assert.deepEqual(page.errors,[]);
   console.log('PASS PEN734',name,w,h);
  }catch(e){

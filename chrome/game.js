@@ -995,7 +995,8 @@ const detectClient736=()=>{
   if(!src&&!build)return undefined;
   const v=PCP.auditClient558?.(src,build);
   if(!v?.known)return undefined;
-  detectClient736.noMegaSupport=v.version==='0.6.401';
+  detectClient736.client641=v.version==='0.6.41';
+  detectClient736.noMegaSupport=detectClient736.client641||v.version==='0.6.401';
   return verifiedClient736=detectClient736.noMegaSupport||v.version==='0.6.40';
 };
 PCP.client640=detectClient736;
@@ -1019,7 +1020,7 @@ function localUnder689(){
     const url=document.querySelector('script[src*="/bundle/app."]')?.src||'';
     if(url.includes('/bundle/app.')){
       const client=PCP.auditClient558(url,root.BUILD);
-      if(client.known&&['0.6.354','0.6.40','0.6.401'].includes(client.version))return true;
+      if(client.known&&['0.6.354','0.6.40','0.6.401','0.6.41'].includes(client.version))return true;
     }
     return /app[.](?:4fd8e4e847|7babe62851|c278bcb03f|a81aa0cb63)[.]js(?:[?#]|$)/.test(url||clientSource558());
   }catch(_){return false}
@@ -1312,7 +1313,7 @@ function offerSave(why,force,raw=rawSave()){
        last.active===(!paused&&!pureAFK)&&last.rewards174===rewards174&&last.trace499===traceRequest499&&last.quiet110===quiet110&&last.needWildUp===needWildUp&&last.candy429===reserve429)return false;
   }
   const client640=PCP.client640();
-  saveRaw=raw;const job={type:'save',client640,noMegaSupport:!!PCP.client640.noMegaSupport,worldCache736:client640&&!pureAFK?worldCache736():undefined,candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,blocks639:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
+  saveRaw=raw;const job={type:'save',client640,client641:!!PCP.client640.client641,noMegaSupport:!!PCP.client640.noMegaSupport,worldCache736:client640&&!pureAFK?worldCache736():undefined,candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,blocks639:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 function snapshot20(full=true){
@@ -9312,17 +9313,20 @@ function nurseryStrip422(valid){
       }
       const arrived=receipt&&live.rows.get(list[done.length].u)?.w==='pension';
       const count=done.length+Number(arrived);
-      if(!!plan.modern!==!!live.pen734)stop('培育屋规则已改变，请刷新');
+      if(!!plan.modern!==!!live.pen734||!!plan.client641!==!!live.client641)stop('培育屋规则已改变，请刷新');
       initial??=live.residents;
       const helper=m=>!!live.pen734&&m.i===132&&!returning;
+      const layer=m=>live.client641&&helper(m)&&!m.s;
+      const oldLay=initial.filter(r=>r[4]).length,newLay=list.filter(layer).length;
       const oldAid=initial.filter(r=>r[3]).length,newAid=list.filter(helper).length;
       if(live.residents.length!==initial.length+count||
          initial.some((r,i)=>r.some((v,j)=>v!==live.residents[i+(r[3]?list.slice(0,count).filter(m=>!helper(m)).length:0)]?.[j]))||
-         live.open<initial.length-oldAid+list.length-newAid||newAid&&live.pen734.open<oldAid+newAid)stop('寄养成员或空位已改变');
+         live.open<initial.length-oldAid+list.length-newAid||oldLay+newLay>1||
+         newAid&&live.pen734.open<oldAid-oldLay+newAid-newLay)stop('寄养成员或空位已改变');
       for(const [i,m] of list.entries()){
         const row=live.rows.get(m.u);
         if(!row||+row.i!==m.i||+!!row.s!==m.s||row.link89||live.team.has(m.u)||live.borrowed.has(m.u)||
-           row.w!==(i<count?'pension':'box')||i<count&&!!row.penSupport!==helper(m))stop('成员或位置已改变，请重新选择');
+           row.w!==(i<count?'pension':'box')||i<count&&(!!row.penSupport!==helper(m)||!!row.penLay!==!!layer(m)))stop('成员或位置已改变，请重新选择');
         if(i>=count&&(+row.l!==m.level||(+row.r||0)!==m.rank||!!row.noEgg!==m.noEgg))stop('培养状态已改变，请重新选择');
         if(i>=count&&blocWait758(live.bloc,live.blocTeam,m.u))stop(blocWarning758(m)+'已暂停一键放入，等回放结束后再试。');
       }
@@ -9376,10 +9380,11 @@ function nurseryStrip422(valid){
         check();
         if(!cell?.isConnected||!cell.getClientRects().length||cell.matches(':disabled,.disabled,[aria-disabled=true]')||
            screen.querySelectorAll(sel).length!==1||screen.querySelector(sel)!==cell)stop('未找到唯一可用的 '+name);
-        const role=plan.modern&&m.i===132&&!returning?'sup':'res';
+        const role=plan.modern&&m.i===132&&!returning?(plan.client641&&!m.s?'lay':'sup'):'res';
+        if(role==='lay'&&(!screen.querySelector('#pen-lay .pen-laycard.free')||!cell.matches('.help')))stop('产蛋位已变化，请重新选择');
         if(plan.modern&&(!screen.querySelector('#pen-sup')||role==='sup'&&!cell.matches('.help')))stop('未找到新版辅助位，请刷新');
         cell.click();
-        if(plan.modern&&cell.matches('.picked')){
+        if(plan.modern&&role!=='lay'&&cell.matches('.picked')){
           check(false,cell);
           const buttons=screen.querySelectorAll('#pen-'+role+' .pen-guest.free.swap button[data-put="'+role+'"]');
           if(buttons.length!==1||buttons[0].disabled||!buttons[0].getClientRects().length)stop('未找到可用空位，请核对辅助限制');
@@ -9436,7 +9441,7 @@ function nurseryStrip422(valid){
         if(!snap?.seed||snap.seed.id===''&&snap.seed.since===''||!Array.isArray(snap.mons))return null;
         for(const m of snap.mons){
           const id=String(m.u);
-          if(m.w==='pension')residents.push([id,+m.i,+!!m.s,!!m.penSupport]);
+          if(m.w==='pension')residents.push([id,+m.i,+!!m.s,!!m.penSupport,!!m.penLay]);
           if(!ids.has(id))continue;
           if(rows.has(id))return null;
           rows.set(id,m);
@@ -9444,7 +9449,7 @@ function nurseryStrip422(valid){
         if(residents.length!==source.pension.mons.length)return null;
         const team=new Set((snap.team||[]).map(String));
         previous=raw;
-        return latest={owner:PCP.ugOwner(snap),seed:snap.seed,rows,residents,team,borrowed,open:snap.penSlots107,pen734:snap.pen734,
+        return latest={owner:PCP.ugOwner(snap),seed:snap.seed,rows,residents,team,borrowed,open:snap.penSlots107,pen734:snap.pen734,client641:!!snap.client641,
           bloc:source.bloc,blocTeam:source.eventTeams?.bloc};
       }catch{return null}
     };
@@ -9615,7 +9620,7 @@ function nurseryStrip422(valid){
     const active=opts.loanMons||activePenLoanMons679(snap);
     const mons=uids.map(u=>active.find(m=>String(m.u)===String(u)));
     if(mons.some(m=>!m||!loan.uids.includes(String(m.u))))return fail();
-    return depositToPension678(mons,'已放回培育屋',{seed:snap.seed,day:loan.day,modern:!!snap.pen734},true);
+    return depositToPension678(mons,'已放回培育屋',{seed:snap.seed,day:loan.day,modern:!!snap.pen734,client641:!!snap.client641},true);
   }
   pullPension728=withdrawFromPension678;
   window.__pcpPenReturn679=returnToPension679;
@@ -9633,7 +9638,7 @@ function nurseryStrip422(valid){
     const roster=PCP.quickBox693(snap.mons),prev=penMemo?.snap;
     const sameDex=(a,b)=>a===b||Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((id,i)=>id===b[i]);
     const key=JSON.stringify([snap.team,snap.eggs?.map(e=>e.id),snap.penSlots107,
-      snap.pen734&&[snap.pen734.open,snap.pen734.aid.map(m=>[m.id,m.shiny])],
+      snap.pen734&&[!!snap.client641,snap.pen734.lay,snap.pen734.open,snap.pen734.aid.map(m=>[m.id,m.shiny])],
       snap.wildGifts,!!snap.story,PCP.kalosMegaOpen633(snap),
       !!snap.mega?.g,!!snap.mega?.g?.audinite,!!snap.mega?.s,!!snap.mega?.s?.audinite,
       snap.under?.next,snap.candyWeek679,snap.program8?.day,snap.program8?.candy,snap.program8?.bloc?.boss,
@@ -9664,11 +9669,12 @@ function nurseryStrip422(valid){
     if(s.pen734){
       const x=s.pen734;
       parts.push('培育屋 Lv.'+x.lv+' · 辅助 '+x.aid.length+'/'+x.open);
-      if(!p.ditto)parts.push('辅助位缺百变怪');
-      else parts.push(p.pairShiny?'异色百变怪 · 异色蛋概率 ×'+x.mult:'普通百变怪 · 可以产蛋');
+      if(!p.ditto)parts.push(s.client641?'缺百变怪，普通放产蛋位，异色放辅助位加成':'辅助位缺百变怪');
+      else if(p.pairShiny)parts.push('异色百变怪 · 异色蛋概率 ×'+x.mult);
+      else parts.push(x.lay?.shiny?'异色百变怪在产蛋位，移至辅助位才有加成':'普通百变怪 · 可以产蛋');
       if(x.twin)parts.push('双蛋 '+x.twin+'%');
-      if(!p.ditto&&x.aid.length>=x.open)parts.push('辅助位已满');
-      if(!x.aid.length)parts.push('辅助通常需留满 6 小时');
+      if(!p.ditto&&x.aid.length>=x.open)parts.push(s.client641?'辅助已满，产蛋位可用':'辅助位已满');
+      if(!x.aid.length)parts.push(s.client641?'异色百变怪进辅助位需留 4 小时':'辅助通常需留满 6 小时');
       if(x.autoFruit)parts.push('谢米每 '+x.autoFruit+' 分钟检查用果');
     }
     else if(!p.ditto)parts.push('缺百变怪，配对位普闪都行');
@@ -9700,7 +9706,7 @@ function nurseryStrip422(valid){
     const stopBtn=penBusy678?`<button type="button" data-pcp-pen-stop678="1" style="${bCss}#ff8f8f66;background:#4a1d24;color:#ffd8dc">停止</button>`:'';
     const statusLine=penMsg678?`<div data-pcp-pen-status678="1" role="status" style="font-size:11.5px;color:#ffe49c;margin-top:3px;line-height:1.4">${escH(penMsg678)}</div>`:'';
     return {
-      ditto,lvPlan,shinyPlan,loanMons,pair,day,seed:snap.seed,modern:!!snap.pen734,
+      ditto,lvPlan,shinyPlan,loanMons,pair,day,seed:snap.seed,modern:!!snap.pen734,client641:!!snap.client641,
       sig:[ditto.status,ditto.mon?.u||'',dittoLabel,pairHint,lvPlan.free,preview,shinyPreview,returnBtn,penBusy678?1:0,penMsg678].join('|'),
       html:`<div data-pcp-pen-actions678="1" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px;padding-top:4px;border-top:1px solid #ffffff16">`+
         `<button type="button" data-pcp-pen-ditto678="1" ${dittoDis?'disabled':''} style="${bCss}${dittoDis?'#ffffff1e;background:#1a2438;color:#7f93ab;cursor:default':'#6cd6b866;background:#153d38;color:#c9fff0'}">${escH(dittoLabel)}</button>`+
@@ -9860,6 +9866,7 @@ function nurseryStrip422(valid){
         const unlock={slots:'寄养位',support:'辅助位',eggs:'孵化位'};
         rows.push('<div style="margin:4px 0">'+x.pts+' 点 · '+(x.next?'再攒 '+(x.next-x.pts)+' 点开放新'+unlock[x.unlock]:'已满级')+
           ' · 新蛋孵化 '+x.hatch+' 分钟 · 出生最高 Lv.'+x.born+(x.juice?' · 果汁 '+x.juice+' 次':'')+'</div>');
+        if(x.lay)rows.push('<div>产蛋位 · '+(x.lay.shiny?'✨':'')+'百变怪 · 可随时领回</div>');
         if(x.returning)rows.push('<div>'+PCP.penReturn749(x)+'</div>');
         for(const a of x.aid)rows.push('<div>辅助 · '+escH(spName(a.id))+' '+a.rank+' 阶 · '+(a.until>now?fmtDur(a.until-now)+' 后可领回':'可领回')+'</div>');
       }
@@ -20979,7 +20986,7 @@ const now=Date.now();
   function discardDrop713(g){
     if(!g?.el||dead())return false;
     const client=PCP.clientCompat558?.();
-    if(!client?.known||!['0.6.354','0.6.40','0.6.401'].includes(client.version))return false;
+    if(!client?.known||!['0.6.354','0.6.40','0.6.401','0.6.41'].includes(client.version))return false;
     if(!g.el.classList.contains('dragging'))return !document.body.classList.contains('mon-sorting');
     const zones=[g.row,el588('team-slots'),el588('team-mini'),el588('pc-grid')].filter(Boolean);
     // A swallowed cancel may already have moved outside once. Use another
@@ -22897,7 +22904,7 @@ const now=Date.now();
           }
         };
         worker.postMessage({raw:saveRaw,now:tail,minutes:(until-tail)/60000,scoreAt:from,compact718:true,
-          client640:saveSnapshot?.client640===true,market354:PCP.clientCompat558?.()?.version==='0.6.354'});
+          client640:saveSnapshot?.client640===true,client641:saveSnapshot?.client641===true,market354:PCP.clientCompat558?.()?.version==='0.6.354'});
       }catch{fail('请刷新交换页再试')}
     }
     const names=new Map([[0,'神秘报价']]);
@@ -23398,7 +23405,7 @@ const now=Date.now();
     (pool72?Promise.resolve(pool72):createPCPWorker('worker.js')).then(w=>{
       if(job!==job72){w.terminate();return}
       pool72=job.worker=w;w.onmessage=e=>finish(e.data.report);w.onerror=()=>finish(null);
-      w.postMessage({t:'market72',raw,now,ms:saveSnapshot?.wildPace?.ms,base:B.runtime.getURL('data/'),client640:saveSnapshot?.client640===true});
+      w.postMessage({t:'market72',raw,now,ms:saveSnapshot?.wildPace?.ms,base:B.runtime.getURL('data/'),client640:saveSnapshot?.client640===true,client641:saveSnapshot?.client641===true});
     }).catch(()=>finish(null));
   }
   // Keep offscreen rendering cheap even on native tabs. No card scans or workers there.
