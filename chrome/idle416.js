@@ -53,6 +53,13 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       halt();ready=false;notify('stop');arm(RECHECK);
     }
   }
+  // Move the existing wake-up after a completed pass. Do not interrupt
+  // workers, reset the input clock or poll the save while the tab sleeps.
+  function reschedule(){
+    if(!resting||stopped)return;
+    clear(timer);timer=null;resting=false;
+    arm(1);
+  }
   function suspend(){
     halt();ready=false;notify('stop');
     if(timer!==null)clear(timer);
@@ -143,7 +150,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     notify('idle','',idle);arm(5*RECHECK);
   }
   arm(AFTER);
-  return {input,changed,suspend,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()],
+  return {input,changed,reschedule,suspend,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()],
     pending:[...retry.keys()].filter(k=>!completed.has(k))})};
 }
 // Aborting during script loading also terminates the late worker.
@@ -177,10 +184,19 @@ function execute(makeWorker,file,message,signal,progress,reuse=false){
 }
 // Measure complete work slices, including the worker's runtime. Never accrue
 // unused credits during a long Android suspension. Input cancels the wait.
-function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=clearTimeout){
-  let since=clock();
+function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=clearTimeout,page=G.document){
+  let since=clock(),frozen;
+  // The tab can freeze between posting a job and receiving its result.
+  // Deduct only a suspension reported by the browser, never a slow battle.
+  if(page?.addEventListener&&!signal.aborted){
+    page.addEventListener('freeze',()=>{frozen??=clock()},{signal});
+    page.addEventListener('resume',()=>{
+      if(frozen==null)return;
+      since+=Math.max(0,clock()-Math.max(frozen,since));frozen=null;
+    },{signal});
+  }
   return async function rest(force=false){
-    const busy=Math.max(0,clock()-since);
+    const busy=Math.max(0,(frozen??clock())-since);
     if(signal.aborted)throw Error('interrupted');
     if(!force&&busy<125)return;
     if(busy>0)await new Promise((ok,no)=>{

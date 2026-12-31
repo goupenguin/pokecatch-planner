@@ -28,7 +28,7 @@ function make(start,night=false){
     Object.assign(ctx,{CompressionStream,DecompressionStream,PCF:{TYPES:['fire']},readToday689(){},
       smooth74:{limited:()=>false,noPrecompute:()=>ctx.safe},loadDataOnce:async()=>({bosses:{}})});
     Object.assign(ctx.PCGraduateView,{
-      nightItem689:s=>({key:'next'+s.seed.id,jobs:{bloc:true},reset:ctx.PCP.resetAt479(t)}),
+      nightItem689:s=>({key:'next'+s.seed.id+(s.mons[0].l===30?'':'.'+s.mons[0].l),jobs:{bloc:true},reset:ctx.PCP.resetAt479(t)}),
       warmNight689:(item,{valid,signal})=>{
         assert.ok(valid());runs.push(item.key);
         if(!ctx.hold)return true;
@@ -134,6 +134,31 @@ async function complete(q){
     assert.equal([...s.pending.values()][0].at,s.ctx.PCP.resetAt479(s.now())-9*h);
     s.events.pagehide();assert.equal(s.pending.size,0);
   }
+  for(const start of ['2026-12-30T23:10:00','2026-07-06T23:10:00']){
+    for(const level of [30,31]){
+      const s=make(start,true);
+      s.ctx.document.hidden=true;s.events.visibilitychange();
+      await s.advance(threshold+2*min);
+      const reset=s.ctx.PCP.resetAt479(s.now()),review=reset-90*min;
+      assert.deepEqual(s.runs,['next1']);
+      const save=()=>{
+        const prev=s.ctx.saveSnapshot;
+        s.ctx.saveSnapshot={...prev,money:prev.money+1,mons:[{...prev.mons[0],l:level}]};
+        s.events['pcp-save-ready']({type:'pcp-save-ready'});
+      };
+      const before=s.wakes();
+      for(let i=0;i<180;i++){save();await s.advance(min)}
+      assert.equal(s.wakes(),before);assert.equal(s.pending.size,1);
+      await s.advance(review-s.now()-1);assert.deepEqual(s.runs,['next1']);
+      await s.advance(1);
+      const wanted=level===31?['next1','next1.31']:['next1'];
+      assert.deepEqual(s.runs,wanted,'a new level must update the morning board exactly once');
+      await s.advance(2*min);save();
+      assert.equal([...s.pending.values()][0].at,reset);
+      await s.advance(reset-s.now()+min);assert.deepEqual(s.runs,wanted);
+      s.events.pagehide();assert.equal(s.pending.size,0);
+    }
+  }
   {
     const s=make('2026-12-30T23:10:00',true);
     s.ctx.hold=true;s.ctx.document.querySelector=k=>k==='#screen-underground.active';
@@ -160,6 +185,18 @@ async function complete(q){
     t+=waiting.ms;waiting.fn();await p;
     t+=500;const pause=rest();assert.equal(waiting.ms,4500);c.abort();await assert.rejects(pause,/interrupted/);
     assert.equal(cleared,true);
+  }
+  {
+    // A result can be delivered right after the tab thaws. The suspended
+    // hour was not an hour of calculations, and must not delay the next job.
+    const s=make('2026-12-31T23:10:00',true),c=new AbortController(),page=new EventTarget();
+    let t=0,waiting;
+    const rest=s.ctx.PCPIdle416.nightPace689(c.signal,()=>t,(fn,ms)=>{waiting={fn,ms};return 1},()=>{},page);
+    t+=85;page.dispatchEvent(new Event('freeze'));
+    t+=h;page.dispatchEvent(new Event('resume'));
+    t+=50;const task=rest();
+    assert.equal(waiting.ms,135*9);
+    t+=waiting.ms;waiting.fn();await task;c.abort();
   }
   console.log('PASS overnight 10min threshold, summer/winter, deep sleep, 10% work schedule, touch, account, low power, pause');
 })().catch(e=>{console.error(e);process.exitCode=1});
