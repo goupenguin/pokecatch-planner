@@ -1101,10 +1101,16 @@ function workers644(makeWorker){
 }
 async function replay416(job,r,n,options){
   const workers=workers644(options.makeWorker);
+  let pending;
+  const store=options.store;
+  if(job.kind==='candy'&&job.day&&job.day===PCP.ugDate?.()&&!job.night689&&store?.get&&PCP.ugOwner?.(job.snap)){
+    const slot=nightSlot689(job);
+    options={...options,overnight:()=>pending??=Promise.resolve(store.get(slot)).then(data=>readTrials689(job,data?.[slot]))};
+  }
   try{return await batch453(job,r,n,options,workers.lane)}
   finally{workers.close()}
 }
-async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,trialTeams,refine448=false,joint453=false,rest},laneWorker){
+async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,trialTeams,refine448=false,joint453=false,rest,overnight},laneWorker){
   const nav=G.navigator;
   let battery=progress&&G.__pcpHealthInput220?.(Date.now())?.battery;
   // The planner iframe doesn't own the HUD. Resolve its battery in parallel
@@ -1125,6 +1131,16 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
     try{
       const saved=await store.get(checkpoints.filter(Boolean).map(x=>x.name));
       for(const record of checkpoints)record?.load(saved);
+      // A fresh ranking can still contain yesterday's exact comparisons
+      // for this game day. Do not replace a deeper or conflicting prefix.
+      if(overnight&&checkpoints.some(x=>x&&x.count<12)){
+        const rows=await overnight();
+        for(const cp of checkpoints){
+          if(!cp||cp.count>=12)continue;
+          const rec=rows?.[cp.name];
+          if(rec?.floors?.length===12&&(!cp.count||cp.prefix.floors.every((f,i)=>f===rec.floors[i])))cp.load(rows);
+        }
+      }
     }catch(err){swallow403('grad.checkpoint.read',err)}
   }
   const check=()=>{if(signal.aborted||!valid())throw Error('模拟已停止')};
@@ -1211,14 +1227,14 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
   if(refine448&&!trialTeams&&(n===12||n===32)){
     // Compare all legal swaps of owned targets on the quick pass. Models wait for 32.
     const extra=plan.refine448(n===12);
-    if(extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'逐位核对')),valid,attached,trialTeams:extra,rest},laneWorker);
+    if(extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'逐位核对')),valid,attached,trialTeams:extra,rest,overnight},laneWorker);
     check();
   }
   let focus453;
   if(joint453&&!trialTeams){
     const combo=plan.joint453();
     focus453=combo.focus453;
-    if(combo.extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'核对合练')),valid,attached,trialTeams:combo.extra,rest},laneWorker);
+    if(combo.extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'核对合练')),valid,attached,trialTeams:combo.extra,rest,overnight},laneWorker);
     check();
   }
   const result=plan.finish();
@@ -1316,11 +1332,55 @@ async function packNight689(entry){
   for(let i=0;i<bytes.length;i+=8192)out+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(out);
 }
-async function unpackNight689(data){
+async function unpackNight689(data,limit){
   if(typeof data!=='string'||data.length>524288)return;
   const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  if(limit){
+    const reader=stream.getReader(),parts=[];
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if((limit-=value.byteLength)<0){await reader.cancel();return}
+      parts.push(value);
+    }
+    return JSON.parse(await new Blob(parts).text());
+  }
   return JSON.parse(await new Response(stream).text());
+}
+// An unrelated capture may change the training board without changing a
+// single battle. Keep the verified per-lineup histories outside that board.
+// No trainer or party data here. replay404.load still checks the ordered
+// team, rules, dex, account, day and each reward before any reuse.
+function trialScope689(job){
+  return nightKey689(job,['trials',PCP.ugOwner(job.snap),job.arg,!!job.snap.client640].join('|'));
+}
+async function readTrials689(job,old){
+  const out=Object.create(null),saved=old?.trials689;
+  if(!saved||saved.scope!==trialScope689(job)||typeof saved.data!=='string'||saved.data.length>65536)return out;
+  try{
+    const rows=await unpackNight689(saved.data,2*1024*1024);
+    if(!Array.isArray(rows)||rows.length>512)return out;
+    for(const row of rows){
+      if(typeof row?.key!=='string'||!/^[a-z0-9]{1,14}-[a-z0-9]{1,14}$/.test(row.key)||
+        !Array.isArray(row.floors)||row.floors.length!==12||!Array.isArray(row.receipts)||row.receipts.length!==12)continue;
+      out['pcpCandyReplay404_'+row.key]=row;
+    }
+  }catch(err){swallow403('grad.night.history',err)}
+  return out;
+}
+async function packTrials689(job,partial){
+  try{
+    const rows=[];
+    for(const name of partial.used){
+      const row=partial.rows[name];
+      if(row?.floors?.length===12)rows.push(row);
+      if(rows.length===512)break;
+    }
+    if(!rows.length)return;
+    const data=await packNight689(rows);
+    if(data.length<=65536)return {scope:trialScope689(job),data};
+  }catch(err){swallow403('grad.night.pack',err)}
 }
 function nightItem689(snap,now=Date.now()){
   const source=PCP.ugDate(now),reset=PCP.resetAt479(now,source),day=PCP.ugDate(reset);
@@ -1372,7 +1432,15 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready))continue;
         // At most one unfinished comparison per game tab. Reuse its exact
         // replay prefixes after input without evicting today's 320 checkpoints.
-        const partial=resume.night?.id===id?resume.night:(resume.night={id,rows:{}});
+        const candy=job.kind==='candy';
+        let partial=resume.night;
+        if(partial?.id!==id){
+          const scope=candy?trialScope689(job):null;
+          const rows=candy?await readTrials689(job,old):{};
+          check();
+          if(scope&&partial?.scope===scope)Object.assign(rows,partial.rows);
+          partial=resume.night={id,scope,rows,used:new Set()};
+        }
         if(!partial.res){
           // This pass owns the worker. Bind it to the exact snapshot and
           // day once; only the individual event inputs change thereafter.
@@ -1389,7 +1457,10 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         const res=partial.res;
         if(!res.now){resume.night=null;continue}
         const checkpoints={
-          get:async keys=>Object.fromEntries(keys.map(k=>[k,partial.rows[k]])),
+          get:async keys=>{
+            for(const key of keys)partial.used.add(key);
+            return partial.rows;
+          },
           set:async patch=>{Object.assign(partial.rows,patch)}
         };
         const exact=job.kind==='candy'?await batch453(job,res,12,{store:checkpoints,signal,valid,rest,refine448:true,joint453:true},workers.lane):null;
@@ -1403,9 +1474,17 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
           }
           if(advice.ready||patch[advice.name])entry.summary689=summary;
         }
-        const data=await packNight689(entry);
+        const data=await packNight689(entry),card={id,data};
+        const trials=candy&&await packTrials689(job,partial);
+        if(trials)card.trials689=trials;
         check();
-        await store.set({[slot]:{id,data},...patch});
+        try{await store.set({[slot]:card,...patch})}
+        catch(err){
+          if(!trials)throw err;
+          check();
+          // A full extension store must never cost the player the card.
+          await store.set({[slot]:{id,data},...patch});
+        }
         if(advice&&patch[advice.name])advice.ready=true;
         computed++;resume.night=null;
         await rest();

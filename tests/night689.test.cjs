@@ -25,17 +25,29 @@ function runner(){
   global.importScripts=(...files)=>files.forEach(f=>require('node:vm').runInThisContext(require('node:fs').readFileSync(dir+'/'+f,'utf8'),{filename:f}));
   global.fetch=async file=>({ok:true,json:async()=>JSON.parse(require('node:fs').readFileSync(dir+'/'+file))});
   Date.now=()=>now;global.onmessage=null;
-  require(dir+'/'+file);parentPort.on('message',data=>global.onmessage({data}));
+  require(dir+'/'+file);
+  if(file==='candy-worker.js'){
+    const game=require('node:vm').runInThisContext('giantEngine.Adventure'),start=game.startTower;
+    let n=0;
+    game.startTower=function(...args){n++;return start.apply(this,args)};
+    global.postMessage=m=>{
+      if(!m.partial){m.actualTrials689=n;n=0}
+      parentPort.postMessage(m);
+    };
+  }
+  parentPort.on('message',data=>global.onmessage({data}));
 }
 function makeWorker(file){
   starts++;
   const w=new Worker('('+runner+')()',{eval:true,workerData:{dir,file,now}});
   const port={postMessage(m){
-    if(m.experiment)trials+=m.experiment.paired403;
     if(m.night689){events++;if(m.snap?.mons)boxes++}
     w.postMessage(m);
   },terminate(){stops++;return w.terminate()}};
-  w.on('error',err=>{console.error(err);port.onerror?.(err)});w.on('message',data=>port.onmessage?.({data}));
+  w.on('error',err=>{console.error(err);port.onerror?.(err)});w.on('message',data=>{
+    if(data.actualTrials689!==undefined){trials+=data.actualTrials689;delete data.actualTrials689}
+    port.onmessage?.({data});
+  });
   return port;
 }
 const rows={},store={get:async keys=>{reads++;return Object.fromEntries([keys].flat().map(k=>[k,rows[k]]))},
@@ -62,10 +74,101 @@ async function cold(job,hit){
       owner:PCP.ugOwner(snap),client640:snap.client640,mons:snap.mons,tastes,bonus:Object.fromEntries(snap.mons.map(m=>[m.u,sh.bonus(m)||0]))},opts.signal);
     assert.deepEqual(json(hit.summary689),json(data.r));
   }else{
-    const exact=await V.replay416(job,res,12,{...opts,refine448:true,joint453:true});
+    // The reference replay must not see the overnight comparisons.
+    const exact=await V.replay416(job,res,12,{...opts,store:{get:async()=>({})},refine448:true,joint453:true});
     const take=e=>e.rows.map(x=>[x.team.map(m=>m.u),x.floors,x.receipts,x.score,x.pay]);
     assert.deepEqual(json(take(hit.exact)),json(take(exact)));
   }
+}
+async function archives689(which,raw,morning){
+  const {gzipSync,gunzipSync}=require('node:zlib'),card=raw.saved,archive=card.trials689;
+  const unpack=data=>JSON.parse(gunzipSync(Buffer.from(data,'base64')));
+  const pack=value=>gzipSync(JSON.stringify(value)).toString('base64');
+  const records=unpack(archive.data);
+  assert.ok(records.length>1&&records.length<=512&&archive.data.length<=65536);
+  assert.ok(records.every(row=>Object.keys(row).every(k=>['key','floors','receipts','source450','doubles'].includes(k))));
+  const then=now;
+  now=morning.reset+10000;
+  const job=live(which),team=raw.entry.exact.rows[0].team;
+  const cp=PCF.replay404(job.snap,team,job.day,job.arg,12);
+  const rec=records.find(row=>row.key===cp.key);
+  assert.ok(rec,'winning team must be in overnight history');
+  const manual=async (n,cached,expected,existing)=>{
+    const target={team},before=trials;
+    const get=keys=>Array.isArray(keys)?{[cp.name]:existing}:{[keys]:{trials689:cached}};
+    await V.replay416(job,null,n,{...opts,trialTeams:[target],store:{get}});
+    assert.equal(trials-before,expected,'actual battles in '+n+' trials');
+    return [target.floors,target.receipts,target.score,target.pay];
+  };
+  const fast=await manual(12,archive,0);
+  for(const n of [32,256])assert.deepEqual(await manual(n,archive,n-12),await manual(n,null,n));
+  for(const cached of [
+    {...archive,scope:archive.scope+'-stale'},{...archive,data:'*'},
+    {...archive,data:pack('x'.repeat(2*1024*1024))},
+    {...archive,data:pack([{...rec,receipts:rec.receipts.map(x=>({...x,'rare-candy':-1}))}])}
+  ])assert.deepEqual(await manual(12,cached,12),fast);
+  const early={...rec,floors:rec.floors.slice(0,4),receipts:rec.receipts.slice(0,4)};
+  assert.deepEqual(await manual(12,archive,0,early),fast);
+  const deeper=await manual(32,null,32);
+  assert.deepEqual(await manual(32,archive,0,{...rec,floors:deeper[0],receipts:deeper[1]}),deeper);
+  now=then;
+  console.log('PASS NIGHT-UG689-U verified manual 12/32/256, larger and smaller histories, quota, corrupt receipt, gzip, scope');
+}
+async function refresh689(){
+  const morning=V.nightItem689(snap),which=V.nightCases689(morning,D.bloc.bosses)[0];
+  assert.equal(which.kind,'candy');
+  const run=async (s,options={})=>{
+    const abort=new AbortController(),begin=performance.now(),before=trials;
+    const conf={...opts,signal:abort.signal,resume:{},bosses:D.bloc.bosses,...options};
+    const backend=conf.store;
+    let saved;
+    conf.store={...backend,set:async patch=>{
+      await backend.set(patch);
+      saved=Object.values(patch)[0];abort.abort();
+    }};
+    await assert.rejects(V.warmNight689(V.nightItem689(s),conf),/night expired|interrupted/);
+    assert.ok(saved?.data);
+    const entry=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(saved.data,'base64')));
+    assert.equal(entry.res.kind,'candy');
+    const ms=Math.round(performance.now()-begin);
+    const count=trials-before;
+    console.log('refresh',count,'trials',ms,'ms',Buffer.byteLength(JSON.stringify(saved)),'bytes');
+    return {entry,count,ms,saved};
+  };
+  const base=await run(snap);
+  if(process.argv.includes('--archive')){
+    let attempts=0;
+    const quota=await run(snap,{store:{get:async()=>({}),set:async patch=>{
+      if(++attempts===1){assert.ok(Object.values(patch)[0].trials689);throw Error('full')}
+    }}});
+    assert.equal(attempts,2);assert.equal(quota.saved.trials689,undefined);
+    assert.deepEqual(base.entry,quota.entry);
+    return archives689(which,base,morning);
+  }
+  const next=structuredClone(snap);
+  const bench={u:'tiny',i:10,l:1,r:0,s:0,w:'box',x:0};
+  next.mons.push(bench);
+  assert.notEqual(V.nightItem689(next).key,morning.key);
+  const after=await run(next);
+  assert.notEqual(base.entry.key,after.entry.key);
+  assert.ok(base.count>0);
+  assert.equal(after.count,0,'unrelated new member replayed unchanged candy teams');
+  const cold=await run(next,{store:{get:async()=>({}),set:async()=>{}}});
+  assert.equal(cold.count,base.count);
+  assert.deepEqual(after.entry,cold.entry);
+  const promoted=structuredClone(next);
+  const active=after.entry.exact.rows[0].team[0].u;
+  const mon=promoted.mons.find(m=>m.u===active);
+  assert.ok(mon);
+  mon.l-=3;
+  const delta=await run(promoted);
+  assert.ok(delta.count>0,'changed member must be simulated');
+  const all=await run(promoted,{store:{get:async()=>({}),set:async()=>{}}});
+  assert.deepEqual(delta.entry,all.entry);
+  const foreign={...promoted,seed:{id:'unrelated',since:9}};
+  const other=await run(foreign);
+  assert.ok(other.count>0);
+  console.log('PASS NIGHT-UG689-U fresh rankings, verified teams, changed member, new owner');
 }
 async function main(){
   const night=V.nightItem689(snap),bosses=D.bloc.bosses;
@@ -134,4 +237,4 @@ async function main(){
   }
   console.log('PASS NIGHT689 live team order, rewards, summaries, advice, expiry, account, attempt, restored proof, cancellation');
 }
-main().catch(err=>{console.error(err);process.exitCode=1});
+(process.argv.includes('--refresh')||process.argv.includes('--archive')?refresh689():main()).catch(err=>{console.error(err);process.exitCode=1});
