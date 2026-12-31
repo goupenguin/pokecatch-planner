@@ -1,5 +1,5 @@
 'use strict';
-// Run through boss677.chrome.cjs with: keep runtime live first flow693 [script].
+// Run through boss677.chrome.cjs with: keep runtime live first flow693 [script] [tablet|desktop] [fx].
 // One temporary, proxy-blocked profile, one load and a single native save.
 const assert=require('node:assert/strict');
 
@@ -128,7 +128,14 @@ function open({g,wait,until,tag,loads}){
     await check(()=>!!(window.client677?.Game?.S?.trainer&&document.querySelector('.screen.active')&&document.querySelector('[data-pcp=btn]')),'startup',20000);
     await wait(820);
     try{
-      await dismissGuide();await tab('team');
+      await dismissGuide();
+      // The announcement can open several seconds after startup. A fast
+      // non-animated run must not start dragging just as it takes focus.
+      if(await evalPage(()=>!!client677.WhatsNew?.due?.())){
+        await tap('.nw-modal .dc-x',15000);
+        await check(()=>!document.querySelector('#modal-root.open .nw-modal'),'news acknowledged');
+      }
+      await tab('team');
       await verify('initial',{...base,level:99,rank:3,stock:94,gems:8});
       await tap('#team-slots > .slot[data-uid="learn693"]');
       const feed='[data-pcp=feed503]';
@@ -139,6 +146,13 @@ function open({g,wait,until,tag,loads}){
       await tap(feed);
       await check(()=>!!document.querySelector('.rk-modal .modal-actions'),'native confirmation');
       await verify('before confirmation',fed);
+      if(await evalPage(()=>client677.Perf.on('reward'))){
+        await tap('.rk-modal .modal-actions button.ghost');
+        await check(()=>!document.querySelector('.rk-modal')&&document.querySelector('[data-pcp=feed503]')?.dataset.state==='rank','cancel rank');
+        await verify('rank cancelled',fed);
+        await tap(feed);
+        await check(()=>!!document.querySelector('.rk-modal .modal-actions'),'confirmation reopened');
+      }
       await tap('.rk-modal .modal-actions button.gold');
       await check(()=>client677.Game.getMon('learn693').rank===4,'rank');
       await verify('rank',{...base,...raised});
