@@ -121,7 +121,7 @@
     const next=events.find(x=>['mega','daily','weekly','trade'].includes(x.kind))||events[0];
     const time=(s.start?'挂机 ':'本页 ')+duration(Math.max(0,t-(s.start||session.start)));
     const parts=[power[0],time,state,speed.text,next&&next.at-t<=60*minute?left(next):''];
-    const txt=parts.filter((v,i)=>v&&!hidden.includes(labels[i])).concat('睡前检查 ›').join(' · ');
+    const txt=parts.filter((v,i)=>v&&!hidden.includes(labels[i])).concat('诊断 ›').join(' · ');
     if(button.textContent!==txt)button.textContent=txt;
     if(panel){
       const exp570=window.PCP_DIAG570?.explainReason?.(s.blocked||state);
@@ -147,7 +147,7 @@
     close.textContent='关闭';close.style.cssText='float:right;min-height:34px;padding:4px 14px';
     close.onclick=()=>panel.close();
     details=document.createElement('div');details.style.cssText='white-space:pre-line;margin:12px 0';
-    panel.append(close,'睡前检查',details,'HUD 显示项目',document.createElement('br'));
+    panel.append(close,'诊断',details,'HUD 显示项目',document.createElement('br'));
     for(const label of labels){
       const el=document.createElement('label'),box=document.createElement('input');
       el.style.cssText='display:inline-block;padding:7px 8px';

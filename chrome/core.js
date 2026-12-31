@@ -8564,10 +8564,9 @@ P.tradeReport72=(raw,D,now=Date.now())=>{
 // 0.8. Estimates are conditional on a route being open. No trading odds inferred.
 (function(P){
 const presets8={
- auto:['自主轮班',true,false,true],
  story:['主线备战',false,false,false],flash:['异色补缺',true,false,false],
  mega:['超级石',false,true,false],xp:['练级',false,false,true],
- resources:['资源收益',false,false,false],sleep:['睡前值守',true,false,true],
+ resources:['资源收益',false,false,false],
  mixed:['综合收集',true,true,true],custom:['自定义']
 };
 function rarity8(p,cap,ms,shiny=1){
