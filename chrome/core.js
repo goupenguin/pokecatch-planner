@@ -4571,10 +4571,11 @@ function huntRescue(q,s,W,species,head,now,weather,capture,evo,choices306){
       const fresh=!have.has(family(id));
       const wanted=id===(head.formId||head.id)&&!head.rescue102;
       const reserved=future.has(id);
-      const score=[wanted?0:1,reserved?1:0,shinyTier105(id,!fresh||planned.has(family(id))),prob>=.999999?0:1,best.get(sp.id)??sp.share??1,-prob,g.state==='continue'?0:1,-(g.slack||0),id,ch.i,index];
+      const helper=!!G.PCP.wildSupport753(s,id);
+      const score=[wanted?0:1,reserved?1:0,helper?0:1,shinyTier105(id,!fresh||planned.has(family(id))),prob>=.999999?0:1,best.get(sp.id)??sp.share??1,-prob,g.state==='continue'?0:1,-(g.slack||0),id,ch.i,index];
       if(choices306){
         const rare=best.get(sp.id)??sp.share??1;
-        const rank=[rareForms105.has(id)?0:1,rare,reserved?1:0,-prob,fresh?0:1,g.state==='continue'?0:1,-(g.slack||0),id,ch.i,index];
+        const rank=[helper?0:1,rareForms105.has(id)?0:1,rare,reserved?1:0,-prob,fresh?0:1,g.state==='continue'?0:1,-(g.slack||0),id,ch.i,index];
         const prev=choices306.get(id);
         if(!prev||better(rank,prev.rank))choices306.set(id,{rank,pick:{...candidate,id:sp.id,...(id!==sp.id?{formId:id}:{}),freshFamily:fresh,newChance:prob,alternates102:viable.map(x=>x.id)}});
         continue;
@@ -7333,7 +7334,8 @@ function flashPlan(s,W,species,wx,capture,q,mode='smart',now=Date.now(),count=20
     };
     for(const e of edges){
       const tier=P.shinyTier105(e.formId,covered.has(family(e.formId)));
-      e.value+=e.priority?3000:tier===0?2000:tier===1?1000:0;
+      const helper=mode!=='dex'&&P.wildSupport753(s,e.formId);
+      e.value+=e.priority?4000:helper?3000:tier===0?2000:tier===1?1000:0;
     }
     rows=assign(edges,key);
     const used=new Set(rows.map(x=>x.at)),taken=new Set(rows.map(x=>x.formId));
@@ -9607,6 +9609,35 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
 // Cache only the static relationships. Space, capture settings and weather are live.
 (function(P){
 'use strict';
+// Direct helpers in the 0.6.401 pension. Do not inherit abilities from a
+// relative or a Mega. Only this static table is shared between players.
+const support753=new Map(),geode753=new Set([50,74,95,299,302,524,659]);
+for(const [ids,action] of [
+  [[132],'提高孵出异色的概率'],[[113,242,440],'缩短孵化时间，有机会产双蛋'],
+  [[115,241,517],'提高幼崽的初始等级'],[[213,357,420,669,66901,66902,66903,66904],'提高树果的效果'],
+  [[263,446],'带回随机树果'],[[531],'增加寄养经验'],[[52,198,325,366,509,707],'带回金币'],
+  [[108,316],'带回神奇糖果'],[[415,582,684],'带回经验糖果'],
+  [geode753,'带回晶洞'],[[151],'让另一只辅助的效果翻倍'],
+  [[251],'延长离线获得经验的时间'],[[385],'许愿获得奖励'],[[492,49201],'自动喂树果'],
+  [[494],'让另一只辅助的效果提高一阶'],[[719],'提高带回的晶洞的稀有度']
+])for(const id of ids)support753.set(id,action);
+for(const [id,types] of [[36,'妖精、一般、龙'],[200,'幽灵、恶、电'],[226,'水、冰、飞行'],
+  [307,'格斗、超能力、钢'],[322,'火、岩石、地面'],[682,'草、虫、毒']])
+  support753.set(id,'增加'+types+'系的寄养经验');
+for(const [id,fruit] of [[19,'樱子果'],[43,'靛莓果'],[120,'星桃果'],[161,'兰萨果'],[163,'橙橙果'],
+  [167,'金色蔓莓果'],[177,'谜芝果'],[190,'蕉香果'],[216,'文柚果'],[272,'凰梨果'],[276,'墨莓果'],
+  [278,'雾莲果'],[396,'榴石果'],[399,'橙橙果'],[417,'桃桃果'],[504,'文柚果']])
+  support753.set(id,'带回'+fruit);
+function wildSupport753(s,id){
+  if(!s?.client640&&!s?.pen734)return '';
+  const effect=support753.get(+id);
+  if(!effect)return '';
+  const badges=s.story?.badges;
+  if((geode753.has(+id)||+id===719)&&!badges?.includes('Forêt'))return '';
+  if(+id===278&&!badges?.some(b=>['Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys'].includes(b)))return '';
+  if(+id===396&&!(s.story?.unlocked>=84&&(s.travelTo||s.capture505?.open)?.includes('kalos')))return '';
+  return effect;
+}
 const wildIndexes690=[new WeakMap(),new WeakMap()];
 function wildUses690(D,now=Date.now(),snap){
   const S=D.species,sp=S.sp,rules=D.wild?.catch505,eg=D.endgame565;
@@ -9708,18 +9739,35 @@ function wildPicks690(s,D,q,rows,opt={}){
       if(miss)covered??=new Set([...idx.dexShiny,...idx.monShiny,...planned].map(family));
       const fresh=miss&&!covered.has(family(id));
       const tier=miss?P.shinyTier105(id,!fresh):0,rare=best.get(m.id)??m.share??1;
-      const rank=[miss?0:1,prob>=.999999?0:1,...(miss?[tier,m.restriction?0:1,rare]:
+      const support=wildSupport753(s,id);
+      const rank=[support?0:1,miss?0:1,prob>=.999999?0:1,...(miss?[tier,m.restriction?0:1,rare]:
         [info.grad?0:1,-info.teams.length,-info.uses,-info.bst,-info.heat,Number(state!=='gone')]),
         -prob,left,m.ci===s.rst?.ch?0:1,m.wildBefore,m.ci,m.part,id];
       const reason=miss?(tier===0?'稀有形态':fresh?'家族首闪':'图鉴还缺这个形态'):
         state==='gone'?'补回缺少的异色':'可多留一只';
-      const pick={...row,...item,rank,info,reason,safe,alternates:eligible.map(x=>x.id)};
+      const pick={...row,...item,rank,info,reason,support,safe,alternates:eligible.map(x=>x.id)};
       if(!byId.has(id)||compare(pick,byId.get(id))<0)byId.set(id,pick);
     }
   }
-  const ranked=[...byId.values()].sort(compare);
-  if(opt.limit>0)ranked.length=Math.min(ranked.length,opt.limit);
-  for(const pick of ranked)pick.info??=use(pick.id);
+  // The panel needs three cards. Keep only the best K after deduplication
+  // instead of sorting every reachable map. Automatic route validation still
+  // needs all fallback routes if the first one fails.
+  const ranked=[];
+  if(opt.limit>0&&opt.limit<=3){
+    for(const candidate of byId.values()){
+      let i=ranked.length;
+      while(i>0&&compare(candidate,ranked[i-1])<0)i--;
+      if(i<opt.limit)ranked.splice(i,0,candidate);
+      if(ranked.length>opt.limit)ranked.pop();
+    }
+  }else{
+    ranked.push(...byId.values());ranked.sort(compare);
+    if(opt.limit>0)ranked.length=Math.min(ranked.length,opt.limit);
+  }
+  for(const pick of ranked){
+    const info=pick.info||use(pick.id);
+    pick.info=pick.support?{...info,reasons:['培育屋 · '+pick.support,...info.reasons]}:info;
+  }
   return ranked;
 }
 // Only inspect nearby encounters. Even the longest current chapter has 25
@@ -9753,8 +9801,8 @@ function nearWild690(s,D,q,now=Date.now(),cache={}){
     shIdx??=P.wildShinyIndex(s);
     shot??=P.wildCatcher505(s,W,D.species,D.capture,{R});
     const result=nearAt690(s,D,q,now,{R,regs,buff,registered,shIdx,shot,forecast,at,left,time,seed},cache.rejected?.snapshot===s?cache.rejected.head:null);
-    if(result?.pick.miss)return result;
-    if(result&&!backup)backup=result;
+    if(result?.pick.support||result?.pick.miss&&!s.client640&&!s.pen734)return result;
+    if(result&&(!backup||result.pick.miss&&!backup.pick.miss))backup=result;
   }
   return backup||null;
 }
@@ -9782,7 +9830,7 @@ function nearAt690(s,D,q,now,{R,regs,buff,registered,shIdx,shot,forecast,at,left
   }
   return null;
 }
-Object.assign(P,{wildUses690,wildPicks690,nearWild690});
+Object.assign(P,{wildSupport753,wildUses690,wildPicks690,nearWild690});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 globalThis.PCP.skillsFor736=function(modern){
   const P=globalThis.PCP,table=P.skills98;

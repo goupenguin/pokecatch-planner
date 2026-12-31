@@ -4,6 +4,10 @@
 const assert=require('node:assert/strict');
 const setup=require('./heat515.ui.cjs'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const engine=process.env.ENGINE407||'chromium';
+// A completed dex can keep an extra helper. In 0.6.401 the synthetic
+// trainer has unlocked geodes, so Onix now outranks Scyther.
+const modern=require('./client673.cjs').selected?.id==='0640';
+const expected=modern?95:123;
 const ids=Object.keys(require('../chrome/data/species.json').sp).map(Number);
 process.env.BOX515='6';
 (async()=>{
@@ -21,7 +25,8 @@ process.env.BOX515='6';
     try{
       await setAuto(false);await pulse();assert.equal((await get()).items.length,0);
       await setAuto(true);await expectSmart();
-      const [first]=(await get()).items;assert.equal(first.at,5034);assert.equal(first.formId,123);
+      const [first]=(await get()).items;assert.equal(first.at,5034);assert.equal(first.formId,expected);
+      if(modern)assert.equal(await page.evaluate(id=>real440.Game.supportKey(id),first.formId),'geode');
       assert(first.requireCatch505&&!first.candy561);
       await pulse();await pulse();assert.equal((await get()).items.length,1);
       assert.equal(await page.evaluate(()=>saved690===localStorage.getItem('gachamon-save-v1')),true);
@@ -54,10 +59,10 @@ process.env.BOX515='6';
         s.adv.battle={kind:'wild',wk:item.at,enemies:[{id:item.formId,shiny:true}]};
       }));
       await page.waitForFunction(()=>readQueue690()?.items?.[0]?.seenBattleAt);
-      const seen=await get();assert.equal(seen.items[0].seenEnemy,123);
+      const seen=await get();assert.equal(seen.items[0].seenEnemy,expected);
       await page.evaluate(()=>saveFixture690(s=>{
         const item=readQueue690().items[0];
-        s.mons.push({...real440.Game.makeMon(123,32,{shiny:true}),uid:11,wk:item.at,shiny:true});
+        s.mons.push({...real440.Game.makeMon(item.formId,32,{shiny:true}),uid:11,wk:item.at,shiny:true});
         s.adv.battle=null;
       }));
       await page.waitForFunction(()=>!readQueue690().items.length);
@@ -65,7 +70,7 @@ process.env.BOX515='6';
         notice:JSON.parse(localStorage.getItem('pcp-wild-lock-notice')||'null')?.msg,
         same:saved690===localStorage.getItem('gachamon-save-v1'),writes:gameWrites690
       }));
-      assert.match(result.notice,/已捕获 飞天螳螂/);
+      assert.match(result.notice,modern?/已捕获 大岩蛇/:/已捕获 飞天螳螂/);
       assert(result.same);assert.equal(result.writes,0);
       console.log('PASS WILD690 runtime',engine,'automatic keep +1, manual booking retained, cancel, disabled capture, re-enable, observed, caught, no planner save writes');
     }catch(error){
