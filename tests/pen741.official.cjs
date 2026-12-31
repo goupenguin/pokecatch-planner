@@ -6,16 +6,17 @@ const {client}=require('./client673.cjs');
 global.self=global;
 require('../chrome/core.js');require('../chrome/pichu.js');require('../chrome/outcomes.js');
 const key=require('../chrome/data/wild.json').key,pred=PCP.pichu,minute=60000;
-for(const build of ['0640','0640b']){
-  const file=path.join(process.env.PCP_DIST633||'dist','public-'+build+'-app.js');
-  assert.equal(client(file).version,'0.6.40');
+for(const build of process.argv.length>2?process.argv.slice(2):['0640','0640b']){
+  const file=process.argv.length>2?build:path.join(process.env.PCP_DIST633||'dist','public-'+build+'-app.js');
+  const info=client(file);
+  assert.equal(info.id,'0640');
   const A=loadOfficialBundle(file).win,G=A.Game;A.UI={fmt:String};G.load();
   const S=G.S;
   A.STORY.REGIONS[1].open=true; // the synthetic trainer has unlocked Johto
   Object.assign(S,{adv:{gifts:{},badges:[],unlocked:80},mega:{g:{},s:{}},mons:[],team:[],
     travel:{to:['johto']},trainer:{since:1701000000000,id:'fixture741'}});
   const mon=(id,shiny=false,rank=0)=>({id,uid:'m'+id,level:80,xp:0,reg:'kanto',shiny,rank});
-  const snap=()=>PCP.slim(S,{});
+  const snap=()=>PCP.slim(S,{noMegaSupport:info.version==='0.6.401'});
   const rolls=(s,n=24)=>pred.futureEggs207(s,pred.getSequence166(s,key),n);
   function setup({helper=492,rank=5,seed=8,stock=4,active=0,progress=190,feed=2,guest=true,ditto=true}={}){
     const guests=[{mon:mon(25,guest),candy:0}],helpers=[mon(132,ditto,5)];
@@ -133,5 +134,5 @@ for(const build of ['0640','0640b']){
     assert.equal(plan.target===k,helper===492);
     paths.push({helper,target:plan.target+1});
   }
-  console.log('PASS PEN741',build,{checked,twins,auto,paths});
+  console.log('PASS PEN741',info.hash.slice(0,10),{checked,twins,auto,paths});
 }

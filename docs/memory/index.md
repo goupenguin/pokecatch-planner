@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|BUILD749|0.6.401 客户端 辅助 退回 孵蛋|chrome/core.js chrome/game.js chrome/save-worker.js|tests/client673.cjs tests/pen734.official.cjs tests/choice735.test.cjs tests/away736.official.cjs QA-REL79.md|
 |UG739 UG745|地下 重算 逐层 地图 轮换 至尊 属性 派遣|chrome/core.js chrome/calc.js chrome/compute.js chrome/game.js chrome/app.js|tests/ug739.ui.cjs tests/ug745-target.test.cjs tests/ug745-target.ui.cjs tests/ug745-theme.official.cjs tests/ug745-floors.official.cjs QA-REL79.md|
 |ARC736 FRIEND746 SW743|阿尔宙斯 护盾 捕获 好友 首领 换队 触控|chrome/core.js chrome/calc.js chrome/worker.js chrome/game.js|tests/arc736.official.cjs tests/world736.official.cjs tests/friend746.official.cjs tests/sw743-party.ui.cjs tests/sw743-boss.ui.cjs tests/sw743-events.ui.cjs|
 |PEN741 NPC737 NPC740|饲育屋 帮手 双蛋 交换 心愿 上下架|chrome/pichu.js chrome/outcomes.js chrome/game.js|tests/pen741.official.cjs tests/npc718-native.ui.cjs tests/perf739-trade-npc.ui.cjs|

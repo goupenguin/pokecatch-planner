@@ -997,7 +997,8 @@ const detectClient736=()=>{
   if(!src&&!build)return undefined;
   const v=PCP.auditClient558?.(src,build);
   if(!v?.known)return undefined;
-  return verifiedClient736=v.version==='0.6.40'&&(!build||build==='4e68b45bee');
+  detectClient736.noMegaSupport=v.version==='0.6.401';
+  return verifiedClient736=detectClient736.noMegaSupport||v.version==='0.6.40';
 };
 PCP.client640=detectClient736;
 cleanup588(()=>{if(PCP.client640===detectClient736)delete PCP.client640});
@@ -1018,8 +1019,10 @@ function localUnder689(){
     const root=window.wrappedJSObject||window;
     if(root.Cloud?.eggServer===true||root.CONFIG?.SOLO===false)return false;
     const url=document.querySelector('script[src*="/bundle/app."]')?.src||'';
-    if(/\/bundle\/app\.(?:89f6c77a6f|279cf4dacc)\.js(?:[?#]|$)/.test(url))return !root.BUILD||root.BUILD==='4e68b45bee';
-    if(/\/bundle\/app\.a1d85fb417\.js(?:[?#]|$)/.test(url))return !root.BUILD||root.BUILD==='94ea9c5723';
+    if(url.includes('/bundle/app.')){
+      const client=PCP.auditClient558(url,root.BUILD);
+      if(client.known&&['0.6.354','0.6.40','0.6.401'].includes(client.version))return true;
+    }
     return /app[.](?:4fd8e4e847|7babe62851|c278bcb03f|a81aa0cb63)[.]js(?:[?#]|$)/.test(url||clientSource558());
   }catch(_){return false}
 }
@@ -1309,7 +1312,7 @@ function offerSave(why,force,raw=rawSave()){
        last.active===(!paused&&!pureAFK)&&last.rewards174===rewards174&&last.trace499===traceRequest499&&last.quiet110===quiet110&&last.needWildUp===needWildUp&&last.candy429===reserve429)return false;
   }
   const client640=PCP.client640();
-  saveRaw=raw;const job={type:'save',client640,worldCache736:client640&&!pureAFK?worldCache736():undefined,candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,blocks639:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
+  saveRaw=raw;const job={type:'save',client640,noMegaSupport:!!PCP.client640.noMegaSupport,worldCache736:client640&&!pureAFK?worldCache736():undefined,candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,blocks639:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 function snapshot20(full=true){
@@ -9759,6 +9762,7 @@ function nurseryStrip422(valid){
         const unlock={slots:'寄养位',support:'辅助位',eggs:'孵化位'};
         rows.push('<div style="margin:4px 0">'+x.pts+' 点 · '+(x.next?'再攒 '+(x.next-x.pts)+' 点开放新'+unlock[x.unlock]:'已满级')+
           ' · 新蛋孵化 '+x.hatch+' 分钟 · 出生最高 Lv.'+x.born+(x.juice?' · 果汁 '+x.juice+' 次':'')+'</div>');
+        if(x.returning)rows.push('<div>'+PCP.penReturn749(x)+'</div>');
         for(const a of x.aid)rows.push('<div>辅助 · '+escH(spName(a.id))+' '+a.rank+' 阶 · '+(a.until>now?fmtDur(a.until-now)+' 后可领回':'可领回')+'</div>');
       }
       if(entries.length){
@@ -20287,7 +20291,7 @@ const now=Date.now();
   function discardDrop713(g){
     if(!g?.el||dead())return false;
     const client=PCP.clientCompat558?.();
-    if(!client?.known||!['0.6.354','0.6.40'].includes(client.version))return false;
+    if(!client?.known||!['0.6.354','0.6.40','0.6.401'].includes(client.version))return false;
     if(!g.el.classList.contains('dragging'))return !document.body.classList.contains('mon-sorting');
     const zones=[g.row,el588('team-slots'),el588('team-mini'),el588('pc-grid')].filter(Boolean);
     // A swallowed cancel may already have moved outside once. Use another
@@ -21482,8 +21486,9 @@ const now=Date.now();
   const bundle677='https://pokecatch-online.app/bundle/app.a1d85fb417.js';
   const bundle736='https://pokecatch-online.app/bundle/app.89f6c77a6f.js';
   const bundle736b='https://pokecatch-online.app/bundle/app.279cf4dacc.js';
-  const replayBuilds736=new Map([[bundle677,'94ea9c5723'],[bundle736,'4e68b45bee'],[bundle736b,'4e68b45bee']]);
-  const modernReplay736=url=>url===bundle736||url===bundle736b;
+  const bundle749='https://pokecatch-online.app/bundle/app.95b6422fe0.js';
+  const replayBuilds736=new Map([[bundle677,'94ea9c5723'],[bundle736,'4e68b45bee'],[bundle736b,'4e68b45bee'],[bundle749,'facbf5cb7b']]);
+  const modernReplay736=url=>url!==bundle677&&replayBuilds736.has(url);
   function replayBundle736(){
     const app=src=>src?.startsWith('https://pokecatch-online.app/bundle/app.');
     let scripts=[...document.scripts].map(t=>t.src).filter(app);

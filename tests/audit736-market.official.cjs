@@ -6,16 +6,17 @@ const {loadOfficialBundle}=require('../scripts/audit-official569.cjs');
 const {schedule221}=require('../chrome/market221.js');
 const species=require('../chrome/data/species.json'),market=require('../chrome/data/market221.json');
 const file=process.argv[2]||path.join(process.env.PCP_DIST633||'dist','public-0640-app.js');
-const version=require('./client673.cjs').client(file).id;
+const build=require('./client673.cjs').client(file),version=build.id;
 assert(['0640','06354'].includes(version));
 const modern=version==='0640';
 const ids=Object.keys(market.score).map(Number);
 const all=new Set([...ids,...Object.values(market.forms).flat()]);
 const {win:a}=loadOfficialBundle(file,{instrument(src){
-  const client=modern?'hs':'Rs',marker=','+client+'.Sfx=new Proxy';
+  const client=build.name,marker=','+client+'.Sfx=new Proxy';
   const from=src.indexOf(','+client+'.WORLD_POP='),to=src.indexOf(','+client+'.MarketFx=',from);
   assert(from>0&&to>from&&src.includes(marker));
-  const harness=modern?'Z=bright;const pool=Ve(regs,ok,"all");return {pool,batch:m=>A(m,pool,mine),wish:(m,i)=>w(m,pool,mine,i)}':
+  const harness=build.version==='0.6.401'?'ye=bright;const pool=Be(regs,ok,"all");return {pool,batch:m=>q(m,pool,mine),wish:(m,i)=>k(m,pool,mine,i)}':
+    modern?'Z=bright;const pool=Ve(regs,ok,"all");return {pool,batch:m=>A(m,pool,mine),wish:(m,i)=>w(m,pool,mine,i)}':
     'C=bright;const pool=Q(regs,ok,"all");return {pool,batch:m=>b(m,pool,mine),wish:(m,i)=>M(m,pool,mine,i)}';
   const extra=src.slice(from,to).replace('.WorldTrade={','.WorldTrade={bench(regs,ok,mine,bright){'+harness+'},');
   return src.replace(marker,()=>extra+marker);

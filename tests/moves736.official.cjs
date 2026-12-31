@@ -7,9 +7,11 @@ const folder=process.argv[2]||process.env.PCP_DIST633;
 if(!folder){console.log('SKIP MOVES736 requires public-06354-app.js and public-0640-app.js');process.exit(0)}
 function official(id){
   const file=path.join(folder,'public-'+id+'-app.js'),modern=id==='0640';
-  assert.equal(client(file).id,id);
-  const marker=modern?'offline:$i,zonePool':'offline:dr,zonePool';
-  const functions=modern?'Kn,Zn,ys,Tt,ya,ro,Vn,ao,Bt':'Kn:Fs,Tt:co,ro:fo,Vn:zr,ao:Gr,Bt:Nt';
+  const build=client(file),first=build.hash.startsWith('89f6c77a6f');
+  assert.equal(build.id,id);
+  const marker=modern?(first?'offline:$i,zonePool':'offline:Ti,zonePool'):'offline:dr,zonePool';
+  const functions=build.version==='0.6.401'?'Kn:Xn,Zn:_n,ys:fs,Tt:zo,ya:ba,ro:Qs,Vn:qn,ao:Bs,Bt:zt':
+    modern?(first?'Kn,Zn,ys,Tt,ya,ro,Vn,ao,Bt':'Kn,Zn,ys,Tt,ya:ga,ro,Vn,ao,Bt'):'Kn:Fs,Tt:co,ro:fo,Vn:zr,ao:Gr,Bt:Nt';
   return loadOfficialBundle(file,{instrument(src){
     assert.equal(src.split(marker).length,2);
     return src.replace(marker,()=>'test736:{'+functions+'},'+marker);

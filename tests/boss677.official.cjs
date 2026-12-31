@@ -16,7 +16,9 @@ const hooks={
 };
 const day=Date.parse('2026-12-29T10:21:02+08:00');
 function official(withFriend=false){
-  const build=client(file),hook=build.hash.startsWith('279cf4dacc')?
+  const build=client(file),hook=build.version==='0.6.401'?
+    {offline:'offline:Ti,zonePool',clock:'Ki',event:'Mo(go)&&Xa++,go.type==="victory"',observe:'ds.observe677?.(go,R-Tn-ms+1)',admin:'s'}:
+    build.hash.startsWith('279cf4dacc')?
     {...hooks['0640'],offline:'offline:Ti,zonePool',event:'Po(Mo)&&Ka++,Mo.type==="victory"'}:hooks[build.id];
   assert(hook,'unsupported battle fixture '+build.id);
   if(selected)assert.equal(build.id,selected.id,'selected battle fixture');
