@@ -9,12 +9,10 @@ const root = path.resolve(__dirname,'..');
 const chrome = path.join(root,'chrome');
 const baseline = '702fcea';
 const optimized = 'fe625825';
-const previous = 'ed1c6c3d'; // 6.5.77
-function expectedSettings(html){
-  // The market helper now marks both normal and shiny wishlist offers.
-  const old='<button class="chip" id="tradeanno" aria-pressed="true">异色交换助手 · 开</button>';
-  assert.ok(html.includes(old),'expected enabled market control in 6.5.77');
-  return html.replace(old,'<button class="chip" id="tradeanno" aria-pressed="true" title="普通和异色上新只标记对应心愿单的报价">交换助手 · 开</button>');
+const previous = '3597226a'; // 6.5.79, including the verified idle and market changes
+function checkSettings(html){
+  assert.ok(html.includes('<button class="chip" id="tradeanno" aria-pressed="true" title="普通和异色上新只标记对应心愿单的报价">交换助手 · 开</button>'));
+  assert.ok(html.includes('连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'));
 }
 const app = fs.readFileSync(path.join(chrome,'app.js'),'utf8');
 const raw = (app.match(/\b(?:document|window)\.addEventListener\(/g)||[]).length;
@@ -224,7 +222,7 @@ async function checkChanges(page){
 }
 
 const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
-module.exports={sample,checkChanges,server,files,snap,median,time,loadRevision,previous,expectedSettings};
+module.exports={sample,checkChanges,server,files,snap,median,time,loadRevision,previous,checkSettings};
 if(require.main===module)(async()=>{
   loadRevision('base',baseline);
   loadRevision('optimized',optimized);
@@ -237,7 +235,7 @@ if(require.main===module)(async()=>{
     // against the previous release, including the state of every control.
     const original=(await sample(browser,'optimized',false)).views;
     const expected=(await sample(browser,'previous',false)).views;
-    for(let n=1;n<expected.length;n+=4)expected[n][1]=expectedSettings(expected[n][1]);
+    for(let n=1;n<expected.length;n+=4)checkSettings(expected[n][1]);
     for(let i=0;i<9;i++){
       const pair={};
       for(const build of i%2?['new','base']:['base','new']){
@@ -256,7 +254,7 @@ if(require.main===module)(async()=>{
         }
       }
     }
-    console.log('PASS Chromium '+baseline+' vs '+optimized+' DOM parity, 225 views vs 6.5.77 + updated market control, 480 mons, lazy atlas/special');
+    console.log('PASS Chromium '+baseline+' vs '+optimized+' DOM parity, 225 views vs 6.5.79, 480 mons, lazy atlas/special');
     console.log('Performance: '+baseline+' vs current, 9 interleaved pairs');
     const measure=(label,select)=>{
       const [a,b]=[runs.base,runs.new].map(rows=>median(rows.map(select)));

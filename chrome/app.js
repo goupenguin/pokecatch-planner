@@ -10689,8 +10689,10 @@ function finishTodo727(dest){
   window.scrollTo({top,behavior:'instant'});
 }
 let PJUMP='',lastJump='',lastJumpAt=0,pendingJump=null;
-function pcpJumpTo(to){
+let initialJump693='';
+function pcpJumpTo(to,paint=true){
   if(typeof to!=='string')return;
+  if(!SNAP){initialJump693=to;return}
   if(to==='dex:trade')to='trade';
   if(to==='train218'||to==='find218'){findTask218(to==='train218');return}
   const [tab,key]=to.split(':');
@@ -10731,7 +10733,7 @@ function pcpJumpTo(to){
     MAINHTML=null;
   }
   pendingJump={page,key,revealSkill};
-  TAB=page;render();
+  TAB=page;if(paint)render();
 }
 function finishJump(){
   const dest=pendingJump;
@@ -10769,8 +10771,24 @@ function finishJump(){
   else if(page!=='mega'||!MSEL)window.scrollTo(0,0);
 }
 function pcpScrollWild(){try{const el=document.getElementById('wildcard');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.add('jumpflash');setTimeout(()=>el.classList.remove('jumpflash'),4200)}}catch(e){report588('tab.scroll',e)}}
-function pcpConsumeJump(){try{const u=new URL(location.href);if(window.pcpQuery403)u.search=window.pcpQuery403;const j=u.searchParams.get('jump')||((location.hash||'')==='#wild'?'wild':'');if(j){setTimeout(()=>pcpJumpTo(j),200);u.searchParams.delete('jump');history.replaceState(null,'',u.pathname+u.search+(u.hash||''))}}catch(e){report588('tab.url',e)}try{if(window.__pcpOpenJump){const j2=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>pcpJumpTo(j2),200)}}catch(e){report588('tab.jump',e)}}
-pcpAppBus588.on(window,'message',e=>{try{const d=e.data;if(e.source===window.parent&&d&&d.pcp==='jump')setTimeout(()=>pcpJumpTo(d.to),150)}catch(e){report588('tab.message',e)}});
+function pcpConsumeJump(){
+  // A newer host message wins if data was still loading when it arrived.
+  const open=window.__pcpOpenJump;
+  window.__pcpOpenJump='';
+  try{
+    const u=new URL(location.href);
+    if(window.pcpQuery403)u.search=window.pcpQuery403;
+    const jump=u.searchParams.get('jump')||(u.hash==='#wild'?'wild':'');
+    initialJump693=initialJump693||open||jump;
+    if(jump&&!window.pcpQuery403){
+      u.searchParams.delete('jump');
+      history.replaceState(null,'',u.pathname+u.search+u.hash);
+    }
+  }catch(e){report588('tab.url',e)}
+}
+pcpAppBus588.on(window,'message',e=>{
+  if(e.source===window.parent&&e.data?.pcp==='jump')pcpJumpTo(e.data.to);
+});
 
 function tradeGuide107(){
   const state=SNAP.trade107&&PCP.tradeState107?.(SNAP,D.species);
@@ -11859,6 +11877,10 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     const root=TAB==='bosscalc'&&document.getElementById('bc584-root');
     window.PCBossCalc584.refreshSnapshot667?.(root?bossCalcCtx584():null,root);
   }
+  if(initialJump693){
+    const jump=initialJump693;initialJump693='';
+    try{pcpJumpTo(jump,false)}catch(e){report588('tab.jump',e)}
+  }
   SNAP_DIRTY=true;if(!SNAP_SAVE_T)SNAP_SAVE_T=setTimeout(flushSnapSave,5000);
   const msg=summary442(s);berryBanner();buddyIcon();paintBanner442($('#notice'),msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join(''));updateStamp442($('#stamp'),s);
   if(calcChanged){LASTCSIG=csig;if(!document.hidden){if(fullRun)scheduleFullRun(false);else scheduleVisible(false)}}
@@ -12079,6 +12101,7 @@ function progressFrames(update){
         if(needMore)scheduleVisible(true);
       }
     }}))}
+  pcpConsumeJump();
   dataReady=true;
   const ok=await fromHash().catch(e=>{console.error(e);return false});
   if(!ok&&pendingSnap){
@@ -12099,7 +12122,7 @@ function progressFrames(update){
       emptyTimer590=setTimeout(()=>{emptyTimer590=0;if(!SNAP&&!pcpAppBus588.paused)render()},80);
     }else if(!restored)render()
   }
-  showVer();pcpConsumeJump();if(window.PCP_ONREADY)window.PCP_ONREADY();
+  showVer();if(window.PCP_ONREADY)window.PCP_ONREADY();
   if(!document.hidden)window.PCP_REFRESH?.();
   warmIndexes590(indexes);
   pcpAppBus588.on(document,'visibilitychange',()=>{if(!document.hidden)window.PCP_REFRESH?.()});if('Notification' in window&&Notification.permission==='default'&&!/Android/i.test(navigator.userAgent)){const b=$('#notif');if(b){b.hidden=false;b.onclick=()=>Notification.requestPermission().then(()=>b.hidden=true)}}})();

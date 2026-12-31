@@ -4,7 +4,7 @@ const pw = require(process.env.PCP_PLAYWRIGHT || 'playwright');
 const baseline = '5a072b3';
 const optimized = 'cca4193f';
 // The shared panel fixture checks VX588C listeners, catches and worker count.
-const {server,files,loadRevision,previous,expectedSettings} = require('./vx600-tab-switch-perf.test.cjs');
+const {server,files,loadRevision,previous,checkSettings} = require('./vx600-tab-switch-perf.test.cjs');
 function instrument(build) {
   const key=build+'/app.js';
   assert.ok(files.has(key),key);
@@ -163,7 +163,7 @@ async function benchmark(browser) {
   const historical = await sample(browser,'base',390,844);
   const expected = await sample(browser,'previous',390,844);
   const settings = expected.views.find(view=>view.page==='rem');
-  settings.html = expectedSettings(settings.html);
+  checkSettings(settings.html);
   const runs = {base:[],new:[]};
   for (let i=0;i<9;i++) {
     for (const build of i%2 ? ['new','base'] : ['base','new']) {
@@ -174,7 +174,7 @@ async function benchmark(browser) {
   }
   const ms = (build,key) => median(runs[build].map(r=>r[key]));
   const before = ms('base','cold'), after = ms('new','cold');
-  console.log('Chromium '+optimized+' DOM parity vs parent, current Home/Settings/Dex vs 6.5.77 + updated market control, 480 mons');
+  console.log('Chromium '+optimized+' DOM parity vs parent, current Home/Settings/Dex vs 6.5.79, 480 mons');
   console.log('Performance: '+baseline+' vs current, 9 paired cold pages');
   console.log('app.js to Home DOM '+ms('base','commit').toFixed(1)+' -> '+ms('new','commit').toFixed(1)+' ms, including layout '+before.toFixed(1)+' -> '+after.toFixed(1)+' ms (-'+(100-100*after/before).toFixed(1)+'%)');
   const tabs = build => median(runs[build].map(r=>r.times.reduce((a,b)=>a+b))).toFixed(1);
