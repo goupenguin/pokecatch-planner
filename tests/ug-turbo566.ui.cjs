@@ -118,6 +118,8 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       eventTeams: {},
       under: { day, best: 150, extra: 3, used: {}, slots: [], sent: 0, n: 1, next: ['flooded','ancient','crystal','volcanic'] }
     });
+    // Use the current 0.6.401 chapter layout so native migration cannot change story progress during XP tests.
+    if(kind.endsWith('Xp'))S.adv.layout=6;
     if(kind==='partialXp')S.eventTeams['under:1']=['u0','u1','u2'];
     if (kind === 'priorLoan' || kind === 'priorGone') {
       const m = list[0].lend[1], key = 'f:fA:z1';
