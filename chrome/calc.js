@@ -5169,6 +5169,28 @@ C.bossTime514=(res,speed=1)=>{
   if(!t||res.cut||res.invalid||!(t.wins>0)||!Number.isFinite(t.meanWinSteps)||t.meanWinSteps<=0)return null;
   return t.meanWinSteps*2800/(speed===4?2.5:1);
 };
+// One throw per win. Never run a squad search on a map repaint.
+C.legendEta758=(s,id,shiny,plan)=>{
+  const P=G.PCP;
+  if(!s?.client640||s.bossN==null||!LZT[id]||+id===493||LZT[id].mc||LZT[id].mg||P.roamTarget222?.(s,id))return '';
+  const berry=!shiny&&P.huntActive(s,'capture',Date.now());
+  const mult=berry?.key==='golden-razz-berry'?1.5:berry?.key==='razz-berry'?1.25:1;
+  const f=P.bossForecast736(s,{mode:shiny?'fixed':'legend',tries:shiny?0:s.legTries?.[id]??0,mult});
+  if(!f)return '';
+  const n=f.first;
+  if(!n)return f.limit+' 球内未中';
+  let text=(shiny?'异色 ':'')+(f.base!==n?'果效持续 ':'')+'还需 '+n+' 胜（第 '+n+' 球）';
+  if(f.base!==n)text+=' · 无果'+(f.base?'第 '+f.base+' 球':f.limit+' 球内未中');
+  const t=C.bossTrial674(plan);
+  if(!t||plan.quick||plan.partial||plan.first||plan.stale||plan.invalid||plan.cut||plan.err)return text+' · 待配队估时';
+  if(!t.wins)return text+' · 推荐队模拟未胜';
+  const fights=n/plan.win,ms=C.bossTime514(plan,4);
+  const exact=plan.win===1||Number.isFinite(t.lossSteps)&&t.lossSteps>0;
+  const seconds=ms*(exact?n:fights)/1000+(plan.win<1&&exact?n*t.lossSteps/t.wins*1.12:0);
+  text+=' · 推荐队约 '+Math.ceil(fights)+' 场';
+  if(ms)text+=' · 4×约 '+(seconds<60?Math.ceil(seconds)+' 秒':seconds<3600?Math.ceil(seconds/60)+' 分钟':(seconds/3600).toFixed(1)+' 小时')+(exact?'':'（按胜场用时）');
+  return text;
+};
 C.bossPerfect514=(r,n=r?.trial?.n)=>Number.isSafeInteger(n)&&n>0&&r?.win===1&&
   r.trial?.n===n&&r.trial.wins===n&&C.bossTime514(r)!=null;
 C.bossPace514=r=>C.bossPerfect514(r)?' · 4×约 '+(C.bossTime514(r,4)/1000).toFixed(1)+'秒':'';
