@@ -16,6 +16,14 @@ function decode600(text){
 const binary=decode600(compressed);
 const files=await new Response(new Blob([binary]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 if(active441())return; // An extension can start while the bundle decompresses.
+// Restore the original byte grids once, before creating worker URLs. Each
+// column is a first value followed by unsigned differences modulo 256.
+files['data/ug.json']=files['data/ug.json'].replace(/"([A-Za-z0-9+/]{80,}={0,2})"/g,(_,raw)=>{
+  const delta=decode600(raw),grid=new Uint8Array(delta.length),width=delta.length/__GRID_LEVELS__;
+  for(let x=0,j=0;x<width;x++)for(let i=x,v=0;i<grid.length;i+=width)
+    grid[i]=v+=delta[j++];
+  return '"'+(grid.toBase64?grid.toBase64():btoa(String.fromCharCode(...grid)))+'"';
+});
 const types={html:'text/html',json:'application/json',js:'text/javascript',css:'text/css',png:'image/png'};
 const assets=Object.create(null);
 function blob(src,type='text/javascript'){return URL.createObjectURL(new Blob([src],{type}))}

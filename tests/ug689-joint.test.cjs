@@ -16,6 +16,10 @@ function local(file,build,server,solo){
 assert(local('a1d85fb417','94ea9c5723',false,true));
 assert(local('89f6c77a6f','4e68b45bee',false,true));
 assert(local('89f6c77a6f'));
+assert(local('279cf4dacc','4e68b45bee',false,true));
+assert(!local('279cf4dacc','94ea9c5723',false,true));
+assert(!local('279cf4dacc','4e68b45bee',true,true));
+assert(!local('279cf4dacc','4e68b45bee',false,false));
 assert(!local('89f6c77a6f','94ea9c5723',false,true));
 assert(!local('89f6c77a6f','4e68b45bee',true,true));
 assert(!local('89f6c77a6f','4e68b45bee',false,false));

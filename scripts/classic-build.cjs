@@ -41,8 +41,19 @@ function userScript(files){
     if(content.includes(f)&&!panel.includes('"'+f+'"')&&!['save-worker.js','farm-worker.js'].includes(f))continue;
     pack[f]=shared.get(f)??(f.endsWith('.png')?fs.readFileSync(path.join(root,'chrome',f)).toString('base64'):files.get(f));
   }
+  // Costs at adjacent Q levels are close. Group a single opponent's byte
+  // deltas together before gzip. Preserve the original JSON and b64 padding.
+  const ug='data/ug.json',levels=JSON.parse(pack[ug]).Q.length;
+  pack[ug]=pack[ug].replace(/"([A-Za-z0-9+/]{80,}={0,2})"/g,(_,raw)=>{
+    const grid=Buffer.from(raw,'base64'),width=grid.length/levels;
+    assert.ok(Number.isInteger(width)&&grid.toString('base64')===raw,'invalid underground grid');
+    const delta=Buffer.allocUnsafe(grid.length);
+    for(let x=0;x<width;x++)for(let i=x,j=x*levels;i<grid.length;i+=width,j++)
+      delta[j]=grid[i]-(i<width?0:grid[i-width]);
+    return '"'+delta.toString('base64')+'"';
+  });
   const bundle=zlib.gzipSync(JSON.stringify(pack),{level:9}).toString('base64');
-  const src=read('scripts/classic-user.template.js').replace('__VERSION__',version).replace('__BUNDLE__',()=>bundle).replace('__AWAY_CONTROLLER__',()=>files.get('away310.js')).replace('__LOCAL_CODE__',()=>scope);
+  const src=read('scripts/classic-user.template.js').replace('__VERSION__',version).replace('__BUNDLE__',()=>bundle).replace('__GRID_LEVELS__',String(levels)).replace('__AWAY_CONTROLLER__',()=>files.get('away310.js')).replace('__LOCAL_CODE__',()=>scope);
   return ["// ==UserScript==","// @name         Poke'Catch 规划器","// @namespace    https://pokecatch-online.app/","// @version      "+version,
     "// @description  "+chrome.description,"// @match        https://pokecatch-online.app/*","// @updateURL    "+url+script,
     "// @downloadURL  "+url+script,"// @grant        none","// @run-at       document-idle","// @noframes","// ==/UserScript==","",src].join('\n');
