@@ -29,7 +29,16 @@ async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=f
  // All requests are intercepted offline. Simulate the native online flag.
  if(!nativeNetwork)Object.defineProperty(navigator,'onLine',{get:()=>true});
  window.ONLINE=1;window.BUILD=build;window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
- const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
+ const sub=[],store={};
+ // WebExtension get(null) returns all keys, including a snapshot saved
+ // before the panel registered its storage listener.
+ const readLocal=async keys=>{
+   if(keys==null)return {...store};
+   if(typeof keys==='string')keys=[keys];
+   const list=Array.isArray(keys)?keys.filter(k=>Object.hasOwn(store,k)):Object.keys(keys);
+   return Object.fromEntries(list.map(k=>[k,Object.hasOwn(store,k)?store[k]:keys[k]]));
+ };
+ window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:readLocal,set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
 
  window.blocked=[];
  let launched=false;

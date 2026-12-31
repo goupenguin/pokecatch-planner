@@ -36,11 +36,23 @@ async function pair(revision,candidate,legacy){
     buffs:{dex:{key:'enigma-berry',until:now+30000}},pension:{mons:[{mon:{uid:'p',id:5},candy:2}]},
     under:{slots:[{mons:[{uid:'u',id:7}]}]},candy:{run:{mons:[{src:'uid2'}]}}};
   let id=0;
-  async function step(extra={}){
+  async function step(extra={},sole='uid0'){
     s.stats.battles++;s.updatedAt=now;
     const data={type:'save',quiet110:true,patch123:true,active:true,ack123:id,id:++id,raw:JSON.stringify(s),...extra};
     const x=await a.run(data),y=await b.run(data);
-    assert.deepStrictEqual(y,x);if(extra.raw==='{')assert.equal(x.type,'error');else assert.notEqual(x.type,'error',x.message);return x;
+    let expected=x;
+    if(!legacy&&x.type==='result'&&!data.lockOnly){
+      // NPC718 adds the only standing party member to the NPC cache key.
+      // Check the full old key and every other field, including both signatures.
+      const key=JSON.parse(x.save.tradeKey72);
+      assert.deepEqual(key,[null,null,null,null,null,null,null,null,[]]);
+      if(sole!==null)key.push(sole);
+      const tradeKey72=JSON.stringify(key);
+      assert.equal(y.save.tradeKey72,tradeKey72,'NPC718 key at reply '+id);
+      expected={...x,save:{...x.save,tradeKey72}};
+    }
+    assert.deepStrictEqual(y,expected);
+    if(extra.raw==='{')assert.equal(x.type,'error');else assert.notEqual(x.type,'error',x.message);return x;
   }
   const cold=await step();assert.ok(cold.wild);assert.ok(cold.snapshot.dexShiny.includes(56));
   for(const w of [a,b])for(const k in w.counts)w.counts[k]=0;
@@ -66,6 +78,11 @@ async function pair(revision,candidate,legacy){
   s.trainer.id++;assert.ok((await step()).snapshot.mons);
   await step({ack123:-1});const lock=await step({lockOnly:true});await step({lockOnly:true,lockAck:lock.id});
   await step();await step({raw:'{'});await step();
+  if(!legacy){
+    s.team.push('uid1');await step({},null);
+    s.mz.m[0][7].hp=0;await step({},'uid1');
+    s.mz.m[0][7].hp=1;await step({},null);
+  }
   console.log('parity',revision,id);
 }
 (async()=>{

@@ -189,7 +189,8 @@ async function verifyNativeAndPlannerWildUI(){
       s.capture505={on:true,shiny:true,target:'new',full:false};
       PCP_APP.setSnap(s,'离线测试');
     },{startWildN});
-    await page.locator('[data-t=wild]:visible').first().tap();
+    await page.locator('#tabs .main-tabs [data-t=dex]').tap();
+    await page.locator('#tabs .subtabs [data-t=wild]').tap();
     const box=page.locator('#wild-results');
     await box.locator('[data-wild-explain556]').waitFor();
     await box.locator('[data-wild-explain556]>summary').tap();

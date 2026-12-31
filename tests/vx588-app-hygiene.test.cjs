@@ -18,7 +18,7 @@ assert.deepEqual(lanes588.map(m=>m[1]).sort(),
   ['bloc','boss-sizes','compare','duel','giant','invest','league','ordinary','raid','replay','skill','story','taste680','tower','trial']);
 assert.deepEqual(lanes588.filter(m=>m[2]).map(m=>m[1]).sort(),['invest','taste680']);
 assert.equal(app.match(/spawnWorker588\('worker\.js','boss-sizes'\)/g).length,1);
-assert.match(app,/if\(ownerChanged588\)\{stopJobs588\(\)/);
+assert.match(app,/if\(ownerChanged588\)\{(?:(?!\n  \})[\s\S])*\bstopJobs588\(\)/);
 const appScript=new vm.Script(app,{filename:'chrome/app.js'});
 const diagScript=new vm.Script(diag,{filename:'chrome/diag569.js'});
 console.log('PASS VX588 syntax and static checks: raw listeners='+raw+', empty catches='+empty+', worker constructors=1 ('+lanes588.length+' callers)');

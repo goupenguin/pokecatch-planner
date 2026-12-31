@@ -375,6 +375,9 @@ async function testLowBatteryAndCharging() {
     const targets = Array.from({ length: 20 }, (_, i) => ({ team: [{ u: i + 1 }] }));
     const gctx = {
       Date, Math, Error, Promise, Set, Array, Object,
+      PCP: { ugDate: () => '2026-12-25', ugOwner: () => 'trainer-1' },
+      nightSlot689: () => 'pcpNight689',
+      readTrials689: () => null,
       navigator: {
         hardwareConcurrency: 8,
         getBattery: () => new Promise((r,j) => { resolveBat = mode==="denied"?j:r; })

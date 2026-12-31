@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {execFileSync}=require('node:child_process'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const root=path.resolve(process.env.PCP_TARGET||'.','chrome');
 const {createHash}=require('node:crypto');
-const baseline='bc8b424';
+const baseline=process.env.PCP_BASE||'HEAD';
 const files=execFileSync('git',['ls-tree','-r','--name-only',baseline,'chrome'],{encoding:'utf8'}).trim().split('\n');
 const raw=execFileSync('git',['cat-file','--batch'],{input:files.map(f=>baseline+':'+f+'\n').join(''),maxBuffer:64000000});
 let pos=0;
@@ -43,13 +43,14 @@ async function open(browser,assets,errors){
     PCP_APP.setSnap(snap);
     window.same443=()=>PCP_APP.setSnap({...snap});
   });
-  await page.waitForFunction(()=>document.querySelector('#tabs [data-t=bosses]')&&document.querySelector('#main .card'));
+  await page.waitForFunction(()=>document.querySelector('#tabs [data-t=raids]')&&document.querySelector('#tabs [data-t=farm]')&&document.querySelector('#main .card'));
   return page;
 }
 async function cycle(){
   const main=document.querySelector('#main'),result={};
-  for(const key of ['story','farm','gain','home','bosses']){
-    const button=document.querySelector('#tabs [data-t='+key+']');
+  const steps=[['farm0','#tabs [data-t=farm]'],['story','#tabs [data-t=story]'],['farm','#tabs [data-t=farm]'],['gain','#main [data-t=gain]'],['home','#tabs [data-t=home]'],['raids','#tabs [data-t=raids]'],['bosses','#main [data-t=bosses]']];
+  for(const [key,sel] of steps){
+    const button=document.querySelector(sel);
     if(!button)throw Error('missing '+key);
     const start=performance.now();
     button.click();
@@ -64,7 +65,7 @@ async function cycle(){
     void main.offsetHeight;
     const ms=performance.now()-start,text=main.innerText;
     if(!text||text.includes('这一页算的时候出错了'))throw Error(key+' '+text.slice(0,120));
-    if(key!=='story')result[key]={ms,text};
+    if(key!=='farm0'&&key!=='story')result[key]={ms,text};
   }
   const first=main.firstChild,t=performance.now();
   for(let i=0;i<4000;i++)same443();
@@ -91,8 +92,8 @@ async function run(engine){
       for(const [key,{text}] of Object.entries(results[0])){
         // The visible release number follows the manifest on each side.
         const tag=assets=>'规划器更新 · v'+JSON.parse(assets.get('/manifest.json')).version;
-        if(key==='home')assert(text.startsWith(tag(old)));
-        const expected=key==='home'?tag(candidate)+text.slice(tag(old).length):text;
+        if(key==='home')assert(text.includes(tag(old)));
+        const expected=key==='home'?text.replace(tag(old),tag(candidate)):text;
         assert.equal(results[1][key].text,expected,engine+' '+key+' text');
         if(key==='same')assert.equal(text,'true');
         if(key==='gain')assert.match(text,/过去 60 分钟/);

@@ -23,7 +23,7 @@ const app=source.replace('function ugBuild302(s,pool,day){','function ugBuild302
   },tick503:(step,changed,account)=>{
     SNAP={...SNAP,battles:step,wildN:step,readAt:Date.now()};
     if(account)SNAP={...SNAP,seed:{id:31,since:11}};
-    if(changed)SNAP={...SNAP,under:{...SNAP.under,geodes:[step,0,0,0,0]}};
+    if(changed)SNAP={...SNAP,under:{...SNAP.under,geodes:[step,0,0,step,step+1]}};
     paintMain(ugList301()+'<section class="card"><h3>本轮计划</h3><b id="count503">收益 '+step+'</b></section>',true,0);
   },other503:(tab,i)=>{
     const old=TAB;TAB=tab;
@@ -61,8 +61,10 @@ async function run(browser,width,height){
     }
     const elapsed=performance.now()-at,kept=folds[1].open&&!folds[0].open&&folds[1].isConnected;
     PCP_APP.tick503(17,true,false);
-    const changed=document.querySelector('[data-ug302]').textContent.includes('灰 ×17');
-    const changedOpen=document.querySelectorAll('[data-ug302] details')[1]?.open;
+    const ugText=document.querySelector('[data-ug302]').textContent;
+    const changed=ugText.includes('🟠 橙色 ×17')&&ugText.includes('💎 超级 ×18')&&!ugText.includes('灰 ×');
+    const afterFolds=document.querySelectorAll('[data-ug302] details');
+    const changedOpen=!afterFolds[0]?.open&&!!afterFolds[1]?.open;
     PCP_APP.tick503(18,false,true);
     return {rebuilds:window.calls507-before,lost,empty,count,kept,elapsed,changed,changedOpen,cleared:!node.isConnected&&!document.querySelector(sel).open};
   },sel);

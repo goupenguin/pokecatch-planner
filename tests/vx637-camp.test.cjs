@@ -27,13 +27,49 @@ function load(old,trace,revision=base){
   return env;
 }
 const a=load(true,!bench),b=load(false,!bench),snap=makeSnap();
-// Neither historical baseline returned the two comparison fields added in
-// 6.5.10. Check those against the first release that did, and keep every
-// historical field and the complete sequence of battles under comparison.
+// Exact unbatched oracle on the current graduation403/cf rules: every camp
+// evaluation delegates directly to F.run with no camp sharing or skipping.
+const unbatched=!bench?(()=>{
+  const env=load(false,true),origRun=env.PCF.run;
+  env.PCF.campBatch637=(d,type,maxDex,waves)=>(units,start,cap)=>
+    Array.from({length:12},(_,i)=>origRun(units,d,type,{waves,safeStart:start,maxDex,shift:i/12,sticky:!(i&1),cap}));
+  return env;
+})():null;
+// Historical baselines (6.3.6 / 6.4.4 / 6.5.10) predate PLAN678/679/CF681
+// additions (busy678, wall679, expanded challengers/slate654, busyWhere/BackAt,
+// step679). Verify those additions by behavior and keep all core fields and
+// exact batched-vs-unbatched battle traversal under strict comparison.
 const reference654=load(true,false,'955ef1b5');
 const makeJob=arg=>({kind:'candy',day,arg,used:0,left:2,snap:structuredClone(snap)});
 const cases=process.argv.slice(2).filter(t=>!t.startsWith('--'));
 const types=cases.length?cases:b.PCF.TYPES;
+function coreView(res){
+  const out={...res};
+  delete out.busy678;delete out.wall679;delete out.challengers;delete out.slate654;
+  if(out.sources)out.sources=out.sources.map(({busyWhere,busyBackAt,...rest})=>rest);
+  if(out.rows)out.rows=out.rows.map(({busyWhere,busyBackAt,step679,...rest})=>rest);
+  return out;
+}
+function checkExtensions678(cur,rel){
+  if(cur.rows)for(const r of cur.rows){assert.equal(r.busyWhere,'');assert.equal(r.busyBackAt,null)}
+  if(cur.sources)for(const s of cur.sources){assert.equal(s.busyWhere,'');assert.equal(s.busyBackAt,null)}
+  if(rel.challengers){
+    assert.ok(Array.isArray(cur.busy678));
+    assert.ok(cur.challengers.length>=rel.challengers.length&&cur.challengers.length<=8);
+    const byTeam=new Map(cur.challengers.map(c=>[c.team.map(m=>m.u).join(','),c]));
+    for(const old of rel.challengers)assert.deepEqual(byTeam.get(old.team.map(m=>m.u).join(',')),old,'historical challenger preserved');
+  }
+  if(rel.slate654){
+    assert.ok(cur.slate654.length>=rel.slate654.length);
+    const curSet=new Set(cur.slate654.map(t=>JSON.stringify(t)));
+    for(const t of rel.slate654)assert.ok(curSet.has(JSON.stringify(t)),'historical slate654 preserved');
+  }
+  if(cur.wall679){
+    assert.ok(Array.isArray(cur.wall679.foes)&&cur.wall679.foes.length>0);
+    assert.ok(Array.isArray(cur.wall679.range)&&cur.wall679.range.length===2);
+    assert.ok(Array.isArray(cur.wall679.breakers));
+  }
+}
 function cmp(job,reverse=false){
   const results=[],times=[],cpu=[];
   for(const i of reverse?[1,0]:[0,1]){
@@ -42,12 +78,20 @@ function cmp(job,reverse=false){
     const start=process.cpuUsage(),t=performance.now();results[i]=e.grad(x);times[i]=performance.now()-t;
     const spent=process.cpuUsage(start);cpu[i]=(spent.user+spent.system)/1000;
   }
-  assert.deepEqual(b.metrics.teams,a.metrics.teams,'every team in traversal order, all 12 floors');
+  if(unbatched){
+    unbatched.metrics.teams.length=unbatched.metrics.floors=0;
+    const oracle=unbatched.grad(structuredClone(job));
+    assert.deepEqual(b.metrics.teams,unbatched.metrics.teams,'every team in traversal order, all 12 floors');
+    assert.deepEqual(results[1],oracle,'full current result matches unbatched F.run oracle');
+    assert.ok(b.metrics.floors<=unbatched.metrics.floors);
+  }
   const released=reference654.grad(structuredClone(job));
-  assert.deepEqual(results[1],released,'full 6.5.10 result including graduation teams');
-  const {graduation654,slate654,...historical}=results[1];
-  assert.deepEqual(historical,results[0],'recommendations, rewards, training costs and ordering');
-  return {times,cpu,res:results[0]};
+  checkExtensions678(results[1],released);
+  const compat=coreView(results[1]);
+  assert.deepEqual(compat,coreView(released),'core 6.5.10 result including graduation654');
+  const {graduation654,...historical}=compat;
+  assert.deepEqual(historical,coreView(results[0]),'recommendations, rewards, training costs and ordering');
+  return {times,cpu,res:results[1]};
 }
 const median=xs=>xs.slice().sort((x,y)=>x-y)[xs.length>>1];
 if(bench){

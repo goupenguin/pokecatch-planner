@@ -8,7 +8,7 @@ const fixture=src.slice(src.indexOf('function html()'),src.indexOf('(async()=>{'
  .replace(/await page.clock.install.*?;/,`
    await page.addInitScript(()=>{
      const RealDate=Date;
-     let offset=RealDate.parse('2026-12-20T23:15:00+08:00')-RealDate.now();
+     let offset=RealDate.parse('2026-12-21T00:15:00+08:00')-RealDate.now();
      window.setTime452=ms=>{offset=ms-RealDate.now();sessionStorage.offset452=offset};
      if(sessionStorage.offset452)offset=Number(sessionStorage.offset452);
      window.Date=class extends RealDate{
@@ -55,10 +55,18 @@ async function run(browser,mode){
    if(mode==='activeOwner')await page.evaluate(()=>{state.trainer.id++;save(116)});
    if(mode==='activeOpen')await page.waitForTimeout(5500);
   }
-  if(mode!=='activeOpen')await page.evaluate(()=>setTime452(Date.parse('2026-12-21T00:00:01+08:00')));
+  if(mode!=='activeOpen')await page.evaluate(()=>setTime452(Date.parse('2026-12-21T01:00:01+08:00')));
   await page.evaluate(()=>{state.adv.node=1;save(120)});
   if(!active)await page.waitForFunction(()=>!__pcpArMetrics().on&&!!__pcpIdle105());
-  if(queued)await remount();
+  if(queued){
+   // The queue can become visible before the worker acknowledges the last
+   // node change. Page exit deliberately exports only a confirmed snapshot.
+   await page.waitForFunction(()=>{
+    const d=__pcpDiagnostics20();
+    return d.applied===d.requested&&!d.busy&&__pcpFastSave(['adv'])?.adv?.node===1&&!!__pcpIdle105();
+   });
+   await remount();
+  }
   if(mode==='owner'||mode==='queuedOwner')await page.evaluate(()=>{state.trainer.id++;save(121)});
   if(mode==='manual'||mode==='queuedManual'){
     await page.locator('[data-screen=friends]').click();
