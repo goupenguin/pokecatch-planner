@@ -44,11 +44,17 @@ async function check(browser,width,height,timed){
   const layout=await page.evaluate(()=>{
     const b=document.querySelector('[data-diff312=add]'),r=b.getBoundingClientRect(),row=document.querySelector('.wild-grid .wild-row');
     const label=row.querySelector('summary').getBoundingClientRect();
+    const input=document.querySelector('#wild-search'),field=input.getBoundingClientRect();
+    const departure=document.querySelector('[data-hour312="1"]'),hour=departure.getBoundingClientRect();
     return {visible:b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),first:Math.round(innerHeight-label.top),
+      clipped:Math.ceil(label.bottom-innerHeight),scroll:scrollY,
+      input:input.contains(document.elementFromPoint(field.x+field.width/2,field.y+field.height/2)),
+      hour:departure.contains(document.elementFromPoint(hour.x+hour.width/2,hour.y+hour.height/2)),
       overflow:Math.max(document.documentElement.scrollWidth-innerWidth,row.scrollWidth-row.clientWidth)};
   });
   assert.ok(layout.visible&&layout.overflow<=1,JSON.stringify(layout));
-  if(height>=800)assert.ok(layout.first>=28,JSON.stringify(layout));
+  assert.ok(layout.input&&layout.hour&&layout.clipped<=1,'first route, departure and search must be visible together '+JSON.stringify(layout));
+  if(height>=800)assert.equal(layout.scroll,0,'do not move a page that already has space');
   const all=await rows();
   await page.evaluate(()=>{window.compare858=document.querySelector('[data-diff312=add]')});
   for(const k of ['add','lost','all','all']){
@@ -57,6 +63,8 @@ async function check(browser,width,height,timed){
     assert.equal(await page.locator('#wild-results [data-wq-add],#wild-results [data-wq-del]').count(),0);
     assert.equal(await count(),ready,'same departure should reuse the current preview');
     assert.ok(await page.evaluate(()=>compare858===document.querySelector('[data-diff312=add]')));
+    const edge=await page.evaluate(()=>document.querySelector('.wild-grid .wild-row summary').getBoundingClientRect().bottom-innerHeight);
+    assert.ok(edge<=1,k+' hides the first route by '+edge+'px');
   }
   assert.deepEqual(await rows(),all);
   await choose(2);assert.equal(await count(),ready+1);
@@ -70,7 +78,9 @@ async function check(browser,width,height,timed){
   await tap(diff('add'));assert.deepEqual(await rows(),added);
   await tap(diff('all'));
   const query=loc('#wild-search');
+  const yBefore=await page.evaluate(()=>scrollY);
   await query.fill('未知图腾');await loc('.wild-grid .wild-row').waitFor();
+  assert.equal(await page.evaluate(()=>scrollY),yBefore,'typing must not move the page');
   assert.match(await loc('.wild-grid .wild-row').innerText(),/未知图腾/);
   const labels=()=>page.locator('[data-diff312]').allTextContents();
   const sizes=async()=>Array.from(await labels(),s=>Number(s.match(/(\d+) 种/)[1]));
@@ -134,7 +144,7 @@ async function check(browser,width,height,timed){
 (async()=>{
  const browser=await play[engine].launch({headless:true});
  try{
-   for(const [w,h] of [[390,844],[320,680],[820,1180],[1280,800]]){
+   for(const [w,h] of [[357,556],[292,448],[390,844],[320,680],[820,1180],[1280,800]]){
      await check(browser,w,h,true);
      if(w===390)await check(browser,w,h,false);
    }

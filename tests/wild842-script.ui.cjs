@@ -22,7 +22,7 @@ async function main(){
     });
     async function launch(){
       await p.goto(host);
-      await p.addScriptTag({path:path.resolve('pcplanner.user.js')});
+      await p.addScriptTag({path:path.resolve(process.env.PCP_USER842||'pcplanner.user.js')});
       await p.locator('[data-pcp=btn]').evaluate(el=>el.click());
       const f=await(await p.waitForSelector('iframe[data-pcp=panel][data-health=ok]')).contentFrame();
       await f.waitForFunction(()=>window.PCP_APP?.data()?.endgame565&&PCP_APP.data().moves);
@@ -47,8 +47,45 @@ async function main(){
     await f.locator('.wq-row.active').waitFor({state:'detached'});
     assert.deepEqual(await queue(),[]);
     assert.deepEqual(await Promise.all(p.frames().map(x=>x.evaluate(()=>gameWrites842))),[0,0]);
+
+    // The actual floating panel has less room than a 390 × 844 planner tab.
+    await p.clock.setFixedTime(Date.UTC(2026,11,31,15,30));
+    const panel=await launch();
+    await panel.evaluate(fixture690,'new');
+    await panel.locator('[data-t=wild]:visible').first().tap();
+    await panel.locator('.ws-lead').waitFor();
+    await panel.locator('[data-ws-toggle=ws-filter]').tap();
+    await panel.locator('[data-hour312="1"]').tap();
+    const all=panel.locator('[data-diff312=all]');
+    await all.waitFor();
+    const geometry=()=>panel.evaluate(()=>{
+      const first=document.querySelector('.wild-grid .wild-row summary').getBoundingClientRect();
+      const hit=s=>{
+        const el=document.querySelector(s),r=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      };
+      return {visible:first.top>=0&&first.bottom<=innerHeight+1,search:hit('#wild-search'),hour:hit('[data-hour312="1"]'),y:scrollY};
+    });
+    const check=async()=>{
+      const pos=await geometry();
+      assert.ok(pos.visible&&pos.search&&pos.hour,JSON.stringify(pos));
+      return pos.y;
+    };
+    const y=await check();
+    const search=panel.locator('#wild-search');
+    await search.fill('未知图腾');
+    assert.equal(await all.innerText(),'全部 2 种');
+    assert.equal(await check(),y,'keep typing in place');
+    await search.fill('');
+    for(const tab of ['add','lost','all']){
+      await panel.locator('[data-diff312='+tab+']').tap();
+      await check();
+    }
+    assert.equal(await p.evaluate(()=>scrollY),0,'the game behind the planner must stay in place');
+    assert.equal(await panel.evaluate(async()=>(await browser.storage.local.get('pcpWildLockQueue')).pcpWildLockQueue?.items?.length||0),0);
+    assert.deepEqual(await Promise.all(p.frames().map(x=>x.evaluate(()=>gameWrites842))),[0,0]);
     assert.deepEqual(errors,[]);
-    console.log('PASS WILD842 userscript',engine,'offline worker, predecessor, forecast, book, cancel, zero game writes');
+    console.log('PASS WILD842 userscript',engine,'offline worker, predecessor, forecast, book, cancel, short preview, zero game writes');
   }finally{await b.close()}
 }
 main().catch(err=>{console.error(err);process.exitCode=1});

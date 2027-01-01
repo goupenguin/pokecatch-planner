@@ -7908,6 +7908,20 @@ function canCompare312(view,now){
   return ![...Object.values(SNAP.buffs||{}),...Object.values(SNAP.roam?.at||{})].some(x=>
     x&&(expires(x.until)||expires(x.until-shift)));
 }
+// On a deliberate change of departure, reveal just the first route in the
+// planner. Never scroll the surrounding game or follow subsequent typing.
+function revealWait312(){
+  const row=document.querySelector('#wild-results :is(.wild-grid .wild-row summary,.wild-none,.ws-empty)');
+  if(!row)return;
+  const below=Math.ceil(row.getBoundingClientRect().bottom-innerHeight);
+  if(below<=0)return;
+  const hour=document.querySelector('#hunt-periods [data-hour312]'),tabs=document.getElementById('tabs');
+  if(!hour)return;
+  const top=tabs&&getComputedStyle(tabs).position==='sticky'?tabs.getBoundingClientRect().bottom:0;
+  // Leave the time controls in reach, even at large text sizes.
+  const move=Math.min(below,Math.floor(hour.getBoundingClientRect().top-top));
+  if(move>0)window.scrollBy({top:move,behavior:'instant'});
+}
 function waitClock312(t,now){
   const day=Math.floor((t+28800000)/86400000)-Math.floor((now+28800000)/86400000);
   const d=new Date(t+28800000).toISOString();
@@ -10803,11 +10817,15 @@ pcpAppBus588.document.addEventListener('click',e=>{
     if(timeBtn.dataset.hour312!=null){
       const hour=Number(timeBtn.dataset.hour312);
       if(hour===delay312&&change312==='all'&&!wildPage&&canCompare312(wildView,Date.now()))return;
+      if(hour&&hour!==delay312)pendingJump={page:'wild',departure:hour,owner:owner312};
       delay312=hour;change312='all';wildPage=0;render();return;
     }
     const same=change312===timeBtn.dataset.diff312&&!wildPage;
     change312=timeBtn.dataset.diff312;wildPage=0;
-    if(!canCompare312(wildView,Date.now())){render();return}
+    if(!canCompare312(wildView,Date.now())){
+      if(!same)pendingJump={page:'wild',departure:delay312,owner:owner312};
+      render();return;
+    }
     if(same)return;
     for(const b of timeBtn.parentElement.querySelectorAll('[data-diff312]'))b.setAttribute('aria-pressed',String(b===timeBtn));
     const counts=wildCounts(wildView.filtered());
@@ -10815,7 +10833,7 @@ pcpAppBus588.document.addEventListener('click',e=>{
       const info=WFILT_OPTS.find(([key])=>key===opt.value);
       if(info)opt.textContent=info[1]+' · '+counts[opt.value];
     }
-    updateWildResults();return;
+    updateWildResults();revealWait312();return;
   }
   const mode=e.target.closest?.('[data-wmode]');
   if(mode){
@@ -11009,6 +11027,10 @@ function finishJump(){
   const {page,key}=dest;
   if(TAB!==page)return;
   if(dest.todo||dest.back){finishTodo727(dest);return}
+  if(dest.departure){
+    if(dest.departure===delay312&&dest.owner===owner312)revealWait312();
+    return;
+  }
   if(dest.revealSkill){
     const shelf=document.getElementById('skills94'),comparison=shelf?.querySelector('[data-fold="compare99"]');
     if(comparison){
