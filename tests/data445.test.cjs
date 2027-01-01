@@ -80,15 +80,24 @@ const build=require('../scripts/classic-build.cjs');
 const bad=JSON.stringify({...reward,floors:[80,150,150]});
 const original={read:fs.readFileSync,write:fs.writeFileSync,exec:cp.execFileSync,Script:vm.Script};
 const stop=Error('test boundary reached');
-let calls=0,writes=0,reads=0,digest;
+let calls=0,copies=0,writes=0,reads=0,digest;
 try{
-  cp.execFileSync=(cmd,args)=>{assert.equal(args[0],'scripts/classic-pack.py');calls++;throw stop};
+  cp.execFileSync=(cmd,args,opts)=>{
+    // Permit only the read-only syntax pass. Never invoke the actual packager.
+    if(cmd===process.execPath){
+      assert.deepEqual(args,['--expose-internals',require.resolve('../scripts/classic-build.cjs'),'--script-copies']);
+      assert.ok(opts.windowsHide&&typeof opts.input==='string');
+      copies++;
+      return original.exec(cmd,args,opts);
+    }
+    assert.equal(args[0],'scripts/classic-pack.py');calls++;throw stop;
+  };
   fs.writeFileSync=()=>{writes++;throw Error('unexpected write')};
   fs.readFileSync=(file,...args)=>file===path.join(root,'data','rewards.json')?bad:original.read(file,...args);
   assert.throws(()=>require('../scripts/build.cjs'),/data445: rewards.json floors/);
   assert.throws(()=>require('../scripts/verify-release.cjs'),/data445: rewards.json floors/);
   assert.throws(()=>build(true,true),/data445: rewards.json floors/);
-  assert.equal(calls,0);
+  assert.equal(calls,0);assert.equal(copies,0);
   fs.readFileSync=(file,...args)=>{
     if(file===path.join(root,'data','boss.json'))reads++;
     return original.read(file,...args);
@@ -101,7 +110,7 @@ try{
   };
   assert.throws(()=>build(true),e=>e===stop);
   assert.equal(reads,1);
-  assert.equal(calls,1);
+  assert.equal(calls,1);assert.equal(copies,process.execArgv.includes('--expose-internals')?0:1);
   assert.equal(writes,0);
   assert.match(digest,/^[0-9a-f]{64}$/);
 }finally{

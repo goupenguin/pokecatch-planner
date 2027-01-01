@@ -9,8 +9,10 @@ no_win=getattr(subprocess,'CREATE_NO_WINDOW',0)
 # Recompute from the repository on every invocation, including standalone
 # --check. Never accept pre-packed data from stdin or a previous build.
 encoded=json.loads(subprocess.check_output(
-    [node,'scripts/classic-build.cjs','--tables-only'],cwd=root,creationflags=no_win))
-assert set(encoded)=={'data/ug.json','data/boss.json'}
+    [node,'--expose-internals','scripts/classic-build.cjs','--assets-only'],cwd=root,creationflags=no_win))
+scripts={f.relative_to(base).as_posix() for f in base.rglob('*.js') if f.is_file()}
+scripts.discard('action-guard569.js')
+assert set(encoded)==scripts|{'data/ug.json','data/boss.json'}
 packed={n:s.encode('utf-8') for n,s in encoded.items()}
 def payload(rel,f):
     return packed[rel] if rel in packed else f.read_bytes()
@@ -33,7 +35,7 @@ if not verify:
         for _,path,entries,_ in prepared
     ]}
     subprocess.run([node,'scripts/deflate765.cjs','--pack-zips'],cwd=root,
-        input=json.dumps(spec).encode('utf-8'),check=True,creationflags=no_win)
+        input=json.dumps(spec,ensure_ascii=False).encode('utf-8'),check=True,creationflags=no_win)
 for name,path,entries,conf in prepared:
     with zipfile.ZipFile(path,'r') as archive:
         assert archive.testzip() is None,name
