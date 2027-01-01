@@ -880,6 +880,9 @@ body main #hunt-act:disabled{opacity:.5}
 #wildcard{container-type:inline-size;padding:12px}
 .wild-current,.wild-result-head,.wild-pages,.wild-title,.wild-found{display:flex;align-items:center;gap:7px}
 .wild-current,.wild-result-head{justify-content:space-between}
+.wild-result-head{flex-wrap:wrap}
+#wildcard .wild-result-head .ws-overview{margin:0 auto 0 0;padding-inline-start:6px}
+.wild-result-head .ws-overview+.wild-pages>span:first-child{display:none}
 .wild-current b{font-size:18px}
 .wild-current span,.wild-place,.wild-meta{display:block;font-size:12px;line-height:1.5;color:#b7c7d8}
 .wild-current strong{color:var(--mint);font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
