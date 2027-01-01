@@ -117,23 +117,36 @@ function applyPanel704(o,id,source){
   if('pcpSnap' in o)showSnap704(o.pcpSnap,id,source);
   if(o.pcpSaveClock435)window.PCP_APP?.saveTime435(o.pcpSaveClock435);
 }
+// Query storage while the panel scripts load. Defer publication until the
+// application is ready. Any live notification supersedes just its own fields.
+function openPanel704(){
+  const job=opening704={id:++read704,changed:new Set(),early:{}};
+  loadPanel704(data=>{
+    if(opening704!==job)return;
+    job.data=data||{};
+    if(job.started)finishPanel704(job);
+  });
+  return job;
+}
+function finishPanel704(job){
+  const {data,changed}=job,o={};
+  opening704=null;
+  for(const k of fields704)if(!changed.has(k)&&k!=='pcpSnap')o[k]=data[k];
+  for(const k of Object.keys(data))if(k.startsWith('pcpRaidCycleV2:')&&!changed.has(k))window.PCP_RAID_RATES[k.slice(15)]=data[k];
+  if(data.pcpSnap&&!changed.has('pcpSnap'))o.pcpSnap=data.pcpSnap;
+  applyPanel704(o,job.id,job.refresh?'manual':null);
+  if(job.refresh&&!o.pcpSnap&&job.id===read704&&job.id>applied704)manual704(job.id);
+}
 window.PCP_ONREADY=()=>{
-  if(opening704)return;
-  const job=opening704={id:++read704,changed:new Set()};
+  const job=opening704||openPanel704();
+  if(job.ready)return;
+  job.ready=true;
+  applyPanel704(job.early,job.liveId,'live572');
+  job.early=null;
+  // Coalesce the standalone refresh made in the same turn.
   queueMicrotask(()=>{
     job.started=true;
-    loadPanel704(data=>{
-      if(opening704!==job)return;
-      opening704=null;
-      const o={};
-      // A notification may have updated only one setting while get() waited.
-      // Restore the others without rolling the changed one back.
-      for(const k of fields704)if(!job.changed.has(k)&&k!=='pcpSnap')o[k]=data?.[k];
-      for(const k of Object.keys(data||{}))if(k.startsWith('pcpRaidCycleV2:')&&!job.changed.has(k))window.PCP_RAID_RATES[k.slice(15)]=data[k];
-      if(data?.pcpSnap&&!job.changed.has('pcpSnap'))o.pcpSnap=data.pcpSnap;
-      applyPanel704(o,job.id,job.refresh?'manual':null);
-      if(job.refresh&&!o.pcpSnap&&job.id===read704&&job.id>applied704)manual704(job.id);
-    });
+    if(job.data)finishPanel704(job);
   });
 };
 try{B.storage.onChanged.addListener((c,a)=>{
@@ -145,8 +158,13 @@ try{B.storage.onChanged.addListener((c,a)=>{
     else continue;
     opening704?.changed.add(k);
   }
-  applyPanel704(o,'pcpSnap' in o?++read704:0,'live572');
+  const liveId='pcpSnap' in o?++read704:0;
+  if(opening704?.early){
+    Object.assign(opening704.early,o);
+    if(liveId)opening704.liveId=liveId;
+  }else applyPanel704(o,liveId,'live572');
 })}catch(e){}
+if(window.PCPPanelData)openPanel704();
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#open-tab');if(!b)return;try{const p=B.tabs.create({url:B.runtime.getURL('planner.html')});if(p&&p.catch)p.catch(()=>{});window.PCP_PANEL_CMD('close')}catch(err){console.warn('Unable to open planner tab',err)}});
 document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('#minpanel');if(m&&window.parent!==window){e.preventDefault();window.PCP_PANEL_CMD('collapse');return}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;window.PCP_PANEL_CMD('close')});
