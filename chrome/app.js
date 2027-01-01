@@ -10200,8 +10200,9 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
     <label class="tg">提前提醒<select id="leadmin">${[5,10,20,30].map(v=>`<option value="${v}"${R.leadMin===v?' selected':''}>${v} 分钟</option>`).join('')}</select></label>
     <details data-fold="kinds"><summary>提醒项目 · 北京时间 <small id="rem-count">${PCR.KINDS.filter(([k])=>R.on[k]).length} / ${PCR.KINDS.length}</small></summary><div class="tgl">${rows}</div></details>
     <details data-fold="alerts"><summary>通知方式</summary>
-      ${toggle('r-notify','系统通知',R.notify)}${toggle('r-banner','游戏顶部横幅',R.banner)}${toggle('r-ring','规划按钮角标',R.ring)}
-      <button id="r-test">测试通知</button>
+      ${window.PCP_SYSTEM_NOTIFICATIONS===false?'':toggle('r-notify','系统通知',R.notify)}${toggle('r-banner','游戏顶部横幅',R.banner)}${toggle('r-ring','规划按钮角标',R.ring)}
+      ${window.PCP_SYSTEM_NOTIFICATIONS===false?'<p class="sub">用户脚本只在游戏页内提醒。系统通知需要安装浏览器扩展。</p>':
+        '<button id="r-test">测试通知</button><p id="r-notify-state" class="sub" role="status"></p>'}
     </details>
   </section><section class="card prefs"><h3>显示与交互</h3>
     <div class="v7-bar">${select7('skin',{native:'原版',blue:'深海',neon:'极光',oled:'纯黑',eco:'静态'},document.documentElement.dataset.skin,'配色')}${select7('zoom',{'.8':'80%','.9':'90%',1:'100%',1.1:'110%',1.2:'120%'},displayScale/100,'大小')}</div>
@@ -10211,13 +10212,30 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
       ${toggle('r-mark','标出推荐队员',R.mark)}${toggle('r-bosstip','首领战换队建议',R.bossTip)}${tradeAnnoCard()}
     </details>
   </section>`}
+let notifyRequest884=0;
+async function showNotification884(test){
+  const out=$('#r-notify-state'),id=++notifyRequest884;
+  if(!out)return;
+  const on=$('#r-notify')?.checked;
+  out.textContent=on&&test?'正在发送测试通知…':'';
+  const status=on?await window.PCP_TEST_NOTIFY?.(test):'off';
+  if(id!==notifyRequest884||!out.isConnected)return;
+  out.textContent=({accepted:'浏览器已接收测试通知。没看到弹窗时，请检查系统通知和勿扰设置。',ready:'',
+    off:'系统通知已关闭。',paused:'规划器已暂停，恢复后才能发送通知。',
+    unavailable:'当前浏览器无法使用系统通知，请检查扩展权限。',denied:'浏览器禁止了通知，请在权限设置中允许通知。',
+    failed:'通知发送失败，请检查浏览器的通知设置后重试。',schedule:'提醒未能排好，请重新开启系统通知。'
+  })[status]??'暂时连不上扩展，请重新打开规划器。';
+}
+pcpAppBus588.on(document,'toggle',e=>{
+  if(e.target.open&&e.target.dataset?.fold==='alerts')return showNotification884(false);
+},true);
 pcpAppBus588.on(document,'change',e=>{const t=e.target;if(!window.PCP_REM_SAVE)return;const R=PCR.norm(window.PCP_REM);
   if(t.dataset&&t.dataset.rk){R.on[t.dataset.rk]=t.checked;window.PCP_REM_SAVE(R);
     const count=$('#rem-count');if(count)count.textContent=PCR.KINDS.filter(([k])=>R.on[k]).length+' / '+PCR.KINDS.length}
   else if(t.id==='leadmin'){R.leadMin=+t.value;window.PCP_REM_SAVE(R)}
-  else if(t.id==='r-notify'){R.notify=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-banner'){R.banner=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-ring'){R.ring=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-mark'){R.mark=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-bosstip'){R.bossTip=t.checked;window.PCP_REM_SAVE(R)}});
+  else if(t.id==='r-notify'){R.notify=t.checked;window.PCP_REM_SAVE(R);notifyRequest884++;const out=$('#r-notify-state');if(out)out.textContent=t.checked?'':'系统通知已关闭。'}else if(t.id==='r-banner'){R.banner=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-ring'){R.ring=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-mark'){R.mark=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-bosstip'){R.bossTip=t.checked;window.PCP_REM_SAVE(R)}});
 pcpAppBus588.on(document,'click',e=>{
-  if(e.target.id==='r-test'&&window.PCP_TEST_NOTIFY){window.PCP_TEST_NOTIFY();return}
+  if(e.target.id==='r-test')return showNotification884(true);
   const rBtn=e.target.closest?.('[data-s570-render]');
   if(rBtn){
     const mode=rBtn.dataset.s570Render;

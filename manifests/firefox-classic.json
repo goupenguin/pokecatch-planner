@@ -20,6 +20,7 @@
   },
   "permissions": [
     "alarms",
+    "notifications",
     "storage",
     "tabs",
     "https://pokecatch-online.app/*",

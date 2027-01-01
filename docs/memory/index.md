@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FIX884-A|系统通知 提醒 权限 闹钟 暂停 升级 chrome/manifest.json manifests/firefox-classic.json|chrome/bg.js chrome/glue.js chrome/app.js|tests/fix884-notifications.test.cjs tests/fix884-settings.ui.cjs tests/rem705-calendar.test.cjs QA-FIX884.md|
 |ELITE876|精英收益 劳动所得 五阶奖励 联盟宝石 异色登记 逐关复核 带队 头像框|chrome/elite-earnings.js chrome/app.js chrome/calc.js chrome/worker.js chrome/boss-calc584.js chrome/core.js|tests/elite876.test.cjs tests/elite876.ui.cjs tests/elite876.official.cjs tests/elite876.sweep.cjs tests/elite876.perf.cjs QA-ELITE876.md|
 |UX883|??????48???? ?1?7? ?????? ???? ????? ??? ????????|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/ux883-shiny-trade.test.cjs QA-UX883.md|
 
