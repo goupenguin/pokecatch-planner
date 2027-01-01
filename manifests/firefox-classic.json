@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.98",
-  "description": "闪光狙击战报按需展开，收到新记录不打断查看。商店设置改为逐项留数，新增全卖勾选，修复钱包与存档短暂不同步时无法出售的问题。",
+  "version": "6.5.99",
+  "description": "阿尔宙斯团战新增开场预排、双盾进度和当期推荐。地下通道与规划器新增晶洞规划，可查接下来 10 个的顺序和 18 属性培养所需天数。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
