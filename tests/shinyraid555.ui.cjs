@@ -153,8 +153,8 @@ async function testStage6CaptureBorrow(browser,trained){
   const fixture={current:true,beforeOpen:async page=>page.evaluate(trained=>{
     const a=real440,S=a.Game.S;
     // Mark Articuno (144) caught + Elite V cleared -> Stage 6 Shiny Raid (:capture).
-    // Six own slots, including a weak Caterpie. The completed regional dexes
-    // make the loan a confirmed upgrade even after the 0.6.354 changes.
+    // Six own slots, including a weak Caterpie. Regional dex bonuses changed
+    // the baseline, so check both sides of the actual replacement threshold.
     if(trained)for(let i=1;i<=650;i++)S.dex[i]={caught:1,shiny:1};
     else S.dex[144]={caught:1};
     S.elite={144:{t:5,r:{t:5}}};
@@ -185,7 +185,25 @@ async function testStage6CaptureBorrow(browser,trained){
     assert.equal(started,0);
     assert.deepEqual(team,saved);
     assert.equal(team.length,6);
-    if(trained){
+    const duel=await page.evaluate(()=>window.lastDuel472);
+    const modern=require('./client673.cjs').selected?.id==='0640';
+    // The 0.6.40 family wins over 98% with a complete dex. Even a 100% loan
+    // cannot add the required two percentage points. Earlier games differ.
+    const improve=modern?!trained:trained;
+    if(modern){
+      assert.equal(duel.before.n,4000);
+      assert.equal(duel.after.n,4000);
+      assert.equal(duel.retained,!improve);
+      if(improve){
+        assert.ok(duel.after.wins-duel.before.wins>=80);
+        assert.ok(duel.after.wins/4000>duel.own);
+      }else{
+        assert.ok(duel.before.wins>3920);
+        assert.deepEqual(duel.before,duel.after);
+      }
+      console.log('Stage 6 native lineup',duel.before.wins,duel.after.wins,duel.retained?'kept':'loan');
+    }
+    if(improve){
       assert.equal(team.filter(u=>String(u)==='f:demo:a').length,1,'Stage 6 Shiny Raid must borrow upgrading friend');
       assert.match(status,/已借入 1 只.*未开战/);
     }else{

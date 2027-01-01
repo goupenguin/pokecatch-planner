@@ -445,6 +445,13 @@ const control20=(()=>{
     const timer=window.setTimeout(finish,ms);waiting.add(finish);
     return ()=>{waiting.delete(finish);window.clearTimeout(timer)};
   }
+  function switchController(){
+    const ac=new AbortController();
+    const stop=()=>ac.abort();
+    waiting.add(stop);
+    ac.signal.addEventListener('abort',()=>waiting.delete(stop),{once:true});
+    return ac;
+  }
   const events=[];
   function note(kind,who,serial,reason){
     if(events.length>=64)events.shift();
@@ -476,7 +483,7 @@ const control20=(()=>{
     return !!lease&&active===lease&&(lease.who!=='hunt'||!huntBlocked())&&Date.now()>=lease.start&&Date.now()<lease.until&&
       (lease.localOnly||globalThis.navigator?.onLine!==false)&&!conflict103()&&tabOwner.tick();
   }
-  return {take,free,valid,note,interrupt,bind,wait,deadline,huntBlocked,state:()=>({epoch,lastStop,waiting:waiting.size}),history:()=>events.map(e=>({...e}))};
+  return {take,free,valid,note,interrupt,bind,wait,deadline,switchController,huntBlocked,state:()=>({epoch,lastStop,waiting:waiting.size}),history:()=>events.map(e=>({...e}))};
 })();
 let idleQueue416=null,raidHud416=null,panelInput707=null;
 function autoTake(who,ms,localPair633=false){
@@ -13954,7 +13961,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   let visit447=null;
   function enter447(link){
     const screen=link.closest('#screen-raid.active,#screen-map.active');
-    if(!screen||link.disabled||link.closest('[aria-disabled=true],[data-mr-hb-go],[data-zone]'))return;
+    if(!screen||!globalThis.PCTeamSwitch630.safeControl(link))return;
     const mode=link.dataset.raidPage||link.dataset.raidDrawer||'zone';
     const zone=mode==='zone'?link.dataset.ch?.match(/^Z([1-9]\d*)$/)?.[1]:null;
     if(mode==='zone'&&!zone)return;
@@ -13965,11 +13972,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       function probe(){
         if(v!==visit447||Date.now()>v.until||!screen.isConnected||!screen.classList.contains('active')||
            dead()||paused||pureAFK||document.hidden||conflict103()||document.querySelector('#evt-pick.open')||
-           v.day!==PCP.ugDate()||v.owner&&v.owner!==PCP.ugOwner(saveSnapshot)||wildDomGuard207(saveSnapshot?.rst))return;
+           v.day!==PCP.ugDate()||!v.owner||v.owner!==PCP.ugOwner(saveSnapshot)||wildDomGuard207(saveSnapshot?.rst))return;
         const again=()=>setTimeout(probe,100);
         const pane=zone?screen.querySelector('#map-root'):screen.querySelector('#raid-root > .rh-pn[data-pn="'+mode+'"]');
         if(!pane||!snapshot20()||covered413()||AUTO.who&&AUTO.until>Date.now()||!tabOwner.tick())return again();
-        if(!PCP.ugOwner(saveSnapshot)||PCP.wildShinyEnemy(parsedSave()?.adv))return;
         if(zone&&!pane.querySelector('.mp-row.sel[data-ch="Z'+zone+'"]'))return again();
         const daily=mode==='candy'||mode==='bloc';
         if(daily&&(!PCP.eventDaily(saveSnapshot,mode)?.left||mode==='candy'&&saveSnapshot.candy?.run))return;
@@ -13980,8 +13986,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         const selector=zone?'[data-lz-team="'+zone+'"]':mode==='mega'?'[data-mr-team]':
           mode==='bloc'?'#bloc-root [data-bb-team]':'#candy-root [data-cr-team]';
         const candidates=mode==='chroma'?(chromaEdit?[chromaEdit]:[]):[...pane.querySelectorAll(selector)];
-        const edit=candidates.find(el=>!el.disabled&&el.getClientRects().length&&
-          !el.closest('.det-out,[inert],[aria-disabled=true],[data-cr-go],[data-bb-go],[data-mr-go],[data-zone],#evt-go')&&getComputedStyle(el).visibility!=='hidden');
+        const edit=candidates.find(el=>globalThis.PCTeamSwitch630.safeControl(el)&&!el.closest('.det-out')&&
+          el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
         if(!edit)return again();
         if(mode==='mega'&&saveSnapshot.client640){
           // Viewing a tab does not count as choosing a weekly boss.
@@ -13989,7 +13995,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           if(!event||event.slot!==v.day||event.id!==+edit.dataset.mrTeam||!event.left.includes(event.id)||
              saveSnapshot.story&&PCP.stoneCheck(null,'',saveSnapshot).block)return;
         }
+        // A new trainer's raw save can precede the worker's next snapshot.
+        const live=rawSave()===saveRaw?parsedSave():mapActions.roam224.roamRead222();
         visit447=null;
+        if(!live?.adv||!live.trainer||PCP.ugOwner({seed:live.trainer})!==v.owner||PCP.wildShinyEnemy(live.adv))return;
         beginEdit447(edit,pane);
         edit.click();
       }
@@ -17898,7 +17907,7 @@ let liveEta33;
     const team=lead.team;
     const result=await doSetTeam(team.map(x=>x.u),team.map(x=>x.i),team.map(x=>String(x.i)),()=>{},
       {levels:team.map(x=>x.l),ranks:team.map(x=>x.r),owner164,valid164,lead});
-    if(valid164()&&result.msg!=='已停止自动换队')
+    if(result.ok&&valid164())
       qs588('#tabs [data-screen="adventure"]:not(.locked)')?.click();
     return result;
   };
@@ -18111,9 +18120,9 @@ let liveEta33;
     mc.port1.onmessage=()=>{const f=q.shift();if(f)f()};
     return ()=>new Promise(r=>{q.push(r);mc.port2.postMessage(0)});
   })();
-  async function setTeamDrag(srcEl,dstEl,check,step,zoneReceipt){
+  async function setTeamDrag(srcEl,dstEl,check,step,zoneReceipt,signal){
     return globalThis.PCTeamSwitch630.dragEl(srcEl,dstEl,{
-      check,receipt:zoneReceipt,root:document.querySelector(Number.isInteger(step)?'#evt-team':'#team-slots'),
+      check,signal,receipt:zoneReceipt,root:document.querySelector(Number.isInteger(step)?'#evt-team':'#team-slots'),
       swallow:err=>swallow588('team.scroll',err)
     });
   }
@@ -18219,7 +18228,7 @@ let liveEta33;
     const screen=(legend)?'map':'raid';
     const click=el=>{
       check();
-      if(pick()||!el||el.disabled||el.closest('#evt-go,[data-bb-go],[data-wb-atk],[data-mr-go],[data-mr-hb-go],[data-zone]')||(el.matches('.mp-go')&&!el.hasAttribute('data-bb-team')&&!el.hasAttribute('data-wb-pick')&&!el.hasAttribute('data-lz-team')&&!el.hasAttribute('data-mr-team')))throw Error('没有可用的安全编队入口');
+      if(pick()||!globalThis.PCTeamSwitch630.safeControl(el))throw Error('没有可用的安全编队入口');
       el.click();
     };
     if(!document.querySelector('#screen-'+screen+'.active')){
@@ -18464,7 +18473,7 @@ let liveEta33;
     if(setTeamBusy||busy||!guard())throw Error('其他操作进行中');
     if(matches())return matches;
     const edit=document.querySelector('#screen-map.active [data-lz-team="'+zone+'"]');
-    if(!edit||edit.disabled||!edit.getClientRects().length)throw Error('找不到这场团战的编队入口');
+    if(!globalThis.PCTeamSwitch630.safeControl(edit)||!edit.getClientRects().length)throw Error('找不到这场团战的编队入口');
     const byUid=new Map(saveSnapshot.mons.map(m=>[String(m.u),m]));
     const ids=uids.map(u=>byUid.get(u)?.i);
     if(ids.some(id=>!id))throw Error('队员数据未同步');
@@ -18485,7 +18494,7 @@ let liveEta33;
       return matches;
     }finally{
       setTeamBusy=false;
-      if(picker?.isConnected&&picker.classList.contains('open'))try{picker.querySelector('[data-evt-close]')?.click()}catch(err){swallow588('team.cleanup',err)}
+      if(picker?.isConnected&&picker.classList.contains('open'))try{if(guard(picker))picker.querySelector('[data-evt-close]')?.click()}catch(err){swallow588('team.cleanup',err)}
     }
   };
   async function doSetEventTeam(teamKey,size,uids,ids,names,sayProg,opts){
@@ -18493,22 +18502,25 @@ let liveEta33;
     sayProg('正在打开活动编队窗口…');
     const picker=opts.picker||await openEventPicker(teamKey,size,opts);
     let closed=false,completed617=false,checkOffer=null;
+    const switchAc679=control20.switchController(),signal=switchAc679.signal;
+    const takeOver=e=>{if(e.isTrusted)switchAc679.abort()};
+    for(const type of ['pointerdown','keydown','input'])onGlobal588(document,type,takeOver,{capture:true,signal});
     const observer=observe588(window.MutationObserver,records=>{
-      if(records.some(record=>!record.oldValue?.split(/\s+/).includes('open'))||!picker.classList.contains('open'))closed=true;
+      if(records.some(record=>!record.oldValue?.split(/\s+/).includes('open'))||!picker.classList.contains('open')){closed=true;switchAc679.abort()}
     });
     observer.observe(picker,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
     const check=()=>{
       opts.check();
       if(closed||!picker.isConnected||!picker.classList.contains('open'))throw Error('活动编队窗口已关闭或切换');
+      if(signal.aborted)throw Error('已停止自动选队');
       checkOffer?.();
     };
     const slots=()=>[...picker.querySelectorAll('#evt-team > .slot')];
     const read=()=>slots().map(slotUid620);
     const zone678=size===6&&teamKey.startsWith('zone:');
-    const previousQuery=picker.querySelector('#evt-search')?.value||'';
+    const previousInput=picker.querySelector('#evt-search'),previousQuery=previousInput?.value||'';
     const previousTab=opts.friend472?.tab||picker.querySelector('#evt-seg:not([hidden]) [data-tab].on')?.dataset.tab||'';
     const prevSwitch679=typeof switchingPicker679!=='undefined'?switchingPicker679:null;
-    const switchAc679=typeof AbortController==='function'?new AbortController():null;
     let switchStyle679=false;
     if(typeof switchingPicker679!=='undefined')switchingPicker679=picker;
     if(typeof beginSwitchRead689==='function')beginSwitchRead689(switchAc679?.signal);
@@ -18737,7 +18749,7 @@ let liveEta33;
         }else if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
       }
       await globalThis.PCTeamSwitch630.runEvent({
-        picker,read,slots,target:uids,members,rule,check,settle:opts.settle214,
+        picker,read,slots,target:uids,members,rule,check,signal,settle:opts.settle214,
         loanFirst:zone678&&!!loan&&!!picker.querySelector('#evt-lend:not([hidden])'),
         // The two local raid slots keep the same cap while offline.
         daily:loan?.daily||teamKey.startsWith('raid:')&&size===6&&uids.length===2,
@@ -18753,14 +18765,14 @@ let liveEta33;
           const i=uids.indexOf(uid);
           if(team[i].borrowed)return findGuest(team[i]);
           switchTab('pc');
-          return setTeamFindCell(uid,ids?.[i],names?.[i],picker.querySelector('#evt-search')||search,check,false,(source?.mons?.length||0)>60);
+          return setTeamFindCell(uid,ids?.[i],names?.[i],picker.querySelector('#evt-search')||search,check,false,(source?.mons?.length||0)>60,signal);
         },
         drag:async(cell,to,step,zoneReceipt,type)=>{
           if(type==='remove'){
             switchTab('pc');
-            return setTeamDrag(cell,picker.querySelector('#evt-pc'),check,step,zoneReceipt);
+            return setTeamDrag(cell,picker.querySelector('#evt-pc'),check,step,zoneReceipt,signal);
           }
-          await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);
+          await setTeamDrag(cell,slots()[to],check,step,zoneReceipt,signal);
         }
       });
       check();
@@ -18771,17 +18783,17 @@ let liveEta33;
       return {ok:true,msg:'已放进 '+teamKey+'：'+uids.length+' 只（已核对顺序，未开战）'};
     }finally{
       observer.disconnect();
-      let shouldClose617=false;
-      if(!closed&&picker?.isConnected&&picker.classList.contains('open')){
+      // The same native dialog can already belong to the player or a new
+      // trainer. Only restore controls that are still ours.
+      let shouldClose617=false,ours=!closed&&!signal.aborted&&picker.isConnected&&picker.classList.contains('open');
+      if(ours)try{opts.check()}catch{ours=false}
+      if(ours){
         shouldClose617=!opts.picker||(!completed617&&!!opts.closing566);
         try{
           if(!shouldClose617&&previousTab&&picker.querySelector('#evt-seg:not([hidden]) [data-tab="'+previousTab+'"]:not(.on)'))
             friendTab472(picker,previousTab);
           const input=picker.querySelector('#evt-search');
-          if(input&&input.value!==previousQuery){
-            if(shouldClose617){input.value=previousQuery;input.dispatchEvent(new Event('input',{bubbles:true}))}
-            else await setTeamSetSearch(previousQuery,input);
-          }
+          if(input&&input===previousInput&&input.value!==previousQuery)await setTeamSetSearch(previousQuery,input);
           if(!shouldClose617&&previousTab&&picker.querySelector('#evt-seg:not([hidden]) [data-tab="'+previousTab+'"]:not(.on)'))
             friendTab472(picker,previousTab);
         }catch(err){swallow588('team.cleanup',err)}
@@ -18792,7 +18804,7 @@ let liveEta33;
       if(typeof switchingPicker679!=='undefined')switchingPicker679=prevSwitch679;
       if(switchStyle679&&!prevSwitch679)picker.removeAttribute('data-pcp-switch679');
       try{switchAc679?.abort()}catch(err){swallow588('team.render',err)}
-      if(!closed&&!shouldClose617&&picker?.isConnected&&picker.classList.contains('open')){
+      if(ours&&!shouldClose617&&picker.isConnected&&picker.classList.contains('open')){
         if(typeof onSwitchEnd679==='function')try{onSwitchEnd679(picker)}catch(err){swallow588('team.refresh',err)}
       }
     }
@@ -18835,7 +18847,7 @@ let liveEta33;
     let lease20;
     if(!(lease20=autoTake('set-team',30000)))return {ok:false,msg:'其他操作进行中，请稍后再试'};
     setTeamBusy=true;if(typeof switchingTeam679!=='undefined')switchingTeam679=true;
-    const teamAc679=typeof AbortController==='function'?new AbortController():null;
+    const teamAc679=control20.switchController();
     beginSwitchRead689(teamAc679?.signal);
     if(teamAc679&&typeof smooth74!=='undefined')try{smooth74?.beginFeed646?.(teamAc679.signal)}catch(err){swallow588('team.render',err)}
     let cancelled=false,search=null,oldQuery='',changed=false;
@@ -18871,7 +18883,7 @@ let liveEta33;
       search=document.querySelector('#screen-team.active #pc-search');oldQuery=search?.value||'';
       const clear=document.querySelector('#screen-team.active #pc-active [data-clear="all"]');
       if(clear&&!ctx.roamGuard222){clear.click();await yieldFast566();check()}
-      if(oldQuery)await setTeamSetSearch('');
+      if(oldQuery)await setTeamSetSearch('',search);
       const result=await globalThis.PCTeamSwitch630.runMainParty({
         wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,
         // Receipt needs the saved order. Recheck the raw bytes, without unpacking the box again.
@@ -18883,8 +18895,13 @@ let liveEta33;
       return result;
     }catch(err){pickerProblem669(err);return {ok:false,msg:String(err.message||err).slice(0,80)}}
     finally{
-      if(changed)try{offerSave('set-team',true)}catch(err){swallow588('team.sync',err)}
-      if(!cancelled&&search?.isConnected&&document.querySelector('#screen-team.active'))try{await setTeamSetSearch(oldQuery)}catch(err){swallow588('team.search',err)}
+      try{
+        if(partyOwner&&partyOwner===owner179(arReadSave(false,true))){
+          if(changed)offerSave('set-team',true);
+          if(!cancelled&&!teamAc679.signal.aborted&&search?.isConnected&&document.querySelector('#screen-team.active #pc-search')===search)
+            await setTeamSetSearch(oldQuery,search);
+        }
+      }catch(err){swallow588('team.cleanup',err)}
       offGlobal588(document,'pointerdown',cancel,true);
       offGlobal588(document,'keydown',cancel,true);
       offGlobal588(document,'input',cancel,true);

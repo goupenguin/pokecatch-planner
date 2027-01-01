@@ -39,7 +39,12 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
       if(hits(d))sentPersonal=Object.keys(d.snap).filter(k=>hits(d.snap[k]));
       guests=payload.length;
       debug.push([d.kind||'ug',d.offers?.length||d?.jobs?.[0]?.job?.lend440?.offers?.length]);
-      this.addEventListener('message',({data})=>{if(data.t!=='prog')debug.push([data.error||'ok',data?.result?.team||data?.res?.borrow440?.team||data?.res?.none,data.result?.win])});
+      this.addEventListener('message',({data})=>{
+        if(data.t==='prog')return;
+        const r=data.result;
+        debug.push([data.error||'ok',r?.team||data?.res?.borrow440?.team||data?.res?.none,r?.win]);
+        if(r?.currentTrial)window.lastDuel472={before:r.currentTrial,after:r.trial,retained:!!r.retained,own:r.ownedWin560};
+      });
       if(abort)return setTimeout(()=>super.postMessage(d,...rest),800);
     }return super.postMessage(d,...rest)}};
  document.addEventListener('click',e=>{if(e.target.closest('[data-ug-go],[data-batch8=send],[data-batch8=quick],[data-evt-go]')){started++;e.preventDefault();e.stopImmediatePropagation()}},true);

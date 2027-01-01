@@ -5,34 +5,15 @@
 // 3. Mobile .evt-pick scroll container + >25ms async VGrid render + Mega base dex search (71301 -> 130)
 // 4. Main-party #pc-fav.on clearing + document scrollingElement VGrid scan
 // 5. planEventOps borrowing-only protection + runEvent legal in-place replacement vs foreign interference
-const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const play = require(process.env.PCP_PLAYWRIGHT || 'playwright');
 
-const game = fs.readFileSync('chrome/game.js', 'utf8');
-const core = fs.readFileSync('chrome/core.js', 'utf8');
-function section(a, b, src = game) {
-  const start = src.indexOf(a), end = src.indexOf(b, start + 1);
-  assert(start >= 0 && end > start, 'missing section: ' + a);
-  return src.slice(start, end);
-}
-
+const {game,api}=require('./switch-fixture.cjs');
 // Static guard: no unguarded '#evt-seg ' query without :not([hidden]) in runtime JS
 const staleSeg = game.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) =>
   /#evt-seg\s+\[data-tab/.test(l)
 );
 assert.deepEqual(staleSeg, [], 'found unguarded #evt-seg selector: ' + JSON.stringify(staleSeg));
-
-const api = [
-  section('function owner179(', 'function eligible179('),
-  section('function syncedEventSlots560(', 'function ugLendOffers440(', core),
-  section('function friendTab472(', 'function clearPickerFilters560('),
-  section('const busyCell620=', 'function friendCard472('),
-  section('function friendSlots472(', 'function cloudFriendTier555('),
-  section('function slotUid620(', 'let fullSaveRaw566='),
-  section('async function setTeamDrag(', 'async function runSetTeam('),
-  section('async function doSetEventTeam(', 'async function doSetTeam(')
-].join('\n');
 
 async function exercise() {
   const $ = s => document.querySelector(s);

@@ -78,7 +78,7 @@ async function sample(browser,which,h,round){
         if(window.metric689&&['evt-search','pc-search'].includes(e.target.id))metric689.searches++;
       },true);
       addEventListener('click',e=>{
-        if(window.metric689&&e.target.closest?.('#evt-go,[data-ug-go],[data-cr-go],[data-bb-go],#evt-opt'))metric689.unsafe++;
+        if(window.metric689&&e.target.closest?.('#evt-go,[data-ug-go],[data-cr-go],[data-bb-go],#evt-opt,[data-league],[data-zone],[data-wb-atk],[data-mr-go],[data-mr-hb-go],[data-raid-go],[data-f15-go]'))metric689.unsafe++;
       },true);
     });
     const cdp=engine==='chromium'?await p.context().newCDPSession(p):null;
@@ -90,6 +90,8 @@ async function sample(browser,which,h,round){
     const rows=[...h.cases,h.daily,{key:'party'}];
     for(const c of rows){
       if(process.env.PCP_CASE689&&!new RegExp(process.env.PCP_CASE689).test(c.key))continue;
+      const world=h.isWorld633(c);
+      if(world)await h.prepareWorld633(p,c);
       const initial=await stats();
       await p.evaluate(()=>window.metric689={calls:0,fill:0,external:0,inApp:0,moves:0,searches:0,reads:0,readMs:0,parses:0,parseMs:0,legal:0,saves:0,saveMs:0,unsafe:0});
       const start=performance.now();
@@ -97,6 +99,8 @@ async function sample(browser,which,h,round){
         const r=await h.party(p);
         assert(r.result.ok,JSON.stringify(r.result));
         assert.deepEqual(r.saved,r.wanted);assert.deepEqual(r.slots,r.wanted);
+      }else if(world){
+        await h.runWorld633(p,c);
       }else{
         await h.scene(p,c);
         if(c.manual)await p.locator('[data-pcp-resume="1"]').first().tap();
@@ -105,7 +109,10 @@ async function sample(browser,which,h,round){
       const wall=performance.now()-start;
       const t=await p.evaluate(()=>{const r=metric689;window.metric689=null;return r});
       const end=await stats();
-      assert.equal(t.unsafe,0);assert.equal(t.external,1);assert.equal(t.external+t.inApp,t.parses);
+      // World capture checks the initial offer and the final saved order.
+      assert.equal(t.unsafe,0);
+      assert.equal(t.external,world&&c.key==='zone:493'?2:1);
+      assert.equal(t.external+t.inApp,t.parses);
       for(const k in end)t[k]=end[k]-initial[k];
       const line={which,engine,round,key:c.key,count,wall,...t};
       for(const k in line)if(Number.isFinite(line[k]))line[k]=+line[k].toFixed(2);
