@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const vm=require('node:vm'),crypto=require('node:crypto'),cp=require('node:child_process'),zlib=require('node:zlib');
 const packedTables748=require('./size748-fixture.cjs');
-const {packedTables765,userScript}=require('../scripts/classic-build.cjs');
+const {packedTables765,userScript,packedScripts}=require('../scripts/classic-build.cjs');
 const root=path.resolve(__dirname,'..'),chrome=path.join(root,'chrome');
 const read=f=>fs.readFileSync(path.join(chrome,f),'utf8');
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
@@ -95,6 +95,7 @@ assert.throws(()=>C.decode748('AQ==',10),/地下数据损坏/);
 const active=packedTables765(files),activeTables=active.extensions,script=userScript(files,active);
 const packaged=process.argv.includes('--packaged');
 if(packaged){
+  const scripts=packedScripts(files);
   const info=JSON.parse(fs.readFileSync(path.join(root,'version.json')));
   for(const [name,hash] of [['pcplanner-chrome.zip',info.sha256],['pcplanner-firefox-android-nightly.xpi',info.firefoxSha256]]){
     const file=path.join(root,name);
@@ -102,7 +103,7 @@ if(packaged){
     const py='import sys,json,zipfile; z=zipfile.ZipFile(sys.argv[1]);assert "action-guard569.js" not in z.namelist();print(json.dumps({f:z.read(f).decode("utf8") for f in sys.argv[2:]}))';
     const assets=JSON.parse(cp.execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),
       ['-c',py,file,ug,boss,...data,...libraries],{windowsHide:true,maxBuffer:32<<20}));
-    for(const f of [...data,...libraries])assert.equal(sha(assets[f]),sha(read(f)),name+' '+f);
+    for(const f of [...data,...libraries])assert.equal(sha(assets[f]),sha(scripts.get(f)??read(f)),name+' '+f);
     for(const f of [ug,boss])assert.equal(sha(assets[f]),sha(activeTables[f]),name+' '+f);
     check(assets,name);
   }

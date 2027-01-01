@@ -75,7 +75,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 
 // 3. Dead files deleted, manifests identical & clean, userscript pack slimmed
 {
-  for (const dead of ['hud-perf.js', 'config.js', 'icon-128.png', 'blocworker.js']) {
+  for (const dead of ['hud-perf.js', 'config.js', 'icon-128.png', 'blocworker.js', 'away306.js', 'away309.html', 'away309.js', 'away310.html', 'away310.js']) {
     assert.equal(fs.existsSync(ch(dead)), false, 'dead file must be deleted: ' + dead);
   }
   const cm = JSON.parse(read('chrome/manifest.json'));
@@ -90,7 +90,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
   assert.equal(cm.web_accessible_resources.length, 1, 'chrome web_accessible_resources deduplicated');
   assert.ok(!fm.web_accessible_resources.includes('save-worker.js'), 'firefox web_accessible_resources deduplicated');
   const cb = read('scripts/classic-build.cjs');
-  assert.ok(cb.includes("'away309.html'") && cb.includes("'recovery.js'"), 'classic-build.cjs must exclude extension-only files from userscript pack');
+  assert.ok(cb.includes("'recovery.js'") && cb.includes("'backup.html'"), 'classic-build.cjs must exclude extension-only files from userscript pack');
   console.log('PASS 3/6 dead files deleted & manifests/userscript pack cleaned');
 }
 
