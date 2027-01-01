@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FIX884-C|同步 配对 私有仓库 GitHub Drive 快照 失效回执|chrome/glue.js chrome/sync.js chrome/sync-targets.js chrome/game.js chrome/drive-auto.js chrome/vault.js|tests/fix884-sync.test.cjs tests/fix884-sync.ui.cjs tests/sync700-queue.test.cjs tests/receipts485.test.cjs QA-FIX884.md|
 |FIX884-B|游戏加速 装饰 原生设置 性能模式 触屏 双击 重新注入 监听器|chrome/render-mode.js chrome/app.js chrome/game.js chrome/vx570-ui.js|tests/fix884-render.ui.cjs tests/fix884-decor.ui.cjs tests/vx579-game-fps.test.cjs tests/vx579-game-fps.ui.cjs tests/vx611-stale-replacement.test.cjs QA-FIX884.md|
 |FIX884-A|系统通知 提醒 权限 闹钟 暂停 升级 chrome/manifest.json manifests/firefox-classic.json|chrome/bg.js chrome/glue.js chrome/app.js|tests/fix884-notifications.test.cjs tests/fix884-settings.ui.cjs tests/rem705-calendar.test.cjs QA-FIX884.md|
 |REL101|6.5.101 30de83d0 4f359b4e ARC873 阿尔宙斯 个人团战 六档 带队 试算 下载 安卓|chrome/app.js chrome/boss-calc584.js chrome/calc.js chrome/raid417.js|tests/arc873.test.cjs tests/arc873.ui.cjs scripts/qa-release443.cjs QA-ARC873.md QA-REL101.md|
