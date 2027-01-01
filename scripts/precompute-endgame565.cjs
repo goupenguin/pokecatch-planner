@@ -132,8 +132,17 @@ function underground(all){
   const mons=ids.flatMap(i=>[1,0].map(s=>({i,s,u:i+':'+s,l:100,r:5,_o:{taste,cm:1/taste}})))
     .filter(m=>G.open408(m,D.whole403,all,current846));
   const pair=m=>[m.i,m.s],legal=t=>F.legal(t)&&C.teamLegal(t,C.BOSSRULE.ug);
-  const fast=(b,t)=>C.ugDepthFast(b,t,sh,1,16,7);
-  const exact=(b,t)=>C.ugDepth(b,t,sh,1,32,7);
+  // Transfers repeatedly revisit the same ordered trio. The two budgets
+  // and scopes must never share results, even for an identical roster.
+  function depths(run,n){
+    const scores=new Map();
+    return (b,t)=>{
+      const k=b+'|'+t[0].u+'|'+t[1].u+'|'+t[2].u;
+      if(!scores.has(k))scores.set(k,run(b,t,sh,1,n,7));
+      return scores.get(k);
+    };
+  }
+  const fast=depths(C.ugDepthFast,16),exact=depths(C.ugDepth,32);
   const ranked={},full={},open={},teams={},used=new Set();
   function candidates(b,excluded,pool=ranked[b]){
     const p=pool.filter(m=>!excluded.has(m)).slice(0,16),rows=[];
