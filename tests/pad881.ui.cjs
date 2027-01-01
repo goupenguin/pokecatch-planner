@@ -55,7 +55,7 @@ async function exercise(browser,dir,script){
       send881();
     });
     const loc=x=>f.locator(x),action=x=>loc('#pad881 [data-pad="'+x+'"]');
-    const jobs=()=>f.evaluate(()=>jobs881),top=loc('#pad881 [data-box=top]'),first=loc('#pad881 [data-turn="1"]');
+    const jobs=()=>p.evaluate(()=>jobs881),top=loc('#pad881 [data-box=top]'),first=loc('#pad881 [data-turn="1"]');
     const complete=()=>f.waitForFunction(()=>document.querySelector('#pad881 [role=status]')?.innerText.includes('已比较全部'),null,{timeout:50000});
     const jump=()=>loc('.hub-nav567 [data-t=pad881]').click();
     const stamp=async()=>{const t=await top.innerText();assert.match(t,/模拟最快/);assert.doesNotMatch(t,/未完成/);return t};
