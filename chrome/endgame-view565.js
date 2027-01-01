@@ -181,13 +181,14 @@ function ugStatus(m){
   if(m.status==='missing')return '⬜ 未拥有';
   return '🟡 '+m.deficit.replace(/ · 缺吃?/,' · 还差');
 }
-function ugFold(parent,key,title,fill){
+function ugFold(parent,key,title,fill,expanded){
   const d=el(parent,'','','details');
   d.className='eg631-sub';
   d.dataset.fold631=key;
   el(d,title,'','summary');
   // Only create sprites and check the player's substitutes on first expansion.
-  d.ontoggle=()=>{if(d.open){d.ontoggle=null;fill(d)}};
+  if(expanded?.has(key)){d.open=true;fill(d)}
+  else d.ontoggle=()=>{if(d.open){d.ontoggle=null;fill(d)}};
 }
 // These are fixed, disjoint graduate trios. Leave today's live picker and
 // its individual reservations, friend bonus and start-floor goals untouched.
@@ -362,7 +363,7 @@ function ugTraining663(parent,data,snap,D,nm,plan,grid){
   }
   refresh();
 }
-function ugRoster(parent,data,snap,D,nm,b,starter=false){
+function ugRoster(parent,data,snap,D,nm,b,starter=false,expanded){
   const {eg}=data;
   const grid=(root,team,kind,labels)=>{
     const wrap=el(root);
@@ -403,16 +404,16 @@ function ugRoster(parent,data,snap,D,nm,b,starter=false){
       el(d,'第 '+(i+2)+' 队'+(Number.isFinite(floor)?' · 约 '+floor.toFixed(1)+' 层':''));
       grid(d,team,'wave');
     });
-  });
+  },expanded);
   if(bench?.length)ugFold(parent,b+'-bench','🧰 本区强力替补池（前 '+bench.length+' 名）',d=>{
     el(d,'从前往后挑还没派出的队员，每队最多带一只超级进化。',soft);
     grid(d,bench,'bench',bench.map((_,i)=>'第 '+(i+1)+' 名'));
-  });
+  },expanded);
 }
-function mountUg(parent,snap,D,nm,b){
+function mountUg(parent,snap,D,nm,b,expanded){
   const data=summarize(snap,D,G.PCC,{scope:scope610});
   if(!data?.eg.ug?.[b])return;
-  ugRoster(parent,data,snap,D,nm,b,true);
+  ugRoster(parent,data,snap,D,nm,b,true,expanded);
 }
 
 // Convert an already tested member back to the exact individual in this save.

@@ -4,7 +4,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const old=process.env.SYNC700_BASE;
 const dir=process.env.SYNC700_DIR||'chrome';
-const source=fs.readFileSync(old||dir+'/sync.js','utf8');
+const source=(old?'':fs.readFileSync(dir+'/sync-targets.js','utf8')+'\n')+fs.readFileSync(old||dir+'/sync.js','utf8');
 const flush=async()=>{for(let n=0;n<3;n++)await new Promise(ok=>setImmediate(ok))};
 function gate(){
   let open;
@@ -57,7 +57,7 @@ function fixture(callbacks=false,options={}){
   const browser={storage:{onChanged:listen('changed'),local:callbacks?Object.fromEntries(Object.entries(local).map(([k,fn])=>[k,(arg,cb)=>{
     fn(arg).then(cb,e=>{browser.runtime.lastError=e;cb();delete browser.runtime.lastError});
   }])):local},
-    runtime:{onMessage:listen('message')},tabs:{query:async()=>io.tabs?[{}]:[]},
+    runtime:{getManifest:()=>({permissions:['https://fixture.test/pcp-sync/v1/*']}),onMessage:listen('message')},tabs:{query:async()=>io.tabs?[{}]:[]},
     alarms:{onAlarm:listen('alarm'),create:(k,r)=>{io.schedules++;io.period=r.periodInMinutes},
       get:async()=>io.period?{periodInMinutes:io.period}:null,clear:()=>{io.period=null}}};
   const fetch=async(url,o)=>{
@@ -67,7 +67,9 @@ function fixture(callbacks=false,options={}){
     if(io.fail)return {ok:false,status:503,json:async()=>({err:'hidden'})};
     if(o.method==='POST')io.writes.push(JSON.parse(o.body));
     if(o.method==='PUT')io.writes.push(JSON.parse(Buffer.from(JSON.parse(o.body).content,'base64').toString()));
-    return {ok:true,json:async()=>io.reply||{}};
+    if(url.endsWith('/repos/fixture/backup'))return {ok:true,json:async()=>({id:234,private:true,full_name:'fixture/backup'})};
+    if(o.method==='PUT')return {ok:true,json:async()=>({commit:{sha:'new'},content:{sha:'saved'}})};
+    return {ok:true,json:async()=>o.method==='GET'&&io.reply||{ok:true}};
   };
   const timers=new Map();let timerId=0;
   io.wake=async()=>{
@@ -184,7 +186,7 @@ async function main(cb){
   w.change('pcpTrace_1',false);gw.open();await ww;
   check(w.attempts,0,'trace consent revoked before upload');
   await w.run();check(w.writes.at(-1)?.snap?.snipeTrace,undefined,'no revoked diagnostics');
-  const x=await init();x.change('pcpSync',{token:'synthetic',name:'test',on:true});await flush();
+  const x=await init();x.change('pcpSync',{token:'github_pat_'+'q'.repeat(24),name:'test',repo:'fixture/backup',repoId:234,on:true});await flush();
   x.setLevel(73);x.tick();await flush();
   check(x.writes.map(level),[55,73],'private repository uses the same full and diff flow');
   const y=await init(),gy=y.freeze('POST');y.tick();await flush();

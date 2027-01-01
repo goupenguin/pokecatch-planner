@@ -60,9 +60,29 @@ async function run(browser,width,height){
     await tap(first);await loc('[data-ws-follow]').waitFor();
     const queue=()=>page.evaluate(()=>testStore.pcpWildLockQueue?.items||[]);
     const [one]=await queue();assert.equal(one.at,5034);assert.equal(one.formId,83);
+    // A scroll defers the paint. Force stale button clicks before any timer
+    // can replace the old button, then book after just money, XP and battle ticks.
+    assert.deepEqual(await page.evaluate(()=>{
+      const btn=document.querySelector('[data-ws-follow] [data-wq-add]');
+      const attempts=[];
+      window.dispatchEvent(new Event('scroll'));
+      for(const patch of [{wildN:6030},{huntCapture:false,capture505:{on:true,shiny:false}},
+                         {items:{'starf-berry':4}},{roam:{at:{0:{until:Date.now()+90000}}}},{buffs:{shiny:{until:Date.now()+90000,key:'starf-berry'}}}]){
+        save850(16,patch);btn.click();
+        attempts.push(testStore.pcpWildLockQueue.items.length);
+      }
+      save850(17);return attempts;
+    }),[1,1,1,1,1]);
     await reset();await send(16);await send(17);
     const repeat=await read();
-    await tap('[data-ws-follow] [data-wq-add]');await loc('.ws-board [data-wperiod="1"][data-state=booked]').waitFor();
+    await page.evaluate(()=>{
+      const btn=document.querySelector('[data-ws-follow] [data-wq-add]');
+      window.dispatchEvent(new Event('scroll'));
+      save850(18);
+      if(!btn.isConnected)throw Error('lost the button under the finger');
+      btn.click();
+    });
+    await loc('.ws-board [data-wperiod="1"][data-state=booked]').waitFor();
     const two=await queue();assert.equal(two[0].uid,one.uid);assert.equal(two[1].at,6021);
     assert.equal(two[1].formId,20101);
     if(!measure){

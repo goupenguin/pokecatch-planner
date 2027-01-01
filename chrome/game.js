@@ -3717,26 +3717,28 @@ function read(why){
   return saveSnapshot;
 }
 
-// 0.2.9.8 一次性配对链接：#pcp-pair=<配对码>。存进扩展存储（只在本机），马上把地址栏里的码去掉，再让后台同步一次。
-(()=>{try{const m=/(?:^#|&)pcp-pair=([A-Za-z0-9_-]{24,80})(?:&|$)/.exec(location.hash||'');if(!m)return;const code=m[1];const B=globalThis.browser||globalThis.chrome;
-  try{history.replaceState(null,'',location.pathname+location.search)}catch(err){swallow588('bridge.sync',err)}
-  const payload={pcpSync:{on:true,relay:code,name:'',pairedAt:Date.now()},pcpSyncState:{}};
-  let settled=false;
-  const finish=error=>{
-    if(settled)return;settled=true;
-    if(error)swallow588('bridge.sync',error);
-    const t=document.createElement('div');
-    t.setAttribute('data-pcp',error?'pairfailed':'pairok');
-    t.textContent=error?'配对没保存，请稍后重新打开配对链接。':'已保存配对设置，首次同步结果请看规划器。';
-    Object.assign(t.style,{position:'fixed',left:'50%',top:'12px',transform:'translateX(-50%)',zIndex:2147483647,padding:'10px 14px',borderRadius:'12px',background:error?'#923b32':'#2b8a3e',color:'#fff',font:'700 15px sans-serif',boxShadow:'0 4px 14px #0008',maxWidth:'90vw'});
-    (document.body||document.documentElement).appendChild(t);setTimeout(()=>t.remove(),6000);
-    if(!error)try{B.runtime.sendMessage({pcp:'syncnow'})?.catch?.(e=>swallow588('bridge.sync',e))}catch(e){swallow588('bridge.sync',e)}
-  };
-  try{
-    const q=globalThis.browser?B.storage.local.set(payload):B.storage.local.set(payload,()=>finish(B.runtime.lastError));
-    q?.then?.(()=>finish(),e=>finish(e||new Error('pair')));
-  }catch(e){finish(e)}
-}catch(err){swallow588('bridge.sync',err)}})();
+// Remove the secret before handing it to the extension. Only the background
+// can validate the configured destination and commit a pairing.
+(async()=>{
+  const hash=location.hash.slice(1).split('&'),part=hash.find(v=>v.startsWith('pcp-pair='));
+  if(!part)return;
+  const rest=hash.filter(v=>!v.startsWith('pcp-pair=')).join('&');
+  try{history.replaceState(history.state,'',location.pathname+location.search+(rest?'#'+rest:''))}
+  catch(e){swallow588('bridge.sync',e);return}
+  const code=part.slice('pcp-pair='.length);
+  let status='unavailable';
+  if(/^[A-Za-z0-9_-]{24,80}$/.test(code)&&B.runtime.id!=='pcplanner-userscript')try{
+    status=(await B.runtime.sendMessage({pcp:'pairSync884',code}))?.status||'failed';
+  }catch(e){swallow588('bridge.sync',e);status='failed'}
+  if(dead())return;
+  const t=document.createElement('div'),ok=status==='paired';
+  t.setAttribute('data-pcp',ok?'pairok':'pairfailed');
+  t.textContent=ok?'配对已验证。首次同步结果请看规划器。':status==='unavailable'?
+    '当前版本未启用链接配对，未保存配对码。':'无法验证配对，请检查链接和网络。原设置不变。';
+  Object.assign(t.style,{position:'fixed',left:'50%',top:'12px',transform:'translateX(-50%)',zIndex:2147483647,padding:'10px 14px',borderRadius:'12px',background:ok?'#2b8a3e':'#923b32',color:'#fff',font:'700 15px sans-serif',boxShadow:'0 4px 14px #0008',maxWidth:'90vw'});
+  (document.body||document.documentElement).appendChild(t);
+  const off=cleanup588(()=>t.remove());rawTimer588(()=>{off();t.remove()},6000);
+})().catch(e=>swallow588('bridge.sync',e));
 setInterval(()=>read('每5分钟自动'),5*60*1000);
 
 // Suppress accidental double taps without blocking pinch zoom or rewriting

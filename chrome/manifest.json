@@ -71,6 +71,7 @@
     "48": "icon-48.png",
     "96": "icon-96.png"
   },
+  "optional_host_permissions": ["https://api.github.com/*"],
   "host_permissions": [
     "https://pokecatch-online.app/*",
     "https://script.google.com/*",

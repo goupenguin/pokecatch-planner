@@ -48,17 +48,13 @@ function checkManifestAndSync(root) {
       findings.push({ file: 'manifests/firefox-classic.json', rule: 'gecko_id_must_be_uuid', line: 1 });
     }
   }
-  const syncPath = path.join(root, 'chrome', 'sync.js');
-  if (fs.existsSync(syncPath)) {
-    const src = fs.readFileSync(syncPath, 'utf8');
-    const repoMatch = /const\s+REPO\s*=\s*['"]([^'"]+)['"]/.exec(src);
-    if (repoMatch && repoMatch[1] !== 'example/private-backup') {
-      findings.push({ file: 'chrome/sync.js', rule: 'hardcoded_private_repo', line: 1 });
-    }
-    const relayMatch = /const\s+RELAY\s*=\s*['"]([^'"]+)['"]/.exec(src);
-    if (relayMatch && !relayMatch[1].includes('.invalid/')) {
-      findings.push({ file: 'chrome/sync.js', rule: 'hardcoded_private_relay', line: 1 });
-    }
+  for (const file of ['chrome/sync.js','chrome/sync-targets.js','chrome/manifest.json','manifests/firefox-classic.json']) {
+    if (!fs.existsSync(path.join(root,file))) continue;
+    const src = fs.readFileSync(path.join(root,file), 'utf8');
+    if (/\b(?:const|let|var)\s+REPO\s*=\s*['"]|['"]example\//i.test(src))
+      findings.push({file, rule:'hardcoded_private_repo', line:1});
+    if (/\b(?:const|let|var)\s+RELAY\s*=\s*['"]|https?:\/\/[^\s'"]+(?:\.invalid\/|\/pcp-sync\/)/i.test(src))
+      findings.push({file, rule:'hardcoded_private_relay', line:1});
   }
   return findings;
 }

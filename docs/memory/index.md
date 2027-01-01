@@ -4,6 +4,10 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FIX884-D|巨人榜 巨人洞窟 异色单车头 缓存 续算 阿尔宙斯|chrome/giant.js chrome/giant-worker.js chrome/app.js|tests/fix884-giant.test.cjs tests/fix884-giant-parity.test.cjs tests/fix884-giant.ui.cjs tests/giant736.official.cjs QA-FIX884.md|
+|FIX884-C|同步 配对 私有仓库 GitHub Drive 快照 失效回执|chrome/glue.js chrome/sync.js chrome/sync-targets.js chrome/game.js chrome/drive-auto.js chrome/vault.js|tests/fix884-sync.test.cjs tests/fix884-sync.ui.cjs tests/sync700-queue.test.cjs tests/receipts485.test.cjs QA-FIX884.md|
+|PERF879|性能 内存 启动 缓存 导航 焦点 闪光攻略 布局 chrome/style.css|chrome/panel-data.js chrome/app.js chrome/calc.js chrome/worker.js chrome/mega-shiny-guide630.js|tests/planner879.bench.cjs tests/planner879-data.test.cjs tests/panel879-loading.test.cjs tests/nav879.ui.cjs tests/mega879.ui.cjs tests/mega879-packed.ui.cjs QA-PERF879.md|
+|PAD881|传说 BOSS 首领 垫层 垫球 球数 20期 命中 速度榜 异色 保底 捕获 耗时|chrome/app.js chrome/legend-pace.js chrome/compute.js chrome/worker.js chrome/core.js|tests/pad881.test.cjs tests/pad881.official.cjs tests/pad881.ui.cjs QA-PAD881.md|
 |REL102|6.5.102 8c0dd131 1a6cc095 ELITE876 精英收益 劳动所得 地下十队 闪光预约 交换 饲育 通知 三端 下载|chrome/elite-earnings.js chrome/app.js chrome/core.js chrome/calc.js chrome/worker.js|tests/elite876.test.cjs tests/elite876.ui.cjs tests/elite876.official.cjs tests/ux885-periods.ui.cjs scripts/qa-release443.cjs QA-ELITE876.md QA-REL102.md|
 |FIX884-B|游戏加速 装饰 原生设置 性能模式 触屏 双击 重新注入 监听器|chrome/render-mode.js chrome/app.js chrome/game.js chrome/vx570-ui.js|tests/fix884-render.ui.cjs tests/fix884-decor.ui.cjs tests/vx579-game-fps.test.cjs tests/vx579-game-fps.ui.cjs tests/vx611-stale-replacement.test.cjs QA-FIX884.md|
 |UX884|NPC 交换 状态窗口 物种表未加载 部分数据 防崩|chrome/vx570-ui.js|tests/npc884-status-guard.test.cjs tests/vx570-overhaul.test.cjs QA-UX884.md|
@@ -11,10 +15,8 @@
 |ELITE876|精英收益 劳动所得 五阶奖励 联盟宝石 异色登记 逐关复核 带队 头像框|chrome/elite-earnings.js chrome/app.js chrome/calc.js chrome/worker.js chrome/boss-calc584.js chrome/core.js|tests/elite876.test.cjs tests/elite876.ui.cjs tests/elite876.official.cjs tests/elite876.sweep.cjs tests/elite876.perf.cjs QA-ELITE876.md|
 |UX885|闪光狙击 常驻 1～7 期按钮 未来48小时预约 队列展开 面板收起|chrome/app.js chrome/core.js|tests/ux883-shiny-trade.test.cjs tests/ux885-periods.ui.cjs QA-UX885.md|
 |UX883|闪光狙击 未来48小时 预约 七期 交换状态 到点待核对 挂单分组|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/ux883-shiny-trade.test.cjs QA-UX883.md|
-
 |ARC878|阿尔宙斯 个人团战 当期属性 待同步 三属性 查本期属性 公开进度 跨期 异色捕获|chrome/raid417.js chrome/app.js chrome/calc.js chrome/boss-calc584.js|tests/arc873.test.cjs tests/arc873.ui.cjs QA-ARC878.md|
 |UG874|地下十队 分区替补 未开放 首领候选 形态来源 最终版 全闪光 终极培养 30只 36只 收集 口味 重复主题 64趟 瘦身 SIZE855 precompute-endgame565.cjs|chrome/core.js chrome/compute.js chrome/app.js chrome/endgame-view565.js chrome/worker.js chrome/calc.js chrome/bg.js chrome/planner-store569.js scripts/classic-build.cjs|tests/ug874-shared.test.cjs tests/ug874-shared.ui.cjs tests/fold441.test.cjs tests/ug874-perf.cjs tests/plan663-ug-all.cjs tests/size855.test.cjs QA-UG874.md|
-|PERF879|性能 内存 启动 缓存 导航 焦点 闪光攻略 布局 chrome/style.css|chrome/panel-data.js chrome/app.js chrome/calc.js chrome/worker.js chrome/mega-shiny-guide630.js|tests/planner879.bench.cjs tests/planner879-data.test.cjs tests/panel879-loading.test.cjs tests/nav879.ui.cjs tests/mega879.ui.cjs tests/mega879-packed.ui.cjs QA-PERF879.md|
 |REL101|6.5.101 30de83d0 4f359b4e ARC873 阿尔宙斯 个人团战 六档 带队 试算 下载 安卓|chrome/app.js chrome/boss-calc584.js chrome/calc.js chrome/raid417.js|tests/arc873.test.cjs tests/arc873.ui.cjs scripts/qa-release443.cjs QA-ARC873.md QA-REL101.md|
 |ARC873|阿尔宙斯 个人团战 普通捕获 精英 异色 六档 试算 好友借宠 胜率 chrome/style.css|chrome/app.js chrome/boss-calc584.js chrome/calc.js chrome/evtworker.js chrome/raid417.js|tests/arc873.test.cjs tests/arc873.ui.cjs tests/arc736-calculator.test.cjs tests/arc736.official.cjs QA-ARC873.md|
 |REL100|6.5.100 3df9e374 cd0b9da2 闪光狙击 普通预约 搜索 中文输入 重复同步 浮窗 缩放角 误约 安卓 chrome/style.css|chrome/app.js chrome/core.js chrome/hud-style.js scripts/qa-scope848.cjs|tests/ordinary506.ui.cjs tests/ordinary871.perf.cjs tests/wild771.ui.cjs tests/wild842-script.ui.cjs tests/perf850.ui.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/world736-picker.ui.cjs scripts/qa-release443.cjs QA-REL100.md|

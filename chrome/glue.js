@@ -194,8 +194,11 @@ try{
   }
 }catch(e){globalThis.PCPD?.swallow?.('panel.upgrade',e)}
 
-// 存档同步配对。连点版本号 5 下或在规划器地址加 #pair 打开。
+// 存档同步。设置菜单、旧的五连点和 #pair 共用一个入口。
 (function(){const B=globalThis.browser||globalThis.chrome;
+const targets=globalThis.PCP_SYNC_TARGETS;
+const available=!!targets&&B.runtime?.id!=='pcplanner-userscript';
+const sameConfig=(a,b)=>['on','relay','pairedAt','repo','repoId','name','token'].every(k=>a?.[k]===b?.[k]);
 const get=k=>new Promise(r=>{
   const fail=e=>{r(null);globalThis.PCPD?.swallow?.('pair.read',e)};
   try{
@@ -222,7 +225,7 @@ const time664=n=>Number.isFinite(n)&&n>0&&n<=8640000000000000?n:0;
 function status664(st){
   const ok=time664(st?.okAt),failed=time664(st?.errAt)>ok||(!ok&&!!st?.err);
   const code=typeof st?.err==='string'&&/^(?:relay|github) ([1-5][0-9]{2})(?:\s|$)/.exec(st.err)?.[1];
-  const reason=code==='401'||code==='403'?'请检查配对设置':code==='429'?'请求太频繁，稍后再试':code&&+code>=500?'服务器暂时不可用':'检查网络或配对设置';
+  const reason=st?.blocked?'自动重试已暂停，请检查设置后手动同步':code==='401'||code==='403'?'请检查配对设置':code==='429'?'请求太频繁，稍后再试':code&&+code>=500?'服务器暂时不可用':'检查网络或配对设置';
   const error=failed?'同步没成功，'+reason+(code?'（'+code+'）':''):'';
   return {ok,error};
 }
@@ -239,7 +242,7 @@ function describe664(d,c,st){
 // fields, never the snapshot, pairing code or a raw response in this cache.
 let enabled664,receipt664,revision664=0;
 function apply664(c,st,hasConfig=true,hasStatus=true){
-  if(hasConfig)enabled664=!!(c&&c.on!==false&&(c.token||c.relay));
+  if(hasConfig)enabled664=!!(available&&targets.linked(c)&&c.on!==false);
   if(hasStatus){
     receipt664=status664(st);
     const msg=document.getElementById('pairmsg');
@@ -301,7 +304,26 @@ function syncNow655(msg){
       reply=>finish(answers664.get(reply?.sync664)||unknown),fail);
   }catch(e){fail(e)}
 }
-function panel(){if(document.getElementById('pairbox'))return;get(['pcpSync','pcpSyncState']).then(o=>{if(!o||document.getElementById('pairbox'))return;const c=o.pcpSync||{};const st=o.pcpSyncState||{};if(c.relay){const d=document.createElement('div');d.id='pairbox';d.className='pairbox';
+function panel(){
+  if(document.getElementById('pairbox'))return;
+  if(!available){
+    const d=document.createElement('div');d.id='pairbox';d.className='pairbox';
+    d.innerHTML='<div class="pairin"><b>存档同步未启用</b><p>此版本没有后台同步功能。请使用浏览器扩展配置存档同步。</p><button id="pairclose" class="chip">关闭</button></div>';
+    document.body.appendChild(d);
+    d.onclick=e=>{if(e.target===d||e.target.id==='pairclose')d.remove()};
+    return;
+  }
+  get(['pcpSync','pcpSyncState']).then(o=>{
+    if(document.getElementById('pairbox'))return;
+    const c=o?.pcpSync||{},st=o?.pcpSyncState||{},linked=targets.linked(c);
+    const d=document.createElement('div');d.id='pairbox';d.className='pairbox';
+    d.setAttribute('role','dialog');d.setAttribute('aria-label','存档同步');
+    if(!o){
+      d.innerHTML='<div class="pairin">暂时读不到同步设置，请关闭后重试。<button id="pairclose" class="chip">关闭</button></div>';
+      d.onclick=e=>{if(e.target===d||e.target.id==='pairclose')d.remove()};
+      document.body.appendChild(d);return;
+    }
+    if(linked&&c.relay){
   d.innerHTML=`<div class="pairin"><b>🔗 存档同步</b><p class="sub">已用链接配对<span id="pairlabel"></span>。游戏页开着时每 30 分钟检查一次，空闲计算结束后也会检查。平时只传变化的部分，不传登录信息和训练家名字，不改存档。</p>
   <label class="chk"><input id="rlon" type="checkbox" ${c.on!==false?'checked':''}> 打开同步</label>
   <div class="pairbtns"><button id="pairnow" class="chip on">马上同步一次</button> <button id="pairclose" class="chip">关闭</button></div>
@@ -316,28 +338,76 @@ function panel(){if(document.getElementById('pairbox'))return;get(['pcpSync','pc
       });
     }
     if(id==='pairnow'&&!d.querySelector('#rlon').disabled)syncNow655(msg)});return}
-const d=document.createElement('div');d.id='pairbox';d.className='pairbox';
-  d.innerHTML=`<div class="pairin"><b>🔗 同步存档</b><p class="sub">游戏页开着时每 30 分钟检查一次，空闲计算结束后也会检查。宝可梦、道具、地下、培育屋等进度同步到你设置的私有仓库。不传登录信息和训练家名字，不改存档。</p>
-  <label>玩家名（字母、数字或中文，例如 player1、player2）<input id="pairname" maxlength="24" value=""></label>
-  <label>同步口令（私有仓库的 github_pat_ 开头的一串）<input id="pairtok" type="password" autocomplete="off" placeholder="${c.token?'已保存，留空就不改':''}"></label>
-  <label class="chk"><input id="pairon" type="checkbox" ${c.on!==false?'checked':''}> 打开同步</label>
-  <div class="pairbtns"><button id="pairsave" class="chip on">保存</button> <button id="pairnow" class="chip">马上同步一次</button> <button id="pairclose" class="chip">关闭</button></div>
-  <p class="sub" id="pairmsg"></p></div>`;
-  describe664(d,c,st);document.body.appendChild(d);d.querySelector('#pairname').value=typeof c.name==='string'?c.name:'';
-  d.addEventListener('click',e=>{const id=e.target.id;const msg=d.querySelector('#pairmsg');
-    if(id==='pairclose'||e.target===d){stopWaiting664(d);d.remove();return}
-    if(id==='pairsave'){const name=d.querySelector('#pairname').value.trim(),tok=d.querySelector('#pairtok').value.trim(),on=d.querySelector('#pairon').checked;
-      if(on&&!/^[\p{L}\p{N}_-]{1,24}$/u.test(name)){msg.textContent='玩家名只能用字母、数字、中文、- 或 _，最多 24 个字';return}
-      if(tok&&!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(tok)){msg.textContent='口令格式不对，应该是 github_pat_ 开头的一串';return}
-      const n={on,name,token:tok||c.token||''};if(on&&!n.token){msg.textContent='还没填同步口令';return}
-      // 换了玩家名就从完整快照重新开始
-      stopWaiting664(d);const btn=e.target;btn.disabled=true;savedPair664.set(d,n);
-      set({pcpSync:n,...(name!==c.name?{pcpSyncState:{}}:{})}).then(ok=>{
-        btn.disabled=false;
+    d.innerHTML=`<div class="pairin"><b>存档同步 · GitHub 私有仓库</b>
+      <p class="sub">只同步规划器进度，不能用来恢复游戏存档。游戏页开着时每 30 分钟检查一次，空闲计算结束后也会检查。不传登录信息和训练家名字。</p>
+      <label>自己的私有仓库<input id="pairrepo" maxlength="140" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="所有者/仓库名"></label>
+      <label>同步用的别名<input id="pairname" maxlength="24" autocomplete="off" placeholder="字母、数字或中文"></label>
+      <label>GitHub 令牌（仅给这个仓库内容读写权限）<input id="pairtok" type="password" autocomplete="off" maxlength="255" placeholder="${linked?'已保存，原仓库可留空':'令牌只保存在本机扩展中'}"></label>
+      <label class="chk"><input id="pairon" type="checkbox" ${linked&&c.on!==false?'checked':''}> 开启自动同步</label>
+      <div class="pairbtns"><button id="pairsave" class="chip on">保存</button> <button id="pairnow" class="chip">马上同步一次</button> <button id="pairclose" class="chip">关闭</button></div>
+      <p class="sub" id="pairmsg" role="status"></p></div>`;
+    const el=id=>d.querySelector('#'+id),msg=el('pairmsg'),now=el('pairnow'),save=el('pairsave');
+    const repoBox=el('pairrepo'),nameBox=el('pairname'),secret=el('pairtok'),enable=el('pairon');
+    const fields=[repoBox,nameBox,secret,enable];
+    if(linked){repoBox.value=c.repo;nameBox.value=c.name;describe664(d,c,st)}
+    if(!linked)msg.textContent=(c.relay?'此版本未启用链接配对。':c.token?'旧设置缺少已验证的私有仓库。':'')+'同步未启用。请填好设置，勾选开启并保存。';
+    else if(c.on===false)msg.textContent='同步已关闭。';
+    now.disabled=!linked||c.on===false;
+    document.body.appendChild(d);
+    d.addEventListener('input',()=>{
+      stopWaiting664(d);now.disabled=true;msg.textContent='尚未保存。请先保存设置。';
+    });
+    d.addEventListener('click',async e=>{
+      const id=e.target.id;
+      if(id==='pairclose'||e.target===d){stopWaiting664(d);secret.value='';d.remove();return}
+      if(id==='pairnow'&&!save.disabled){syncNow655(msg);return}
+      if(id!=='pairsave'||save.disabled)return;
+      const name=nameBox.value.trim(),repo=repoBox.value.trim(),on=enable.checked;
+      const token=secret.value.trim()||(targets.linked(c)&&repo===c.repo?c.token:'');
+      if(on){
+        if(!targets.repo(repo)){msg.textContent='请填写自己的 GitHub 私有仓库，格式为 所有者/仓库名。';return}
+        if(!/^[\p{L}\p{N}_-]{1,24}$/u.test(name)){msg.textContent='别名可用字母、数字、中文、- 或 _，最多 24 个字。';return}
+        if(!targets.token(token)){msg.textContent='请填写有效的 GitHub 令牌。更换仓库时需要重新填写。';return}
+      }
+      stopWaiting664(d);now.disabled=true;
+      for(const f of [save,...fields])f.disabled=true;
+      let timer;
+      try{
+        let n={...c,on:false};
+        if(on){
+          msg.textContent='正在核对仓库和访问权限……';
+          const granted=await B.permissions?.request?.({origins:['https://api.github.com/*']});
+          if(!d.isConnected)return;
+          if(!granted){msg.textContent='未获准访问 GitHub，原设置不变。';return}
+          const reply=await Promise.race([B.runtime.sendMessage({pcp:'checkRepo884',repo,token}),
+            new Promise(r=>timer=setTimeout(()=>r(null),18000))]);
+          if(!d.isConnected)return;
+          if(reply?.status!=='verified'||!Number.isSafeInteger(reply.repoId)||reply.repoId<=0){
+            msg.textContent='无法确认私有仓库，请检查仓库名、令牌和网络。原设置不变。';return;
+          }
+          n={on:true,repo,repoId:reply.repoId,name,token};
+        }
+        const current=await get('pcpSync');
+        if(!d.isConnected)return;
+        if(!current||!sameConfig(c,current.pcpSync)){msg.textContent='同步设置已变化或无法读取，请关闭后重试。';return}
+        const reset=on&&(!targets.linked(c)||n.name!==c.name||n.repoId!==c.repoId||n.token!==c.token);
+        savedPair664.set(d,n);
+        const ok=await set({pcpSync:n,...(reset?{pcpSyncState:{}}:{})});
         if(!ok){savedPair664.delete(d);msg.textContent='设置没保存，请稍后重试。';return}
-        Object.assign(c,n);msg.textContent=on?'已保存，会在 30 分钟内自动同步。':'已保存，同步已关闭。';badge();
-      })}
-    if(id==='pairnow'&&!d.querySelector('#pairsave').disabled)syncNow655(msg)});})}
+        for(const k of Object.keys(c))delete c[k];
+        Object.assign(c,n);secret.value='';
+        repoBox.value=targets.linked(c)?c.repo:'';nameBox.value=targets.linked(c)?c.name:'';
+        secret.placeholder=targets.linked(c)?'已保存，原仓库可留空':'令牌只保存在本机扩展中';
+        msg.textContent=on?'已验证私有仓库并开启同步。首次上传结果请看同步状态。':'同步已关闭。';
+        now.disabled=!on;badge();
+      }catch{msg.textContent='无法验证或保存设置，原设置不变。'}
+      finally{clearTimeout(timer);for(const f of [save,...fields])f.disabled=false}
+    });
+  });
+}
+document.getElementById('open-sync884')?.addEventListener('click',()=>{
+  document.getElementById('tools')?.removeAttribute('open');panel();
+});
 let taps=0,tt=0;document.addEventListener('click',e=>{if(e.target&&e.target.id==='ver'){taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,2000);if(taps>=5){taps=0;panel()}}});
 if(/pair/.test(location.hash))setTimeout(panel,500);
 try{B.storage.onChanged.addListener((ch,a)=>{
@@ -346,11 +416,15 @@ try{B.storage.onChanged.addListener((ch,a)=>{
   const cfg=ch.pcpSync,d=document.getElementById('pairbox');
   if(d&&cfg){
     const {oldValue:a,newValue:b}=cfg;
-    if(!b||a&&(a.relay!==b.relay||a.pairedAt!==b.pairedAt||(!b.relay&&(a.name!==b.name||a.token!==b.token)))){
-      const mine=savedPair664.get(d);
-      if(!mine||!b||b.relay||mine.token!==b.token||mine.name!==b.name){stopWaiting664(d);d.remove()}
-      savedPair664.delete(d);
-    }else if(b.on===false)stopWaiting664(d);
+    const mine=savedPair664.get(d);
+    if(mine&&sameConfig(mine,b))savedPair664.delete(d);
+    else if(!b||!sameConfig(a,b)&&(!b.relay||a?.relay!==b.relay||a?.pairedAt!==b.pairedAt)){
+      stopWaiting664(d);d.remove();savedPair664.delete(d);
+    }else if(b.relay){
+      const box=d.querySelector('#rlon');
+      if(box)box.checked=b.on!==false;
+      if(b.on===false)stopWaiting664(d);
+    }
   }
   if(enabled664===undefined&&!ch.pcpSync){badge();return}
   apply664(ch.pcpSync?.newValue,ch.pcpSyncState?.newValue,!!ch.pcpSync,!!ch.pcpSyncState);

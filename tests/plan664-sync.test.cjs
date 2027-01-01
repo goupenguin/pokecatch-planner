@@ -1,7 +1,7 @@
 'use strict';
 // Local extension storage and mock relay, never reads a saved game.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync('chrome/sync.js','utf8');
+const source=['sync-targets','sync'].map(name=>fs.readFileSync('chrome/'+name+'.js','utf8')).join('\n');
 const event=name=>({addListener(fn){events[name]=fn}}),events={};
 const cfg={relay:'a'.repeat(24),on:true},store={pcpSync:cfg,pcpSnap:{mons:[{u:1,i:101,l:46,s:0}],seed:{since:1,id:2}}};
 const original=structuredClone(store.pcpSnap),calls=[],writes=[];
@@ -11,13 +11,13 @@ const browser={
     get:async k=>structuredClone(Object.fromEntries([].concat(k).map(key=>[key,store[key]]))),
     set:async patch=>{Object.assign(store,structuredClone(patch))}
   }},
-  tabs:{query:async()=>[{}]},alarms:{create(){},clear(){},onAlarm:event('alarm')},runtime:{onMessage:event('message')}
+  tabs:{query:async()=>[{}]},alarms:{create(){},clear(){},onAlarm:event('alarm')},runtime:{getManifest:()=>({host_permissions:['https://fixture.test/pcp-sync/v1/*']}),onMessage:event('message')}
 };
 const fetch=async(url,options)=>{
   calls.push(options.method);
   if(block)await block;
   if(options.method==='POST')writes.push(JSON.parse(options.body));
-  return {ok:!fail,status:fail?503:200,json:async()=>fail?{err:'temporary private details'}:{}};
+  return {ok:!fail,status:fail?503:200,json:async()=>fail?{err:'temporary private details'}:{ok:true}};
 };
 const context={browser,self:{},navigator:{onLine:true},setTimeout:()=>null,clearTimeout(){},fetch,AbortController};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));

@@ -16,7 +16,7 @@ async function exercise(b,width,height){
       window.traceKey864='pcpTrace_'+owner;window.logKey864='pcpSnipeLog_'+owner;
       window.reads864=0;window.uses864=0;window.pred864=0;
       window.send864=changes=>storageListeners690.forEach(fn=>fn(changes,'local'));
-      window.remote864={pcpSync:{on:true,relay:true},[traceKey864]:true};
+      window.remote864={pcpSync:{on:true,token:'github_pat_'+'w'.repeat(24),repo:'fixture/backup',repoId:234,name:'demo'},[traceKey864]:true};
       window.pending864=[];window.defer864=false;
       window.localWrites864=[];window.messages864=[];
       const write=browser.storage.local.set,send=browser.runtime.sendMessage;

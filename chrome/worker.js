@@ -89,6 +89,16 @@ function startPicker709(m,reply){
 }
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='pad881'){
+    try{
+      await ensure(m.base,false,true);
+      if(m.snap)snapshot=m.snap;
+      if(!snapshot)throw Error('等待队伍同步');
+      const result=PCJ.padTrial881(snapshot,m.entry,m.lineup);
+      postMessage({t:'pad881',key:m.entry.key,result});
+    }catch(err){postMessage({t:'pad881',key:m.entry.key,error:err.message||'复核未完成'})}
+    return;
+  }
   if(m.t==='megaGuide879'){
     try{
       if(!self.PCMegaShinyGuide630)importScripts((self.__PCP_BASE||'')+'mega-shiny-guide630.js');
