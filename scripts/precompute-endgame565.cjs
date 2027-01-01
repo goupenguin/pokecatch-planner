@@ -38,6 +38,7 @@ const D={};
 for(const n of ['species','bloc','evo','moves','live','taste','xp','shortlist403','whole403','boss','ug','guides'])D[n]=data(n);
 C.setData(D);B.set(D.bloc);B.setMoves(D.moves);F.set(D.bloc,D.moves,D.species,D.evo);
 
+const current846={client640:true,client641:true};
 const DAY='2026-12-26';
 const CANDY_DAYS678=['2026-12-16','2026-12-17','2026-12-18','2026-12-19','2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-26','2026-12-27','2026-12-28','2026-12-29'];
 const minusFor=(id,plus)=>{
@@ -62,7 +63,7 @@ function neutralPlus(id){
 }
 function solveCandy(type,includeAllMega,tastes,nativePolish=false){
   const entries=D.shortlist403.candy[type];
-  const pool=G.collect(entries,D.whole403,F.supports140,false,tastes,includeAllMega).map(m=>tastes?F.promoted736({client640:true},m):m);
+  const pool=G.collect(entries,D.whole403,F.supports140,false,tastes,includeAllMega,tastes?current846:undefined);
   const weights=new Map(entries.map(([id,,s])=>[id,s]));
   pool.sort((a,b)=>(weights.get(b.i)||0)*(b.s?1:.79)-(weights.get(a.i)||0)*(a.s?1:.79));
   // Bring dual-type, super-effective attack-type specialists & wallbreakers into the search window.
@@ -115,7 +116,7 @@ function solveCandy(type,includeAllMega,tastes,nativePolish=false){
 function solveBloc(boss,includeAllMega,tastes,refine=false){
   const entries=D.shortlist403.bloc[boss];
   const byDmg=new Map(entries.map(([i,,s])=>[i,s]));
-  const pool=G.collect(entries,D.whole403,m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],false,tastes,includeAllMega).map(m=>tastes?F.promoted736({client640:true},m):m);
+  const pool=G.collect(entries,D.whole403,m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],false,tastes,includeAllMega,tastes?current846:undefined);
   pool.sort((a,b)=>(byDmg.get(b.i)||0)*(b.s?1.2:1)-(byDmg.get(a.i)||0)*(a.s?1.2:1));
   const wr=G.blocArena({B,day:{day:DAY,boss:+boss,taste:'all'},shb:()=>.2,world:true,samples:6});
   const win=wr.search(pool,null,[],{width:26,rounds:2});
@@ -124,10 +125,12 @@ function solveBloc(boss,includeAllMega,tastes,refine=false){
 
 // Each worker owns one scope's caches while the parent solves candy/bloc.
 function underground(all){
-  const ids=Object.keys(D.species.sp).map(Number),sh=C.shinyCtx({dexShiny:ids});
+  // This is a separate worker. It does not inherit the parent's selected rules.
+  useCurrent();
+  const ids=Object.keys(D.species.sp).map(Number),sh=C.shinyCtx({...current846,dexShiny:ids});
   const taste=1+C.tasteGain(25),biomes=C.ugBiomes();
   const mons=ids.flatMap(i=>[1,0].map(s=>({i,s,u:i+':'+s,l:100,r:5,_o:{taste,cm:1/taste}})))
-    .filter(m=>G.open408(m,D.whole403,all));
+    .filter(m=>G.open408(m,D.whole403,all,current846));
   const pair=m=>[m.i,m.s],legal=t=>F.legal(t)&&C.teamLegal(t,C.BOSSRULE.ug);
   const fast=(b,t)=>C.ugDepthFast(b,t,sh,1,16,7);
   const exact=(b,t)=>C.ugDepth(b,t,sh,1,32,7);
@@ -143,7 +146,7 @@ function underground(all){
   for(const b of biomes){
     // Full ranking avoids the diversity quotas of small pools.
     ranked[b]=full[b]=C.ugPool(b,mons,sh,mons.length);
-    if(all)ranked[b]=ranked[b].filter(m=>G.open408(m,D.whole403,false));
+    if(all)ranked[b]=ranked[b].filter(m=>G.open408(m,D.whole403,false,current846));
     open[b]=ranked[b];
     teams[b]=candidates(b,used)[0].t;
     for(const m of teams[b])used.add(m);
@@ -260,8 +263,7 @@ function underground(all){
 }
 const search846=require('./team-search846.cjs');
 function useCurrent(){
-  const snap={client640:true,client641:true};
-  F.useClient736(snap);B.useClient736(snap);C.setTiers(null,undefined,snap);
+  F.useClient736(current846);B.useClient736(current846);C.setTiers(null,undefined,current846);
 }
 if(!isMainThread&&workerData?.jobs){
   useCurrent();

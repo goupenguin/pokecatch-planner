@@ -804,10 +804,10 @@ function render(box,snap,D,api={}){
       if(proof&&samples){
         const candy=teamKind==='candy',hasMega=g.team.some(([i])=>isMega565(D,i));
         const value=r=>r[candy?1:0].toFixed(2)+(candy?' 层':' 块');
-        const tag=has=>has?'带 Mega':'不带 Mega';
-        const intro=candy?'满培养模拟':'满培养模拟 · 六种口味等权';
-        const note=el(target,intro+' '+samples+' 趟，奖励优先。'+tag(hasMega)+' 平均 '+value(proof.best)+
-          '，'+tag(!hasMega)+' 的对照队平均 '+value(proof.other)+'。',soft+';margin-top:5px;line-height:1.55');
+        const tag=has=>has?'带 Mega':'无 Mega';
+        const intro=candy?'按糖果收益选队':'六种口味等权';
+        const note=el(target,'满培养模拟 '+samples+' 趟 · '+intro,soft+';margin-top:5px;line-height:1.55');
+        el(note,tag(hasMega)+' 平均 '+value(proof.best)+'　'+tag(!hasMega)+' 平均 '+value(proof.other));
         note.dataset.proof846=g.id;
       }
       const grid=el(target,'','');

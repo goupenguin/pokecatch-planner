@@ -9,7 +9,7 @@ C.setData(D);F.set(D.bloc,D.moves,D.species,D.evo);B.set(D.bloc);B.setMoves(D.mo
 const day='2027-01-01';
 const make=(i,s=1)=>G.target({i,s,u:i+'-'+s,w:'box'},...(D.endgame565.tastes[i]||['atk','spa']),null);
 const ids=t=>t.map(m=>m.u);
-const orig=require('../scripts/endgame-6589.json').candy[0].electric.map(p=>make(...p));
+const orig=require('../scripts/endgame-controls846.json').candy[0].electric.map(p=>make(...p));
 const snap={seed:{id:846,since:1},client640:true,client641:true,items:{},dexShiny:Object.keys(D.species.sp).map(Number),dexCaught:[],
   mons:[],story:{badges:['Maître Hoenn','Maître Kalos'],chapter:83,unlocked:101},eventTeams:{},candy:{runs:0},bloc:{runs:0}};
 function slate(team,reserve,held=[]){
@@ -50,6 +50,21 @@ check('a legal no-Mega alternative also reaches verification',()=>{
   const r=slate(orig.with(2,primal),[make(383)]);
   assert(r.some(t=>F.same654(t,ids(orig))),'base alternative missing');
 });
+check('catalog fallback requires the complete available ordered lineup',()=>{
+  const without=orig.with(2,primal),withGod=without.with(3,make(49308));
+  const pairs=team=>team.map(m=>[m.i,+!!m.s]);
+  const catalog={candy:{electric:pairs(withGod)},proof846:{candy:{electric:{backup:pairs(without),alternative:pairs(orig)}}}};
+  const mons=orig.concat(primal);
+  const ref=F.graduation654(mons,catalog,'electric',[]);
+  assert.equal(ref.team,null);
+  assert.deepEqual(ref.checks846,[ids(without),ids(orig)]);
+  const proposed=F.shortlist314({...snap,mons},{type:'electric',team:ids(orig),maxDex:721},null,day,ref,[]);
+  assert(proposed.some(t=>F.same654(t,ids(without))));
+  const held=F.graduation654(mons,catalog,'electric',[primal.u]);
+  assert.deepEqual(held.checks846,[ids(orig)]);
+  const complete=F.graduation654(mons.concat(withGod[3]),catalog,'electric',[]);
+  assert.deepEqual(complete.team,ids(withGod));
+});
 check('real same-form ordinary + shiny, exclusive forms and fusion',()=>{
   for(const engine of [B,F]){
     assert(engine.legal([make(25),make(25,0)]));assert(!engine.legal([make(25),{...make(25),u:'dup'}]));
@@ -79,5 +94,37 @@ check('live rules after legacy calculation and cross-mode cache isolation',()=>{
   assert.equal(first.name,F.replay404(current,orig,day,'electric',32).name);
   assert.notEqual(first.name,F.replay404(current,orig.slice().reverse(),day,'electric',32).name);
   assert.notEqual(first.name,F.replay404({...current,client640:false},orig,day,'electric',12).name);
+});
+check('equal-size bloc candidates and tastes invalidate only the reference they change',()=>{
+  const boss=217,task={snap,day,kind:'bloc',arg:boss,boss,taste:'atk',left:0,used:0};
+  B.useClient736(snap);F.useClient736(snap);
+  const original=B.plan;
+  let calls=0;
+  const evaluate=data=>{
+    calls=0;
+    const out=G.bloc(task,data);
+    return {calls,ref:out.reference};
+  };
+  B.plan=(...args)=>{if(args[3]!==undefined)calls++;return original(...args)};
+  try{
+    const cold=evaluate(D),repeat=evaluate(D);
+    assert(cold.calls>0);assert.equal(repeat.calls,0);assert.deepEqual(repeat.ref,cold.ref);
+    const id=cold.ref.team[0].i;
+    const altered={...D,endgame565:{...D.endgame565,tastes:{...D.endgame565.tastes,[id]:['spe','def']}}};
+    assert.notDeepEqual(D.endgame565.tastes[id],altered.endgame565.tastes[id]);
+    assert(evaluate(altered).calls>0,'different taste reused the old catalog');
+    assert.equal(evaluate(altered).calls,0);
+    const list=D.shortlist403.bloc[boss],present=new Set(list.map(r=>r[0]));
+    const replacement=Object.keys(D.bloc.sp).map(Number).find(i=>!present.has(i)&&D.moves.learn[i]&&
+      G.open408({i,s:1},D.whole403,false,snap)&&!D.whole403.mons[i].noShiny);
+    assert(replacement);
+    const changed=list.map(([i,...rest])=>[i===id?replacement:i,...rest]);
+    assert.equal(changed.length,list.length);
+    const data={...D,shortlist403:{...D.shortlist403,bloc:{...D.shortlist403.bloc,[boss]:changed}}};
+    const after=evaluate(data);
+    assert(after.calls>0,'different candidates reused the old catalog');
+    assert(!after.ref.team.some(m=>m.i===id));
+    assert.deepEqual(evaluate(D),repeat);
+  }finally{B.plan=original}
 });
 if(checks.length)process.exitCode=1;

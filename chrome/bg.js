@@ -555,6 +555,13 @@ try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queue
 // ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----
 const evtHash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
 const EVT_BUSY={};
+let blocTable846;
+async function blocRefs846(boss){
+  // Local packaged data only. Do not put the full catalog on the worker queue.
+  blocTable846??=fetch(B.runtime.getURL('data/endgame565.json')).then(r=>r.json())
+    .catch(e=>{blocTable846=null;bgSwallow588('bloc.references',e);return null});
+  return PCB.references846(await blocTable846,boss);
+}
 // Fire-and-forget API calls may throw synchronously or return a rejected promise.
 function bgWatch588(tag,run){
   try{run()?.catch?.(e=>bgSwallow588(tag,e))}catch(e){bgSwallow588(tag,e)}
@@ -592,7 +599,7 @@ function runWorker588(pool,req,message,reply='done',progress){
     }catch(e){finish(e||Error('Worker failed'))}
   });
 }
-async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="atk"){
+async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="atk",refs846){
   if(kind==='tower'){
     if(typeof PCT==='undefined')throw new Error('noPCT');
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
@@ -615,14 +622,14 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex,today:PCF.today()}):null;
     res={kind,type:arg,top314:r.top.map(x=>x.u),specialists678:r.specialists678,wall679:r.wall679,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
   }else{
-    const r=PCB.best(+arg,taste,box,shb,{days:4,cand:14,deadline,today,attempt,owner:PCP.ugOwner(snap)});if(!r)throw new Error('nores');
+    const r=PCB.best(+arg,taste,box,shb,{days:4,cand:14,deadline,today,attempt,refs846,owner:PCP.ugOwner(snap)});if(!r)throw new Error('nores');
     res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
     for(const k of [taste]){const s=r.res;if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
   }
   const all=PCF.returning453(roster,box);
   if(all){
     if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last,owner:snap.seed&&[snap.seed.id,snap.seed.since]});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
-    else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt,owner:PCP.ugOwner(snap)});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
+    else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt,refs846,owner:PCP.ugOwner(snap)});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
   }
   res.ms=Date.now()-t0;res.at=Date.now();return res;
 }
@@ -931,9 +938,11 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   if(EVT_BUSY[key])return EVT_BUSY[key];
   return EVT_BUSY[key]=(async()=>{try{
     let res;
-    if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste)}
+    const refs846=kind==='bloc'?await blocRefs846(arg):undefined;
+    if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+    if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste,refs846)}
     else try{
-      res=await runWorker588(BG_W_EVT,req,{t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,held,taste,pace:m.pace,deadline:req?.deadline},'done',x=>{
+      res=await runWorker588(BG_W_EVT,req,{t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,held,taste,refs846,pace:m.pace,deadline:req?.deadline},'done',x=>{
         if(kind==='candy'||kind==='tower')bgWatch588('event.progress',()=>B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}}));
       });
     }catch(workerErr){

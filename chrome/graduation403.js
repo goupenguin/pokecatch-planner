@@ -545,6 +545,7 @@ function bloc(job,D){
   const prior=(snap.eventTeams?.bloc||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fast=(job.team||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fastValid=fast.length===10&&B.legal(fast)?fast:null;
+  const rivals=left?B.rivals846(B.references846(D.endgame565,boss),todayPool):[];
   const ranked=todayPool.slice(0,36),primary=uniq([...ranked,...prior,...(fastValid||[])]);
   // Only the overnight worker can offer a previous result. Rank the entire
   // live pool first. Include the ordered search inputs AND every training
@@ -555,13 +556,17 @@ function bloc(job,D){
       snap.seed,snap.client640,snap.god736,snap.dexShiny,snap.dexCaught,snap.bossNight,snap.bossWeather,
       snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,snap.bloc?.runs,snap.bloc?.played,
       snap.bloc?.last,snap.eventTeams?.bloc,snap.under?.slots?.map(x=>x.mons),
-      job.picks,job.includeFuture,job.deep,ranked,prior,fastValid,refPool.map(key),allRows,win,worldCount]));
+      job.picks,job.includeFuture,job.deep,ranked,prior,fastValid,rivals,refPool.map(key),allRows,win,worldCount]));
     if(memo.key===memo.previous)return {kind:'bloc',reused752:true,sources:[],rows:[]};
   }
   const a=blocArena({B,day:spec,shb,used,left:Math.max(1,left),replay:blocReplay600(job,D,B)});
   const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:10,box689}):null;
   const start=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean))[0];
   let base=a.search(primary,start,[],{rounds:1,width:12});
+  for(const t of rivals){
+    const v=a.evaluate(t);
+    if(better(v,base))base=v;
+  }
   const sources=board.map(x=>brief(x,egIdx));
   if(!base||!left)return {kind:'bloc',left,reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:[],joint:[],route:[],unavailable:!base};
   

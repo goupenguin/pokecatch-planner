@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|TEAM846|配队 电系 糖果工厂 宝可方块 地下 终极培养 Mega 原始固拉多 规则缓存|chrome/cf.js chrome/bloc.js chrome/combat-core569.js chrome/graduation403.js chrome/endgame-view565.js chrome/evtworker.js chrome/bg.js|tests/team846-candy.test.cjs tests/team846-bloc.test.cjs tests/team846-live.test.cjs tests/vx631-ug-36-disjoint-bench.test.cjs QA-TEAM846.md|
 |REL90|6.5.90 静默 预热 投球 时间 保底 挂单 地下|chrome/game.js chrome/idle416.js chrome/grad-view403.js chrome/core.js chrome/compute.js|tests/boss845.ui.cjs tests/silent843.ui.cjs tests/trade844.ui.cjs tests/ug535-output.test.cjs QA-REL90.md|
 |UG535 复发|地下 自有 优先好友 只借 只推荐一套 平手|chrome/joint-loans.js chrome/compute.js chrome/game.js|tests/ug535-output.test.cjs tests/ug689-order.test.cjs QA-UG535.md|
 |NIGHT843|静默 预热 闲置 夜算 断点 重开 次日 糖厂 方块 对战塔 地下|chrome/idle416.js chrome/grad-view403.js chrome/game.js chrome/worker.js chrome/vx570-ui.js chrome/app.js|tests/idle416.test.cjs tests/idle707-rest.test.cjs tests/night689.test.cjs tests/silent843.ui.cjs tests/night689-script.ui.cjs tests/silent843-reload.cjs tests/night843-storage.ui.cjs QA-NIGHT843.md|

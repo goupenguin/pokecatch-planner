@@ -28,12 +28,13 @@ for(const i of [...regular,...raids]){
 }
 for(const all of [false,true]){
   for(const i of [493,49301,49317,90125])assert(!G.open408({i,s:1},whole,all));
+  for(const i of [493,49301,49317])assert(G.open408({i,s:1},whole,all,{client640:true}));
   for(const i of [90025,90225])assert(!G.open408({i,s:0},whole,all));
   const tier=all?eg.allMega:eg;
   const keys=new Set(tier.cores.map(([i,s])=>i+':'+s));
   assert.equal(keys.size,tier.cores.length);
   for(const [i,s,plus,minus] of tier.cores){
-    assert(G.open408({i,s},whole,all));
+    assert(G.open408({i,s},whole,all,{client640:true}));
     assert.deepEqual([plus,minus],eg.tastes[i]);
   }
   for(const [mode,n,size] of [['candy',18,6],['bloc',16,10],['ug',12,3]]){
@@ -138,12 +139,12 @@ async function ui(launcher){
         await electric.scrollIntoViewIfNeeded();
         assert.equal(await hub.locator('[data-proof846]').count(),18);
         assert((await electric.innerText()).includes(tier.proof846.candy.electric.best[1].toFixed(2)+' 层'));
-        assert.match(await electric.innerText(),/640 趟.*带 Mega.*不带 Mega/);
+        assert.match(await electric.innerText(),/640 趟.*带 Mega.*无 Mega/s);
         assert.equal(await hub.locator('.eg565-team-grid .eg610-mega:visible').count(),1);
         if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,
           'team846-'+launcher.name()+'-'+scope+'-'+width+'.png')});
         const grass=hub.locator('[data-proof846=grass]');
-        if(scope==='open')assert.match(await grass.textContent(),/不带 Mega 平均 .*带 Mega 的对照队/);
+        if(scope==='open')assert.match(await grass.textContent(),/无 Mega 平均 .*带 Mega 平均/);
         await hub.getByRole('button',{name:/宝可方块 · 16/}).click();
         assert.equal(await hub.locator('[data-proof846]').count(),16);
         assert.match(await hub.locator('[data-proof846]').first().textContent(),/1536 趟.* 块/);

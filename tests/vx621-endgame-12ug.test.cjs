@@ -17,7 +17,7 @@ const eg=D.endgame565;
 assert.deepEqual(C.ugBiomes().sort(),Object.keys(zh).sort());
 for(const all of [false,true]){
   const tier=all?eg.allMega:eg;
-  const allowed=m=>G.open408(m,D.whole403,all);
+  const allowed=m=>G.open408(m,D.whole403,all,{client640:true});
   assert.deepEqual(Object.keys(tier.ug).sort(),Object.keys(zh).sort());
   assert.equal(new Set(Object.values(tier.ug).flat().map(x=>x.join(':'))).size,36);
   for(const [b,rows] of Object.entries(tier.ug)){

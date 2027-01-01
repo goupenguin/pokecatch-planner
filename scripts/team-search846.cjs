@@ -1,11 +1,12 @@
 'use strict';
 // Keep the released teams in the contest. The model scores only a shortlist;
 // player boxes and their private identifiers are never inputs to this script.
-const previous=require('./endgame-6589.json');
+const previous=require('./endgame-controls846.json');
 const {makeReplay,days}=require('./team-replay846.cjs');
 const pair=m=>[m.i,+!!m.s], key=t=>t.map(m=>m.u).join(','), mega=t=>t.find(m=>PCC.isMegaForm(m.i))?.i||0;
 const screen=days('2026-12-22',8), validation=days('2026-12-01',15), confirmation=days('2026-11-01',20);
-const allowedForm=(m,all,D)=>PCGraduate.open408(m,D.whole403,all);
+// The current client's eligibility check also admits chosen shiny Arceus forms.
+const allowedForm=(m,all,D)=>PCGraduate.open408(m,D.whole403,all,{client640:true});
 const byScore=(a,b)=>b.reward-a.reward||b.score-a.score;
 
 function variations(team,pool,legal,visit){
@@ -39,6 +40,10 @@ function alternatives(mode,name,all,pool,seed,evaluate,legal){
   const incumbent=previous[mode][+all][name];
   const original=incumbent.map(p=>by.get(p.join(':')));
   if(!original.every(Boolean)||!legal(original))throw Error('Missing release reference '+mode+' '+name);
+  // Keep the independently verified no-shiny-Arceus lineups for every
+  // type and scope. A wider pool must not crowd a good team out of the beam.
+  const backup=mode==='candy'?previous.withoutShinyArceus[+all][name].map(p=>by.get(p.join(':'))):null;
+  if(backup&&(!backup.every(Boolean)||!legal(backup)))throw Error('Missing regular control '+name);
   const rows=new Map();
   function visit(t){
     if(t.length!==original.length||!legal(t))return;
@@ -88,7 +93,7 @@ function alternatives(mode,name,all,pool,seed,evaluate,legal){
     const i=original.findIndex(x=>x.i===Math.floor((m.i-70000)/10));
     if(i>=0&&legal(original.with(i,m)))add(original.with(i,m));
   }
-  return {original,teams:[...sent.values()],candidates,visit,ranked};
+  return {original,backup,teams:[...sent.values()],candidates,visit,ranked};
 }
 function contest(mode,name,D,races,legal,run,final,confirm){
   const uniq=list=>[...new Map(list.map(t=>[key(t),t])).values()];
@@ -98,7 +103,7 @@ function contest(mode,name,D,races,legal,run,final,confirm){
   const take=t=>next.set(key(t),t);
   const allowed=(r,all)=>all||r.team.every(m=>allowedForm(m,false,D));
   for(const [index,race] of races.entries()){
-    take(race.original);
+    take(race.original);if(race.backup)take(race.backup);
     const scope=ranked.filter(r=>allowed(r,index));
     for(const present of [false,true]){
       const best=scope.filter(r=>!!mega(r.team)===present);
@@ -122,6 +127,7 @@ function contest(mode,name,D,races,legal,run,final,confirm){
   // Re-test a short list on a separate schedule. A candidate must improve
   // on the released team in both sets. Exact ties retain the incumbent.
   const finalists=new Map(races.map(r=>[key(r.original),r.original]));
+  for(const r of races)if(r.backup)finalists.set(key(r.backup),r.backup);
   for(const scope of [false,true])for(const present of [false,true]){
     for(const r of checked.filter(r=>allowed(r,scope)&&!!mega(r.team)===present).slice(0,2))
       finalists.set(key(r.team),r.team);
@@ -146,7 +152,8 @@ function contest(mode,name,D,races,legal,run,final,confirm){
     if(!other)throw Error('Missing alternative '+name);
     const summary=r=>mode==='candy'?[r.payout.mean,r.avg]:[r.reward,r.score];
     result.push({team:best.team.map(pair),proof:{best:summary(best),old:summary(old),
-      other:summary(other),alternative:other.team.map(pair),checked:scope.length}});
+      other:summary(other),alternative:other.team.map(pair),checked:scope.length,
+      ...(race.backup&&key(best.team)!==key(race.backup)?{backup:race.backup.map(pair)}:{})}});
   }
   return {result,screened:first.length,finalists:checked.length};
 }

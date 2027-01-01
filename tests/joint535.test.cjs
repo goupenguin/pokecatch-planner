@@ -17,7 +17,11 @@ assert.equal(solve([[{...X,team:'ABC'}]]),null);
 assert.equal(solve([[{...X,gain:NaN}]]),null);
 assert.equal(solve([[{...X,group:''}]]),null);
 assert.equal(solve([[{...X,group:'L'}]],{L:-1}),null);
-assert.deepEqual(solve([[A,{...X,gain:0,floors:1}]]).picks[0].team,X.team);
+// UG535 compares the chosen goal first. Equal gain uses fewer loans
+// even if a different, secondary statistic is higher on the borrowed team.
+assert.deepEqual(solve([[A]]).picks,[A]);
+assert.deepEqual(solve([[A,{...X,gain:0,floors:1}]]).picks[0].team,A.team);
+assert.deepEqual(solve([[A,X]]).picks[0].team,X.team);
 assert.equal(solve([[{...X,gain:2},{...X,gain:2,retained:true}]]).picks[0].retained,true);
 const twin=row('A',1,'T','M');
 assert.deepEqual(solve([[A,X,twin],[B,Y]],{L:2}).picks,[twin,Y]);

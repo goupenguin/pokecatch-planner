@@ -1101,7 +1101,9 @@ F.graduation654=(mons,eg,type,held=[])=>{
   if(!Array.isArray(row)||row.length!==6)return null;
   const key=(i,s)=>i+':'+Number(!!s),wanted=new Set(row.map(([i,s])=>key(i,s)));
   const alt=eg.allMega?.candy?.[type];
-  if(alt)for(const [i,s] of alt)wanted.add(key(i,s));
+  const proof=eg.proof846?.candy?.[type];
+  const controls=[proof?.backup,proof?.alternative].filter(t=>t?.length===6);
+  for(const spec of [alt,...controls])if(spec)for(const [i,s] of spec)wanted.add(key(i,s));
   const locked=new Set(held.map(String)),found=new Map(),blocked=new Map();
   for(const m of mons){
     if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
@@ -1121,7 +1123,9 @@ F.graduation654=(mons,eg,type,held=[])=>{
   const team=resolve(row),other=alt&&resolve(alt);
   const missing=row.filter(([i,s])=>!found.has(key(i,s))).map(([i,s])=>[i,s,blocked.get(key(i,s))||'未拥有']);
   const partial678=!team&&missing.length>0&&missing.length<=2?row.map(([i,s])=>found.get(key(i,s))?.m?.u||null):null;
-  return {team,missing,...(other&&!F.same654(team,other)?{other}:{}),...(partial678?{partial678}:{})};
+  const checks846=controls.map(resolve).filter(t=>t&&!F.same654(t,team)&&!F.same654(t,other));
+  return {team,missing,...(other&&!F.same654(team,other)?{other}:{}),...(partial678?{partial678}:{}),
+    ...(checks846.length?{checks846}:{})};
 };
 F.same654=(a,b)=>Array.isArray(a)&&a.length===6&&b?.length===6&&a.every((u,j)=>String(u?.u??u)===String(b[j]?.u??b[j]));
 // The actual displayed lineup and its baseline are kept together, including
@@ -1186,7 +1190,7 @@ F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
   };
   const team=res.team.map(u=>by.get(String(u)));
   add(team);if(!teams.length)return [];
-  for(const ids of [reference?.team,reference?.other,trained])if(ids)add(ids.map(u=>by.get(String(u))));
+  for(const ids of [reference?.team,reference?.other,trained,...(reference?.checks846||[])])if(ids)add(ids.map(u=>by.get(String(u))));
   // Expanding a verified batch must retain all its original challengers,
   // including the backups absent from a settled winner's quick-search data.
   if(res.trials314&&Array.isArray(res.rows314))for(const r of res.rows314)
