@@ -42,7 +42,7 @@ const groups=[
    browser:bothEngines('owner441','away783','hold847'),
    serial:[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']]},
   {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker|wild-panel|wild-options|mega-shiny-guide630)\.js$|^tests\/(?:wild|hunt|ordinary)/,
-   units:['wild842','wild690','wild521','wild480','ordinary506'],browser:bothEngines('ordinary506','wild690','wild849','wild858','wild842','wild842-script','wild480','wild864','wild771','perf850')},
+   units:['wild842','wild690','wild521','wild480','ordinary506'],browser:bothEngines('ordinary506','wild690','wild849','wild858','wild842','wild842-script','wild480','wild864','wild771','perf850','dex729')},
   {name:'feeding',files:/^chrome\/(?:game|calc|core|farm150|farm-worker|save-worker)\.js$|^tests\/(?:feed|candy|lines441|doses)/,
    units:['feed759','feedcost554'],
    browser:bothEngines('feed851')},
