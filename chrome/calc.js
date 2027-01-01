@@ -5392,7 +5392,9 @@ C.legendEta758=(s,id,shiny,plan)=>{
   if(!s?.client640||s.bossN==null||!LZT[id]||+id===493||LZT[id].mc||LZT[id].mg||P.roamTarget222?.(s,id))return '';
   const berry=!shiny&&P.huntActive(s,'capture',Date.now());
   const mult=berry?.key==='golden-razz-berry'?1.5:berry?.key==='razz-berry'?1.25:1;
-  const f=P.bossForecast736(s,{mode:shiny?'fixed':'legend',tries:shiny?0:s.legTries?.[id]??0,mult});
+  const tries=shiny?0:P.legendThrows(s,id);
+  if(tries==null)return '';
+  const f=P.bossForecast736(s,{mode:shiny?'fixed':'legend',tries,mult});
   if(!f)return '';
   const n=f.first;
   if(!n)return f.limit+' 球内未中';

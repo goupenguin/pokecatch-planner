@@ -2770,27 +2770,33 @@ function legEta758(b,p=availableBoss674(b.plan)){
   return C.legendEta758?.(SNAP,b.bid,!!t.elite,p)||'';
 }
 function legendCaptureInfo(b,T){
-  if(SNAP?.client640&&PCP.megaIds417?.includes(+b.bid))return '<p class="sub">'+megaOdds640(b.bid)+'。'+megaOdds640(b.bid,true)+'。两阶段分别计数，树果不加成。</p>';
+  if(SNAP?.client640&&PCP.megaIds417?.includes(+b.bid)){
+    const normal=PCP.megaCapture640(SNAP,b.bid);
+    return '<p class="sub">'+megaOdds640(b.bid,normal.caught)+' · 两阶段分别计数，树果不加成。</p>';
+  }
   if(T.drive==='locked')return '<p class="sub">卡带无精英档：需先捕获本体盖诺赛克特异色后才解锁卡带异色捕捉。</p>';
   if(T.elite){const E=(SNAP&&SNAP.elite)||{};const zone=C.bossZone(b.bid)??b.bid;const e=E[zone]||E[b.bid]||{};const cx=e.cx||{};const ct=SNAP?.cxTries?.[zone]||SNAP?.cxTries?.[b.bid];const n=Math.max(0,Math.floor(+((ct&&ct.tries)??cx.tries)||0));
-    const own=(SNAP.mons||[]).filter(m=>+m.i===+b.bid);const ownT=own.length?'你箱子里有 '+own.length+' 只'+esc(nm(b.bid))+(own.some(m=>m.s)?'（含异色 ✨）':'')+'。':'';
-    if(T.best>=5){if(cx.caught)return '<p class="sub">异色已经抓到了。'+ownT+'</p>';return '<p class="sub">异色捕捉：本阶段已经打赢并掷捕捉 '+n+' 次（游戏里显示「第 '+(n+1)+' 次尝试」），每次打赢固定 1% 抓到，树果没用。'+fixedBall736()+''+ownT+'</p>'}
-    return ownT?'<p class="sub">'+ownT+'精英档打赢不投球，不算捕捉次数。</p>':''}
-  const tries=SNAP&&SNAP.legTries;
-  const count=tries&&Number.isFinite(+tries[b.bid])?Math.max(0,Math.floor(+tries[b.bid])):0;
+    let owned=0,shiny=false;
+    for(const m of SNAP?.mons||[])if(+m.i===+b.bid){owned++;if(m.s)shiny=true}
+    const box=owned?' · 箱中 '+esc(nm(b.bid))+' '+owned+' 只'+(shiny?'（含异色）':''):'';
+    const state=T.best<5?'精英战不投球':cx.caught||ct?.caught?'异色已捕获':
+      '异色已投 '+n+' 球 · 固定 1%，树果无效'+fixedBall736();
+    return '<p class="sub">'+state+box+'</p>';
+  }
+  const count=PCP.legendThrows(SNAP,b.bid);
+  if(count==null)return '<p class="sub">投球次数待同步</p>';
   const buff=PCP.huntActive(SNAP,'capture',Date.now());
   const mult=buff?(buff.key==='golden-razz-berry'?1.5:buff.key==='razz-berry'?1.25:1):1;
   const isWb=+b.bid===493,isMega=Array.isArray(PCP.megaIds417)&&PCP.megaIds417.includes(+b.bid);
-  if(isWb)return `<p class="sub">已投 ${count} 次 · 世界首领单次固定 1%（树果与保底不生效）。再投 69 次累计约达 50%，230 次约达 90%。</p>`;
+  if(isWb)return '<p class="sub">已投 '+count+' 球 · 固定 1%，树果无效，无保底'+fixedBall736()+'</p>';
   const lc=PCP.legendCatch559?PCP.legendCatch559(count,mult,{wb:isWb,mega:isMega,elite:!!T.elite}):null;
   const rate=lc?lc.rate:capRate(b.bid,mult);
   if(rate==null)return '';
   const pityNote=lc?.eligible?(lc.pity>0?`（含保底 +${+(lc.pity*100).toFixed(1)}%）`:'（满 250 次未中后每次 +0.1% 保底）'):'';
-  const attempts=q=>rate>=1?1:Math.ceil(Math.log1p(-q)/Math.log1p(-rate));
   const forecast=legEta758(b);
-  if(forecast)return '<p class="sub">已投 '+count+' 次 · '+esc(forecast)+'。连续挑战本首领，其他首领投球也占序号。仅计战斗时间。</p>';
-  const odds=rate>=1?'必定捕获':lc?.eligible?`计入 250 次未中后递增保底，再投 ${lc.q50} 次累计约达 50%，${lc.q90} 次约达 90%（平均约 ${lc.mean} 次）。`:rate>0?'同等条件下，再投 '+attempts(.5)+' 次累计约达 50%，'+attempts(.9)+' 次约达 90%。无固定必中次数。':'';
-  return `<p class="sub">已投 ${count} 次 · 单次 ${capTxt(rate)}${mult>1?'（含树果）':''}${pityNote}。${odds}</p>`;
+  const text=forecast||PCP.ballHint736(PCP.bossForecast736(SNAP,{mode:lc?.eligible?'legend':'fixed',tries:count,mult,rate}));
+  return '<p class="sub">已投 '+count+' 球 · 单次 '+capTxt(rate)+(mult>1?'（含树果）':'')+pityNote+
+    ' · '+esc(text)+(forecast?' · 连续挑战，仅计战斗时间':'')+' · 其他首领投球也占序号</p>';
 }
 
 // 精英 V 后进入异色捕获，保留已有阶段编号。
@@ -2951,10 +2957,7 @@ function shield304(run,result){
   }).join('');
 }
 function fixedBall736(){
-  const f=SNAP?.bossN!=null&&PCP.bossForecast736?.(SNAP,{mode:'fixed'});
-  if(!f)return '';
-  const hit=f.first===1?'下一球预计命中':f.first?'从下一球起，第 '+f.first+' 球预计命中':'接下来 '+f.limit+' 球暂未命中';
-  return ' · '+hit+'。首领投球共用顺序，刷新不会重抽。';
+  return ' · '+PCP.ballHint736(PCP.bossForecast736(SNAP,{mode:'fixed'}))+' · 首领投球共用顺序';
 }
 function worldView866(now=Date.now()){
   const w=SNAP.world736,ev=D.eventRules569?.upcomingEvents?.find(e=>e.id==='world-boss-arceus-rotating-2027');
@@ -3222,13 +3225,14 @@ function bossScope(list,isRaid,F){
 // The official schedule, in-game card and planner use one six-tier replay.
 let panel417=null;
 function event304(s,day){return PCP.megaEvent417(s?.program8,day,s)}
-function megaOdds640(id,shiny=false,inline=false){
+function megaOdds640(id,shiny=false){
   const c=PCP.megaCapture640(SNAP,id,shiny);
   const name=shiny?'异色':'普通';
   if(c.caught)return name+'已捕获';
   const odds=name+'已投 '+c.tries+' 球，下一球 '+(Math.round(c.rate*1000)/10)+'%';
-  const half='再赢 '+c.q50+' 场累计≥50%';
-  return c.rate>=1?odds:odds+'，'+(inline?'<span style="white-space:nowrap">'+half+'</span>':half);
+  if(c.rate>=1||!SNAP?.client640)return odds;
+  const hint=PCP.ballHint736(PCP.bossForecast736(SNAP,{mode:'mega',tries:c.tries}));
+  return odds+' · '+hint;
 }
 function megaSchedule640(event,day){
   if(!SNAP?.client640||!event?.ids)return '';
@@ -3237,7 +3241,7 @@ function megaSchedule640(event,day){
   const list=event.ids.map(id=>{
     const e=SNAP.elite?.[id];
     const stage=!event.ready.includes(id)?'需先持有基础形态':e?.cx?.caught?'已完成':
-      !e?.mcCaught?megaOdds640(id,false,true):e.t>=5?megaOdds640(id,true,true):'精英 '+['I','II','III','IV','V'][e.t||0];
+      !e?.mcCaught?megaOdds640(id):e.t>=5?megaOdds640(id,true):'精英 '+['I','II','III','IV','V'][e.t||0];
     return '<div style="margin:4px 0;overflow-wrap:anywhere">'+(live&&event.id===id&&event.left.includes(id)?'当前 · ':'')+esc(nm(id))+' · '+stage+'</div>';
   }).join('');
   const prompt=live&&!event.id&&event.left.length>1?'请在游戏里选一只。下方试算不会更改游戏选择。':
@@ -10765,8 +10769,10 @@ function anchor218(main){
 // There are no snapshot objects, listeners or account-specific labels here.
 const navRows220=new Map();
 let navState220='',navStory220=false;
-const subTab220=tab=>['bosses','league','bosscalc','megashiny630','elite876','pad881'].includes(tab)?'raids':
-  ['giant','gain','casino'].includes(tab)?'farm':tab;
+function subTab220(tab){
+  const [group,,tabs]=group2111(tab);
+  return tabs.includes(tab)?tab:group==='home'?'raids':group;
+}
 function selectNav220(row,selected){
   for(const button of row.children){
     const active=button.dataset.t===selected;

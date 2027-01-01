@@ -68,7 +68,36 @@ async function run(engine){
       }
       await page.evaluate(visit,'home');
       await page.evaluate(visit,'raids');
-      await page.evaluate(visit,'megashiny630');
+      await page.evaluate(visit,'bosscalc');
+      const search=page.locator('#bc584-root input:not([type=hidden])').first();
+      await search.focus();
+      await search.evaluate(n=>{
+        window.savedField879=n;
+        n.value='25';
+        PCP_APP.render();
+      });
+      await page.waitForTimeout(220);
+      assert.ok(await search.evaluate(n=>n===savedField879&&document.activeElement===n&&n.value==='25'),
+        'same-account repaint keeps calculator input and focus');
+      await page.evaluate(visit,'elite876');
+      await page.locator('#elite876 [data-earned]').waitFor();
+      await page.evaluate(()=>{
+        window.eliteRoot879=document.getElementById('elite876');
+        PCP_APP.render();
+      });
+      await page.waitForTimeout(220);
+      assert.ok(await page.evaluate(()=>document.getElementById('elite876')===eliteRoot879));
+      const work=await page.evaluate(()=>{
+        const node=document.querySelector('#elite876 [data-ea="preview"]');
+        if(!node||node.disabled)return null;
+        const before=__pcpPanelHealth600().workers;
+        node.click();
+        const during=__pcpPanelHealth600().workers;
+        document.querySelector('.hub-nav567 [data-t=megashiny630]').click();
+        return {before,during,after:__pcpPanelHealth600().workers};
+      });
+      assert.ok(work&&work.during>work.before&&work.after<=work.before,'elite worker stopped when leaving: '+JSON.stringify(work));
+      await page.waitForSelector('#main[data-page=megashiny630]');
       await page.locator('.msg630-calc').waitFor();
       const toggle=page.locator('.msg630-guide article details>summary').first();
       const before=await toggle.evaluate(n=>n.parentNode.open);

@@ -84,7 +84,7 @@ function deep() {
     'tests/wild561.ui.cjs': ['fetch440-boot.js','game440.css','zh440.js']
       .map(f => path.join(env.PCP_OFFICIAL440 || env.PCP_OFFICIAL || 'dist/official453',f))
       .concat(env.PCP_PUBLIC_APP || old),
-    'tests/mega510.official.cjs': [path.join('dist',env.PCP_PUBLIC510 || 'public509-app.js')],
+    'tests/mega510.official.cjs': [env.PCP_PUBLIC_APP || path.join('dist',env.PCP_PUBLIC510 || 'public509-app.js')],
     'tests/npc515.official.cjs': [env.PCP_PUBLIC_APP || old],
     'tests/autoswitch565.ui.cjs': modern
       ? [fs.existsSync('dist/public-0633-zh.js') ? 'dist/public-0633-zh.js' : off('zh440.js')]

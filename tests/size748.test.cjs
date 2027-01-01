@@ -103,7 +103,7 @@ if(packaged){
     const py='import sys,json,zipfile; z=zipfile.ZipFile(sys.argv[1]);assert "action-guard569.js" not in z.namelist();print(json.dumps({f:z.read(f).decode("utf8") for f in sys.argv[2:]}))';
     const assets=JSON.parse(cp.execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),
       ['-c',py,file,ug,boss,...data,...libraries],{windowsHide:true,maxBuffer:32<<20}));
-    for(const f of [...data,...libraries])assert.equal(sha(assets[f]),sha(scripts.get(f)??read(f)),name+' '+f);
+    for(const f of [...data,...libraries])assert.equal(sha(assets[f]),sha(activeTables[f]??scripts.get(f)??read(f)),name+' '+f);
     for(const f of [ug,boss])assert.equal(sha(assets[f]),sha(activeTables[f]),name+' '+f);
     check(assets,name);
   }

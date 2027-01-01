@@ -157,6 +157,7 @@ checkTables(tables,'in-memory SIZE765');
   vm.runInNewContext(s1.slice(start,end),{files:bundle,btoa,atob});
   assert.equal(sha(bundle[ug]),sha(read(ug)),'userscript restores exact ug.json text');
   assert.equal(sha(bundle[boss]),sha(tables[boss]));
+  assert.equal(sha(bundle['data/bloc.json']),sha(tables['data/bloc.json']));
   checkTables({[ug]:bundle[ug],[boss]:bundle[boss]},'userscript SIZE765');
 
   const oldGzUg=zlib.deflateRawSync(Buffer.from(packed748.extensions[ug]),{level:9}).length;
@@ -192,8 +193,7 @@ if(process.argv.includes('--packaged')){
     assert.deepEqual(res.names,expectedFiles,name+' file list');
     for(const rel of expectedFiles){
       const expectedBuf=rel==='manifest.json'?fs.readFileSync(manifestPath)
-        :rel===ug?Buffer.from(tables[ug],'utf8')
-        :rel===boss?Buffer.from(tables[boss],'utf8')
+        :Object.hasOwn(tables,rel)?Buffer.from(tables[rel],'utf8')
         :rel.endsWith('.js')?Buffer.from(scripts.get(rel),'utf8')
         :fs.readFileSync(path.join(chrome,rel));
       assert.equal(res.hashes[rel],sha(expectedBuf),name+' content mismatch: '+rel);

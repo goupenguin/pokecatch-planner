@@ -28,27 +28,6 @@ async function counters(){
    assert(!other.mcTries);assert(!other.lastTick);
  }
 }
-async function preview(){
- let worker;
- const job={summary:{}},state={lastTick:day,stats:{battles:1}},zone={key:'test',foe:'150'};
- const create=async()=>worker={terminate(){},postMessage(msg){assert.equal(msg.window310,10)}};
- const fx=new Function('PCR','createPCPWorker','away306',
-   "const document={hidden:false},search310=null,run685=null,live690=null,LEG={},legCnt=()=>({v:0}),rawSave=()=>saveRaw,saveRaw='{}',saveSequence=1,saveApplied=1;"+
-   part('  const bundle677=','  function known677(')+'document.scripts=[{src:bundle677}];'+
-   part('  function preview312(','  // A single trusted start')+part('  function replayInput685(','  // Warm returns')+'return preview312')(PCR,create,job);
- fx(job,state,zone);await Promise.resolve();
- worker.onmessage({data:{target:150,start:day-1,elapsed:9000}});
- assert.equal(job.summary.textContent,'等待下一场');
- state.stats.battles++;
- fx(job,state,zone);await Promise.resolve();
- worker.onmessage({data:{target:150,start:day,elapsed:9000}});
- assert.match(job.summary.textContent,/北京时间 12:10 离线.*9秒抓到/);
- const last=worker;
- fx(job,state,zone);await Promise.resolve();
- assert.equal(last,worker,'same battle must not restart the offline worker');
- job.duration={value:'fast'};state.stats.battles++;
- fx(job,state,zone);await Promise.resolve();assert.equal(last,worker,'no cold replay while using warm timing');
-}
 function official(path){
  const code=fs.readFileSync(path,'utf8');
  const client=require('./client673.cjs').byHash(require('node:crypto').createHash('sha256').update(code).digest('hex'));
@@ -98,8 +77,8 @@ function checkWeather(a){
 }
 (async()=>{
  if(process.argv[2])official(process.argv[2]);
- await counters();await preview();
- const fx=new Function('PCP','PCR',part('  function legBuff(','  // Count only observed')+part('  function encounter201(','  function legNote(')+part('  function catchOdds305(','  function legLines(')+';return {encounter201,legCnt,bossWindow445}')(PCP,PCR);
+ await counters();
+ const fx=new Function('PCP','PCR',part('  function legBuff(','  // Count only observed')+part('  function encounter201(','  function legNote(')+part('  function legProfile658(','  function legLines(')+';return {encounter201,legCnt,bossWindow445}')(PCP,PCR);
  const weekly={adv:{zone:{id,foe:id,elite:1,mcap:true}},lastTick:day,mcTries:{[id]:{tries:23}},legTries:{[id]:44}};
  const z=fx.encounter201(weekly);
  assert.equal(fx.legCnt(weekly,z).v,23);

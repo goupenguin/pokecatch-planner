@@ -105,7 +105,14 @@ function publicIcon(url){
 }
 async function capture(page,dir,width){
   const reports=[];
-  for(const tab of routes){
+  const pages=routes.slice();
+  if(process.env.PCP_EXTENDED879){
+    await page.evaluate(visit,'raids');
+    const extras=await page.evaluate(()=>Array.from(document.querySelectorAll('.hub-nav567 [data-t]'),n=>n.dataset.t));
+    pages.splice(pages.indexOf('league'),0,...extras.filter(e=>!pages.includes(e)));
+    await page.evaluate(visit,'home');
+  }
+  for(const tab of pages){
     const timing=await page.evaluate(visit,tab);
     const resultMs=tab==='megashiny630'?await guideResult(page):undefined;
     await page.waitForTimeout(260);
@@ -129,7 +136,20 @@ async function capture(page,dir,width){
       const keys=[...new Set(controls.flatMap(n=>n.getAttributeNames().filter(a=>a.startsWith('data-'))))].sort();
       const title=[...main.querySelectorAll('h2,h3,summary,[role=heading]')].filter(visible).map(text).slice(0,14);
       const shown=controls.filter(visible);
-      const hit=[],clipped=[];
+      const hit=[],clipped=[],small=[],labels=[];
+      const round=n=>Math.round(n*10)/10;
+      const active=shown.filter(n=>!n.disabled);
+      for(const n of active){
+        // Count the clickable label of a toggle, including the text, instead
+        // of measuring only the native checkbox or radio dot.
+        const target=n.matches('input[type=checkbox],input[type=radio]')&&n.labels?.length?n.labels[0]:n;
+        const b=target.getBoundingClientRect();
+        const name=text(target)||n.placeholder||n.getAttribute('name')||n.id;
+        const id=n.localName+(n.id?'#'+n.id:n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):'');
+        if(!name&&!n.labels?.length&&!n.getAttribute('aria-labelledby'))labels.push(id);
+        if(Math.min(b.width,b.height)<43.9)small.push([id,name.slice(0,26),round(b.width),round(b.height),
+          target.parentElement?.className?.toString().slice(0,60),round(b.top)]);
+      }
       for(const n of [...document.querySelectorAll('#tabs button,header button'),...shown]){
         if(!visible(n))continue;
         const b=n.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;
@@ -142,6 +162,7 @@ async function capture(page,dir,width){
         return rect.width&&rect.bottom>0&&rect.top<innerHeight&&visible(n);
       });
       return {name:PCP_APP.diagnosticTab(),tab:main.dataset.page,title,keys,controls:controls.length,visible:shown.length,
+        active:active.length,small,labels,
         banner:!document.getElementById('pubbanner')?.hidden,icons:images.length,missing:images.filter(i=>!i.naturalWidth).length,
         textLength:main.textContent.trim().length,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),hit,clipped,
         content:main.innerText.slice(0,140),height:document.body.scrollHeight,health:__pcpPanelHealth600()};
@@ -149,7 +170,7 @@ async function capture(page,dir,width){
     assert.equal(snap.tab,tab);
     assert(!/这一页算的时候出错了/.test(snap.content),tab);
     reports.push({...snap,timing,resultMs});write(path.join(dir,width+'-pages.json'),reports);
-    await page.screenshot({path:path.join(dir,width+'-'+tab+'.png'),animations:'disabled'});
+    if(!process.env.PCP_AUDIT_ONLY879)await page.screenshot({path:path.join(dir,width+'-'+tab+'.png'),animations:'disabled'});
   }
   return reports;
 }
@@ -306,7 +327,7 @@ async function main(){
   assert.equal(new Set(builds.map(b=>b.dir)).size,builds.length,'use unique folder names for the inputs');
   const results=[];
   for(let i=0;i<Number(iterations);i++)for(const b of i%2?builds.slice().reverse():builds){
-    for(const size of (mode==='shots'||mode==='gallery')?sizes:[sizes[0]]){
+    for(const size of (mode==='shots'||mode==='gallery')&&!process.env.PCP_PHONE_ONLY879?sizes:[sizes[0]]){
       const trial=await one(b.ext,b.dir,mode,size,Number(process.env.PCP_SIZE879||480),i);
       results.push({...trial,variant:path.basename(b.dir),version:b.version,appSha256:b.hash});
       write(path.join(out,mode+'.json'),results);

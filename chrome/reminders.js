@@ -31,6 +31,7 @@ const KINDS=[
  ['weekly','每周二轮换（北京时间，欧洲夏令时 06:00，冬令时 07:00）',true,'传说超级团体战换首领。'],
  ['world','世界首领开放（北京时间周六凌晨）',false,'每周五晚（欧洲时间）开放，折合北京时间是周六凌晨 01:00 左右，默认关闭。'],
  ['mega','想要的超级石：刷取时段快开始',false,'只提醒你还缺（普通或异色）的超级石的时段，提前提醒。默认关闭（时段很多，会比较吵）。'],
+ ['pad','垫球快到目标',true,'打每日闪光团体战时，距固定 1% 的传说捕获还剩 5～10 球时提醒一次。请自行停手。'],
  ['trade','交换报价快到期',true,'你挂出去的交换报价还剩不到提前提醒的时间。']];
 const defaultOn=Object.fromEntries(KINDS.map(k=>[k[0],k[2]]));
 const DEFAULTS=()=>({on:{...defaultOn},leadMin:10,notify:true,banner:true,ring:true,mark:true,bossTip:true});
@@ -162,15 +163,25 @@ function visibleBerry510(s,v){
 }
 // Shared by the game banner and the background scheduler. Neither needs
 // the party, box, battle counters or the snapshot's capture time.
-function eventInputs(s,p){
+function eventInputs(s,p,scheduledOnly=false){
   const trade=p.on.trade&&(Array.isArray(s?.tradeDeadlines214)?s.tradeDeadlines214:
     [s?.tradeExp,Array.isArray(s?.trade107?.offers)?s.trade107.offers.map(o=>o?.expires):null]);
   return [!!s,s?.seed,p,p.on.berry&&[s?.linkSide||s?.link?.side,s?.buffs],
-    p.on.egg&&s?.eggs,trade,p.on.mega&&[s?.mega?.g,s?.mega?.s]];
+    p.on.egg&&s?.eggs,trade,p.on.mega&&[s?.mega?.g,s?.mega?.s],
+    !scheduledOnly&&p.on.pad&&s?.rst?.padDay?[s.rst.padDay,s.bossN]:null];
+}
+// Live reminders follow the current throw. They never arm a clock alarm.
+function padEvent(s,p,now=Date.now()){
+  if(!p.on.pad||!s?.rst?.padDay||!Number.isFinite(s.readAt)||s.readAt>now||now-s.readAt>=MIN)return;
+  const cue=G.PCP?.padCue?.(s,now);
+  if(cue)return {kind:'pad',key:cue.key,at:s.readAt,span:MIN,urgent:true,title:'可以停下垫球了',
+    body:'固定 1% 的传说捕获还需 '+cue.balls+' 球。想换目标，请先暂停团体战。'};
 }
 // 返回提醒列表：每项 {key,kind,at(提醒时刻),title,body,urgent,span(显示多久)}
 function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!snap)return out;const lead=P.leadMin*MIN;
   const add=e=>{if(P.on[e.kind]){if(e.startMs==null)e.startMs=e.at;if(e.endMs==null)e.endMs=e.at+(e.span||30*MIN);out.push(e)}};
+  const pad=padEvent(snap,P,now);
+  if(pad)add(pad);
   if(P.on.berry)for(const [fam,v] of Object.entries(snap.buffs||{})){if(!visibleBerry510(snap,v))continue;const until=+v.until;if(until<now-30*MIN)continue;
     const nm=NAMES[v.key]||v.key,eff=FAM[v.key]||fam;
     const tag=`${nm}（${eff}）`;
@@ -430,5 +441,5 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   }
   return out}
 const leftTxt=(at,now=Date.now())=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return `还有 ${m} 分钟`;const h=Math.floor(m/60),mm=m%60;return mm?`还有 ${h} 小时 ${mm} 分`:`还有 ${h} 小时`};
-G.PCR={ugTeams,bjWhen,todo,parisDay,hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,eventInputs,events,due,deadlines,leftTxt,nextParis,BJ,HM};
+G.PCR={ugTeams,bjWhen,todo,parisDay,hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,eventInputs,padEvent,events,due,deadlines,leftTxt,nextParis,BJ,HM};
 })(typeof window!=='undefined'?window:globalThis);

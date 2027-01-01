@@ -9,7 +9,7 @@ const root = path.resolve(__dirname,'..');
 const chrome = path.join(root,'chrome');
 const baseline = '702fcea';
 const optimized = 'fe625825';
-const previous = '084f6479'; // 6.5.90, separate the underground objective from friend priorities
+const previous = '4d03cc86'; // 6.5.102 includes the notification and motion settings.
 function checkSettings(html){
   assert.ok(html.includes('<button class="chip" id="tradeanno" aria-pressed="true" title="普通和异色上新只标记对应心愿单的报价">交换助手 · 开</button>'));
   assert.ok(html.includes('连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'));
@@ -19,7 +19,9 @@ const raw = (app.match(/\b(?:document|window)\.addEventListener\(/g)||[]).length
 assert.ok(raw<=6);
 assert.doesNotMatch(app,/\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/);
 assert.equal(app.match(/new Worker\(/g).length,1);
-assert.match(app,/if\(!bcKeep584(?:&&!megaKeep630)?\)/);
+// Check mounted panels at runtime in nav879.ui.cjs. Adding a sibling
+// panel should not require teaching this test a new sequence of booleans.
+assert.match(app,/if\(!bcKeep584(?:&&|\))/);
 console.log('PASS VX588C raw listeners='+raw+', empty catches=0, worker constructors=1');
 
 const types={'.js':'application/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
@@ -254,7 +256,7 @@ if(require.main===module)(async()=>{
         }
       }
     }
-    console.log('PASS Chromium '+baseline+' vs '+optimized+' DOM parity, 225 views vs 6.5.90, 480 mons, lazy atlas/special');
+    console.log('PASS Chromium '+baseline+' vs '+optimized+' DOM parity, 225 views vs 6.5.102, 480 mons, lazy atlas/special');
     console.log('Performance: '+baseline+' vs current, 9 interleaved pairs');
     const measure=(label,select)=>{
       const [a,b]=[runs.base,runs.new].map(rows=>median(rows.map(select)));

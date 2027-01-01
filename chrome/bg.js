@@ -36,10 +36,11 @@ async function startBackground(){
   if(diskBuild431&&!alarms.some(alarm=>alarm.name==='pcp-upd'))bgWatch588('alarms.disk.create',()=>B.alarms.create('pcp-upd',{periodInMinutes:5}));
   if(!alarms.some(alarm=>alarm.name==='pcp-pubver'&&alarm.periodInMinutes===5))bgWatch588('alarms.public.create',()=>B.alarms.create('pcp-pubver',{periodInMinutes:5}));
   bgTimer(checkPublic,8000);
-  reschedule();
+  await reschedule();
+  refreshPad();
 }
 function pollPublic(){bgTimer(pollPublic,5*60*1000);checkPublic()}
-function applyBackgroundPause(value){if(BG_REV&&BG_PAUSED===!!value)return;BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground().catch(e=>bgSwallow588('alarms.start',e))}
+function applyBackgroundPause(value){if(BG_REV&&BG_PAUSED===!!value)return;BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms();refreshPad()}else startBackground().catch(e=>bgSwallow588('alarms.start',e))}
 try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue);if(a==='local'&&pubState211)for(const k of ['pcpPubUpdate','pcpPubError'])if(c[k])pubState211[k]=c[k].newValue})}catch(e){bgSwallow588('storage.pause',e)}
 const pauseAtBoot=BG_REV;const BG_READY=P('pcpPaused').then(o=>{if(BG_REV===pauseAtBoot)applyBackgroundPause(!!o.pcpPaused)});
 async function bgActive(){await BG_READY;return !BG_PAUSED}
@@ -77,7 +78,7 @@ async function reschedule(){
 async function scheduleAlarms588(){if(!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
   // Only inputs used by PCR.events affect an alarm. A battle or an
   // underground dispatch never changes a timer by itself.
-  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs),!!data?.mega,Math.floor(now/3600000)]);
+  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs,true),!!data?.mega,Math.floor(now/3600000)]);
   if(dep===RDEP&&RSIG!==null)return;
   const revision=++remRevision884,stale=()=>BG_PAUSED||rev!==BG_REV||revision!==remRevision884;
   const access=prefs.notify?await notifyAccess884():'off';
@@ -101,15 +102,54 @@ async function scheduleAlarms588(){if(!B.alarms||!await bgActive())return;const 
   RDEP=dep;RSIG=sig;
   if(notifyIssue884==='schedule')notifyIssue884='';
 }
-async function bgNotify(id,opts,rev,snap,kind){
+// A ball count is a live observation, not a clock alarm. Only the first
+// observation of a target enters the serialized pcpSent transaction.
+let padKey='',padRetryAt=0,shownPad=null,notifyRevision=0;
+function currentPad(){
+  if(BG_PAUSED||script431||!BMEM.pcpSnap?.rst?.padDay)return;
+  const p=PCR.norm(BMEM.pcpRem);
+  return p.notify?PCR.padEvent(BMEM.pcpSnap,p):undefined;
+}
+function clearPad(id=shownPad?.id){
+  if(!id)return;
+  if(shownPad?.id===id){
+    clearTimeout(shownPad.timer);BG_TIMERS.delete(shownPad.timer);shownPad=null;
+  }
+  if(B.notifications?.clear)bgWatch588('notify.clear',()=>B.notifications.clear(id));
+}
+function refreshPad(){
+  const e=currentPad(),key=e?.key||'';
+  if(shownPad&&(shownPad.key!==key||shownPad.n!==BMEM.pcpSnap?.bossN))clearPad();
+  if(key===padKey&&(!padRetryAt||Date.now()<padRetryAt))return;
+  padKey=key;padRetryAt=0;
+  if(key)fire().catch(err=>{if(padKey===key)padRetryAt=Date.now()+5000;bgSwallow588('alarms.fire',err)});
+}
+function padReceipt(e,snap,ok,valid,job){
+  const id='pcp-'+e.key;
+  if(!valid||currentPad()?.key!==e.key||Date.now()>=e.endMs){
+    if(ok)clearPad(id);
+    return false;
+  }
+  if(BMEM.pcpSnap.bossN!==snap.bossN){
+    if(ok)clearPad(id);
+    job.again=true;
+    return false;
+  }
+  if(!ok){padRetryAt=Date.now()+5000;return false}
+  padRetryAt=0;
+  shownPad={id,key:e.key,n:snap.bossN,timer:bgTimer(()=>clearPad(id),Math.max(0,e.endMs-Date.now()))};
+  return true;
+}
+async function bgNotify(id,opts,valid,snap,kind){
   // Firefox may reject requireInteraction. Keep the same notification id
   // on fallback, and never save a receipt for a rejected request.
   try{return await B.notifications.create(id,opts)===id}
   catch(e){bgSwallow588('notify.create',e)}
   try{
     const current=await load();
-    if(BG_PAUSED||rev!==BG_REV||!current.prefs.notify||!current.prefs.on[kind]||!current.snap||
+    if(!valid()||!current.prefs.notify||!current.prefs.on[kind]||!current.snap||
       current.snap.seed?.id!==snap.seed?.id||current.snap.seed?.since!==snap.seed?.since)return false;
+    if(kind==='pad'&&(current.snap.bossN!==snap.bossN||'pcp-'+currentPad()?.key!==id))return false;
     const fallback={...opts};delete fallback.requireInteraction;
     return await B.notifications.create(id,fallback)===id;
   }catch(e){bgSwallow588('notify.retry',e);return false}
@@ -129,24 +169,32 @@ async function fire(){
 }
 async function fireDue705(job){
   if(!await bgActive())return;
-  const rev=BG_REV,o=await P('pcpSent');
-  if(BG_PAUSED||rev!==BG_REV)return;
-  const {snap,prefs,data}=await load();
-  if(BG_PAUSED||rev!==BG_REV||!prefs.notify||!snap||await notifyAccess884())return;
-  if(BG_PAUSED||rev!==BG_REV)return;
+  const rev=BG_REV,permission=notifyRevision,o=await P('pcpSent');
+  const valid=()=>!BG_PAUSED&&rev===BG_REV&&permission===notifyRevision;
+  if(!valid())return;
+  const {data}=await load();
+  if(!valid()||!BMEM.pcpSnap||!PCR.norm(BMEM.pcpRem).notify||await notifyAccess884())return;
+  // A permission prompt can outlive a toggle, a throw, or an account.
+  const snap=BMEM.pcpSnap,prefs=PCR.norm(BMEM.pcpRem);
+  if(!valid()||!prefs.notify||!snap)return;
   const sent=o.pcpSent||{},pending=[];let ch=false;
   const now=Date.now();job.again=false;
   for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){
     if(sent[e.key]||(e.legacyKey&&sent[e.legacyKey])||now-e.at>20*60000)continue;
-    const opts={type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent};
-    pending.push(bgNotify('pcp-'+e.key,opts,rev,snap,e.kind).then(ok=>{if(ok){sent[e.key]=now;ch=true}return ok}));
+    const opts={type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent&&e.kind!=='pad'};
+    pending.push(bgNotify('pcp-'+e.key,opts,valid,snap,e.kind).then(ok=>{
+      if(e.kind==='pad')ok=padReceipt(e,snap,ok,valid(),job);
+      if(ok){sent[e.key]=now;ch=true}
+      return ok;
+    }));
   }
-  if(pending.length){const results=await Promise.all(pending);if(!BG_PAUSED&&rev===BG_REV)notifyIssue884=results.every(Boolean)?'':'failed'}
+  if(pending.length){const results=await Promise.all(pending);if(valid())notifyIssue884=results.every(Boolean)?'':'failed'}
   for(const k of Object.keys(sent))if(now-sent[k]>3*864e5){delete sent[k];ch=true}
   if(ch)await B.storage.local.set({pcpSent:sent})}
 if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire().catch(e=>bgSwallow588('alarms.fire',e))});
 // A stream of saves must not keep moving the first update into the future.
 try{B.storage.onChanged.addListener((c,a)=>{
+  if(a==='local'&&(c.pcpSnap||c.pcpRem))refreshPad();
   if(!BG_PAUSED&&!RQ&&a==='local'&&(c.pcpSnap||c.pcpRem))
     RQ=bgTimer(()=>{RQ=0;return reschedule()},2000);
 })}catch(e){bgSwallow588('storage.reschedule',e)}
@@ -216,7 +264,10 @@ async function reinject(){if(!await bgActive())return;try{const o=await P('pcpRe
   await ensureAll();bgTimer(ensureAll,4000);bgTimer(ensureAll,15000)}catch(e){bgSwallow588('tabs.reinject',e)}}
 try{B.tabs.onActivated.addListener(i=>{if(BG_PAUSED)return;B.tabs.get(i.tabId).then(ensureTab).catch(e=>bgSwallow588('tabs.get',e))})}catch(e){bgSwallow588('tabs.activate',e)}
 try{B.runtime.onInstalled.addListener(()=>{reinject()})}catch(e){bgSwallow588('install.reinject',e)}
-function resetReminders884(){RDEP=RSIG=null;remRevision884++;return reschedule()}
+function resetReminders884(){
+  RDEP=RSIG=null;remRevision884++;notifyRevision++;
+  clearPad();padKey='';refreshPad();return reschedule();
+}
 try{
   B.runtime.onInstalled.addListener(resetReminders884);
   B.runtime.onStartup?.addListener(resetReminders884);

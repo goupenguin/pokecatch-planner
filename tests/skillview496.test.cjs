@@ -11,7 +11,7 @@ const read=rel=>fs.readFileSync(path.join(repo,'chrome',rel),'utf8');
 // of hanging — the patched-side assertions below remain the release gate.
 const prior=rel=>{
   if(process.argv[2])return fs.readFileSync(path.join(process.argv[2],'chrome',rel),'utf8');
-  try{return execFileSync('git',['-C',repo,'show','cca80ec:chrome/'+rel],{encoding:'utf8',maxBuffer:32<<20,timeout:5000});}
+  try{return execFileSync('git',['-C',repo,'show','cca80ec:chrome/'+rel],{encoding:'utf8',maxBuffer:32<<20,timeout:5000,windowsHide:true});}
   catch{return null;}
 };
 const patchedCalc=read('calc.js'),baseCalc=require.main===module&&prior('calc.js'),coreSrc=read('core.js'),computeSrc=read('compute.js');
@@ -53,7 +53,7 @@ function createAppRuntime(appSource, calcSource) {
     childElementCount: 0,
     querySelector: () => null,
     querySelectorAll: () => [],
-    appendChild() {},
+    appendChild() {}, append() {},
     replaceChildren() {},
     prepend() {},
     setAttribute() {},
@@ -62,10 +62,19 @@ function createAppRuntime(appSource, calcSource) {
     getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 })
   });
   const elMap = new Map([['#tabs', mkEl()], ['#main', mkEl()], ['#hdr', mkEl()]]);
+  // The planner keeps the group bar and replaces only its sibling tab row.
+  const tabs=elMap.get('#tabs');
+  const bar=tabs.firstElementChild=mkEl();
+  bar.insertAdjacentHTML=(_,html)=>{
+    const row=bar.nextElementSibling=mkEl();
+    row.dataset.group86=html.match(/data-group86=["']?([\w-]+)/)?.[1];
+    row.remove=()=>{bar.nextElementSibling=null};
+  };
+  tabs.appendChild=row=>{bar.nextElementSibling=row};
   const document = {
     hidden: false,
     readyState: 'complete',
-    styleSheets: [],
+    styleSheets: [], createElement: mkEl,
     body: mkEl(),
     documentElement: mkEl(),
     querySelector: s => elMap.get(s) || null,

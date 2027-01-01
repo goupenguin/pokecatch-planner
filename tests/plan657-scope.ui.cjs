@@ -111,9 +111,11 @@ async function scenario(kind,width=390,height=844){
       assert.match(out.text,/估胜 87\.5%/);assert.doesNotMatch(out.text,/读不出来/);
       assert.match(out.card,/估胜 87\.5%/);assert.match(out.card,/剩余体力 75%/);
       assert.equal(out.count,1,JSON.stringify(out));
-      const expected=kind==='pity'?'50% 约 31 把 · 90% 约 65 把':'50% 约 67 把 · 90% 约 223 把';
+      assert.ok(out.text.includes('本轮已投 '+(kind==='pity'?250:2)+' 球'),out.text);
+      assert.ok(out.card.includes('投球 '+(kind==='pity'?250:2)+' 次'),out.card);
       for(const s of [out.text,out.card]){
-        assert(s.includes(expected),s);
+        assert.match(s,/投球序号待同步/);
+        assert.doesNotMatch(s,/50% 约|90% 约|独立估算/);
         assert(s.includes(kind==='pity'?'1.28%':'1.18%'),s);
       }
       if(process.env.PCP_SHOTS657)await page.screenshot({path:require('path').join(process.env.PCP_SHOTS657,kind+'657-'+engine+'-'+width+'.png')});
@@ -121,10 +123,11 @@ async function scenario(kind,width=390,height=844){
         probe657.record(w,n);
         return [probe657.legend(),probe657.card()];
       }));
-      for(const t of mixed)assert.match(t,/综合胜率/);
-      const match=t=>t.match(/50% 约 \d+ 把 · 90% 约 \d+ 把/)?.[0];
-      assert(match(mixed[0])&&match(mixed[0])===match(mixed[1]),JSON.stringify(mixed));
-      for(const t of low){assert.match(t,/低于估胜/);assert.match(t,/尚无胜场/);assert(!match(t))}
+      for(const t of [...mixed,...low]){
+        assert.match(t,/投球序号待同步/);
+        assert.doesNotMatch(t,/50% 约|90% 约|独立估算/);
+      }
+      for(const t of low)assert.match(t,/低于估胜/);
     }else if(kind==='pump'){
       const [run,stop,clicks,crossing]=await page.evaluate(()=>probe657.pump());
       assert.match(run,/16号道路/);assert.match(stop,/异色/);assert.equal(clicks,0);
