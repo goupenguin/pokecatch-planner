@@ -542,17 +542,12 @@
     if(el.textContent!==hint)el.textContent=hint;
   }
 
-  // A cached boss plan is safe to copy into the calculator only after the
-  // worker's final replay has replaced its quick/partial preview.  The list
-  // page can intentionally show those previews while the worker continues,
-  // but the calculator immediately simulates the copied team and should not
-  // turn an unfinished reserve into the user's one-click recommendation.
+  // Use the same trial evidence as the boss list for both squads.
   function cachedBossPlanReady584(plan){
-    if(!plan||plan.stale||plan.quick||plan.partial||plan.first||plan.altQuick)return false;
-    if(!plan.anyBusy)return true;
-    const alt=plan.alt;
-    return !!(alt&&!alt.stale&&!alt.quick&&!alt.partial&&!alt.first&&
-      Array.isArray(alt.team)&&alt.team.length);
+    const ready=p=>p&&!p.stale&&!p.quick&&!p.partial&&!p.first&&!p.invalid&&!p.cut&&!p.err&&
+      Array.isArray(p.team)&&p.team.length>0&&
+      (!(p.trial||p.win===1)||G.PCC.bossTrial674(p));
+    return !!(ready(plan)&&!plan.altQuick&&(!plan.anyBusy||ready(plan.alt)));
   }
 
   function fillRecommended(ctx,entry){

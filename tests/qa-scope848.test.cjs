@@ -36,6 +36,11 @@ for(const file of ['chrome/game.js','chrome/market221.js','tests/npc482.test.cjs
   assert(plan.units.includes('npc482')&&plan.units.includes('npc718'),file);
   assert.deepEqual(plan.browser.filter(([n])=>n==='npc718-native').map(([,env])=>env.ENGINE407),['chromium','firefox'],file);
 }
+for(const file of ['chrome/app.js','chrome/boss-calc584.js','tests/boss863-pair.test.cjs','tests/boss863-render.test.cjs']){
+  const {units}=select([file]);
+  for(const name of ['boss863-pair','boss863-render'])
+    assert.equal(units.filter(t=>t===name).length,1,file+' '+name);
+}
 for(const file of ['chrome/app.js','tests/wild858.ui.cjs','tests/wild842-script.ui.cjs']){
   const {browser}=select([file]);
   for(const test of ['wild858','wild842-script'])

@@ -12488,8 +12488,8 @@ function progressFrames(update){
       el.querySelector('.prog-h').innerHTML=next.querySelector('.prog-h').innerHTML;
       el.querySelector('.prog-bar i').style.width=next.querySelector('.prog-bar i').style.width;
     }else fin=true}
-    if(fin&&p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;['bosses','raids'].includes(TAB)?renderAfterBossProgress588():render()}
-    else if(!p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;['bosses','raids'].includes(TAB)?renderAfterBossProgress588():render();
+    if(fin&&p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;renderAfterBossProgress588()}
+    else if(!p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;renderAfterBossProgress588();
       if(TAB==='lv'&&trainingView==='plan'&&SNAP&&!PCP_CACHE.failed&&!fullRun&&!document.hidden){
         const alt=trainingBossJobs674()?.alt;
         if(alt){

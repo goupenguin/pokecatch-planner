@@ -34,7 +34,7 @@ const groups=[
      ['ug-unify568',{}],['ug689-support',{}]
    ]},
   {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565|boss-calc584|candy-engine|candy-worker|giant(?:-engine|-worker)?|outcomes|tower(?:-engine)?|training140|turn-order)\.js$|^tests\/(?:league|combat|boss|opt640|team846)|^scripts\/(?:precompute-endgame|team-)/,
-   units:['league848','league541','combat614','boss845','opt640-view-cache','team846-bloc','team846-candy','team846-live',
+   units:['league848','league541','combat614','boss845','boss863-pair','boss863-render','opt640-view-cache','team846-bloc','team846-candy','team846-live',
      'tower721-weeks','tower736','outcomes520','night689-candy']},
   {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425|hud-health|grad-view403|render-mode|glue|reminders|wake-lock|diag569|hud-style|action-guard569)\.js$|^tests\/(?:away|hidden|resume|hold847|owner441|control855|receipts485|power492|idle707|vx584-overnight|vx600-soak)/,
    units:['away783','control855','receipts485','resume498','power492','idle707-rest','vx584-overnight-load',
