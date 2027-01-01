@@ -1,12 +1,12 @@
 {
-  "version": "6.5.88",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。适配 0.6.41 的产蛋位、帮手、每日许愿和首领战斗。今日直达饲育屋，设置保留刚选的开关。地下复用好友配队结果，确认前提示暂留位置。收起面板后可立即操作。",
-  "releaseNotes": "适配 0.6.41 的产蛋位、帮手、每日许愿和首领战斗。今日直达饲育屋，设置保留刚选的开关。地下复用好友配队结果，确认前提示暂留位置。收起面板后可立即操作。",
-  "sha256": "5140ae59d142d121e6cf0712be45731540c1a9aa035cf22a600a66e652726e3d",
-  "firefoxSha256": "746e75af7338a34f8d14afb4c63403253059d76564451b9d990d9b60055ba167",
-  "userscriptSha256": "dfb67e195ae06e9f4ed1c1b6667c75ac3d10e73d44f81805652e784143bfcd3f",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/fdb62fe999e6fa3f3d35bd7e07b9dcd1450bdaf6/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/fdb62fe999e6fa3f3d35bd7e07b9dcd1450bdaf6/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/fdb62fe999e6fa3f3d35bd7e07b9dcd1450bdaf6/pcplanner.user.js",
-  "revision": "fdb62fe999e6fa3f3d35bd7e07b9dcd1450bdaf6"
+  "version": "6.5.89",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击先补稀有形态和图鉴，最后才留 +1。搜名字或编号可查最近能抓的目标和前身。列表标明能否抓到，取消换图转糖。改选保留期数，切回前台先核对进度。",
+  "releaseNotes": "闪光狙击先补稀有形态和图鉴，最后才留 +1。搜名字或编号可查最近能抓的目标和前身。列表标明能否抓到，取消换图转糖。改选保留期数，切回前台先核对进度。",
+  "sha256": "4876df9f01968240db88e1c0da656af462f9c79265d30d85e63a89a2520551b6",
+  "firefoxSha256": "6405ef38a21b1301c08d4f13ce958a76ae8cbd2463b4213c7acf5cc813d4faf4",
+  "userscriptSha256": "946dca10fa340f63391ec48d9b0b6871548e10720ae5886698c3af2236ab5cd1",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/48dab8e92bf91112ea7b1b1fbe08a68166097285/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/48dab8e92bf91112ea7b1b1fbe08a68166097285/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/48dab8e92bf91112ea7b1b1fbe08a68166097285/pcplanner.user.js",
+  "revision": "48dab8e92bf91112ea7b1b1fbe08a68166097285"
 }

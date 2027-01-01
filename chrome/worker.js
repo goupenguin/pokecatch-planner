@@ -109,6 +109,13 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     }catch(_){postMessage({rows:[],why:'missing'})}
     return;
   }
+  if(m.t==='wildFind842'){
+    try{
+      const files=await Promise.all(['wild','species','wx','capture','evo'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
+      postMessage(PCP.wildFind842(m.snap,...files,m.queue,m.options));
+    }catch(err){swallowWorker('wild.find',err);postMessage({rows:[],why:'预测资料未载入，请重试'})}
+    return;
+  }
   if(m.t==='ordinary506'){
     try{
       const [w,sp,wx,cap]=await Promise.all(['wild','species','wx','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));

@@ -6,7 +6,7 @@ let next=0,fire=0,clock=0,reads=0,watches=0;
 const timers=new Map(),document={hidden:false,addEventListener(name,cb){assert.equal(name,'visibilitychange');this.changed=cb}};
 const window={setTimeout(fn,ms){assert(ms>0&&ms<=1000);timers.set(++next,{fn,at:clock+ms});return next},clearTimeout(id){timers.delete(id)}};
 const ctx={window,document,Date:{now:()=>clock},performance:{now:()=>0},PERF:{until:0},paused:false,pureAFK:false,panelActive:false,dead:()=>false,
-  watchPeriod:1000,syncWatch(){watches++},offerSave(){reads++},visibleTask:()=>fire++};
+  conflict103:()=>false,tabOwner:{tick:()=>true},watchPeriod:1000,syncWatch(){watches++},offerSave(){reads++},visibleTask:()=>fire++};
 const scheduler=part('const timers=new Map(), observers=', 'function setPaused(');
 const change=part("document.addEventListener('visibilitychange',()=>{\n  syncWatch();","\nsyncWatch();");
 vm.runInNewContext(scheduler+'\n'+change+`
@@ -24,4 +24,9 @@ for(const mode of ['paused','pureAFK']){
  assert.equal(timers.size,0);ctx[mode]=false;
 }
 assert.equal(watches,7);
+const prior=reads;
+ctx.conflict103=()=>true;document.changed();assert.equal(reads,prior);
+ctx.conflict103=()=>false;ctx.tabOwner.tick=()=>false;
+document.changed();assert.equal(reads,prior);
+ctx.tabOwner.tick=()=>true;document.changed();assert.equal(reads,prior+1);
 console.log('PASS no scheduler wakes while hidden, visible read, one timer, pause and pure AFK');

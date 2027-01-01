@@ -726,9 +726,9 @@ function actionOwner(env){
   }
   // Both paths use the same short lease. An isolated extension context can
   // have Web Locks while the userscript in another window only has storage.
+  const current=(last,now)=>!!last?.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000;
   function reserve(now){
-    const last=read();
-    const fresh=last&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000;
+    const last=read(),fresh=current(last,now);
     // Losing a lease invalidates the running action even if no peer is left.
     if((fresh&&last.id!==env.id)||(held&&!fresh))return false;
     if(!fresh||last.end-now<6500){
@@ -747,7 +747,7 @@ function actionOwner(env){
       if(claim!==ticket)return;
       try{
         const last=read(),now=env.now();
-        if(!eligible()||last?.id!==env.id||!(last.end>now&&last.end<=now+15000))return drop();
+        if(!eligible()||last?.id!==env.id||!current(last,now))return drop();
         claim=null;held=true;env.notify(true);
       }catch(_){failed=true;drop()}
     });
@@ -776,12 +776,16 @@ function actionOwner(env){
       return held||confirm();
     }catch(_){failed=true;drop();return false}
   }
-  return {tick,leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed}};
+  function other(){
+    try{const last=read();return current(last,env.now())&&last.id!==env.id}
+    catch(_){return true} // No speculative work until storage is readable.
+  }
+  return {tick,other,changed(){next=0;tick()},leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed}};
 }
 const tabOwner=actionOwner({id:INST,locks:navigator.locks,store:()=>localStorage,now:()=>Date.now(),
   defer:fn=>rawTimer588(fn,0),
   dead,paused:()=>paused,hidden:()=>document.hidden,busy:()=>AUTO.who&&AUTO.until>Date.now(),
-  notify:()=>window.dispatchEvent(new Event('pcp-owner'))});
+  notify:held=>window.dispatchEvent(new CustomEvent('pcp-owner',{detail:held}))});
 function refreshOwner(){tabOwner.tick();window.dispatchEvent(new Event('pcp-owner'))}
 onGlobal588(window,'pagehide',tabOwner.leave);
 onGlobal588(window,'pageshow',tabOwner.enter);
@@ -789,7 +793,11 @@ onVis(refreshOwner,{pre:true});
 onGlobal588(window,'pcp-pause',refreshOwner);
 // Stop from either HUD. A resume is local and cannot restart the other page.
 onWin('storage',e=>{
-  if(e.key==='pcpPaused'&&e.newValue==='1'&&!paused&&e.storageArea===localStorage)setPaused(true,false);
+  const lease=e.key==='pcp.actions.1'||e.key===null;
+  if(!lease&&(e.key!=='pcpPaused'||e.newValue!=='1'||paused))return;
+  try{if(e.storageArea!==localStorage)return}catch(err){swallow588('game.owner',err);return}
+  if(lease)tabOwner.changed();
+  else setPaused(true,false);
 });
 onGlobal588(window,'pcp-owner',()=>{
   document.documentElement.toggleAttribute('data-pcp-waiting',tabOwner.blocked);
@@ -1736,11 +1744,11 @@ let stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilo
 let deferredWatch200=false;
 function runReady200(){
   const alreadyRan=deferredWatch200;deferredWatch200=false;
-  if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||conflict103()||!snapshot20())return;
+  if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||conflict103()||!tabOwner.tick()||!snapshot20())return;
   // A preceding actor may take ownership, pause or request a fresh save.
   const current=saveSequence,serial=AUTO.serial,frame=snapshot20();
   const valid=()=>current===saveSequence&&frame===snapshot20()&&serial===AUTO.serial&&
-    !paused&&!pureAFK&&!document.hidden&&!dead()&&navigator.onLine!==false&&!conflict103();
+    !paused&&!pureAFK&&!document.hidden&&!dead()&&navigator.onLine!==false&&!conflict103()&&tabOwner.tick();
   // Wild handoff has priority over automatic map or team changes.
   if(!alreadyRan)window.__pcpWildLockPulse?.();
   if(!valid())return;
@@ -1752,6 +1760,11 @@ function runReady200(){
 function watchTick(){
   syncWatch();
   if(!watchPeriod||feedBusy576)return;
+  if(!tabOwner.tick()){
+    stopWildFastTimer();
+    return;
+  }
+  if(conflict103())return;
   if(watchPeriod===1000&&!pureAFK)smooth74.tick();
   const time=Date.now();
   // An idle timer already runs every five seconds. A slightly early callback
@@ -1762,8 +1775,7 @@ function watchTick(){
 
     if(pureAFK)tickClockAFK();
   }
-  if(tabOwner.tick())backupTick(time);
-  else if(pureAFK){stopWildFastTimer();return}
+  backupTick(time);
   if(pureAFK){
     window.__pcpFlow108?.pulse();
     if(wildFastTimer)return;
@@ -1836,7 +1848,11 @@ onWin('pcp-afk',e=>{if(e.detail)boundary200('切到仅锁闪')});
 onWin('offline',()=>boundary200('已断网'));
 onWin('pagehide',()=>boundary200('页面已离开'));
 onVis(()=>{if(document.hidden)boundary200('页面已隐藏')},{pre:true});
-onWin('pcp-owner',()=>{if(tabOwner.blocked&&AUTO.who)boundary200('控制权已转移')});
+onWin('pcp-owner',e=>{
+  if(tabOwner.blocked&&AUTO.who)boundary200('控制权已转移');
+  // Only a confirmed acquisition wakes the route. UI refresh events have no detail.
+  if(e.detail===true&&saveSnapshot&&!saveBusy&&saveApplied===saveSequence)window.__pcpFlow108?.wake('owner');
+});
 // An acknowledgement or a native dialog can arrive just after a 40 s tick.
 // Wake the existing clock; a DOM signal alone never grants an action.
 {
@@ -1847,7 +1863,7 @@ onWin('pcp-owner',()=>{if(tabOwner.blocked&&AUTO.who)boundary200('控制权已�
     if(next===blocked)return;
     blocked=next;
     if(next)boundary200(conflictMsg103);
-    else if(!paused&&!document.hidden&&navigator.onLine!==false)offerSave('conflict-end',false);
+    else if(!paused&&!document.hidden&&navigator.onLine!==false&&tabOwner.tick())offerSave('conflict-end',false);
     syncWatch();
   }
   const dialogs=observe588(window.MutationObserver,dialogChanged);
@@ -1882,7 +1898,7 @@ onWin('pcp-owner',()=>{if(tabOwner.blocked&&AUTO.who)boundary200('控制权已�
 // Coalesce delayed pulses. A game writing every tick must not starve the pilot.
 onWin('pcp-save-ready',()=>{
   if(deferredWatch200)queueMicrotask(()=>{
-    if(deferredWatch200&&saveApplied===saveSequence&&rawSave()===saveRaw)runReady200();
+    if(deferredWatch200&&saveApplied===saveSequence&&!conflict103()&&tabOwner.tick()&&rawSave()===saveRaw)runReady200();
   });
 });
 onGlobal588(window,'pcp-pause',syncWatch);
@@ -1890,7 +1906,7 @@ document.addEventListener('visibilitychange',()=>{
   syncWatch();
   if(document.hidden||dead())stopScheduler();
   else{
-    if(watchPeriod)offerSave('visible',false);
+    if(watchPeriod&&!conflict103()&&tabOwner.tick())offerSave('visible',false);
     startScheduler();
   }
 },window.pcpGameLifecycle588?.options);
@@ -4591,7 +4607,7 @@ async function wildTakeover(lock,ch,kind,guide){
         const live=readRawWildLive();
         if(!live||!sameSeed(live)||live.battleShiny)return false;
         if(lock.normal506&&(live.rst?.why||live.rst?.raidBattle||live.n>lock.at))return false;
-        if(lock.requireCatch505||lock.candy561){
+        if(lock.requireCatch505){
           // Last check uses the same native save that will authorize the click.
           if(!huntRates||live.n>lock.at&&!(live.rw&&live.n===lock.at+1))return false;
           const last=live.raw===saveRaw&&saveApplied===saveSequence&&!saveSnapshot.lockOnly?saveSnapshot:PCP.slim(JSON.parse(live.raw));
@@ -5064,7 +5080,7 @@ function tryNearby690(){
   const add=PCP.wildLockQueueAdd(q,lock,wildData,s,{now,automatic31:true});
   if(!add.added||add.replaced||add.active?.at!==lock.at)return false;
   if(hunt)huntStop('先抓沿途的异色',true);
-  const msg='全自动 · '+wildNm(pick.id)+' · '+(pick.support?'培育屋 · '+pick.support:pick.miss?pick.reason:pick.info.reasons[0]||pick.reason);
+  const msg='全自动 · '+wildNm(pick.id)+' · '+[pick.reason,pick.info.reasons[0]].filter(Boolean).join(' · ');
   persistWildLockQueue(add.queue,{rec:null,msg});
   wildLast=0;return true;
 }
@@ -5080,6 +5096,7 @@ function retireNearby690(s,head,rec,now){
   if(!removed.removed?.smart690)return false;
   stopWildFastTimer();wildLast=0;
   persistWildLockQueue(removed.queue,{rec:null,msg:unavailable?'全自动暂停，等待可以捕获异色':'路线已变化，全自动重新挑选目标'});
+  if(captureTrip441?.to===head.ci)captureReturn441('这次抓不到',captureTrip441,true);
   if(!unavailable){
     // Do not immediately rebook a forecast that disagreed with the live route.
     nearby690.rejected={snapshot:s,head};
@@ -5258,7 +5275,7 @@ function wildLockTick(){
   if(wildNav&&fresh&&S?.rst&&!S.rst.battleShiny&&lock.at>=S.wildN-1&&lock.at-S.wildN<32){
     wlLastTickSig='';return;
   }
-  if(!lock.normal506&&!lock.smart690&&!lock.candy561&&!rescued&&fresh&&S?.rst&&!S.rst.battleShiny&&!wildNav&&lock.at>=S.wildN-1&&lock.at-S.wildN<32&&
+  if(!lock.normal506&&!lock.smart690&&!rescued&&fresh&&S?.rst&&!S.rst.battleShiny&&!wildNav&&lock.at>=S.wildN-1&&lock.at-S.wildN<32&&
      !PCP.autoPref(wildLockQueue,S).off){
     const ch=wlFindCh(lock.ci,lock.reg,lock.label);
     const guide=ch&&PCP.wildLockGuide(lock,S,ch,now);
@@ -5325,7 +5342,11 @@ function wildLockTick(){
     if(res.notice)saveSnipeResults(S,res,now);
     const pOpts={rec:res.rec};
     if(res.notice){pOpts.notice=res.notice;pOpts.msg=res.notice.msg}
-    if(res.settled?.length||res.missed?.length)captureReturn441(res.settled?.length?(lock.normal506?'普通目标已结算':'闪光已结算'):'本期已结束');
+    if(res.settled?.length||res.missed?.length){
+      const missed=!lock.normal506&&(res.missed?.some(x=>x.item.uid===lock.uid)||
+        res.settled?.some(x=>x.item.uid===lock.uid&&['escaped','converted','disabled'].includes(x.rec?.outcome)));
+      captureReturn441(res.settled?.length?(lock.normal506?'普通目标已结算':'闪光已结算'):'本期已结束',undefined,missed);
+    }
     persistWildLockQueue(res.queue,pOpts);
     if(res.advanced&&wildLock&&!res.rec){
       wlLastTickSig='';
@@ -5741,11 +5762,13 @@ window.__pcpCount782=()=>saveObject?.stats?.battles;
 cleanup588(()=>{delete window.__pcpHealthInput220;delete window.__pcpCount782});
 function recheck220(fromVis=false){
   if(dead()||document.hidden||paused||pureAFK||conflict103()||navigator.onLine===false||!tabOwner.tick())return;
+  if(saveBusy||saveApplied!==saveSequence)return;
   if(!fromVis||!watchPeriod)offerSave('resume220',false);
+  if(saveBusy||saveApplied!==saveSequence)return;
   if(pilot7?.on&&!pilotBusy7&&pilotReady7()&&saveSnapshot?.team?.length&&
      !window.__pcpWildHandoff?.().yield&&!AUTO.who)tickPilot?.();
 }
-onWin('online',()=>recheck220(false));
+// The route session checks the save, trainer and hour first on reconnect.
 onVis(()=>recheck220(true));
 function pilotLive7(){
   return !!(pilot7?.on&&pilot7.end>Date.now()&&pilot7.owner===PCP.ugOwner(saveSnapshot));
@@ -7424,7 +7447,7 @@ function routeSession108(){
   }
   function wake(source){
     epoch++;resetClock=true;
-    if(dead()||document.hidden||paused||navigator.onLine===false||conflict103())return;
+    if(dead()||document.hidden||paused||navigator.onLine===false||conflict103()||!tabOwner.tick())return;
     const raw=rawSave();
     if(!raw)return;
     const now=Date.now(),s=saveSnapshot,last=history.at(-1);
@@ -7515,8 +7538,20 @@ function routeSession108(){
     waiting:()=>!!sleeping,history:id=>history.filter(r=>r.owner===id).slice(-16).reverse().map(({at,to,from,kind,reason,outcome})=>({at,to,from,kind,reason,outcome}))};
 }
 window.__pcpFlow108=routeSession108();
-onWin('offline',()=>window.__pcpFlow108.suspend());
-onWin('online',()=>window.__pcpFlow108.wake('online'));
+let resumePilot220=null;
+onWin('offline',()=>{resumePilot220=null;window.__pcpFlow108.suspend()});
+onWin('online',()=>{
+  resumePilot220=null;
+  window.__pcpFlow108.wake('online');
+  if(saveBusy||saveApplied!==saveSequence)resumePilot220=pilot7?.on?pilot7:null;
+  else recheck220(true);
+});
+onWin('pcp-save-ready',()=>{
+  if(!resumePilot220||saveBusy||saveApplied!==saveSequence)return;
+  const same=resumePilot220===pilot7;
+  resumePilot220=null;
+  if(same&&!deferredWatch200)recheck220(true);
+});
 onWin('pageshow',e=>{if(e.persisted)window.__pcpFlow108.wake('pageshow')});
 // One small numeric receipt per trainer, shared by the extension panel and content script.
 let receipt164;
@@ -7554,10 +7589,16 @@ function captureStart441(s,to,reset=false){
 function captureLive441(trip){
   return !!trip&&trip.epoch===captureEpoch441&&trip.owner===PCP.ugOwner(saveSnapshot)&&captureScreen441();
 }
-function captureReturn441(reason,trip=captureTrip441){
+function captureReturn441(reason,trip=captureTrip441,missed=false){
   if(trip===captureTrip441)captureTrip441=null;
   if(!captureLive441(trip)||trip.from===trip.to||(saveSnapshot.story?.chapter??saveSnapshot.rst?.ch)!==trip.to||
      saveSnapshot.story.unlocked<trip.from||saveSnapshot.rst?.why||saveSnapshot.story.activity)return false;
+  // Only a confirmed planner trip may send the player home. A missed
+  // prediction on its own must never pull them out of a chosen map.
+  if(missed&&saveSnapshot.story.unlocked>=83){
+    if(trip.to===83)return false;
+    trip={...trip,from:83};
+  }
   home105(reason,null,{capture441:trip});
   return pending105?.detail?.capture441===trip;
 }
@@ -22083,6 +22124,7 @@ const now=Date.now();
     boss201?.remove();mini201?.remove();boss201=mini201=null;
   }
   function bossLive201(){
+    if(conflict103()||tabOwner.blocked)return clearBoss201();
     if(!document.hidden&&syncInFlight578())return;
     const S=parsedSave(),a=S?.adv;
     if(!a||paused||document.hidden||!snapshot20(false)||!S.trainer||navigator.onLine===false)return clearBoss201();
@@ -22188,6 +22230,7 @@ const now=Date.now();
   }
   for(const event of ['pcp-save-ready','pcp-lock-ready','online'])onWin(event,bossLive201);
   onWin('pcp-interrupt200',clearBoss201);
+  onWin('pcp-owner',bossLive201);
   onWin('pcp-afk',clearBoss201);
   onWin('pcp-hud-view',bossLive201);
   onVis(()=>{if(!dead())bossLive201()});
@@ -22264,9 +22307,7 @@ const now=Date.now();
     if(!W?.next||!key||!seed||!PCP.wildOrdinalInfo556)return null;
     const now=Date.now(),starfNow=PCP.huntActive?PCP.huntActive(snap,'shiny',now):null;
     const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0,!!nativeWildCap556,!!window.__pcpSP,snap.capture505?.on!==false?1:0,!!snap.capture505?.full,snap.capture505?.target||'',W.cur?.id??'',Math.floor(now/3600000),snap.mons?.length||0].join('|');
-    // Recheck route reachability only when the approach window changes.
-    const approach=W.next.left<=30&&W.next.left>=0?W.next.left:null;
-    if(wildOrdMemo556?.key===mKey&&(!wildOrdMemo556.val.ord?.impossible||wildOrdMemo556.approach===approach))return wildOrdMemo556.val;
+    if(wildOrdMemo556?.key===mKey&&wildOrdMemo556.snap===snap)return wildOrdMemo556.val;
     const R=PCP.mkRoll(key,seed.since,seed.id);
     if(!R)return null;
     const ord=PCP.wildOrdinalInfo556(R,W.next.at);
@@ -22276,43 +22317,13 @@ const now=Date.now();
     const base=+(WILD?.shinyRate||LIVE?.k?.SHINY_RATE||1/2048);
     const baseRate=PCP.wildRate(base,!!W.done,1);
     const starfOnly=!!(starfNow&&R('wild',W.next.at,0)>=baseRate);
-    let deadCandyTop=null,deadCandyTotal=0,curCandyWhy='';
-    if((ord?.impossible||W.cur)&&WILD&&window.__pcpSP&&nativeWildCap556&&PCP.wildDeadCandy561&&snap.capture505?.on!==false){
-      try{
-        const shot=PCP.wildCatcher505(snap,WILD,window.__pcpSP,nativeWildCap556,{R});
-        if(W.cur){
-          const curRes=shot(W.cur.id,W.next.at,now,W.reg||WILD.ch?.[W.ci]?.reg||'kanto',true,undefined,{ci:W.ci,nm:W.cur.nm||''});
-          curCandyWhy=curRes?.why||'';
-        }
-        if(ord.impossible&&!snap.capture505?.full){
-          const unlocked=Number.isInteger(snap.story?.unlocked)?snap.story.unlocked:999;
-          const registered=PCP.wildRegistered(window.__pcpSP,snap);
-          const shIdx=PCP.wildShinyIndex(snap);
-          const openRegs=[...new Set((WILD.ch||[]).filter(c=>c.i<=unlocked).map(c=>c.reg))];
-          const phaseOf=t=>PCP.wildPhaseAt(t,unlocked);
-          const wxOf=(ci,nm,indoor,t)=>PCP.wildSky(ci,nm,indoor,t,snap.roam,window.__pcpWX);
-          const tierOf=id=>+(window.__pcpSP?.sp?.[id]?.y||0);
-          const bctx=t=>PCP.wildBuffCtx({buffs:snap.buffs||{},dexHere:snap.dexHere||{},tierOf,linkSide:snap.linkSide||'',W:WILD,now:t});
-          const pred=PCP.predictWildRegions(R,snap.wildN,WILD,{
-            unlocked,buff:starfNow?2:1,phase:phaseOf(now),registered,shiny:snap.dexShiny||[],shinyState:shIdx,
-            regions:window.__pcpSP.regions||{},regs:openRegs,enterAt:now,period:0,light:true,wxOf,phaseOf,patternZone:snap.patternZone,buffOf:bctx
-          });
-          const candRows=[];
-          for(const rg of pred){
-            if(!rg.next||rg.next.at!==W.next.at)continue;
-            for(const entry of rg.maps||[]){
-              const fid=entry.formId??entry.id;
-              candRows.push({region:rg,entry,id:fid,part:entry.part,state:PCP.wildShinyState(fid,shIdx),shot:shot(fid,rg.next.at,now,rg.reg,true,undefined,entry)});
-            }
-          }
-          const dc=PCP.wildDeadCandy561(snap,WILD,window.__pcpSP,nativeWildCap556,{R,rows:candRows,shot,now,unlocked});
-          deadCandyTotal=dc.total;
-          deadCandyTop=dc.top[0]||null;
-        }
-      }catch(err){swallow588('wild.candy',err)}
+    let curWhy='';
+    if(W.cur&&WILD&&window.__pcpSP&&nativeWildCap556&&snap.capture505?.on!==false){
+      const shot=PCP.wildCatcher505(snap,WILD,window.__pcpSP,nativeWildCap556,{R});
+      curWhy=shot(W.cur.id,W.next.at,now,W.reg||WILD.ch?.[W.ci]?.reg||'kanto',true,undefined,{ci:W.ci,nm:W.cur.nm||''}).why;
     }
-    const val={ord,next2,ord2,starfOnly,starfUntil:starfNow?.until||0,deadCandyTop,deadCandyTotal,curCandyWhy};
-    wildOrdMemo556={key:mKey,approach,val};
+    const val={ord,next2,ord2,starfOnly,starfUntil:starfNow?.until||0,curWhy};
+    wildOrdMemo556={key:mKey,snap,val};
     return val;
   }
   window.__pcpPaintWildNative556=()=>{
@@ -22330,7 +22341,7 @@ const now=Date.now();
     const capBuff=snap&&PCP.huntActive?PCP.huntActive(snap,'capture',now)?.key||'':'';
     const starfBag=+(snap?.items?.['starf-berry']||0),goldBag=+(snap?.items?.['golden-razz-berry']||0),razzBag=+(snap?.items?.['razz-berry']||0);
     const owner=snap&&PCP.ugOwner?PCP.ugOwner(snap):'';
-    const sig=[owner,W.next.at,W.ci,W.cur?.id??'',snap?.capture505?.on!==false,!!snap?.capture505?.full,capBuff,meta.starfOnly?1:0,meta.starfUntil||0,meta.next2?.at??'',W.done?1:0,!!capMap,starfBag>0?1:0,goldBag>0?1:0,razzBag>0?1:0,meta.curCandyWhy||'',meta.deadCandyTotal||0,meta.deadCandyTop?.formId??''].join('|');
+    const sig=[owner,W.next.at,W.ci,W.cur?.id??'',snap?.capture505?.on!==false,!!snap?.capture505?.full,capBuff,meta.starfOnly?1:0,meta.starfUntil||0,meta.next2?.at??'',W.done?1:0,!!capMap,starfBag>0?1:0,goldBag>0?1:0,razzBag>0?1:0,meta.curWhy||'',W.ci===83].join('|');
     if(!card){
       card=document.createElement('details');
       card.dataset.pcp='wild-native-guide';
@@ -22340,10 +22351,10 @@ const now=Date.now();
       else if(bag)host.appendChild(card);
       else host.prepend(card);
       card.addEventListener('click',e=>{
-        const btn=e.target.closest?.('[data-pcp-open-wild556],[data-pcp-open-candy561]');
+        const btn=e.target.closest?.('[data-pcp-open-wild556]');
         if(!btn||!e.isTrusted)return;
         e.preventDefault();e.stopPropagation();
-        const dest=btn.hasAttribute('data-pcp-open-candy561')?'wild:candy561':'wild';
+        const dest='wild';
         try{
           window.__pcpOpenJump=dest;window.__pcpOpen?.();
         }catch(err){swallow588('bridge.panel',err)}
@@ -22366,12 +22377,12 @@ const now=Date.now();
     if(W.cur&&capMap&&snap){
       if(snap.capture505?.on===false||snap.huntCapture===false){
         curLine='游戏已关闭捕捉，开启后再核对这条路线。';
-      }else if(meta.curCandyWhy==='candy'){
-        curLine='🍬 '+esc561(curName)+' 已没有空位，重复异色会直接换同族经验糖，不投球。';
+      }else if(meta.curWhy==='candy'){
+        curLine=esc561(curName)+' · 抓不到，重复个体不会入包。';
       }else if(snap.capture505?.full){
         curLine='PC 仓库已满，请先腾出一个空位。';
-      }else if(meta.curCandyWhy&&!['hit','escape'].includes(meta.curCandyWhy)){
-        curLine='当前路线 '+esc561(curName)+' · '+esc561(PCP.wildReason505(meta.curCandyWhy));
+      }else if(meta.curWhy&&!['hit','escape'].includes(meta.curWhy)){
+        curLine='当前路线 '+esc561(curName)+' · '+esc561(PCP.wildReason505(meta.curWhy));
       }else{
         const odds=PCP.wildChance505(snap,W.cur.id,now,capMap,window.__pcpSP);
         if(Number.isFinite(odds)){
@@ -22383,16 +22394,12 @@ const now=Date.now();
       }
     }
     const tone=ord.impossible?'#fca5a5':ord.need>=.6?'#fde68a':'#86efac';
-    const dcTop=meta.deadCandyTop;
-
-    const badge=ord.impossible?(meta.deadCandyTotal>0?'投球抓不到 · 可换糖':'金果也抓不到'):ord.need>=.75?'需金果':ord.need>=.6?'需蔓莓/金果':'按路线判断';
+    const badge=ord.impossible?'金果也抓不到':ord.need>=.75?'需金果':ord.need>=.6?'需蔓莓/金果':'按路线判断';
     const next2Txt=meta.next2&&meta.ord2?'下期 #'+meta.next2.at+'（差 <span data-pcp-wleft2>'+nextLeft+'</span> 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%'+(meta.ord2.impossible?' 金果也抓不到':' 还要核对路线'):'';
     const starfLeftMin=meta.starfUntil>now?Math.max(1,Math.ceil((meta.starfUntil-now)/60000)):0;
     const tips=[];
     if(ord.impossible){
-      if(dcTop)tips.push('🍬 <b>换同族经验糖</b> · '+esc561(dcTop.label)+' 第 '+dcTop.part+' 段遇到重复的 <b>'+esc561(dcTop.name)+'</b>，不投球、不入包。'+esc561(dcTop.summary));
-      if(meta.starfOnly&&starfLeftMin)tips.push('⏳ 停刷约 '+starfLeftMin+' 分钟等星桃果到期，再核对下一只异色');
-      else if(!meta.starfUntil&&starfBag>0)tips.push('⭐ 吃星桃果（余 '+starfBag+'）可在前面插入新闪点');
+      tips.push(W.ci===83?'留在巨人洞窟继续练级，等下一次。':'这次不用换图，继续练级。');
       if(next2Txt)tips.push('⏭ '+next2Txt);
     }else{
       tips.push('💡 换高捕获率路线或等天气/昼夜'+(ord.need>=.75?'，配金果（余 '+goldBag+'）':ord.need>=.6?'，配蔓莓/金果':'')+'后再核对投球结果');
@@ -22406,7 +22413,6 @@ const now=Date.now();
       +(curLine?'<div style="font-weight:600">'+curLine+'</div>':'')
       +tips.map(t=>'<div>'+t+'</div>').join('')
       +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">'
-      +(ord.impossible&&meta.deadCandyTotal>0?'<button type="button" data-pcp-open-candy561="1" class="btn small" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">🍬 看换糖路线（'+meta.deadCandyTotal+' 处）</button>':'')
       +'<button type="button" data-pcp-open-wild556="1" class="btn small ghost" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">查看各图方案</button>'
       +'</div>'
       +'<details style="margin-top:2px;opacity:.82;font-size:11px"><summary style="cursor:pointer">'+wxShort+'（展开原理）</summary>'
@@ -24652,7 +24658,9 @@ const now=Date.now();
       }
       // Both game and panel events reset the same clock. An open panel by
       // itself is not activity. Hidden tabs can only prepare overnight jobs.
-      if(away||document.hidden&&!night||paused||afk560||tabOwner.blocked||towerBusy||
+      if(away||document.hidden&&!night||paused||afk560||typeof saveBusy!=='undefined'&&saveBusy||
+         typeof saveApplied!=='undefined'&&saveApplied!==saveSequence||
+         tabOwner.blocked||tabOwner.other?.()||towerBusy||
          wildFastTimer||roamBusy222||AUTO.who&&AUTO.who!=='hunt'&&AUTO.until>Date.now()||conflict103()||
          typeof priorityEncounter723==='function'&&priorityEncounter723(Date.now())||
           document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn]')||

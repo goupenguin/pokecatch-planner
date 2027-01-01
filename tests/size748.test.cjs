@@ -3,7 +3,8 @@
 // actual release files against both unencoded tables and the engine sources.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const vm=require('node:vm'),crypto=require('node:crypto'),cp=require('node:child_process'),zlib=require('node:zlib');
-const {packedTables748,userScript}=require('../scripts/classic-build.cjs');
+const packedTables748=require('./size748-fixture.cjs');
+const {packedTables765,userScript}=require('../scripts/classic-build.cjs');
 const root=path.resolve(__dirname,'..'),chrome=path.join(root,'chrome');
 const read=f=>fs.readFileSync(path.join(chrome,f),'utf8');
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
@@ -26,7 +27,7 @@ function engine(assets){
   env.self=env;
   for(const f of libraries){
     let code=assets[f]??read(f);
-    if(f==='calc.js')code=code.replace('G.PCC=C;','C.grid748=grid;C.decode748=decodeGrid748;G.PCC=C;');
+    if(f==='calc.js')code=code.replace('G.PCC=C;','C.grid748=grid;C.decode748=decodeGrid748;C.decode765=decodeGrid765;G.PCC=C;');
     vm.runInContext(code,env,{filename:f});
   }
   return env;
@@ -43,12 +44,12 @@ function check(assets,label){
   assert.equal(C.bossIdx(bossJSON.bosses[0]),0);
   assert.deepEqual(Array.from(C.theoBossIds(bossJSON.bosses[0],[1,2,3])),[1,2,3]);
   const restored=structuredClone(raw);
-  delete restored.grid748;
+  delete restored.grid748;delete restored.grid765;
   let rows=0,bytes=0;
   for(const [area,biome] of Object.entries(src.biomes))for(const [id,base64] of Object.entries(biome.cand)){
     const expected=Buffer.from(base64,'base64'),grid=C.grid748(area,+id);
-    if(raw.grid748){
-      const row=C.decode748(raw.biomes[area].cand[id],raw.Q.length);
+    if(raw.grid748||raw.grid765){
+      const row=raw.grid765?C.decode765(raw.biomes[area].cand[id],raw.grid765):C.decode748(raw.biomes[area].cand[id],raw.Q.length);
       restored.biomes[area].cand[id]=Buffer.from(row).toString('base64');
     }
     assert.equal(C.grid748(area,+id),grid,'hot grid');
@@ -91,7 +92,8 @@ for(const patch of [{planes748:2},{bytes:'AA=='},{ids:['__proto__'],bytes:'A'.re
 }
 assert.throws(()=>C.setData({ug:{grid748:2}}),/地下数据格式/);
 assert.throws(()=>C.decode748('AQ==',10),/地下数据损坏/);
-const packaged=process.argv.includes('--packaged'),script=userScript(files,packed);
+const active=packedTables765(files),activeTables=active.extensions,script=userScript(files,active);
+const packaged=process.argv.includes('--packaged');
 if(packaged){
   const info=JSON.parse(fs.readFileSync(path.join(root,'version.json')));
   for(const [name,hash] of [['pcplanner-chrome.zip',info.sha256],['pcplanner-firefox-android-nightly.xpi',info.firefoxSha256]]){
@@ -101,17 +103,17 @@ if(packaged){
     const assets=JSON.parse(cp.execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),
       ['-c',py,file,ug,boss,...data,...libraries],{windowsHide:true,maxBuffer:32<<20}));
     for(const f of [...data,...libraries])assert.equal(sha(assets[f]),sha(read(f)),name+' '+f);
-    for(const f of [ug,boss])assert.equal(sha(assets[f]),sha(tables[f]),name+' '+f);
+    for(const f of [ug,boss])assert.equal(sha(assets[f]),sha(activeTables[f]),name+' '+f);
     check(assets,name);
   }
   assert.equal(sha(fs.readFileSync(path.join(root,'pcplanner.user.js'))),info.userscriptSha256);
   assert.equal(sha(script),info.userscriptSha256);
 }
 const bundle=JSON.parse(zlib.gunzipSync(Buffer.from(script.match(/const compressed='([^']+)'/)[1],'base64')));
-const start=script.indexOf('function decodeGrid748('),end=script.indexOf('const types={html:',start);
+const start=script.indexOf('function decodeGrid765('),end=script.indexOf('const types={html:',start);
 assert.ok(start>=0&&end>start);
 vm.runInNewContext(script.slice(start,end),{files:bundle,btoa,atob});
 assert.equal(sha(bundle[ug]),sha(read(ug)),'user-script restores exact source text');
-assert.equal(sha(bundle[boss]),sha(tables[boss]));
+assert.equal(sha(bundle[boss]),sha(activeTables[boss]));
 check({[ug]:bundle[ug],[boss]:bundle[boss]},'userscript');
 console.log('PASS SIZE748 raw, packed, cache, hot updates, 0.6.40, malformed or inexact data');
