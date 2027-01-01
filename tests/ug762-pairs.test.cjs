@@ -55,38 +55,37 @@ for(const [s,direct,mega] of [[A,6,0],[B,9,2],[{...B,ugGoal:'legend'},10,0]]){
   const withFriends=solve({...s,ugLoanAware:true});
   assert.deepEqual(withFriends.totals,r.totals);
   assert.deepEqual(withFriends.plan,r.plan);
+  // A candidate being borrowable must never impose a minimum loan count.
+  // Mark a bench member without changing species, combat stats or legal trios.
+  const spare=s.mons.find(m=>!r.plan.some(row=>row.team.includes(m.u)));
+  for(const tag of [{borrowed:true},{lent:true},{u:'f-'+spare.u}]){
+    const marked={...s,mons:s.mons.map(m=>m===spare?{...m,...tag}:m)};
+    const best=solve(marked);
+    assert.equal(best.search.scheduled,r.search.scheduled,JSON.stringify([s.ugGoal,tag]));
+    assert.deepEqual(best.plan.map(row=>row.team),r.plan.map(row=>row.team));
+  }
   console.log(s.ugGoal,s.under.seq,o,r.totals);
 }
 
-// An alternative must differ in membership, not just in seating. It must
-// vanish at the cutoff and never overwrite the actionable recommendation.
+// The worker still compares all shortlisted pairs, but only publishes the winner.
 for(const mode of ['standard','deep','max']){
   const s={...B,ugSearch:mode},r=solve(s);
   assert.equal(r.totals.mega,2);
   const q=r.search.pairs762;
   assert(q.tested>=1120&&q.replayed<q.tested);
-  assert(q.alternatives.some(x=>x.direct===10&&x.mega===0));
-  const keys=new Set(),roster=PCP.ugRoster(s);
-  for(const head of [r.plan,...q.alternatives.map(o=>o.head)]){
-    assert.equal(head.length,2);
-    assert(roster.unique(head.flatMap(x=>x.team)));
-    for(const x of head)assert(roster.valid(x.team,x.bay));
-    keys.add(JSON.stringify(head.map(x=>[x.bay,x.team.slice().sort()]).sort()));
-  }
-  assert.equal(keys.size,3);
-  const html=reset=>PCP.ugPairs762(r,reset,{},String,String);
-  assert(html(r.search.reset).includes('直出传说 10'));
-  assert.equal(html({...r.search.reset,miss:1}),'');
-  assert.equal(html({...r.search.reset,plannedAt:r.search.reset.at}),'');
+  assert.equal(q.alternatives,undefined);
+  const roster=PCP.ugRoster(s);
+  assert.equal(r.plan.length,2);
+  assert(roster.unique(r.plan.flatMap(x=>x.team)));
+  for(const x of r.plan)assert(roster.valid(x.team,x.bay));
+  assert.deepEqual(r.plan.map(x=>x.team),r.route.map(x=>x.team));
 }
 assert(!solve({...A,ugSearch:'fast'}).search.pairs762);
 const locked=structuredClone(A);
 locked.eventTeams={'under:0':['m0','m1','m2']};locked.under.used.m7=1;
 const lockedRoster=PCP.ugRoster(locked),l=solve(locked);
-for(const head of [l.plan,...(l.search.pairs762?.alternatives||[]).map(o=>o.head)]){
-  assert(lockedRoster.unique(head.flatMap(r=>r.team)));
-  for(const r of head)assert(lockedRoster.valid(r.team,r.bay));
-}
+assert(lockedRoster.unique(l.plan.flatMap(r=>r.team)));
+for(const r of l.plan)assert(lockedRoster.valid(r.team,r.bay));
 const stamp=lockedRoster.stamp();locked.eventTeams['under:0'].reverse();
 assert.notEqual(PCP.ugRoster(locked).stamp(),stamp);
 // Different goals may reuse a fight, but not its reward or selected order.

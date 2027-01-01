@@ -1363,7 +1363,6 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   // Rebuild two complete parties. The other departures keep their members,
   // including once-per-day forms. Rank bench players by how they actually
   // fight beside two incumbents, not just by their individual biome rank.
-  const options762=[];
   // Reserve time for the actionable trace, policy, and worker response.
   // An optional deeper search must never invalidate an already verified day.
   const finishReserve762=450,searchReserve762=2*finishReserve762;
@@ -1436,58 +1435,6 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   }
   function stats762(){
     return search.pairs762??={groups:0,tested:0,replayed:0,wins:0};
-  }
-  // Keep already selected friend loans while evaluating owned-team swaps.
-  // A friend directory can exist before any loan is available, so it must not
-  // disable local pairing search.
-  const borrowed762=m=>!!(m?.borrowed||m?.lent||/^(?:f:|f-|rl-|npc\d*:|lend440-)/.test(String(m?.u??m?.uid??'')));
-  const borrowedCount762=rows=>rows.reduce((n,r)=>n+(r.team||[]).filter(borrowed762).length,0);
-  const borrowedAvailable762=rows=>{
-    const ids=new Set();
-    for(const r of rows)for(const m of pool(r))if(borrowed762(m))ids.add(dailyKey(m));
-    return Math.min(3,ids.size);
-  };
-  // Compare only complete, timed itineraries. The detailed backups never
-  // participate in a launch. A new snapshot always has to be re-planned.
-  function remember762(rows,value,miss){
-    if(miss||!Number.isFinite(value))return;
-    const head=[];
-    let direct=0,mega=0;
-    for(const r of rows){
-      const f=r.fixedChoice||r;
-      direct+=f.direct||0;mega+=f.mega||0;
-      if(r.wave||!r.b)continue;
-      head.push({bay:r.bay,b:r.b,start:r.start,floor:f.floor,team:r.team.map(m=>m.u??m)});
-    }
-    if(head.length<2)return;
-    const id=JSON.stringify(head.map(r=>[r.bay,r.team.slice().sort()]).sort((a,b)=>a[0]-b[0]));
-    const local=!!rows[0]?.fixedChoice;
-    const now=planAt689??Date.now();
-    const until=local?PCP.resetAt479(now)-1000*((rows.at(-1).delay226||0)+rows.length*PCP.UG_PREP479):
-      PCP.ugReset479({route:rows},under,now)?.nextAt;
-    if(!until||until<=now)return;
-    const batch=local?rows.reduce((v,r)=>v+(!r.wave?r.fixedChoice.known?.loot?.geo?.[4]||0:0),0):undefined;
-    const entry={id,head,value,direct,mega,until,batch};
-    options762.push(entry);
-    return entry;
-  }
-  function backups762(route){
-    if(!options762.length||late())return;
-    if(!route.every(r=>r.team?.length===3))return;
-    const main=remember762(route,sum(route),0);
-    if(!main)return;
-    const others=options762.filter(a=>a.id!==main.id&&a.head.length===main.head.length);
-    const list=[];
-    const choose=(field,limit)=>{
-      const choice=others.filter(x=>x[field]>limit&&!list.some(r=>r.id===x.id))
-        .sort((a,b)=>b[field]-a[field]||b.value-a.value||b.mega-a.mega||b.direct-a.direct)[0];
-      if(choice)list.push(choice);
-    };
-    choose(goal==='mega'?'direct':'mega',goal==='mega'?main.direct:main.mega);
-    while(list.length<2){
-      const n=list.length;choose('value',-Infinity);if(n===list.length)break;
-    }
-    if(list.length)search.pairs762.alternatives=list.map(({id,...r})=>r);
   }
   function refine(rows,attempt,pass=0,track=false){
     const n=rows.length;
@@ -2001,7 +1948,6 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
         const pairs=[];
         for(let gap=1;gap<size;gap++)for(let i=0;i+gap<size;i++)pairs.push([i,i+gap]);
         if(!pairs.length&&n===2)pairs.push([0,1]);
-        remember762(winner.rows,winner.scheduled,winner.miss);
         let incomplete=false;
         const dest=bay=>({bay,b:under.next[bay],odds:weights([under.next[bay]])});
         function certificate(field,top){
@@ -2069,7 +2015,6 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
         const byRank=(a,b)=>cmp(a,b);
         function pair(i,j){
           const rows=winner.rows,first=rows[i],last=rows[j];
-          const borrowedBefore=Math.max(borrowedCount762(rows),borrowedAvailable762(rows));
           const field=field762(rows,i,j);
           if(field.length<6||soft762()||late())return;
           stats.groups++;
@@ -2123,10 +2068,8 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
             for(const [k,t] of [[i,v.a],[j,v.b]])changed[k]={...rows[k],team:t.team,bay:t.bay,start:t.start,copyNotes:[]};
             const candidate=replay(changed);stats.replayed++;
             if(!candidate||late())continue;
-            if(borrowedCount762(candidate.rows)<borrowedBefore)continue;
             if(n===2&&v===leaders[0]&&candidate.immediate===n&&!candidate.miss&&
               Math.abs(candidate.scheduled-v.scheduled)<1e-7)certificate(field,v);
-            remember762(candidate.rows,candidate.scheduled,candidate.miss);
             if(cmp(candidate,winner)<0){winner=candidate;stats.wins++}
           }
         }
@@ -2199,7 +2142,6 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
           if(!candidate||late()||candidate.immediate!==n||candidate.miss||Math.abs(candidate.scheduled-top.scheduled)>1e-7)return;
           stats.replayed++;stats.transitions=transitions;
           certificate(field,top);
-          remember762(candidate.rows,candidate.scheduled,candidate.miss);
           // A partial table may improve the requested reward. A tie on
           // that reward must not replace the previous route for floors alone.
           if(incomplete&&candidate.prizes<=winner.prizes&&candidate.scheduled<=winner.scheduled+1e-7)return;
@@ -2408,7 +2350,6 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     const known=rows.map((r,i)=>!r.wave&&r.b&&window?.departures[i]?.today?i:-1).filter(i=>i>=0);
     if(known.length>1&&!mix&&!soft762()&&!late()){
       const stats=stats762();
-      remember762(finalRoute,window.scheduled,window.miss);
       for(const [pos,i] of known.entries())for(const j of known.slice(pos+1)){
         if(soft762()||late())break;
         const field=field762(rows,i,j);
@@ -2447,7 +2388,6 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
           stats.replayed++;
           const w=timed(report);
           if(!w||w.count<window.count)continue;
-          remember762(report,w.scheduled,w.miss);
           if(w.scheduled<=window.scheduled+1e-7||!w.departures[i].today||!w.departures[j].today)continue;
           reference??=check(i,prior[i].team,priorRoute[i].start)+check(j,prior[j].team,priorRoute[j].start);
           const verified=check(i,a.team,report[i].start)+check(j,b.team,report[j].start);
@@ -2464,7 +2404,6 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     });
   }
   report?.(5);
-  backups762(route);
   search.after=sum(route);
   // Relax team and timing constraints. Cumulative loot is nonnegative
   // and the local rolls form a prefix for each fixed start and sequence.

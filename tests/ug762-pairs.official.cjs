@@ -1,6 +1,6 @@
 'use strict';
-// Replay both recommendations AND the displayed tradeoffs in the supplied
-// public client. The client's trainer and entire box are synthetic.
+// Replay the selected teams at all three search depths in the supplied
+// public client. The trainer and entire box are synthetic.
 const assert=require('node:assert/strict');
 const file=process.argv[2]||process.env.PCP_PUBLIC_APP;
 if(!file){console.log('SKIP optional UG762 public client');process.exit(0)}
@@ -12,17 +12,17 @@ const G=app.Game,U=app.Underground;
 (async()=>{
   let trips=0,floors=0,plans=0;
   for(const s of [make(),make(['flooded','industrial'],92,'mega'),make(['flooded','industrial'],92,'legend')]){
-    const r=solve(s);
     const S=G.reset(),regions=app.STORY.REGIONS.filter(x=>x.key&&x.dex&&!x.follows);
     for(const x of regions)x.open=true;
     Object.assign(S,{trainer:{...S.trainer,...s.seed},adv:{chapter:100,unlocked:101,badges:[app.CONFIG.UNDERGROUND.OPEN_BADGE]},
       travel:{to:regions.map(x=>x.key)},under:{n:s.under.seq,top:392,geodes:[0,0,0,0,0],slots:[],opened:[0,0,0,0,0]},mega:{g:{},s:{}}});
     S.mons=s.mons.map(m=>({uid:m.u,id:m.i,level:m.l,rank:m.r,shiny:!!m.s,xp:m.x}));
     S.team=[];
-    assert.equal(r.search.pairs762.alternatives.length,2);
-    for(const option of [{...r.totals,head:r.plan},...r.search.pairs762.alternatives]){
+    for(const ugSearch of ['standard','deep','max']){
+      const r=solve({...s,ugSearch});
+      assert.equal(r.search.pairs762.alternatives,undefined);
       const used=new Set();let direct=0,mega=0;
-      for(const [k,row] of option.head.entries()){
+      for(const [k,row] of r.plan.entries()){
         for(const uid of row.team){assert(!used.has(uid));used.add(uid)}
         const trio=row.team.map(u=>S.mons.find(m=>m.uid===u));
         S.under.n=s.under.seq+k;
@@ -39,7 +39,7 @@ const G=app.Game,U=app.Underground;
         const loot=U.lootSum({res:actual},actual.floors);
         direct+=loot.geodes[3];mega+=loot.geodes[4];trips++;
       }
-      assert.equal(direct,option.direct);assert.equal(mega,option.mega);plans++;
+      assert.equal(direct,r.totals.direct);assert.equal(mega,r.totals.mega);plans++;
     }
   }
   console.log('PASS',client.version,plans,'complete plans',trips,'trips, floors and geodes,',floors,'main-route HP/time checks');

@@ -3,6 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const {open,inject}=require('./vx633-all-teamswitch-matrix.test.cjs');
+const {selected:client}=require('./client673.cjs');
 const src=file=>fs.readFileSync(path.join(__dirname,'../chrome/'+file+'.js'),'utf8');
 const bg=src('bg');
 async function showPanel(game,browser){
@@ -45,6 +46,17 @@ async function showPanel(game,browser){
     assert.equal(await card.locator('.remz').count(),rows.length);
     assert(!/LocalName|f:guest/.test(note));
     assert.match(note,/图鉴/);
+    assert.doesNotMatch(await p.locator('body').innerText(),/本轮各队|自有队分区参考|全天自有队参考|查看另外.*种配队/);
+    assert.deepEqual(await card.locator('[data-ug-current535]').evaluateAll(a=>a.map(e=>+e.dataset.ugCurrent535)),rows.map(r=>r.bay));
+    if(Number.isSafeInteger(results.at(-1).sequence)){
+      const buttons=card.locator('[data-ug-page745=toggle]');
+      assert.equal(await buttons.count(),rows.length);
+      await buttons.first().click();
+      const layers=card.locator('[data-ug-list745]').first();
+      assert((await layers.innerText()).includes((rows[0].bay+1)+' 号位'));
+      assert((await layers.innerText()).includes('预计到 '+Math.min(1000,rows[0].floor+1)+' 层'));
+      await buttons.first().click();
+    }
     if(rows.length>1){
       assert(note.includes('已比较 '+[1,1,2,6,24][rows.length]+' 种出发顺序'));
       assert(note.includes(rows.map(r=>(r.bay+1)+' 号').join(' → ')));
@@ -68,7 +80,9 @@ async function showPanel(game,browser){
     await game.evaluate(()=>{window.list689=Cloud.friends.list;Cloud.friends.list=[]});
     await card.locator('[data-refresh-support689]').click();
     await card.getByText('好友列表里没有可用的支援。').waitFor();
-    assert.equal(await card.locator('.remz').count(),0);
+    assert.equal(await card.locator('[data-ug-current535]').count(),rows.length);
+    assert.doesNotMatch(await card.innerText(),/借入|调到/);
+    assert.match(await card.innerText(),/建议用自有队/);
     await game.evaluate(()=>{Cloud.friends.list=list689});
     assert.deepEqual(errors,[]);
     console.log('PASS actual panel',browser.browserType().name(),rows.length,'rows, refresh, 3 viewports',note.slice(0,80));
@@ -79,12 +93,12 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
   const width=390,height=844;
   const page=await open(browser,width,height);
   try{
-    await page.evaluate(({fixed,plates,arceus})=>{
+    await page.evaluate(({fixed,plates,arceus,modern,hash})=>{
       const a=client633,G=a.Game,S=G.S;
       if(fixed){
         if(!a.CONFIG.SOLO||a.Cloud.eggServer!==false)throw Error('unexpected public mode');
         const script=document.createElement('script');script.type='application/json';
-        script.src=window.BUILD==='4e68b45bee'?'/bundle/app.89f6c77a6f.js':'/bundle/app.a1d85fb417.js';document.head.append(script);
+        script.src='/bundle/app.'+hash+'.js';document.head.append(script);
       }
       if(arceus)for(const [i,id] of [[10,493],[35,49303],[36,49301],[37,49302],[38,49304]]){
         Object.assign(S.mons[i],{id,shiny:false,level:100,rank:5,reg:'sinnoh'});
@@ -99,7 +113,7 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
       S.under.extra=3;S.under.next.push('ancient');
       // With the new loot table, sequence 3 optimally delays three bays.
       // Use a four-bay first wave for this dispatch and panel fixture.
-      if(window.BUILD==='4e68b45bee')S.under.n=2;
+      if(modern)S.under.n=2;
       if(plates){
         S.under.n=6;S.seen[493]=1;
         if(plates==='transfer'){
@@ -154,7 +168,7 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
         })));
         return post.call(this,msg,...args);
       };
-    },{fixed,plates,arceus});
+    },{fixed,plates,arceus,modern,hash:client?.hash.slice(0,10)||'a1d85fb417'});
     await inject(page,s=>s
       .replace('window.batch633=async()=>{',transfer?"window.batch633=async()=>{ugPreference='depth';":
         plates==='goal'?"window.batch633=async()=>{ugPreference='plate';":'window.batch633=async()=>{')
@@ -164,7 +178,10 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
       .replace("await batch8('prepare');",`
         window.status689=()=>({busy:busy8,note:note8});
         window.offer689={pcp:'readSupport689',owner:offer8.owner,day:offer8.day,stamp:offer8.stamp,goal:offer8.goal,rows};
-        window.prepare689=async()=>{await batch8('prepare');return {ok:ticket8?.prepared,note:note8,picks:ticket8?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
+        // A native repaint may clear the injected preview during the async
+        // oracle replay. Supply the same synthetic offer at the prepare event.
+        const fixture689=offer8;
+        window.prepare689=async()=>{offer8=fixture689;await batch8('prepare');return {ok:ticket8?.prepared,note:note8,picks:ticket8?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
         window.current689=()=>({snapshot:snapshot20(),stamp:PCP.ugRoster(undergroundSnap106(snapshot20())).stamp(),fl:snapshot20()?.ugLend440,owner:PCP.ugOwner(snapshot20())});
         return offer689;`)
       );
@@ -185,7 +202,11 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
     assert.equal(result.sequence,fixed?(transfer?2:plates?6:modern?2:3):null);
     assert.equal(result.checked689,fixed?24:undefined);
     assert(requests.every(r=>r.turns===(fixed?4:undefined)));
-    assert(result.borrow>0);
+    assert.equal(result.borrow,result.rows.flatMap(r=>r.mons).filter(m=>m.borrowed).length);
+    // One plate remains. If the owned batch already finds it, borrowing
+    // cannot improve this objective. Never require an unnecessary loan.
+    if(plates==='goal'&&modern)assert.equal(result.borrow,0);
+    if(transfer||change==='withdraw'||change==='taste')assert(result.borrow>0);
     assert.equal(requests.length,4);
     if(fixed)assert(requests.every(r=>r.modern===modern));
     if(arceus)assert(requests.every(r=>r.forms===5));

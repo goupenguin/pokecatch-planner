@@ -10457,9 +10457,6 @@ function undergroundProgress(data){
     }
     if(state.fl){
       Object.defineProperty(snap,'ugLend440',{value:PCP.ugLendSave440(state.fl)});
-      // The worker receives a slim clone, so carry only the fact that the
-      // later friend-loan resolver must keep the original local route order.
-      snap.ugLoanAware=true;
     }
     return snap;
   };
@@ -11163,7 +11160,7 @@ function undergroundProgress(data){
     const goal=PCP.ugGoal(snap);
     const grid=document.querySelector('#screen-underground.active [data-ug-bays]');
     let list=grid?.parentElement.querySelector('[data-pcp-ug-route]');
-    let unified568=null;
+    let unified568=null,selected535=null;
     if(grid){
       // Keep the native select mounted while route progress is redrawn.
       let picker=grid.parentElement.querySelector('[data-pcp-maximize]');
@@ -11315,6 +11312,7 @@ function undergroundProgress(data){
       const sorted689=order689?.length===rows.length&&unifiedRows568.every(r=>r.unified568&&order689.includes(r.bay));
       if(sorted689)unifiedRows568.sort((a,b)=>order689.indexOf(a.bay)-order689.indexOf(b.bay));
       const anyUnified568=unifiedRows568.some(r=>r.unified568);
+      selected535=savedOnly689||(anyUnified568?unifiedRows568.map(r=>r.unified568?unified568.byBay.get(r.bay):r):null);
       const gemNote=list.querySelector('[data-ug-gem-note745]');
       if(gemNote){
         const linked=anyUnified568&&unified568?.joint535?.bays689&&
@@ -11339,7 +11337,7 @@ function undergroundProgress(data){
               const gi=r.guest?.i||r.ids?.[idx]||0,gs=!!r.guest?.s;
               const gName=gi?(species[gi]?.n||'#'+gi):'好友宠';
               const gIcon=gi?'<img alt="" width="18" height="18" style="vertical-align:middle;image-rendering:pixelated" src="https://pokecatch-online.app/assets/pokemon/'+(gs?'shiny/':'')+(+gi)+'.png">':'';
-              const gBonus=savedOnly689?'':'（收益 +'+(r.guest?.bonus||0)+'%'+(gs&&Number.isFinite(r.guest?.dex689)?' · 图鉴 +'+r.guest.dex689+'%':'')+'）';
+              const gBonus=savedOnly689?'':'（亲密度加成 +'+(r.guest?.bonus||0)+'%'+(gs&&Number.isFinite(r.guest?.dex689)?' · 图鉴 +'+r.guest.dex689+'%':'')+'）';
               return '<span style="display:inline-block;max-width:100%;color:#ffdf90">'+gIcon+'🤝'+(gs?'✨':'')+escUg(gName)+gBonus+'</span>';
             }
             const m=roster.byUid.get(su);
@@ -11362,17 +11360,15 @@ function undergroundProgress(data){
         const returned=(snap.under?.slots||[]).filter(x=>x&&x.rc==null&&+x.end>0&&+x.end<=Date.now()).length;
         headerMeta=state35+(returned?' · '+returned+' 队已返回，待结算':'')+(activeSlots.length?' · '+activeSlots.length+' 支队伍探索中':'');
       }else if(result){
-        headerMeta=rows.length||reset483?.miss?PCP.ugDayLabel483(result.res,reset483):hold226||(activeSlots.length?'等队伍返回后再配队':'暂无可用队伍');
+        const route=PCP.ugDisplay535(result.res.route,selected535);
+        const liveReset=anyUnified568&&route!==result.res.route?PCP.ugReset479({...result.res,route},snap.under):reset483;
+        headerMeta=savedOnly689?'本批已保存，尚未派出':rows.length||liveReset?.miss?PCP.ugDayLabel483(result.res,liveReset):hold226||(activeSlots.length?'等队伍返回后再配队':'暂无可用队伍');
         sig='done|'+result.res.ugSig+'|'+rowKey;
         if(ugExpanded&&result.res.route?.length){
-          const route=result.res.route,rounds=new Map();let floors=0;
+          const rounds=new Map();let floors=0;
           for(const sl of activeSlots)rounds.set(0,Math.max(rounds.get(0)||0,((+sl.end||0)-Date.now())/1000));
           const fixedRows=[];
-          // The itinerary is an owned-team reference. Floor details follow
-          // the actual selected party and order when a loan changes either.
-          const floorPlan745=savedOnly689||(anyUnified568
-            ?unifiedRows568.map(r=>r.unified568?unified568.byBay.get(r.bay):r)
-            :result.res.plan);
+          const floorPlan745=selected535||result.res.plan;
           const floorSnap745=historical?null:snap;
           itinerary._floors745={plan:floorPlan745,stamp:roster.stamp(),result};
           if(!itinerary.onclick)itinerary.onclick=async e=>{
@@ -11399,22 +11395,27 @@ function undergroundProgress(data){
           const rowHtmls=route.map((row,index)=>{
             const zoneTxt=row.b?(names[row.b]||row.b):('待抽('+Object.keys(row.odds||{}).map(k=>names[k]||k).join('/')+')');
             if(!row.team.length)return `<div style="padding:6px 8px;border-radius:9px;background:#1c2340b8;border:1px dashed #809eff55"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}${row.wave?'（待领回复核）':''}</b> <span style="opacity:.75">未排满 · 请检查可用队员、占用和模拟数据</span></div>`;
-            floors+=row.cleared;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds));
-            const ord=result.res.plan.findIndex(p=>!row.wave&&p.bay===row.bay&&p.b===row.b),endTxt=prediction(row),fp=ord>=0?fixedJob252(snap,roster,row,ord,goal):null,fc=fp&&previews.get(fp.key),fixed=fc?.fixed252||row.fixed252;
+            if(row.current535&&savedOnly689)return '<div data-ug-current535="'+row.bay+'">'+(row.bay+1)+' 号位 · 已保存，重新配队后核对收益</div>';
+            floors+=row.cleared;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds||0));
+            const ord=floorPlan745.findIndex(p=>!row.wave&&p.bay===row.bay&&p.b===row.b&&p.start===row.start);
+            const endTxt=prediction(row),fp=!row.current535&&ord>=0?fixedJob252(snap,roster,row,ord,goal):null,fc=fp&&previews.get(fp.key),fixed=fc?.fixed252||row.fixed252;
             const validFixed=!historical&&live252&&ord>=0&&fixed&&fixed.seq===snap.under?.seq+ord;
-            const depart745=floorPlan745.findIndex(r=>!row.wave&&r.bay===row.bay&&r.b===row.b&&r.start===row.start);
             const floors745=row.wave||!row.b?'<div style="opacity:.8">'+(row.b?'领回后再核对逐层路线':'地图尚未揭晓，抽到后再看逐层路线')+'</div>':
-              PCP.ugFloors745.entry(floorSnap745,floorPlan745,depart745,anyUnified568||savedOnly689?'合排第 '+(depart745+1)+' 趟 · ':'');
+              PCP.ugFloors745.entry(floorSnap745,floorPlan745,ord);
             const cond=row.conditional252&&live252&&row.conditional252.seq===snap.under?.seq+index?row.conditional252:null;
             const fixedInfo=validFixed?fixedText252({fixed252:fixed}):cond&&row.b?'领回后按实际主题重算 · 暂估通过 '+Math.round(cond.floor)+' 层':cond?'按未揭晓洞穴概率试算 · 约 '+Math.round(cond.floor)+' 层 · '+PCP.ugGoals[goal]+' '+PCP.ugAmount(goal,cond.value):'';
             if(validFixed&&fixed.loot)fixedRows.push(fixed.loot);
-            return `<div style="padding:6px 8px;border-radius:9px;background:#202947;border:1px solid #809eff30;border-left:3px solid #98afff"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}${reset483?.departures[index]?.today===false?'（预计来不及）':row.wave?'（待领回复核）':''}</b><span style="color:#ffd97d;font-weight:700">${row.start}层起 → ${escUg(endTxt)} · 约${fmtUgDur(row.seconds)}</span></div><div style="color:#d6e0ff;margin-top:2px">${escUg(row.team.map((uid,i)=>monNm(uid)+(row.copyNotes?.[i]?'（'+row.copyNotes[i]+'）':'')).join('、'))} <span style="color:#b8c9ee">· 预计${PCP.ugGoals[result.res.goal]} ${PCP.ugAmount(result.res.goal,row.value)}${row.seconds>0?' · 每小时约 '+PCP.ugAmount(result.res.goal,3600*row.value/row.seconds):''}</span></div>${fixedInfo?'<div style="color:var(--muted,#b9d9ed)">'+escUg(fixedInfo)+'</div>':''}${floors745}</div>`;
+            if(row.current535){
+              const duration=row.seconds>0?' · 约 '+fmtUgDur(row.seconds):'';
+              return '<div data-ug-current535="'+row.bay+'" style="padding:6px 8px;background:#202947;border-radius:9px"><b>第'+row.number+'场 · '+(row.bay+1)+'号位 · '+escUg(zoneTxt)+'</b><br>'+
+                row.start+' 层起 · 预计通过至 '+Math.round(row.floor)+' 层'+duration+(fixedInfo?'<br>'+escUg(fixedInfo):'')+floors745+'</div>';
+            }
+            return `<div style="padding:6px 8px;border-radius:9px;background:#202947;border:1px solid #809eff30;border-left:3px solid #98afff"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}${liveReset?.departures[index]?.today===false?'（预计来不及）':row.wave?'（待领回复核）':''}</b><span style="color:#ffd97d;font-weight:700">${row.start}层起 → ${escUg(endTxt)} · 约${fmtUgDur(row.seconds)}</span></div><div style="color:#d6e0ff;margin-top:2px">${escUg(row.team.map((uid,i)=>monNm(uid)+(row.copyNotes?.[i]?'（'+row.copyNotes[i]+'）':'')).join('、'))} <span style="color:#b8c9ee">· 预计${PCP.ugGoals[result.res.goal]} ${PCP.ugAmount(result.res.goal,row.value)}${row.seconds>0?' · 每小时约 '+PCP.ugAmount(result.res.goal,3600*row.value/row.seconds):''}</span></div>${fixedInfo?'<div style="color:var(--muted,#b9d9ed)">'+escUg(fixedInfo)+'</div>':''}${floors745}</div>`;
           });
-          const elapsed=daily226?.wall??[...rounds.values()].reduce((a,b)=>a+b,0);
-          const detailMeta=`${anyUnified568?'自有队参考 · ':''}${reset483?.miss?'全路线含预计来不及的场次 · ':''}已排 ${route.filter(row=>row.team.length===3).length} 场 · 约 ${Math.round(floors)} 层 · 需 ${fmtUgDur(elapsed)}`;
+          const elapsed=(!selected535?daily226?.wall:null)??[...rounds.values()].reduce((a,b)=>a+b,0);
+          const detailMeta=savedOnly689?'后续路线待重新核对':`${liveReset?.miss?'全路线含预计来不及的场次 · ':''}已排 ${route.filter(row=>row.team.length===3).length} 场 · 约 ${Math.round(floors)} 层 · 需 ${fmtUgDur(elapsed)}`;
           const stats=result.res.search,order=result.res.fixedPlan252?.order224,steps=[];
           if(order?.checked>1)steps.push('比较了 '+order.checked+' 种出发顺序');
-          const pairs=historical||savedOnly689?'':PCP.ugPairs762(result.res,reset483,names,monNm,escUg);
           if(stats?.pairs762?.allKnown)steps.push('已核对全部 '+stats.pairs762.allKnown+' 只在已知洞窟中的合法分队和站位');
           if(stats?.pairs762?.limited)steps.push('接近计算时限，已保留复核过的最佳路线');
           if(stats?.pairs762?.tested)steps.push('两队一起重排，比较 '+stats.pairs762.tested+' 种搭配，复核 '+stats.pairs762.replayed+' 条全天路线');
@@ -11422,17 +11423,17 @@ function undergroundProgress(data){
           if(stats?.enumerated)steps.push('末场检查了 '+stats.enumerated+' 种组合');
           else if(stats?.tested)steps.push('比较 '+stats.tested+' 种调整，采用 '+stats.accepted+' 种');
           const process=steps.length?'<details data-ug-steps441><summary style="cursor:pointer;line-height:34px;color:#a9bfdc">计算过程</summary>'+steps.map(escUg).join('<br>')+'</details>':'';
-          sig=`ok|${ugSearch}|${ugExpanded?1:0}|${roster.stamp()}|${result.res.income}|${JSON.stringify([pairs,process,stats?.policy,reset483?.count,reset483?.scheduled,reset483?.occupied,reset483?.pending,Math.ceil(reset483?.freeAt/60),reset483?.estimated,stats?.ceiling])}|${route.map(r=>r.team.join(',')).join(';')}|${activeSlots.length}|${Math.floor(elapsed/60)}|${rowHtmls.join('').length}|${PCP.inputHash(rowHtmls.join(''))}`;
+          sig=`ok|${ugSearch}|${ugExpanded?1:0}|${roster.stamp()}|${result.res.income}|${JSON.stringify([process,stats?.policy,reset483?.count,reset483?.scheduled,reset483?.occupied,reset483?.pending,Math.ceil(reset483?.freeAt/60),reset483?.estimated,stats?.ceiling])}|${route.map(r=>r.team.join(',')).join(';')}|${activeSlots.length}|${Math.floor(elapsed/60)}|${rowHtmls.join('').length}|${PCP.inputHash(rowHtmls.join(''))}`;
           // A changed loan can leave the owned team text unchanged.
           if(anyUnified568||savedOnly689)sig+='|'+rowKey;
           const sum=fixedRows.reduce((a,l)=>({sup:a.sup+(l.geo?.[4]||0),legend:a.legend+(l.geo?.[3]||0),candy:a.candy+(l.candy||0)}),{sup:0,legend:0,candy:0});
           const full=result.res.fixedPlan252;
-          const dailyText=daily226?'<div style="padding:6px 0;color:#a7f3d0">'+(daily226.tailBays?.length?'末趟比较 '+daily226.tailBays.map(b=>b+1).join('、')+' 号位 · 选 '+(daily226.path.at(-1)+1)+' 号位<br>':'')+'全天 '+roster.perDay+' 趟 · 已出发 '+snap.under.sent+' 趟 · 剩余顺序 '+daily226.path.map(b=>b+1).join(' → ')+'<br>全路线试算 · 至尊 '+daily226.mega.toFixed(2)+' 个 · 通过 '+Math.round(daily226.layers)+' 层 · 传说折算 '+daily226.legend.toFixed(2)+'</div>':'';
-          const fullText=full&&live252?'<div style="margin-top:6px;color:var(--muted,#b9d9ed)">固定路线优化 '+full.count+' 场 · 目标条件估计 '+PCP.ugAmount(goal,full.value)+'（按当前昼夜；未揭晓洞穴按概率）</div>':'';
+          const dailyText=selected535?(route.some(r=>r.wave)?'<div style="margin-top:5px">后续批次按当前地图估算，领回后重新核对队伍。</div>':''):daily226?'<div style="padding:6px 0;color:#a7f3d0">'+(daily226.tailBays?.length?'末趟比较 '+daily226.tailBays.map(b=>b+1).join('、')+' 号位 · 选 '+(daily226.path.at(-1)+1)+' 号位<br>':'')+'全天 '+roster.perDay+' 趟 · 已出发 '+snap.under.sent+' 趟 · 剩余顺序 '+daily226.path.map(b=>b+1).join(' → ')+'<br>全路线试算 · 至尊 '+daily226.mega.toFixed(2)+' 个 · 通过 '+Math.round(daily226.layers)+' 层 · 传说折算 '+daily226.legend.toFixed(2)+'</div>':'';
+          const fullText=full&&live252&&!selected535?'<div style="margin-top:6px;color:var(--muted,#b9d9ed)">固定路线优化 '+full.count+' 场 · 目标条件估计 '+PCP.ugAmount(goal,full.value)+'（按当前昼夜；未揭晓洞穴按概率）</div>':'';
           const totals=fixedRows.length?'<div style="margin-top:6px;color:var(--muted,#b9d9ed)">当前顺序条件试算（'+fixedRows.length+' 队） · 至尊 '+sum.sup+' · 传说 '+sum.legend+' · 神奇糖果 '+sum.candy+'</div>':'';
-          const branches=PCP.ugBranch218(result.res,names,monNm,reset483);
+          const branches=PCP.ugBranch218(result.res,names,monNm,liveReset);
           const policyText=branches.length?'<div style="margin:8px 0;line-height:1.65;color:#b9e6ed">'+branches.map(escUg).join('<br>')+'</div>':'';
-          bodyHtml=`<div style="margin-top:5px;color:#cbddf8">${escUg(note+detailMeta)}</div>${dailyText}${fullText}${totals}<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div>${pairs}${policyText}${process}`;
+          bodyHtml=`<div style="margin-top:5px;color:#cbddf8">${escUg(note+detailMeta)}</div>${dailyText}${fullText}${totals}<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div>${policyText}${process}`;
         }
       }else if(bayTask?.error){
         headerMeta='配队未完成';
@@ -11473,10 +11474,8 @@ function undergroundProgress(data){
       if(btn.getAttribute('aria-expanded')!==expanded)btn.setAttribute('aria-expanded',expanded);
       if(ugExpanded&&ugRouteSig!==sig){
         ugRouteSig=sig;
-        const showPairs=itinerary.querySelector('[data-ug-pairs762]')?.open;
         const showSteps=itinerary.querySelector('[data-ug-steps441]')?.open;
         itinerary.innerHTML=bodyHtml;
-        if(showPairs)itinerary.querySelector('[data-ug-pairs762]')?.setAttribute('open','');
         if(showSteps)itinerary.querySelector('[data-ug-steps441]')?.setAttribute('open','');
       }
       let advice226=grid.parentElement.querySelector('[data-pcp-hold226]');
@@ -11570,16 +11569,22 @@ function undergroundProgress(data){
       const team=ids?.length===3?PCP.ugTeamKey(ids.map(u=>roster.byUid.get(String(u)))):null;
       const same=team&&startF===selected&&ids.every((u,i)=>String(u)===String(p.team[i]));
       if(!busy8)rememberTrip(snap,bayId,p.b,selected,team,actual||(same?pView558:null),roster.byUid);
-      const urPlan568=!ticket8&&unified568?unified568.byBay?.get(p.bay):null;
-      const pDisp=urPlan568&&urPlan568.guest&&urPlan568.b===p.b&&(urPlan568.start||1)===startF?{...p,value:urPlan568.value,floor:urPlan568.floor,d:urPlan568.floor,range:urPlan568.range||p.range,seconds:urPlan568.seconds||p.seconds}:p;
+      const order535=selected535?.findIndex(r=>r.bay===p.bay&&r.b===p.b&&r.start===startF)??-1;
+      const urPlan568=order535>=0?selected535[order535]:null;
+      if(urPlan568&&!Number.isFinite(urPlan568.value)){
+        const note='已保存 · '+startF+' 层起，重新配队后核对收益';
+        if(label.textContent!==note)label.textContent=note;
+        continue;
+      }
+      const pDisp=urPlan568||p;
       const durPart=pDisp.seconds?' · 约'+fmtUgDur(pDisp.seconds):'';
       const real=ugExpanded&&preview?(actual?.growth?'计入途中升级 · ':'')+'实选 '+selected+' 层起 → '+(actual?prediction(actual)+' · 约'+fmtUgDur(actual.seconds):previewTask?.failed?'暂无预测':'计算中')+'\n':'';
-      const hour=ugExpanded&&p.alternative?'\n按小时收益 · '+p.alternative.start+' 层起 · 约'+fmtUgDur(p.alternative.seconds):'';
+      const hour=!urPlan568&&ugExpanded&&p.alternative?'\n按小时收益 · '+p.alternative.start+' 层起 · 约'+fmtUgDur(p.alternative.seconds):'';
       const stopNote558=ugExpanded&&prefixBlocked558?'前序改动或主题待定（'+rc558.barrierReason+'），石板池暂不串算\n':'';
-      const fixedNote=stopNote558+(ugExpanded&&(live252&&actual?.fixed252?'若下一趟派出：'+fixedText252(actual)+'\n':live252&&fx?fixedText252({fixed252:fx})+'\n':live252&&pView558.fixed252&&pView558.fixed252.seq===snap.under?.seq+ix?fixedText252(pView558)+'\n':''));
+      const fixedNote=urPlan568?(ugExpanded&&live252&&urPlan568.fixed252?.seq===snap.under.seq+order535?fixedText252(urPlan568)+'\n':''):stopNote558+(ugExpanded&&(live252&&actual?.fixed252?'若下一趟派出：'+fixedText252(actual)+'\n':live252&&fx?fixedText252({fixed252:fx})+'\n':live252&&pView558.fixed252&&pView558.fixed252.seq===snap.under?.seq+ix?fixedText252(pView558)+'\n':''));
       const hourly224=ugExpanded&&pDisp.seconds>0?' · 每小时约 '+PCP.ugAmount(goal,3600*pDisp.value/pDisp.seconds):'';
-      const dispNames=urPlan568?.guest&&urPlan568.mons?urPlan568.mons.map(m=>(m.borrowed?'🤝':'')+(m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))).join('、'):p.team.map(u=>{const m=roster.byUid.get(String(u));return (m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))}).join('、');
-      const advice=pinned224&&ugExpanded&&!urPlan568?.guest?'第 '+(ix+1)+' 顺位 · 预计到 '+pView558.fixed252.reach+' 层 · '+fmtUgDur(p.seconds)+hourly224+'\n'+fixedText252(pView558):!ugExpanded?startF+' 层起 · 预计'+PCP.ugGoals[ticket8?.goal||goal]+' '+PCP.ugAmount(ticket8?.goal||goal,pDisp.value)+durPart+(urPlan568?.guest?' · 含借宠':actual?.fixed252?' · 下一趟实选预计到 '+actual.fixed252.reach+' 层':pinned224?' · 预计到 '+pView558.fixed252.reach+' 层':''):real+fixedNote+'建议 '+startF+' 层起 → '+prediction(pDisp)+durPart+hour+' · '+PCP.ugGoals[ticket8?.goal||goal]+' '+PCP.ugAmount(ticket8?.goal||goal,pDisp.value)+'\n第 '+(p.number||ix+1)+' 场 · '+dispNames;
+      const dispNames=urPlan568?.mons?urPlan568.mons.map(m=>(m.borrowed?'🤝':'')+(m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))).join('、'):pDisp.team.map(u=>{const m=roster.byUid.get(String(u));return (m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))}).join('、');
+      const advice=pinned224&&ugExpanded&&!urPlan568?'第 '+(ix+1)+' 顺位 · 预计到 '+pView558.fixed252.reach+' 层 · '+fmtUgDur(p.seconds)+hourly224+'\n'+fixedText252(pView558):!ugExpanded?startF+' 层起 · 预计'+PCP.ugGoals[ticket8?.goal||goal]+' '+PCP.ugAmount(ticket8?.goal||goal,pDisp.value)+durPart+(urPlan568?(urPlan568.guest?' · 含借宠':''):actual?.fixed252?' · 下一趟实选预计到 '+actual.fixed252.reach+' 层':pinned224?' · 预计到 '+pView558.fixed252.reach+' 层':''):real+fixedNote+'建议 '+startF+' 层起 → '+prediction(pDisp)+durPart+hour+' · '+PCP.ugGoals[ticket8?.goal||goal]+' '+PCP.ugAmount(ticket8?.goal||goal,pDisp.value)+'\n第 '+(urPlan568?(plan[order535]?.number||order535+1):(p.number||ix+1))+' 场 · '+dispNames;
       if(label.textContent!==advice){label.style.whiteSpace='pre-line';label.textContent=advice}
     }
     if(trainingBays.length&&grid&&ugInvest150){
@@ -16740,7 +16745,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     return {ok:true,owner,stamp,sequence,borrow,gain,...(bays689?{checked689}:{}),...(transferNote689?{transferNote689}:{}),
       rows:ordered.map(r=>{
         const pick=result.byBay.get(r.bay);
-        return {bay:r.bay,b:r.b,start:r.start,floor:pick.floor,value:pick.value,
+        const geo=pick.fixed252?.loot?.geo;
+        return {bay:r.bay,b:r.b,start:r.start,floor:pick.floor,value:pick.value,seconds:pick.seconds,
+          unchanged:pick.team.every((u,i)=>String(u)===String(r.team[i])),
+          ...(geo?{direct:geo[3],mega:geo[4],legend:PCP.ugPayout161('legend',{geode0:geo[0],geode1:geo[1],geode2:geo[2],geode3:geo[3]},pick.floor)}:{}),
           mons:pick.mons.map(({i,s,borrowed,bonus})=>({i,s,borrowed,bonus,...(borrowed&&s?{dex689:pick.guest.dex689}:{})}))};
       })};
   }

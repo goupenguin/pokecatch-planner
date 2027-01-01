@@ -38,4 +38,24 @@ for(const priorityGroups of [[],['g']]){
  for(const x of [9,10,11])check(solve(x).borrow===+(x>10),'target '+x+' prefs '+priorityGroups.length);
 }
 assert.deepEqual(errors,[]);
+
+// Only the first wave is replaced. A loan can change order and free an
+// owned member for another bay. The later route and dispatch source stay intact.
+const head=[{bay:0,b:'dark',team:['a','b','c']},{bay:1,b:'crystal',team:['d','e','g']}]
+  .map((r,i)=>({...r,number:i+1,start:25,wave:0,floor:80,seconds:60,value:80}));
+const tail={...head[0],number:3,wave:1,team:['h','j','k']};
+const route=[...head,tail],original=structuredClone(route);
+const changed=[{...head[1],team:['d','e','a'],floor:113,value:113},
+  {...head[0],team:['f:g:m','b','c'],floor:90,value:90}];
+const view=PCP.ugDisplay535(route,changed);
+assert.deepEqual(view.map(r=>[r.bay,r.number,r.team]),[[1,1,changed[0].team],[0,2,changed[1].team],[0,3,tail.team]]);
+assert.deepEqual(view.slice(0,2).map(r=>r.cleared),[89,66]);
+assert.equal(view[2],tail);
+assert.deepEqual(route,original);
+assert.equal(PCP.ugDisplay535(route,[{...changed[0],start:1}]),route);
+assert.equal(PCP.ugDisplay535(route,[changed[0],changed[0]]),route);
+assert.equal(PCP.ugDisplay535(route,null),route);
+assert.equal(PCP.ugDisplay535(route,[changed[0]])[0],head[0]);
+const noon=Date.parse('2026-12-31T12:00:00+08:00');
+assert.equal(PCP.ugReset479({route:view},{...snap.under,day:PCP.ugDate(noon),extra:1},noon).scheduled,283);
 console.log('PASS UG535 manual settings, saved loans, target win/tie/loss, single and joint');

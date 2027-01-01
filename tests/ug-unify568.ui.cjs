@@ -192,6 +192,23 @@ async function runEngine(browser, engine) {
     assert.ok(previewGuests.length >= 3, engine + ' preview includes borrowed friends (' + previewGuests.length + ')');
     assert.ok(pre.rows.some(r => r.text.includes('🤝') || r.text.includes('【借】')), engine + ' UI marks borrowed mons');
 
+    if (opened.length === 4) {
+      const toggle = page.locator('[data-pcp-ug-toggle]');
+      if (await toggle.innerText() === '路线详情') await toggle.tap();
+      const detail = page.locator('[data-ug-itinerary]');
+      await detail.waitFor({state:'visible'});
+      const current = detail.locator('[data-ug-current535]');
+      assert.deepEqual(await current.evaluateAll(a=>a.map(e=>Number(e.dataset.ugCurrent535))),pre.rows.map(r=>r.bay));
+      assert.doesNotMatch(await detail.innerText(),/查看另外.*种配队|自有队参考|f:f[A-Z]/);
+      for (const row of pre.rows) {
+        const label = page.locator('.ug-bay[data-bay="'+row.bay+'"] [data-pcp-ug-plan]');
+        const text = await label.innerText();
+        assert.equal(text.includes('🤝'),row.uids.some(u=>u.startsWith('f:')));
+      }
+      await toggle.tap();
+      assert.deepEqual(await page.locator('[data-ug-team]').evaluateAll(a=>a.map(e=>e.dataset.ugUids)),pre.rows.map(r=>r.uids.join(',')));
+    }
+
     for (const bay of opened) {
       const row = pre.rows.find(r => r.bay === bay);
       const from = row.text.match(/(\d+) 层起/)[1];
