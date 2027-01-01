@@ -7770,37 +7770,44 @@ pcpAppBus588.on(document,'click',e=>{
   wildQuery=input.value=b.dataset.routeName;wildPage=0;updateWildResults();
   input.scrollIntoView({block:'nearest'});
 });
-let snipeRead=0;
+let snipeRead=0,snipeWrite=0,traceKey='',traceLast='';
 async function readSnipeSync(){
   const owner=PCP.ugOwner(SNAP),api=globalThis.browser||globalThis.chrome;
   const host=TAB==='wild'&&document.querySelector('#main [data-fold="snipe-book"][open] [data-snipe-sync]');
   if(!host||!owner||snipeKey!=='pcpSnipeLog_'+owner||!api?.storage)return;
-  const key='pcpTrace_'+owner,rev=++snipeRead;
+  const key=traceKey,lastKey=traceLast,rev=++snipeRead;
   const show=html=>{
     if(rev!==snipeRead||TAB!=='wild'||!host.isConnected||owner!==PCP.ugOwner(SNAP))return;
     if(host._sync!==html){host.innerHTML=BJTXT(html);host._sync=html}
   };
   try{
-    const keys=['pcpSync','pcpPaused',key,'pcpTraceLast_'+owner];
+    const keys=['pcpSync','pcpPaused',key,lastKey];
     const o=globalThis.browser?await api.storage.local.get(keys):await new Promise(res=>api.storage.local.get(keys,res));
-    const c=o.pcpSync,paired=c?.on&&(c.token||c.relay),last=o['pcpTraceLast_'+owner];
+    const c=o.pcpSync,paired=c?.on&&(c.token||c.relay),last=o[lastKey];
     show(paired?`<label><input type="checkbox" data-trace-sync ${o[key]===true?'checked':''}> 随本账号存档同步最近 10 场狙击诊断</label>
       <div>发往 ${c.relay?'已配对的同步端':'已配置的私有仓库'}，包含时间、章节、步数、野生序号、物种和自动操作状态。${o.pcpPaused?'插件已暂停。':o[key]!==true?'诊断只存在本机。':last?'上次发送成功 '+esc(dateCN(last))+' '+PCR.HM(last):'等待首次发送。'}</div>`:'诊断只存在本机。存档同步未开启，连点版本号 5 次可查看同步设置。');
-  }catch(e){report588('snipe.sync',e);show('无法读取同步状态')}
+  }catch(e){report588('snipe.sync',e);show('无法读取同步状态。<button class="chip" data-retry-snipe>重试</button>')}
 }
 pcpAppBus588.on(document,'change',async e=>{
   if(!e.target.matches?.('[data-trace-sync]')||!e.isTrusted)return;
   const owner=PCP.ugOwner(SNAP),api=globalThis.browser||globalThis.chrome;
   if(!owner||snipeKey!=='pcpSnipeLog_'+owner)return;
-  const box=e.target,checked=box.checked,rev=++snipeRead;
+  const box=e.target,checked=box.checked,rev=++snipeRead,write=++snipeWrite;
   try{
-    await api.storage.local.set({['pcpTrace_'+owner]:checked});
-    if(checked&&owner===PCP.ugOwner(SNAP)&&box.checked)
-      api.runtime.sendMessage({pcp:'syncnow'})?.catch?.(e=>report588('bridge.sync',e));
+    await api.storage.local.set({[traceKey]:checked});
   }catch(error){
     report588('snipe.consent',error);
-    if(rev===snipeRead)box.checked=!checked;
-  }finally{if(rev===snipeRead&&owner===PCP.ugOwner(SNAP))readSnipeSync()}
+    if(write===snipeWrite&&box.isConnected&&owner===PCP.ugOwner(SNAP)){
+      box.checked=!checked;
+      const host=box.closest('[data-snipe-sync]');
+      host._sync=null;
+      host.lastElementChild.textContent='未能保存。请再试一次。';
+    }
+    return;
+  }
+  if(write!==snipeWrite||owner!==PCP.ugOwner(SNAP))return;
+  if(rev===snipeRead)readSnipeSync();
+  if(checked)try{await api.runtime.sendMessage({pcp:'syncnow'})}catch(e){report588('bridge.sync',e)}
 });
 pcpAppBus588.on(document,'click',async e=>{
   const btn=e.target.closest?.('[data-copy-snipe]');
@@ -7813,7 +7820,8 @@ let snipeKey='',snipeLog=[],snipeRevision=0;
 function syncSnipeLog(){
   const owner=PCP.ugOwner(SNAP),key=owner?'pcpSnipeLog_'+owner:'';
   if(snipeKey===key)return;
-  snipeKey=key;snipeLog=[];snipeRead++;
+  snipeKey=key;snipeLog=[];snipeRead++;snipeWrite++;
+  traceKey='pcpTrace_'+owner;traceLast='pcpTraceLast_'+owner;
   const api=globalThis.browser||globalThis.chrome,rev=++snipeRevision;
   if(!key||!api?.storage)return;
   const accept=data=>{
@@ -7845,8 +7853,7 @@ try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((chang
     snipeLog=Array.isArray(rows)?rows:[];
     refreshSnipeBook();
   }
-  const owner=PCP.ugOwner(SNAP);
-  if(changes.pcpSync||changes.pcpPaused||changes['pcpTrace_'+owner]||changes['pcpTraceLast_'+owner])readSnipeSync();
+  if(TAB==='wild'&&(changes.pcpSync||changes.pcpPaused||changes[traceKey]||changes[traceLast]))readSnipeSync();
 })}catch(e){report588('snipe.listen',e)}
 
 // Keep asynchronous receipts inside the book. Never rebuild the routes or
@@ -7856,29 +7863,52 @@ function refreshSnipeBook(expand=false){
   if(!slot||!SNAP)return;
   const owner=PCP.ugOwner(SNAP);
   if(snipeKey!==(owner?'pcpSnipeLog_'+owner:''))return;
-  const book=slot.querySelector('details'),open=book.open||expand,body=book.querySelector('[data-snipe-sync]');
+  const book=slot.querySelector('details');
+  if(slot._snap&&slot._owner!==owner){book.open=false;book.replaceChildren()}
+  slot._owner=owner;
+  const open=book.open||expand,body=book.querySelector('[data-snipe-sync]');
   if(slot._snap===SNAP&&slot._rows===snipeLog&&(!open||body))return;
-  const html=BJTXT(snipeBook(SNAP,snipeLog,open));
-  slot._snap=SNAP;slot._rows=snipeLog;
-  if(slot._html===html)return;
-  const t=document.createElement('template');t.innerHTML=html;
-  const fresh=t.content.querySelector('details');
-  const past=fresh.querySelector('[data-fold="snipe-past"]');
-  if(past)past.open=!!book.querySelector('[data-fold="snipe-past"][open]');
-  const extra=fresh.previousElementSibling;
-  slot.querySelector(':scope > .sub')?.remove();
-  if(extra)slot.prepend(extra);
-  // The browser still needs the original summary to perform its default action.
-  const title=book.firstElementChild;
-  if(title){
-    if(!title.isEqualNode(fresh.firstElementChild))title.textContent=fresh.firstElementChild.textContent;
-    fresh.firstElementChild.remove();
-    while(title.nextSibling)title.nextSibling.remove();
+  const t=document.createElement('template');
+  t.innerHTML=BJTXT(snipeBook(SNAP,snipeLog,open));
+  const fresh=t.content.querySelector('details'),extra=fresh.previousElementSibling;
+  const old=book.previousElementSibling;
+  if(!extra)old?.remove();
+  else if(!old)slot.prepend(extra);
+  else if(!old.isEqualNode(extra))old.replaceWith(extra);
+  // The original summary must survive its click. Preserve an open report
+  // when a new result is inserted above it, even if its position changes.
+  const key=(node,i)=>node.dataset.snipeRow||node.dataset.fold||i;
+  const kept=new Map(Array.from(book.children,(n,i)=>[key(n,i),n]));
+  let cursor=book.firstElementChild;
+  for(const [i,node] of Array.from(fresh.children).entries()){
+    const prev=kept.get(key(node,i));
+    if(node.tagName==='SUMMARY'&&prev&&prev.textContent!==node.textContent)prev.textContent=node.textContent;
+    if(node.dataset.fold&&prev)node.open=prev.open;
+    // A fitted or fallback sprite can differ while the report is identical.
+    if(node.dataset.snipeRow&&prev&&node.firstElementChild?.tagName==='IMG')
+      node.firstElementChild.replaceWith(prev.firstElementChild.cloneNode(false));
+    if(node.dataset.snipeRow&&prev?.querySelector('details[open]')){
+      const details=node.querySelector('details');
+      if(details){
+        details.open=true;
+        if(details.querySelector('pre').textContent===prev.querySelector('pre').textContent)
+          details.lastElementChild.textContent=prev.querySelector('[data-copy-snipe]').textContent;
+      }
+    }
+    const use=prev&&(node.hasAttribute('data-snipe-sync')||prev.isEqualNode(node))?prev:node;
+    if(prev&&prev!==use){
+      if(prev===cursor)cursor=use;
+      prev.replaceWith(use);
+    }
+    if(use!==cursor)book.insertBefore(use,cursor);
+    cursor=use.nextElementSibling;
   }
-  book.append(...fresh.childNodes);slot._html=html;
-  if(book.open)readSnipeSync();
+  while(cursor){const next=cursor.nextElementSibling;cursor.remove();cursor=next}
+  slot._snap=SNAP;slot._rows=snipeLog;
+  if(book.open&&!body)readSnipeSync();
 }
 pcpAppBus588.on(document,'click',e=>{
+  if(e.target.closest?.('[data-retry-snipe]'))readSnipeSync();
   if(e.target.closest?.('[data-fold="snipe-book"]:not([open]) > summary'))refreshSnipeBook(true);
 });
 pcpAppBus588.on(document,'toggle',e=>{
@@ -7889,10 +7919,19 @@ pcpAppBus588.on(document,'toggle',e=>{
   else refreshSnipeBook();
 },true);
 function snipeBook(snap,log,expanded=true){
-  const held=(snap.mons||[]).filter(m=>m.s&&!m.o&&!m.ot&&Number.isInteger(m.wk)&&m.wk>=0);
-  const seen=new Set(held.map(m=>m.wk+'/'+m.i));
-  const rows=log.filter(r=>r&&Number.isInteger(r.id)&&Number.isInteger(r.at)&&Number.isFinite(r.when)&&r.when>0&&r.when<8640000000000000).slice(0,50)
-    .map(r=>(r.normal506?PCP.ordinaryRecord506(snap,r.at)?.i===r.id:seen.has(r.at+'/'+r.id))?{...r,status:'caught',reason:r.normal506&&r.status==='caught'?r.reason:''}:r.status==='uncaught'?{...r,status:'pending',reason:'旧记录缺少捕获结果，重复异色可能已换成经验糖。'}:r);
+  const valid=log.filter(r=>r&&Number.isInteger(r.id)&&Number.isInteger(r.at)&&Number.isFinite(r.when)&&r.when>0&&r.when<8640000000000000).slice(0,50);
+  const known=new Map(valid.filter(r=>!r.normal506).map(r=>[r.at+'/'+r.id,false]));
+  const past=[];
+  let recent;
+  for(const m of snap.mons||[]){
+    if(!m?.s||m.o||m.ot||!Number.isInteger(m.wk)||m.wk<0)continue;
+    const key=m.wk+'/'+m.i;
+    if(known.has(key)){known.set(key,true);continue}
+    if(!recent||m.wk>recent.wk)recent=m;
+    if(expanded)past.push(m);
+  }
+  const rows=(expanded?valid:valid.slice(0,1))
+    .map(r=>(r.normal506?PCP.ordinaryRecord506(snap,r.at)?.i===r.id:known.get(r.at+'/'+r.id))?{...r,status:'caught',reason:r.normal506&&r.status==='caught'?r.reason:''}:r.status==='uncaught'?{...r,status:'pending',reason:'旧记录缺少捕获结果，重复异色可能已换成经验糖。'}:r);
   const status={caught:'✅ 已捕获',registered:'已收录',escaped:'未抓到',converted:'已换经验糖，未入包',landed:'已抓到，入箱待核',disabled:'捕捉关闭，未投球',pending:'🔎 记录不足',missed:'⚠️ 错过或解除'};
   const count=k=>rows.filter(r=>r.status===k).length;
   const stamp=t=>dateCN(t).slice(5)+' '+PCR.HM(t);
@@ -7916,13 +7955,12 @@ function snipeBook(snap,log,expanded=true){
     }
     return `<details><summary>${esc(actual)} · ${esc(observed)}${odds?' · '+odds:''} · 查看经过</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;user-select:text">${esc(lines.join('\n'))}</pre><button class="chip" data-copy-snipe>复制本场诊断</button></details>`;
   }
-  const one=r=>`<div class="pcp-result">${sprImg(r.id,!r.normal506,"ag-face")}<b>${r.normal506?'普通 · ':''}${status[r.status]||'待确认'} · ${esc(nm(r.id))}</b> ${!r.normal506&&PCP.huntIds.includes(+r.id)?huntLink(+r.id):''} <small>${stamp(r.when)}</small><div class="sub">第 ${r.at} 只 · ${esc(r.place||'野生狙击')}${r.part?' · 第 '+Number(r.part)+' 段':''}</div>${(r.status!=='caught'||r.normal506)&&r.reason?`<small>${esc(r.reason)}</small>`:''}${detail(r)}</div>`;
-  const known=new Set(rows.filter(r=>!r.normal506).map(r=>r.at+'/'+r.id));
-  const past=held.filter(m=>!known.has(m.wk+'/'+m.i)).sort((a,b)=>b.wk-a.wk).slice(0,20);
-  const recent=past[0];
+  const one=r=>`<div class="pcp-result" data-snipe-row="${r.normal506?'n':'s'}/${r.at}/${r.id}">${sprImg(r.id,!r.normal506,"ag-face")}<b>${r.normal506?'普通 · ':''}${status[r.status]||'待确认'} · ${esc(nm(r.id))}</b> ${!r.normal506&&PCP.huntIds.includes(+r.id)?huntLink(+r.id):''} <small>${stamp(r.when)}</small><div class="sub">第 ${r.at} 只 · ${esc(r.place||'野生狙击')}${r.part?' · 第 '+Number(r.part)+' 段':''}</div>${(r.status!=='caught'||r.normal506)&&r.reason?`<small>${esc(r.reason)}</small>`:''}${detail(r)}</div>`;
   const extra=recent?`<div class="sub">✨ 预约记录外的野生异色 · ${esc(nm(recent.i))} · #${recent.wk}（按野生序号）</div>`:'';
   const head=`${extra}<details class="pcp-book" data-fold="snipe-book"><summary>📒 狙击战报 · ${rows.length?status[rows[0].status]+' '+esc(nm(rows[0].id)):'等待首次记录'}</summary>`;
   if(!expanded)return head+'</details>';
+  past.sort((a,b)=>b.wk-a.wk);
+  if(past.length>20)past.length=20;
   return `${head}
   <p>最近 ${rows.length} 条 · 捕获 ${count('caught')+count('landed')} · 未抓到 ${count('escaped')} · 换经验糖 ${count('converted')} · 未投球 ${count('disabled')} · 记录不足 ${count('pending')} · 错过或解除 ${count('missed')}</p>
   <p class="sub">北京时间，按记录时间排列。按同一野生序号与形态核对，普通和异色分开记。每位训练家在本机保留最近 50 条。</p>
@@ -8623,7 +8661,7 @@ function wildPanel(){
     <div id="wild-results" class="${boardOpen&&(wildQuery.trim()||more690)?'ws-browsing':''}">${boardOpen?
       '<div data-ws-first>'+front.html+'</div>'+modes+periodHtml+'<div data-ws-items>'+results+'</div>':results}</div>
   </div>`;
-  if(guide105)h=`<div data-order="狙击记录与获取条件">${wildRoutes(rows)}${flashCard7()}${bookSlot}
+  if(guide105)h=`<div data-order="狙击记录与获取条件">${bookSlot}${wildRoutes(rows)}${flashCard7()}
   ${eggHints()}
   ${specialIndex()}${questProgress(SNAP)}
   <details id="shine-atlas" data-fold="shine-atlas"><summary>闪光难度表 · 全形态</summary><div class="atlas-body"></div></details>

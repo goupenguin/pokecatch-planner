@@ -125,3 +125,24 @@ test('505 preflight rechecks the exact ordinal, berry expiry, account and captur
  s.capture505.on=false;
  assert.match(P.wildPreflight505(normalized,s,W0,null,capture,start),/已关/);
 });
+
+test('864 collapsed reports use the first valid receipt and the same unlogged shiny as the full book',()=>{
+ const ctx=create(),held=[{wk:92,i:25,s:true},{wk:92,i:26,s:true},{wk:92,i:27,s:true},
+   {wk:94,i:25,s:false},{wk:95,i:26,s:true,o:1},{wk:96,i:26,s:true,ot:1}];
+ const s={mons:held,wildN:102};
+ const results=[null,{id:1,at:4,when:0},{id:25,at:92,when:start,status:'uncaught'},
+   ...Array.from({length:48},(_,i)=>({at:i,id:27,when:start-i,status:'missed',normal506:true})),
+   {id:26,at:92,when:start,status:'missed',normal506:true},
+   {id:26,at:92,when:start,status:'missed'}];
+ let ordinary=0;
+ ctx.PCP={...P,ordinaryRecord506(...args){ordinary++;return P.ordinaryRecord506(...args)}};
+ const closed=ctx.snipeBook(s,results,false);
+ assert.match(closed,/M26 · #92/);assert.match(closed,/已捕获 M25/);
+ assert.doesNotMatch(closed,/最近 50 条|查看经过/);assert.equal(ordinary,0);
+ const opened=ctx.snipeBook(s,results);
+ assert.equal(closed,opened.split('</summary>')[0]+'</summary></details>');
+ assert.match(opened,/最近 50 条 · 捕获 1/);
+ assert.match(opened,/其他野生异色 · 2 只/);
+ assert.match(ctx.snipeBook(s,[results[51]],false),/错过或解除 M26/);
+ assert.match(ctx.snipeBook({mons:[]},[],false),/等待首次记录/);
+});
