@@ -764,6 +764,46 @@ async function testStaleFrame(){
   assert.match(sec.textContent,/时段已变化/);
   assert.equal(sec.querySelectorAll('img').length,0);
 }
+async function testJumpFailure(){
+  const t0=Date.parse('2026-12-31T14:37:00Z');
+  const jobs=[];
+  let rejectAt=8;
+  const h=mountGameTradeHarness(game,workerSource,{startNow:t0,customRows:p=>{
+    const index=(p.now-t0)/(180*MIN);
+    jobs.push(index);
+    if(index===rejectAt)return {error:'预报暂不可用'};
+    return {now:p.now,until:p.now+180*MIN,rows:[
+      {at:p.now+MIN,end:p.now+5*MIN,tier:1,id:25,shiny:true}
+    ]};
+  }});
+  h.bind();await h.flush();
+  const sec=h.screen.querySelector('[data-market-preview]');
+  sec.querySelector('button').click();await h.flush();
+  const jump=sec.querySelector('[data-npc-jump]'),bar=sec.querySelector('[data-market-paging]');
+  const select=async i=>{jump.selectedIndex=i;jump.onchange();await h.flush()};
+  const first=sec.querySelector('[data-npc-state]');
+  assert.ok(first.getClientRects().length);
+  await select(8);
+  const status=sec.querySelector('[data-npc-status]');
+  assert.equal(status.hidden,false);assert.match(status.textContent,/预报暂不可用/);
+  assert.equal(jump.disabled,false);
+  console.log('failed jump',jump.selectedIndex,'previous rows',first.getClientRects().length,'paging visible',!bar.hidden);
+  assert.equal(first.getClientRects().length,0,'do not show old quotes when selected forecast fails');
+  assert.equal(jump.selectedIndex,8,'show the segment retry will calculate');
+  assert.equal(bar.hidden,true);
+  await select(0);
+  assert.equal(status.hidden,true);assert.equal(bar.hidden,false);
+  assert.deepEqual(jobs,[0,8],'returning to the cached first segment is free');
+  await select(8);
+  rejectAt=-1;
+  status.querySelector('button').click();await h.flush();
+  assert.equal(status.hidden,true);assert.equal(jump.selectedIndex,8);
+  assert.equal(bar.hidden,false);
+  assert.match(sec.querySelector('[data-wish-next]').textContent,/明天 22:38/);
+  sec.querySelector('[data-preview-seg="next"]').click();await h.flush();
+  assert.equal(jump.selectedIndex,9);
+  assert.deepEqual(jobs,[0,8,8,8,9]);assert.equal(h.getNativeClicks(),0);
+}
 async function testSegmented48hAndHourTimerRefresh(){
   const t0=Date.parse('2026-12-27T10:55:00Z'); // 5 min before 11:00Z (same Paris day 2026-12-27)
   const h=mountGameTradeHarness(game,workerSource,{startNow:t0});
@@ -954,7 +994,7 @@ async function testTrainerSwitchEdgeCases(){
  const days=testParisDayAndCoreCaches();
  const worker=await testMarket221WorkerEdgeCases();
  await testAvatarsMysteryAndSearch();await testStaleFrame();
- await testSegmented48hAndHourTimerRefresh();
+ await testJumpFailure();await testSegmented48hAndHourTimerRefresh();
  await testTrainerSwitchEdgeCases();
  console.log('PASS NPC 48h, Paris midnight, 16 segments, filters, rollover, trainer switch, no trade',long,days.dateChecks,worker);
 })().catch(e=>{console.error(e);process.exitCode=1});

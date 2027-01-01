@@ -114,18 +114,36 @@ async function run(browser,width){
       assert.equal(await panel.locator('[data-wish-scope]').getAttribute('data-wish-scope'),'wishes');
       assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
       assert.ok((await hit(jump)).visible);
-      const layout=await panel.evaluate(el=>{
+      const measure=()=>panel.evaluate(el=>{
         const bar=el.querySelector('[data-market-paging]'),buttons=[...bar.querySelectorAll('button')];
         const box=el.closest('[data-pcp=market72]').getBoundingClientRect();
         const offer=el.querySelector('[data-npc-state]')?.getBoundingClientRect();
         return {line:new Set(buttons.map(b=>b.offsetTop)).size,first:offer?Math.round(box.bottom-offer.top):null,
+          count:bar.querySelector('span').textContent,
           minHeight:Math.min(...buttons.map(b=>b.offsetHeight)),spill:bar.scrollWidth-bar.clientWidth};
       });
-      console.log('NPC paging',width,JSON.stringify(layout));
-      assert.equal(layout.line,1,JSON.stringify(layout));
-      assert.ok(layout.spill<=1&&layout.minHeight>=32,JSON.stringify(layout));
-      if(layout.first!=null)assert.ok(layout.first>=24,JSON.stringify(layout));
-      await shot('tomorrow');
+      const checkLayout=async label=>{
+        const layout=await measure();
+        console.log('NPC paging',width,label,JSON.stringify(layout));
+        await shot(label);
+        assert.equal(layout.line,1,JSON.stringify(layout));
+        assert.ok(layout.spill<=1&&layout.minHeight>=32,JSON.stringify(layout));
+        if(layout.first!=null)assert.ok(layout.first>=24,JSON.stringify(layout));
+        return layout;
+      };
+      await checkLayout('tomorrow');
+      const scope=panel.locator('[data-wish-scope]'),paging=panel.locator('[data-market-paging]');
+      const jobs=await p.evaluate(()=>stats718.minutes.length);
+      await q.fill('');await color.selectOption({index:0});await tap(scope);
+      assert.equal(await scope.getAttribute('data-wish-scope'),'all');
+      assert.match((await checkLayout('all')).count,/^全部 \d+ 条 · 1\/\d+/);
+      await tap(paging.getByText('下页',{exact:true}));
+      assert.match((await measure()).count,/ · 2\//);
+      await tap(scope);
+      assert.equal(await scope.getAttribute('data-wish-scope'),'wishes');
+      assert.equal(await jump.evaluate(el=>el.selectedIndex),8);
+      await color.selectOption({index:1});await q.fill('25');
+      assert.equal(await p.evaluate(()=>stats718.minutes.length),jobs,'scope and pagination reuse the selected forecast');
       await jump.selectOption({index:15});
       await head.filter({hasText:'第 16/16 段'}).waitFor();
       assert.ok(await next.isDisabled());
