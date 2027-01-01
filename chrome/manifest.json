@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.97",
-  "description": "闪光狙击选晚出发或切换比较时，小浮窗自动露出第一条路线。首领计算器跳过未算完或胜负记录不符的队伍，减少重复刷新。",
+  "version": "6.5.98",
+  "description": "商店设置改为逐项留数，新增全卖勾选，修复钱包与存档短暂不同步时无法出售的问题。",
   "permissions": [
     "alarms",
     "storage",
