@@ -1,12 +1,11 @@
 {
-  "version": "6.5.101",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。团战页可直接试算阿尔宙斯。普通捕获能提前配队，当期三种属性揭晓后可比较精英 I 到 V 和异色捕获的胜率，点选任一档，带着原队调整。每球捕获率单列。",
-  "releaseNotes": "团战页可直接试算阿尔宙斯。普通捕获能提前配队，当期三种属性揭晓后可比较精英 I 到 V 和异色捕获的胜率，点选任一档，带着原队调整。每球捕获率单列。",
-  "sha256": "1c26869089d74eed54d07e1b7d0723b8ac4890631b597d3f604bdf061200fe1d",
-  "firefoxSha256": "297ca548b255587b0af23a857d13bd34a21745f4ea188817a201c9d4ff89f7d3",
-  "userscriptSha256": "1bcdf06a4ee659431a9cf669b69ccbb5a2003640efa786a3a4f185e905944e77",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f359b4ef0b8f212a4d2cecf243ba12b8f0a1c97/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f359b4ef0b8f212a4d2cecf243ba12b8f0a1c97/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f359b4ef0b8f212a4d2cecf243ba12b8f0a1c97/pcplanner.user.js",
-  "revision": "4f359b4ef0b8f212a4d2cecf243ba12b8f0a1c97"
+  "version": "6.5.102",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。首领团战新增精英收益，可查五阶奖励、异色战并带队试算。阿尔宙斯可查本期公开进度。普通狙击首屏可达，闪光预约和交换分组更清楚。地下十队与培养同步，饲育屋可比较异色百变怪。扩展补充通知权限，关闭游戏装饰需手动选择。",
+  "releaseNotes": "首领团战新增精英收益，可查五阶奖励、异色战并带队试算。阿尔宙斯可查本期公开进度。普通狙击首屏可达，闪光预约和交换分组更清楚。地下十队与培养同步，饲育屋可比较异色百变怪。扩展补充通知权限，关闭游戏装饰需手动选择。",
+  "sha256": "dc421427a3eca6aeb832fb0a74bfe763c57b57ea38ecaa30d7c0649d337db246",
+  "firefoxSha256": "a9b1da81975500deff98f319714025c08b3c10d28e14666c9a129dde64c767f1",
+  "userscriptSha256": "774624742c6535973a0dfb86ee088b03c9889cc413afa16c13fb04e2049ed54b",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
