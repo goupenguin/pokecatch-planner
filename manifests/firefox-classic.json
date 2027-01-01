@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.97",
-  "description": "闪光狙击选晚出发或切换比较时，小浮窗自动露出第一条路线。首领计算器跳过未算完或胜负记录不符的队伍，减少重复刷新。",
+  "version": "6.5.98",
+  "description": "闪光狙击战报按需展开，收到新记录不打断查看",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

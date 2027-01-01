@@ -1,12 +1,11 @@
 {
-  "version": "6.5.97",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击选晚出发或切换比较时，小浮窗自动露出第一条路线。首领计算器跳过未算完或胜负记录不符的队伍，减少重复刷新。",
-  "releaseNotes": "闪光狙击选晚出发或切换比较时，小浮窗自动露出第一条路线。首领计算器跳过未算完或胜负记录不符的队伍，减少重复刷新。",
-  "sha256": "9db8bf028e2cd368dd21409077bfb236a8a966837134664c809e8b1bde418509",
-  "firefoxSha256": "6aba53da15db3e4be68c1a05aa9d3804269b8d02992647403cbc844aa1efa2eb",
-  "userscriptSha256": "1e271c9f0b9ca223da6bb760faeea0540fe04e5621f0d05f2ea38246fc1a9e09",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d80b54a9f260a2f77546e9d8a839066f9e5e2af2/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d80b54a9f260a2f77546e9d8a839066f9e5e2af2/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d80b54a9f260a2f77546e9d8a839066f9e5e2af2/pcplanner.user.js",
-  "revision": "d80b54a9f260a2f77546e9d8a839066f9e5e2af2"
+  "version": "6.5.98",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击战报按需展开，收到新记录不打断查看",
+  "releaseNotes": "闪光狙击战报按需展开，收到新记录不打断查看",
+  "sha256": "999be3d615b04edfdbb3cb1fa6eb019aaa8d24cf30d5937e3a7059ca8aa19fad",
+  "firefoxSha256": "309cbecdbc17afaf4e4d0126d7bc4cea8bf7e4491066883cf608e278dd9ac813",
+  "userscriptSha256": "1f00c84dc49497249334be9a73667439ae29cb5aff314bcf8477b1e76ec41995",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
