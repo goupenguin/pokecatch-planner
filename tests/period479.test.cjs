@@ -74,7 +74,7 @@ function createHarness() {
     'wildOwnerOk479', 'wildReachable479', 'wildRowForms479', 'wildFormState479', 'wildAnalyzeRows479',
     'wildDex722', 'wildChance722', 'wildOwnedRarity479', 'wildRankOwned479', 'wildOwnedBasis479', 'findNextWildGap479', 'wildPeriodEmpty479',
     'findText842', 'wildHighlights', 'wildTags842', 'wildRow', 'wildRoutes', 'wildRescueMarkup516', 'quickWildFilters', 'wildSort719', 'wildSortBar719', 'wildResults', 'updateWildResults', 'wildEntryText',
-    'sameWildInputs850', 'previewFor', 'waitTabs312', 'waitWild311', 'stopOrdinary506', 'ordinaryPanel506', 'wildPanel'
+    'sameWildInputs850', 'previewFor', 'waitClock312', 'waitTabs312', 'waitWild311', 'stopOrdinary506', 'ordinaryPanel506', 'wildPanel'
   ];
   const extracted = fnNames.map(n => extractFn(appSource, n)).join('\n');
 

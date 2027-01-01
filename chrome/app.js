@@ -6740,7 +6740,8 @@ function wildRow(row,view){
   const choice={ci:m.ci,reg:rr.reg,label:m.label,nm:m.nm,id:m.id,formId:id,at,part,rate:rr.rate,period,expectedUid:same?.item.uid||null,requireCatch505:true};
   let action='';
   const preview=view.preview,lost=preview&&change312==='lost',fresh=preview&&!preview.prior.has(id);
-  if(preview)action=lost?'<button type="button" data-hour312="0">回现在</button>':'<small class="time312">'+(fresh?'新增':'预计')+'<br>'+view.clock(rr.next.left).slice(-5)+'</small>';
+  if(preview)action=lost?'<button type="button" data-hour312="0">回现在</button>':
+    '<small class="time312">'+(fresh?'新增<br>':preview.timed?'预计<br>':'')+(preview.timed?view.clock(rr.next.left).replace(' ','<br>'):'待测速')+'</small>';
   else if(exact)action=view.noReplace?'<small>队列中已预约 #'+(exact.idx+1)+'</small>':'<small>已预约</small>';
   else if(m.wildCount&&rr.next.left+rewind<=m.wildBefore)action='<small>来不及进章</small>';
   else if(locked)action='<small>未解锁</small>';
@@ -6916,7 +6917,6 @@ function wildResults(front){
   WCHOICES=[];
   const {period}=wildView;
   const enabled=!wildEdit&&wildMode==='all'&&wildView.frame;
-  const tabs=enabled&&delay312?'<button type="button" class="chip" data-hour312="0">回到现在</button>':'';
   const f=enabled&&delay312?wildView.frame(delay312):null;
   const view=f?{...wildView,preview:f,...(change312==='lost'?{}:{arrival:n=>f.forecast.timeOf(n),clock:f.clock})}:wildView;
   const rawList=wildView.sourceRows?wildView.sourceRows():[];
@@ -7033,24 +7033,24 @@ function wildResults(front){
   const nav=`<div class="wild-pages"><span>${found.length}${sortable&&!wildNav719.routes&&!species?' 项':' 处'}</span>${pages>1?`<button data-wpage="-1" ${wildPage?'':'disabled'} aria-label="上一页">‹</button><span>${wildPage+1} / ${pages}</span><button data-wpage="1" ${wildPage+1<pages?'':'disabled'} aria-label="下一页">›</button>`:''}</div>`;
   if(!found.length&&filter==='goal'){
     const why=view.stop||(!wildView.onlyHits?'当前范围没有符合收藏目标的路线。':'当前范围没有能直接补上收藏缺口的路线。');
-    return tabs+bookedHtml+overview+'<div class="ws-empty">'+why+'<div class="ws-links"><button data-wfilt="keep2">查看能再留一只的目标</button></div></div>'+explain556;
+    return bookedHtml+overview+'<div class="ws-empty">'+why+'<div class="ws-links"><button data-wfilt="keep2">查看能再留一只的目标</button></div></div>'+explain556;
   }
   if(!found.length&&!f&&wildView.onlyHits&&(view.stop||!q&&blocked690||rawList.some(r=>!r.shot?.ok&&matchesFilter(r)))){
     const why=view.stop||(q?'第 '+(period+1)+' 期没有能直接抓到的匹配目标。':blocked690?'这次用金果也抓不到。':'本期暂无符合条件且能抓到的目标。');
     const rescue=!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,rawList):'';
     const jump=!view.stop&&!q&&!wildEdit&&wildMode==='all'?nextFree():'';
-    return present(tabs+bookedHtml+'<div class="ws-empty"><b>'+why+(wildEdit?'原预约保留。':'')+'</b>'+
+    return present(bookedHtml+'<div class="ws-empty"><b>'+why+(wildEdit?'原预约保留。':'')+'</b>'+
       (blocked690&&!q&&!view.stop?'<p>换天气也不会降低这次的捕获门槛。'+(view.unlocked>=83?'留在巨人洞窟继续练级，等下一次。':'留在当前地图继续练级。')+'</p>':'')+
       '<div class="ws-links">'+jump+'<button data-wcatch505="all">查看全部及原因</button></div></div>',
       overview+rescue+(combo?'<details data-fold="wild-combo690" class="ws-note"><summary>比较等待和树果组合</summary>'+combo+'</details>':'')+explain556);
   }
-  if(!found.length&&f)return tabs+explain556+'<p class="wild-none">这个时段没有符合筛选的地点</p>';
+  if(!found.length&&f)return explain556+'<p class="wild-none">这个时段没有符合筛选的地点</p>';
   const unavailable=wildNav719.list&&!wildEdit&&!wildView.onlyHits&&!q&&!f&&found.length&&
     !found.some(r=>r.shot?.why==='hit'&&wildReachable479(r,view.rewind,view.unlocked));
   const notice=unavailable||view.stop?'<div class="ws-empty">'+(view.stop||'本期所列路线暂无可抓目标。'+(view.unlocked>=83?'留在巨人洞窟继续练级。':'留在当前地图继续练级。'))+'</div>':'';
   const tools=bookedHtml+overview+notice+(sortable?wildSortBar719(view):'')+(wildNav719.list?'':quickWildFilters());
-  if(!found.length)return tabs+tools+explain556+combo+(wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||wildPeriodEmpty479(rows,view,q)||'<p class="wild-none">当前条件没有匹配地点</p>');
-  return tabs+tools+(showAll&&!wildNav719.list?'<div class="ws-links"><button data-ws-more aria-expanded="true">返回推荐</button></div>':'')+`<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
+  if(!found.length)return tools+explain556+combo+(wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||wildPeriodEmpty479(rows,view,q)||'<p class="wild-none">当前条件没有匹配地点</p>');
+  return tools+(showAll&&!wildNav719.list?'<div class="ws-links"><button data-ws-more aria-expanded="true">返回推荐</button></div>':'')+`<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
     <div class="wild-grid">${found.slice(start,start+WILD_PAGE_SIZE).map(r=>wildRow(r,view)).join('')}</div>${pages>1?nav:''}${explain556}`;
 }
 function updateWildResults(){
@@ -7868,24 +7868,39 @@ function previewFor(s,now,pace,timed,shIdx){
   return previewMemo={s,stamp,owner,shIdx,w:D.wild,sp:D.species,wx:D.wx,evo:D.evo,capture:D.capture,teams:D.endgame565,byPeriod:new Map(),ordered:new WeakMap(),nextGap:new Map()};
 }
 let delay312=0,change312='all',owner312=null;
+// A comparison only changes the subset of the displayed departure. Rebuild
+// when the snapshot, minute, pace or a time-limited effect changed.
+function canCompare312(view,now){
+  const from=view.now;
+  if(SNAP!==view.snap690||!delay312||now<from||Math.floor(now/60000)!==Math.floor(from/60000)||
+     document.querySelector('[data-pcp="living-shiny679"][open]'))return false;
+  if(view.timed&&!PCP.wildEta(SNAP.wildPace,100,now))return false;
+  const expires=until=>until>from&&until<=now;
+  const shift=delay312*3600000;
+  return ![...Object.values(SNAP.buffs||{}),...Object.values(SNAP.roam?.at||{})].some(x=>
+    x&&(expires(x.until)||expires(x.until-shift)));
+}
+function waitClock312(t,now){
+  const day=Math.floor((t+28800000)/86400000)-Math.floor((now+28800000)/86400000);
+  const d=new Date(t+28800000).toISOString();
+  return (day===0?'':day===1?'明天 ':d.slice(5,10)+' ')+d.slice(11,16);
+}
 function waitTabs312(view){
-  const time=t=>new Date(t+28800000).toISOString().slice(11,16);
   const h=delay312;
   let html='<div class="wild-tabs hours312" role="group" aria-label="出发时间">'+[0,1,2].map(i=>
-    '<button type="button" data-hour312="'+i+'" aria-pressed="'+(i===h)+'">'+(i?'晚 '+i+' 小时':'现在')+'<small>'+time(view.now+i*3600000)+'</small></button>').join('')+'</div>';
+    '<button type="button" data-hour312="'+i+'" aria-pressed="'+(i===h)+'">'+(i?'晚 '+i+' 小时':'现在')+'<small>'+waitClock312(view.now+i*3600000,view.now)+'</small></button>').join('')+'</div>';
   if(!h)return html;
   const f=view.frame(h);
   const names=[['all','全部'],['add','新增'],['lost','会错过']];
   const matches=wildMatcher729(WFILT,view);
   const count=rows=>new Set(rows.filter(matches).map(r=>r.id)).size;
   const queue=f.queue.map((label,i)=>'<div class="queue312">'+sprImg(f.items[i].formId||f.items[i].id,true)+'<span>'+esc(label)+'</span></div>').join('');
-  return html+'<div class="wild-tabs hours312">'+names.map(([k,v])=>'<button type="button" data-diff312="'+k+'" aria-pressed="'+(k===change312)+'">'+v+' '+count(f[k])+'</button>').join('')+'</div>'+
-    '<small class="hint312">'+(f.timed?'按当前速度预计到达':'未测速，按出发天气')+' · 北京时间 · 等待期间不刷野</small>'+
+  return html+'<div class="wild-tabs hours312" role="group" aria-label="与现在出发相比">'+names.map(([k,v])=>'<button type="button" data-diff312="'+k+'" aria-pressed="'+(k===change312)+'">'+v+' '+count(f[k])+' 种</button>').join('')+'</div>'+
+    '<small class="hint312">北京时间 · 等待期间不刷野 · '+(f.timed?'按当前速度估算到达时间':'未测速，仅按出发时的天气推算')+'</small>'+
     (queue?'<details><summary>原预约 · '+f.queue.length+' 只</summary>'+queue+'</details>':'');
 }
 
 function waitWild311({hour=1,shot,onlyHits=false,baseRows,snap,W,R,n0,now,pace,period,regs,unlocked,registered,shIdx,bctx,wxFn,qItems,chByIdx}){
-  const clock=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ');
   const rewind=Number(snap.rst?.battleKind==='wild'&&snap.rst.battleWk===n0-1);
   const frames=[0,hour].map(h=>{
     const delay=h*3600000,start=now+delay;
@@ -7907,7 +7922,7 @@ function waitWild311({hour=1,shot,onlyHits=false,baseRows,snap,W,R,n0,now,pace,p
       const id=sp?.stages?.[0]?.id??sp?.id;
       return label+(id==null?' → 待核对':id===(it.formId||it.id)?' · 保留':' → '+wildName(id))+' · '+wildConditions(phase,sky,rt.indoor);
     });
-    return {h,start,rows,queue,items:qItems,timed:forecast.timed,forecast,clock:n=>clock(forecast.timeOf(n))};
+    return {h,start,rows,queue,items:qItems,timed:forecast.timed,forecast,clock:n=>forecast.timed?waitClock312(forecast.timeOf(n),now):'未测速，按出发时的天气推算'};
   });
   const [current,future]=frames,prior=new Set(current.rows.map(r=>r.id)),next=new Set(future.rows.map(r=>r.id));
   const add=future.rows.filter(r=>!prior.has(r.id)),lost=current.rows.filter(r=>!next.has(r.id));
@@ -8477,7 +8492,9 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   wildView.more690=!!(smart690&&more690);
   wildView.auto690=!!pref.autoPriority441;wildView.skip690=[pref.skipAt690,...(pref.skipped690||[])];wildView.active690=activeLock;
   wildView.picks690=()=>wildOwnerOk479(wildView)&&SNAP===memo.s&&preview690?preview690.picks:[];
-  const filterOpen=expanded('ws-filter'),showSmart=wildMode==='all'&&!editing&&!delay312&&WCATCH505;
+  const filterOpen=expanded('ws-filter')&&(!delay312||!!previous?.querySelector?.('[data-diff312]'));
+  const departure=!editing&&wildMode==='all'?waitTabs312(wildView):'';
+  const showSmart=wildMode==='all'&&!editing&&!delay312&&WCATCH505;
   const choiceFilter=editing&&WFILT==='goal'?'all':wildSuggest690&&WFILT==='miss'?(showSmart?'smart':!WCATCH505&&wildMode==='all'&&!delay312?'all':WFILT):WFILT;
   const goalLabel=choiceFilter==='goal'?({fam1:'补登记',live1:'留 1',live2:'留 2'})[window.PCP_UI570.readShinyGoal679(SNAP).goalMode]:'';
   const activeFilters=WREG!=='all'||!wildSuggest690||wildMode!=='all'||!WCATCH505||delay312;
@@ -8503,9 +8520,9 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
       </div>
       <div class="wild-tabs" role="group" aria-label="投球预判"><button data-wcatch505="hit" aria-pressed="${WCATCH505}">预计能抓到</button><button data-wcatch505="all" aria-pressed="${!WCATCH505}">查看全部</button></div>
       ${editing?'':wildTabs()}
-      ${!editing&&wildMode==='all'?waitTabs312(wildView):''}
-      <small>时间按北京时间显示。${!forecast.timed?'还在测速，暂按当前天气推算。':Number.isFinite(forecast.cut)?'已计入星桃果到期时间。':'按最近的遇怪速度估算。'}</small>
+      ${delay312?'':departure+'<small>时间按北京时间显示。'+(!forecast.timed?'还在测速，暂按当前天气推算。':Number.isFinite(forecast.cut)?'已计入星桃果到期时间。':'按最近的遇怪速度估算。')+'</small>'}
     </div>
+    ${delay312?departure:''}
     ${activeFilters&&!editing?`<div class="ws-chosen"><span>${[WREG!=='all'?WREGZ.find(([k])=>k===WREG)?.[1]:'',goalLabel?'收藏缺口 · '+goalLabel:choiceFilter==='smart'?'':WFILT_OPTS.find(([k])=>k===WFILT)?.[1],({special:'特殊目标',honey:'甜甜蜜',forms:'多形态'})[wildMode],delay312?'晚 '+delay312+' 小时':'',!WCATCH505?'含抓不到的路线':''].filter(Boolean).join(' · ')}</span><button data-ws-reset>清除筛选</button></div>`:''}
     <div id="wild-results" class="${boardOpen&&(wildQuery.trim()||more690)?'ws-browsing':''}">${boardOpen?
       '<div data-ws-first>'+front.html+'</div>'+modes+periodHtml+'<div data-ws-items>'+results+'</div>':results}</div>
@@ -10754,9 +10771,20 @@ pcpAppBus588.document.addEventListener('click',e=>{
   }
   const timeBtn=e.target.closest?.('#hunt-periods [data-hour312],#hunt-periods [data-diff312]');
   if(timeBtn&&wildView){
-    if(timeBtn.dataset.hour312!=null){delay312=Number(timeBtn.dataset.hour312);change312='all'}
-    else change312=timeBtn.dataset.diff312;
-    wildPage=0;render();return;
+    if(timeBtn.dataset.hour312!=null){
+      delay312=Number(timeBtn.dataset.hour312);change312='all';wildPage=0;render();return;
+    }
+    const same=change312===timeBtn.dataset.diff312&&!wildPage;
+    change312=timeBtn.dataset.diff312;wildPage=0;
+    if(!canCompare312(wildView,Date.now())){render();return}
+    if(same)return;
+    for(const b of timeBtn.parentElement.querySelectorAll('[data-diff312]'))b.setAttribute('aria-pressed',String(b===timeBtn));
+    const counts=wildCounts(wildView.filtered());
+    for(const opt of document.getElementById('wild-owned').options){
+      const info=WFILT_OPTS.find(([key])=>key===opt.value);
+      if(info)opt.textContent=info[1]+' · '+counts[opt.value];
+    }
+    updateWildResults();return;
   }
   const mode=e.target.closest?.('[data-wmode]');
   if(mode){
