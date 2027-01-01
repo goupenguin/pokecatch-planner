@@ -167,7 +167,8 @@ async function check(p,kind,restored=false,s=null){
   }catch(e){console.error(kind,engine,p.errors,await p.evaluate(()=>[audit745,store633.pcpUgGoal,store633.pcpUgGem745,
     document.querySelector('[data-ug-gem-note745]')?.textContent,document.querySelector('[data-pcp-ug-toggle]')?.textContent]));throw e}
 }
-(async()=>{
+module.exports={native,panel};
+if(require.main===module)(async()=>{
   const browser=await play[engine].launch({headless:true});
   try{
     const game=await native(browser);

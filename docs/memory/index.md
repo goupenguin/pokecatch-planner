@@ -3,8 +3,10 @@
 从仓库根运行 python scripts/knowledge.py 糖厂 配队。多词取交集，无命中先拆词或换别名。默认只返回少量片段，路径与行号用于核实原件。历史记录不代表当前状态。
 
 |模块|检索词|源码入口|测试入口|
-|REL98|6.5.98 闪光狙击战报按需展开、商店逐项留数、全卖、迟到回执、训练家隔离、发布回归|chrome/app.js chrome/game.js scripts/qa-scope848.cjs scripts/classic-build.cjs|tests/wild864.ui.cjs tests/shop760-native.ui.cjs scripts/qa-release443.cjs QA-REL98.md|
 |---|---|---|---|
+|GEO867|地下通道 晶洞规划 开洞顺序 至尊 传说 18 属性 培养天数 库存|chrome/core.js chrome/view140.js chrome/app.js chrome/game.js|tests/geo867-plan.test.cjs tests/geo867.official.cjs tests/geo867.ui.cjs QA-GEO867.md|
+|ARC866|阿尔宙斯 期号 预排 第一面护盾 第二面护盾 精英 官方推荐|chrome/core.js chrome/game.js chrome/app.js chrome/calc.js chrome/planner-store569.js|tests/arc866-world.test.cjs tests/arc866.official.cjs tests/world736.ui.cjs QA-ARC866.md|
+|REL98|6.5.98 闪光狙击战报按需展开、商店逐项留数、全卖、迟到回执、训练家隔离、发布回归|chrome/app.js chrome/game.js scripts/qa-scope848.cjs scripts/classic-build.cjs|tests/wild864.ui.cjs tests/shop760-native.ui.cjs scripts/qa-release443.cjs QA-REL98.md|
 |REL97|6.5.97 小窗首行、同帧首领重绘、主队和替补胜负记录、地下结算|chrome/app.js chrome/boss-calc584.js|tests/wild858.ui.cjs tests/wild842-script.ui.cjs tests/boss863-pair.test.cjs tests/boss863-render.test.cjs QA-REL97.md|
 |UX862|闪光狙击 晚出发 手机 小浮窗 预览 用户脚本|chrome/app.js scripts/qa-scope848.cjs|tests/wild858.ui.cjs tests/wild842-script.ui.cjs tests/qa-scope848.test.cjs QA-UX862.md|
 |UX864|闪光狙击 战报 按需展开 同步回执 局部更新|chrome/app.js scripts/qa-scope848.cjs|tests/wild480.test.cjs tests/wild864.ui.cjs tests/qa-scope848.test.cjs QA-UX864.md|

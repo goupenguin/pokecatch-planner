@@ -65,7 +65,7 @@ async function run(browser){
         const now=Date.now(),first=now-21*864e5;
         const used=i=>Object.fromEntries(Array.from({length:6},(_,j)=>['fixture'+(i*6+j),true]));
         const wb={ed:4,day:0,n:1,used:used(0),s2:{ed:4,day:0,n:1,used:used(1)}};
-        const ed={n:4,boost:[1.3,1.5,1.7]};
+        const ed={n:4,boost:[1.3,1.5,1.7],hp:18081004065,dealt:12054002710};
         if(state!=='first'){
           ed.fallAt=now-7200000;
           if(state!=='normal')wb.caught=4;
@@ -82,12 +82,16 @@ async function run(browser){
     },snapshot);
     await open();
     await shown('第一面护盾');await shown('追赶倍率 ×1.3');
+    await shown('6,027,001,355');await shown('33.3%');
     assert.equal(await details.count(),2);
     const names=()=>details.locator('small').allTextContents();
     const a=await names();
     assert.equal(new Set(a).size,12);assert(!a.some(n=>/阿尔宙斯|班基拉斯/.test(n)),a.join());
     await check('first');
     await send('second');await shown('当前妖精属性');await shown('等待第二面护盾击破');
+    await shown('60.0%');await shown('毒、钢系成员伤害 ×1.5');
+    await card.locator('details[data-fold^="arcTips866"] summary').click();
+    assert.equal(await card.locator('.arc-tips866 small').count(),12);
     const b=await names();
     assert.equal(new Set(b).size,12);assert(!b.some(n=>/阿尔宙斯|快龙/.test(n)),b.join());
     assert(a.some(n=>n.includes('快龙'))&&b.some(n=>n.includes('班基拉斯')));
@@ -96,11 +100,33 @@ async function run(browser){
     await send('locked');await shown('先完成本期普通捕获战');assert.equal(await details.count(),0);
     await send('stale');await shown('本期待同步');await shown('请先打开世界首领页');await stage('本期待同步');assert.equal(await details.count(),0);
     await send('unknown',{493:{ed:4,t:4}});await shown('属性尚未全部揭晓');await stage('属性待揭晓');
+    assert.equal(await card.locator('.arc-tips866').count(),0);
     assert.doesNotMatch(await p.locator('button.bmini[data-bo="493"] .pill').innerText(),/模拟|胜率|%|秒/);
     assert.equal(await p.locator('#bdetail #pcp-boss-setteam').count(),0);
     await send('normal');await shown('普通捕获 · 每胜一球');await check('normal');await jump('normal');
     await send('elite',{493:{ed:4,t:4}});await open();await shown('精英 5 档');await check('elite');await jump('elite5');
     await send('chroma',{493:{ed:4,t:5}});await open();await shown('异色捕获 · 每胜一球');await check('chroma');await jump('chroma');
+    await p.evaluate(s=>{
+      const first=Date.parse('2026-11-06T17:00:00Z');
+      const now=Date.parse('2027-01-01T15:00:00Z');
+      Date.now=()=>now;
+      s.under.day=PCP.ugDate();
+      const world736=PCP.worldState736({wb:{caught:8}},{first,at:now,ed:{n:8,fallAt:now-5*864e5}},now);
+      PCP_APP.setSnap({...s,world736,readAt:now},'world736');
+    },snapshot);
+    await p.click('#tabs button[data-t="raids"]');
+    const entry=p.locator('.shield699');
+    assert.match(await entry.innerText(),/第 9 期.*01:00.*预排/);
+    await entry.click();await shown('第一面护盾预排');
+    assert.equal(await details.count(),3);
+    assert.doesNotMatch(await card.innerText(),/已破|今日.*可打|第 8 期/);
+    assert.equal(await p.locator('#bdetail #pcp-boss-setteam').count(),0);
+    for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
+      await p.setViewportSize({width,height});
+      await card.evaluate(el=>el.scrollIntoView({block:'start'}));
+      assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(dir)await p.screenshot({path:path.join(dir,'world-preview-'+engine+'-'+width+'.png')});
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS WORLD736 panel',engine,'both shields, stale/unknown, normal/elite/chroma calculator and three viewports');
   }catch(e){

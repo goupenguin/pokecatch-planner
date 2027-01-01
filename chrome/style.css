@@ -594,7 +594,7 @@ header,#tabs,.card,.stc,.stc:hover{box-shadow:none!important}
 #main .bmini .pill{white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-variant-numeric:tabular-nums}
 #main .best86 button :is(b,small){min-width:0;overflow-wrap:anywhere}
 #main .best86 button small{text-align:right}
-.arc h4{margin:10px 0 4px}.arc .arc-team{display:flex;flex-wrap:wrap;gap:4px}.arc .mini{display:inline-flex;align-items:center;gap:2px;max-width:100%;overflow-wrap:anywhere}
+.arc h4{margin:10px 0 4px}.arc .arc-team,.arc .arc-tips866{display:flex;flex-wrap:wrap;gap:4px}.arc .mini{display:inline-flex;align-items:center;gap:2px;max-width:100%;overflow-wrap:anywhere}
 .bmini .bn .lstg{display:block;width:max-content;max-width:100%;margin:2px auto 0;overflow:hidden;text-overflow:ellipsis}
 .legord .lstg{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 
@@ -2653,6 +2653,8 @@ html[data-fit] body #main[data-page] .battle699 button{
 #main :is([data-fold="chapter699"],[data-fold="boss-grid699"]) .bgen{border:0;padding:3px;margin:0}
 #main .boss-focus699 button[aria-expanded=true] b{color:var(--mint)}
 #main .shield699{max-width:100%;white-space:normal}
+.arc-progress866{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.arc-progress866 progress{display:block;accent-color:#62becc;max-width:100%;width:100%;height:10px;margin:4px 0}
 #main #raid440>#skills94{background:none;border:none;border-top:1px solid var(--line);border-radius:0;padding:0;margin:0}
 
 html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs button,.eg610-scope button,summary){

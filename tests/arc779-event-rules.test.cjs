@@ -21,7 +21,7 @@ assert.equal(pre,plan(first-2000));
 assert.equal(event(first-1).status,'scheduled');
 assert.match(event(first-1).effectiveFrom,/2027-01-02 01:00/);
 assert.equal(event(first).status,'active');
-assert.match(event(first).statusLabel,/第 1 期.*待同步/);
+assert.match(event(first).statusLabel,/第 9 期.*待同步/);
 assert.equal(pre.global.actions,plan(first).global.actions,'clock update must not re-rank the box');
 assert.equal(plan(first).global.chapterMegaRowap.minGapHours,1);
 assert.equal(rules.chapterMegaRowap.extendHours,1);

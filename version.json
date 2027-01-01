@@ -1,12 +1,11 @@
 {
-  "version": "6.5.98",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击战报按需展开，收到新记录不打断查看。商店设置改为逐项留数，新增全卖勾选，修复钱包与存档短暂不同步时无法出售的问题。",
-  "releaseNotes": "闪光狙击战报按需展开，收到新记录不打断查看。商店设置改为逐项留数，新增全卖勾选，修复钱包与存档短暂不同步时无法出售的问题。",
-  "sha256": "d5c601b602626706cf66acea29a462c225905e4ed1467a5d05ccfd9214ca6f4d",
-  "firefoxSha256": "714f4cfc98e0b9346eb363376b17895b50042c1c0da78ad7e8727a0ad8b010d2",
-  "userscriptSha256": "bb3b0b2836e0c26e5ee9c7996b3b8fde433f0cd667ed9cf0b5048dbf11955f1b",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/676c75c46d457e4436da58fd2c836f42885b163b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/676c75c46d457e4436da58fd2c836f42885b163b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/676c75c46d457e4436da58fd2c836f42885b163b/pcplanner.user.js",
-  "revision": "676c75c46d457e4436da58fd2c836f42885b163b"
+  "version": "6.5.99",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。阿尔宙斯团战新增开场预排、双盾进度和当期推荐。地下通道与规划器新增晶洞规划，可查接下来 10 个的顺序和 18 属性培养所需天数。",
+  "releaseNotes": "阿尔宙斯团战新增开场预排、双盾进度和当期推荐。地下通道与规划器新增晶洞规划，可查接下来 10 个的顺序和 18 属性培养所需天数。",
+  "sha256": "29cd0331e148c80139a152e30f0b8c843fccb999cf561267c28baf2dea9a7106",
+  "firefoxSha256": "d3aaa7a43d31bf77fd89dfa821aee57b5cd42e2447ab434f64fb01939dfad8d6",
+  "userscriptSha256": "299501ee5338951a24ce4318855da530651b93800a76738773975d1087a0f0dd",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
