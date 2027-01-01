@@ -28,7 +28,9 @@ async function check(browser,width,height){
     await page.clock.setFixedTime(new Date(dry));
     await page.evaluate(()=>{
       PCP_APP.setup442();
-      const original=PCP.stoneCalendar;window.calendarCalls=0;
+      const original=PCP.stoneCalendar,rank=PCP.stoneRanks105;
+      window.calendarCalls=window.rankCalls=0;
+      PCP.stoneRanks105=(...a)=>{rankCalls++;return rank(...a)};
       PCP.stoneCalendar=(...a)=>{calendarCalls++;return original(...a)};
       PCP_APP.update887({route:{megaThrough:101}});
     });
@@ -61,6 +63,31 @@ async function check(browser,width,height){
     const until=rain+20*60000;
     await page.evaluate(until=>PCP_APP.update887({id:27,route:{megaThrough:101,at:{243:{ch:31,until},245:{ch:36,until}}},detail:'swampertite'}),until);
     await inspect('roaming',[36]);
+    await page.evaluate(()=>{
+      window.calendarCalls=window.rankCalls=0;
+      PCP_APP.update887({id:28,route:{megaThrough:-1},unlocked:0,detail:'swampertite'});
+    });
+    await detail.getByText(/卡洛斯联盟/).first().waitFor({timeout:2500});
+    const locked=await detail.innerText();
+    assert.match(locked,/卡洛斯联盟/);assert.match(locked,/下雨/);
+    assert.doesNotMatch(locked,/暂无合适天气|现在可刷|现在就可以|正在开放/);
+    assert.equal(await page.locator('#main .stc.live,[data-fold=stone-time699],.mdet [data-travel],.mdet [data-raid84]').count(),0);
+    await detail.evaluate(e=>e.scrollIntoView({block:'start'}));
+    await photo('locked');
+    await press('[data-fold=mq-add]>summary');
+    await page.locator('.mq-pick [data-mqadd]').first().waitFor({state:'attached',timeout:2800});
+    assert.equal(await page.locator('.mq-card [data-travel],.mq-card [data-raid84]').count(),0);
+    await press('[data-fold=mq-add]>summary');
+    const agenda=await page.evaluate(()=>PCP_APP.agenda887());
+    assert.match(agenda,/卡洛斯联盟/);assert.doesNotMatch(agenda,/data-travel|slot84|正在开放/);
+    assert.deepEqual(await page.evaluate(()=>[calendarCalls,rankCalls]),[0,0],'locked grid, queue and agenda skip forecasts and rankings');
+    await page.evaluate(()=>PCP_APP.update887({badges:['Maître Kalos'],detail:'swampertite'}));
+    await detail.getByText(/暂无可用路线/).first().waitFor({timeout:2500});
+    assert.match(await detail.innerText(),/暂无可用路线/,'a matching weather interval may have no accessible chapter');
+    assert.doesNotMatch(await detail.innerText(),/暂无合适天气/);
+    await page.evaluate(()=>PCP_APP.update887({route:{megaThrough:101},unlocked:101,badges:[],detail:'swampertite'}));
+    await detail.locator('.fc-list li').nth(5).waitFor({timeout:2500});
+    await inspect('unlocked',[31,36].filter((_,i)=>skies(rain)[i]==='rain'));
     await press('[data-dclose=mega]');
     await detail.waitFor({state:'detached',timeout:2300});
     await page.evaluate(()=>{window.calendarCalls=0;PCP_APP.update887({id:34,complete:true})});
@@ -77,7 +104,7 @@ async function check(browser,width,height){
     await page.evaluate(()=>PCP_APP.update887({detail:'swampertite'}));
     await detail.waitFor();
     assert.deepEqual(errors,[]);
-    console.log('PASS',engine,width,'storm, rain, roaming, switch, 42 complete, deep link, overflow');
+    console.log('PASS',engine,width,'storm, rain, roaming, locked, queue, no route, unlock, switch, 42 complete, deep link, overflow');
   }finally{await page.close()}
 }
 (async()=>{

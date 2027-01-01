@@ -17,9 +17,11 @@ const apps=sources.map(src=>{
         adv:{chapter:0,unlocked:101,badges:{},gifts:{}},mega:{g:{},s:{}}});
       SH=C.shinyCtx(SNAP);TAB='mega';MAINHTML=null;MSEL=null;
     },
-    update887({id,complete=false,route,detail}={}){
+    update887({id,complete=false,route,detail,unlocked,badges}={}){
       if(id)SNAP.seed.id=id;
       if(route)SNAP.roam=route;
+      if(unlocked!=null)SNAP.story.unlocked=unlocked;
+      if(badges)SNAP.story.badges=badges;
       if(complete){
         SNAP.mega.g={};SNAP.mega.s={};
         for(const s of D.mega.stones)SNAP.mega.g[s.k]=SNAP.mega.s[s.k]=1;
@@ -29,6 +31,7 @@ const apps=sources.map(src=>{
       MAINHTML=null;
       render();
     },
+    agenda887(){return homeStones()},
     ranks887(key){return (rock105().get(key)||[]).map(r=>r.ci)},
     draw442(same=true){const html=mega();paintMain(html,same,0);return html},
     counts442(){
