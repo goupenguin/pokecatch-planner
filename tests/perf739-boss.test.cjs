@@ -155,4 +155,16 @@ trials(()=>act('recalc'));
 BC.resetOwner();
 trials(()=>open(s));
 BC.resetOwner();
+{
+  const squad=[248,473,461,464,471,131].map(i=>({i,u:'s'+i,s:true,l:100,r:0,w:'box'}));
+  const plainSnap=change(v=>{v.dexCaught=[];v.dexShiny=[];v.elite={};v.bossWeather={}});
+  C.setTiers(plainSnap);
+  const sh0=C.shinyCtx(plainSnap);
+  const r600=C.bossWin(249,squad,sh0,600),r1000=C.bossWin(249,squad,sh0,1000);
+  assert.equal(r600.trial?.n,600);
+  assert.equal(r1000.trial?.n,1000);
+  assert.notEqual(PCP.simPct575(r600.win),PCP.simPct575(r1000.win));
+  assert.equal(C.bossWin(249,squad.slice().reverse(),sh0,1000).win,r1000.win);
+  C.setTiers(s);
+}
 console.log('PASS PERF739 owner, worker, exact trial counts, boss/raid/HUD, legacy saves, shiny regions, live world order, loans, clock and manual replay');

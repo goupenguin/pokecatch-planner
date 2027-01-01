@@ -129,3 +129,28 @@ for(const [scope,mode,tier] of [['open','obtainable',eg],['allMega','all',eg.all
   assert(!Object.values(next.current).some(t=>t.uids.includes(mons[0].u)));
   console.log('PASS cache isolation, ownership, moves, friendship, loot, untouched reads and reused 12-map result');
 }
+
+// Verify boss 600 vs 1,000 divergence on real synthetic squads, slot-order
+// invariance for zone bosses, and explicit invalid reasons for unavailable teams.
+{
+  const bossSnap={...client,dexShiny:[],elite:{},bossWeather:{},mons:[]};
+  C.setTiers(bossSnap);
+  const bsh=C.shinyCtx(bossSnap);
+  const ids6=[248,473,461,464,471,131];
+  for(const [bid,rank] of [[249,0],[144,0],[382,4]]){
+    const team=ids6.map(i=>({i,u:'b'+i,s:true,l:100,r:rank,w:'box'}));
+    const r600=C.bossWin(bid,team,bsh,600),r1000=C.bossWin(bid,team,bsh,1000);
+    const rev1000=C.bossWin(bid,team.slice().reverse(),bsh,1000);
+    assert.equal(r600.trial?.n,600);
+    assert.equal(r1000.trial?.n,1000);
+    assert.notEqual(P.simPct575(r600.win),P.simPct575(r1000.win),bid+' r'+rank+' must distinguish 600 vs 1000');
+    assert.equal(rev1000.win,r1000.win,bid+' zone boss order invariance');
+  }
+  const awayTeam=ids6.map((i,j)=>({i,u:'a'+i,s:true,l:100,r:0,w:'box',godAway736:j===0}));
+  const awayRes=C.bossWin(249,awayTeam,bsh,1000);
+  assert.equal(awayRes.invalid,true);
+  assert.match(awayRes.reason,/地下派遣/);
+  const dupTeam=[ids6[0],ids6[0],...ids6.slice(2)].map((i,j)=>({i,u:'d'+j,s:true,l:100,r:5,w:'box'}));
+  assert.equal(C.bossWin(249,dupTeam,bsh,1000).invalid,true);
+  console.log('PASS boss 600/1000 divergence, zone slot-order invariance and invalid team reasons');
+}

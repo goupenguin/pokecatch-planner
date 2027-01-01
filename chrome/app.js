@@ -4714,7 +4714,7 @@ function targetMember874(i){
 // Never reuse another account's trials or retain previous save generations.
 // section600 scopes this map by account, battle inputs, data and day.
 function theoryCache874(){
-  return section600('theory874',[SNAP._calcSig||SNAP,C.compat],()=>new Map());
+  return section600('theory874',[SNAP._calcSig||SNAP,SH,C.compat],()=>new Map());
 }
 function feas(ids,member){
   const closed=ids.filter(i=>!member(i)?.s&&!trainingOpen874(i));
@@ -4732,11 +4732,16 @@ function altList(alts,res,kind,id){
   const member=kind==='ug'?targetMember874:ownBest;
   const rows=alts.map((a,n)=>({a,n,f:feas(a.ids,member)})).sort((x,y)=>(x.f.k===3)-(y.f.k===3)||x.n-y.n);
   return `<details class="why top10" data-alt874="${kind}" data-match874="${esc(id)}"><summary>📋 前 10 套方案（点开看）</summary><ol class="t10">${rows.map(({a,f})=>`<li class="${f.k===3?'dim':''}"><div class="t10-m">${a.ids.map(i=>`<span class="t10-s tap" ${jumpOf(i,member(i)?'own':'catch')}>${sprImg(i,!!(member(i)&&member(i).s))}<small>${esc(nm(i))}</small></span>`).join('')}</div><div class="t10-r"><b>全闪光毕业队 · ${res(a)}</b> · <span class="fz f${f.k}">${esc(f.txt)}</span>${f.k===1?`<small data-team874="${esc(a.ids.join(','))}"></small>`:''}</div></li>`).join('')}</ol></details>`}
-// Scope and account are already isolated by theoryCache874. Preserve order
-// because a different order can change an encounter.
-function altKey874(kind,id,ids){return kind+'|'+id+'|'+ids}
+// Scope and account are already isolated by theoryCache874. Zone boss fights
+// are slot-order invariant unless multiple Arceus forms compete for bossFace736.
+function altKey874(kind,id,ids){
+  const parts=kind==='boss'?String(ids).split(',').map(Number):null;
+  const list=parts&&C.isZoneBoss671(+id)&&parts.filter(PCP.isGod736).length<=1?parts.slice().sort((a,b)=>a-b).join(','):ids;
+  const mode=kind==='boss'?C.zoneInfo(+id):null;
+  return kind+'|'+id+(mode?'|'+mode.tier+':'+(mode.chroma?1:0):'')+'|'+list;
+}
 function bossTrialText874(result){
-  if(result.invalid)return result.reason==='missing-combat-data'?'对战资料不全，暂时无法试算':result.reason||'这队暂不可用';
+  if(!result||result.invalid)return result?.reason==='missing-combat-data'?'对战资料不全，暂时无法试算':result?.reason||'这队暂不可用';
   return '你现在这几只，胜率 '+pcW(result.win);
 }
 // On expansion only run comparisons without a matching training result.
@@ -4760,7 +4765,7 @@ pcpAppBus588.on(document,'toggle',e=>{
 },true);
 function trainingTrial100(id,team){
   const actor=m=>[m.i,m.u,m.l,m.r,m.s,m.taste,m.b,m._o,m.s?SH.bonus(m):0,m.godAway736,m.god736,m.statMult,m.link89];
-  const faces=team.some(m=>PCP.isGod736(m.i))?SH.god736?.faces?.map(actor):null;
+  const faces=team.some(m=>PCP.isGod736(m.i))?[SH.god736?.bonus||0,SH.god736?.faces?.map(actor)]:null;
   const key=memo94.key('theory103',[id,C.zoneInfo(id),C.bossModel677(SNAP),C.battleStamp736(SNAP,id),
     SH.night,SH.weather?.[id],team.map(actor),faces]);
   const hit=memo94.get(key);if(hit)return hit;
@@ -4770,6 +4775,7 @@ function trainingTrial100(id,team){
 }
 function theoBossSteps(b,T){const curT=T.ids.map(ownBest).filter(Boolean);const base=curT.length?trainingTrial100(b.bid,curT):{win:0,dealt:0};const st=[];
   if(!base.invalid&&base.win<0.9995)for(const o of theoStepOpts(T.ids,true)){const nt=T.ids.map(i=>o.i===i?o.mk():ownBest(i)).filter(Boolean);const r=trainingTrial100(b.bid,nt);
+    if(r.invalid)continue;
     const dw=r.win-base.win,dd=r.dealt-base.dealt;if(dw>=0.005||(base.win<0.02&&r.win<0.02&&dd>=0.02))st.push({...o,d:dw>=0.005?{w:dw}:{dd}})}
   st.sort((x,y)=>((y.d.w||0)-(x.d.w||0))||((y.d.dd||0)-(x.d.dd||0)));return {base,st}}
 function theoBossSection(b){if(!b||!b.size||b.size>6)return '';const T=theoBossPlan(b);
@@ -4790,7 +4796,7 @@ function theoBossSection(b){if(!b||!b.size||b.size>6)return '';const T=theoBossP
   // A complete matching row already has the 1,000-battle training result.
   // Never project a partial party's win rate onto a six-member alternative.
   const full=TT.ids.every(ownBest),current=bossTrialText874(base);
-  if(T.alts?.length&&full)cache.set(altKey874('boss',b.bid,TT.ids.join(',')),current);
+  if(T.alts?.length>1&&full)cache.set(altKey874('boss',b.bid,TT.ids.join(',')),current);
   h+=`<h4>要到这一步，先练什么</h4>`;
   if(base.invalid)return h+'<p class="sub">'+esc(current)+'</p></section>';
   if(base.win>=0.9995){return h+`<p class="sub">✅ ${esc(current)}。不用为它专门去练。</p></section>`}
@@ -12088,9 +12094,16 @@ function paintPage503(main,html,sameContext){
          (TAB==='trade'&&k==='ord:异色交换'&&patchTradeCard759(old,fresh))){
         node=old;
         if(k==='fold:forecast558'&&old.open)drawForecast558(old.querySelector('[data-forecast558]'));
+        if(old.nodeType===1)for(const alt of old.querySelectorAll('[data-alt874][open]'))fillAlternatives874(alt);
         if(raw578)old._raw578=raw578;
       }
-      else if(old.nodeType===1&&fresh.nodeType===1&&old.tagName===fresh.tagName)keepImages503(old,fresh);
+      else if(old.nodeType===1&&fresh.nodeType===1&&old.tagName===fresh.tagName){
+        keepImages503(old,fresh);
+        for(const prevAlt of old.querySelectorAll('[data-alt874="boss"][open]')){
+          const nextAlt=[...fresh.querySelectorAll('[data-alt874="boss"]')].find(a=>a.dataset.match874===prevAlt.dataset.match874);
+          if(nextAlt){nextAlt.open=true;fillAlternatives874(nextAlt)}
+        }
+      }
     }
     if(node===fresh&&raw578)node._raw578=raw578;
     if(old&&!taken.has(old)){
