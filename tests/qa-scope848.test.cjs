@@ -2,7 +2,29 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {select,changes}=require('../scripts/qa-scope848.cjs');
 const all=select(null);
-assert.equal(all.groups.length,6);
+assert.deepEqual(all.groups,['underground','combat','control','wild','feeding','sync','overnight','trade']);
+// A split, rename or new entry point should never silently drop regressions.
+for(const file of ['chrome/future-driver.js','chrome/ui/page.html','chrome/feature/style.css','manifests/test.json']){
+  assert.deepEqual(select([file]),all,file);
+  assert.deepEqual(select(['chrome/sync.js',file]),all,file);
+}
+for(const manifest of [require('../chrome/manifest.json'),require('../manifests/firefox-classic.json')]){
+  for(const block of manifest.content_scripts)
+    for(const name of block.js)assert(select(['chrome/'+name]).groups.length,name);
+}
+for(const [file,unit] of Object.entries({
+  'candy-engine.js':'night689-candy','glue.js':'panel704-start','reminders.js':'night723-events',
+  'tower.js':'tower721-weeks','wake-lock.js':'wake492','trade428.js':'trade688',
+  'wild-options.js':'wild521','vault.js':'receipts485','drive-auto.js':'receipts485',
+  'game.js':'save702-receipts','ug-batch.js':'save702-root','idle416.js':'night689'
+})){
+  assert(select(['chrome/'+file]).units.includes(unit),file+' needs '+unit);
+}
+for(const name of all.units){
+  assert(select(['tests/'+name+'.test.cjs']).units.includes(name),name);
+}
+assert.deepEqual(select(['docs/guide.md','QA-EXAMPLE.md','chrome/icon-48.png']).groups,[]);
+assert.deepEqual(select(['chrome/trade428.js']).groups,['trade']);
 for(const f of ['chrome/compute.js','chrome/core.js','chrome/game.js','chrome/worker.js','chrome/joint-loans.js','chrome/ug-batch.js']){
   const {units,browser}=select([f]);
   assert(units.includes('ug689-joint')&&units.includes('ug-batch848'),f);

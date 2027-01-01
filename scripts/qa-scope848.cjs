@@ -23,7 +23,8 @@ function changes(base=process.env.PCP_QA_BASE){
 const bothEngines=(...names)=>names.flatMap(name=>['chromium','firefox'].map(ENGINE407=>[name,{ENGINE407}]));
 const groups=[
   {name:'underground',files:/^chrome\/(?:ug-batch|joint-loans|compute|calc|worker|combat-core569|team-switch630|game|app|core|save-worker)\.js$|^tests\/(?:ug|save702)/,
-   units:['ug-batch848','ug689-joint','ug689-conflicts','ug689-order','ug689-plates','ug535-output','ug-global-gate','ug762-pairs'],
+   units:['ug-batch848','ug689-joint','ug689-conflicts','ug689-order','ug689-plates','ug535-output','ug-global-gate','ug762-pairs',
+     'ug689-first','ug689-reader','ug689-reserves','save702-root','save702-receipts'],
    browser:[
      ['ug-turbo566',{GROWTH82:'partialXp,otherXp,actorXp,withdraw,switch,wild'}],
      ['ug-turbo566',{DISPATCH848:'all'}],
@@ -32,23 +33,42 @@ const groups=[
      ['ug689-dispatch',{},'quickDenied','cancelAfter','normal','quick4','stop','owner','partial','expiry'],
      ['ug-unify568',{}],['ug689-support',{}]
    ]},
-  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565)\.js$|^tests\/(?:league|combat|boss|opt640|team846)|^scripts\/(?:precompute-endgame|team-)/,
-   units:['league848','league541','combat614','boss845','opt640-view-cache','team846-bloc','team846-candy','team846-live']},
-  {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425|hud-health|grad-view403|render-mode)\.js$|^tests\/(?:away|hidden|resume|hold847|owner441|control855|receipts485|power492|idle707|vx584-overnight|vx600-soak)/,
-   units:['away783','control855','receipts485','resume498','power492','idle707-rest','vx584-overnight-load'],browser:bothEngines('owner441','away783','hold847'),
+  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565|boss-calc584|candy-engine|candy-worker|giant(?:-engine|-worker)?|outcomes|tower(?:-engine)?|training140|turn-order)\.js$|^tests\/(?:league|combat|boss|opt640|team846)|^scripts\/(?:precompute-endgame|team-)/,
+   units:['league848','league541','combat614','boss845','opt640-view-cache','team846-bloc','team846-candy','team846-live',
+     'tower721-weeks','tower736','outcomes520','night689-candy']},
+  {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425|hud-health|grad-view403|render-mode|glue|reminders|wake-lock|diag569|hud-style|action-guard569)\.js$|^tests\/(?:away|hidden|resume|hold847|owner441|control855|receipts485|power492|idle707|vx584-overnight|vx600-soak)/,
+   units:['away783','control855','receipts485','resume498','power492','idle707-rest','vx584-overnight-load',
+     'wake492','wake693-clock','scheduler492','panel704-start','night723-events'],
+   browser:bothEngines('owner441','away783','hold847'),
    serial:[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']]},
-  {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker)\.js$|^tests\/(?:wild|hunt)/,
-   units:['wild842','wild690'],browser:bothEngines('wild690','wild849')},
-  {name:'feeding',files:/^chrome\/(?:game|calc|core|farm150|save-worker)\.js$|^tests\/(?:feed|candy|lines441|doses)/,
+  {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker|wild-panel|wild-options|mega-shiny-guide630)\.js$|^tests\/(?:wild|hunt)/,
+   units:['wild842','wild690','wild521'],browser:bothEngines('wild690','wild849')},
+  {name:'feeding',files:/^chrome\/(?:game|calc|core|farm150|farm-worker|save-worker)\.js$|^tests\/(?:feed|candy|lines441|doses)/,
    units:['feed759','feedcost554'],
    browser:bothEngines('feed851')},
-  {name:'sync',files:/^chrome\/(?:sync|bg|core|game|app|save-worker|idle416|drive-auto)\.js$|^tests\/(?:sync|plan664)/,
-   units:['sync700-queue','plan664-sync'],browser:[['plan664-sync',{}]]}
+  {name:'sync',files:/^chrome\/(?:sync|bg|core|game|app|save-worker|idle416|drive-auto|drive|vault|recovery)\.js$|^tests\/(?:sync|plan664)/,
+   units:['sync700-queue','plan664-sync','receipts485'],browser:[['plan664-sync',{}]]},
+  {name:'overnight',files:/^chrome\/(?:idle416|game|core|glue|worker|evtworker|compute|calc|app|bloc|cf|candy-engine|candy-worker|planner-store569|cache)\.js$|^tests\/night689/,
+   units:['night689','night689-read','night689-route','night689-transport','night689-candy','idle744']},
+  {name:'trade',files:/^chrome\/(?:game|core|trade428|market221)\.js$|^tests\/trade/,
+   units:['trade688']}
 ];
 const shared=/^(?:chrome\/(?:data\/|manifest\.json|style\.css|game-control\.js$)|manifests\/firefox-classic\.json|scripts\/(?:classic-build|classic-user|qa-|build\.cjs)|tests\/(?:qa-scope|client673))/;
+// The group list is an optimization. Unclassified runtime code must not
+// look like a documentation change, including mixed changes and deletions.
+const runtime=/^(?:chrome|manifests)\/.+\.(?:[cm]?js|css|html|json)$/i;
+const direct=new Map();
+for(const g of groups){
+  for(const file of [...g.units.map(n=>n+'.test.cjs'),...(g.browser||[]).map(([n])=>n+'.ui.cjs'),
+                      ...(g.serial||[]).map(([n])=>n+'.test.cjs')]){
+    const key='tests/'+file;
+    if(!direct.has(key))direct.set(key,new Set());
+    direct.get(key).add(g);
+  }
+}
 function select(files){
-  const all=files===null||files.some(f=>shared.test(f));
-  const picked=groups.filter(g=>all||files.some(f=>g.files.test(f)));
+  const all=files===null||files.some(f=>shared.test(f)||runtime.test(f)&&!groups.some(g=>g.files.test(f)));
+  const picked=groups.filter(g=>all||files.some(f=>g.files.test(f)||direct.get(f)?.has(g)));
   const units=[...new Set(['qa-scope848',...picked.flatMap(g=>g.units)])];
   const browser=picked.flatMap(g=>g.browser||[]);
   // Timing and listener samples must not race the parallel unit pool.
