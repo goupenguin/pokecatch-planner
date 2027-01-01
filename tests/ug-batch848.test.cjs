@@ -22,6 +22,7 @@ const prepare=(quick=false)=>{
 };
 for(const quick of [true,false]){
   const job=prepare(quick);
+  assert.throws(()=>batch.finish(job));
   for(const [i,row] of job.rows.entries()){
     assert.throws(()=>batch.launch(job,job.rows[(i+1)%4]));
     batch.launch(job,row);
@@ -33,6 +34,10 @@ for(const quick of [true,false]){
     assert(!batch.acknowledge(job,state(i+1)));
     assert.equal(job.done,i+1);
   }
+  batch.finish(job);
+  assert(batch.busy);
+  assert.equal(batch.begin(offer),null);
+  assert.throws(()=>batch.send(job));
   batch.end(job);
 }
 for(const completed of [0,1,2,3]){
@@ -47,8 +52,13 @@ for(const completed of [0,1,2,3]){
   assert.throws(()=>batch.launch(job,job.rows[completed]));
   batch.end(job);
   assert(batch.late);
-  assert.equal(batch.reconcile(state(completed)),null);
-  assert.equal(batch.reconcile(state(completed+1)),completed+1);
+  let reads=0;
+  const slim=n=>({seed:trainer,under:{day,sent:offer.sent+n}});
+  const read=()=>{reads++;return state(completed+1)};
+  for(let i=0;i<100;i++)assert.equal(batch.reconcile(slim(completed),read),null);
+  assert.equal(reads,0);
+  assert.equal(batch.reconcile(slim(completed+1),read),completed+1);
+  assert.equal(reads,1);
   assert(!batch.late);
   assert.equal(batch.reconcile(state(completed+1)),null);
 }
@@ -88,6 +98,10 @@ const replies=new Map(infos.map(({tag})=>[tag,{res:{actors82:['reserve','m2']}}]
 assert.deepEqual(new Set(B.actors(infos,replies)),new Set([...rows.flatMap(r=>r.team),'reserve']));
 replies.delete('b3');
 assert.equal(B.actors(infos,replies),null);
+for(const invalid of [null,'',{},true,NaN]){
+  replies.set('b3',{res:{actors82:[invalid]}});
+  assert.equal(B.actors(infos,replies),null);
+}
 assert.deepEqual(B.fixedSupport({under:{seq:8},localUnder689:true},rows,rows[2]),{fixed252:true,offset252:2,turns689:4});
 for(const extra of [{eggServer:true},{under:{seq:-1}},{under:{seq:Number.MAX_SAFE_INTEGER}},{under:{seq:3,seqKnown252:false}}])
   assert.deepEqual(B.fixedSupport({under:{seq:8},localUnder689:true,...extra},rows,rows[2]),{});

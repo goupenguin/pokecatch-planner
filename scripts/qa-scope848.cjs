@@ -25,7 +25,7 @@ const groups=[
    units:['ug-batch848','ug689-joint','ug689-conflicts','ug689-order','ug689-plates','ug535-output','ug-global-gate'],
    browser:[
      ['ug-turbo566',{GROWTH82:'partialXp,otherXp,actorXp,withdraw,switch,wild'}],
-     ['ug-turbo566',{DISPATCH848:'1'}],
+     ['ug-turbo566',{DISPATCH848:'all'}],
      ['ug-turbo566',{FLIGHT762:'flight,flightLocal,flightWithdraw,flightSwitch,flightCancel,flightWild'}],
      ['ug-turbo566',{COLD709:'cold4,coldNone4,coldCancel4'}],
      ['ug689-dispatch',{},'quickDenied','cancelAfter','normal','quick4','stop','owner','partial','expiry'],
@@ -51,7 +51,7 @@ function select(files){
 function browser(plan){
   for(const [name,opts,...args] of plan.browser){
     const env={...process.env};
-    for(const k of ['ENGINE407','ENGINES','GROWTH82','FLIGHT762','COLD709','DISPATCH848','RECOVER612','EXT517'])
+    for(const k of ['ENGINE407','ENGINES','GROWTH82','FLIGHT762','COLD709','BRIDGE848','DISPATCH848','RECOVER612','EXT517'])
       delete env[k];
     Object.assign(env,opts);
     if(name.startsWith('ug')){

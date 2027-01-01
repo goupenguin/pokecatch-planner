@@ -70,6 +70,13 @@ function createBatch(){
       if(phase!=='cancelled')phase='dispatching';
       return true;
     },
+    finish(candidate){
+      requirePhase(candidate,'dispatching');
+      if(job.done!==job.rows.length)throw Error('派遣回执尚未齐全');
+      // The party editor has a separate lease, but no new batch may start
+      // until it has returned control to the player.
+      phase='finishing';
+    },
     cancel(){
       if(!job||phase==='cancelled')return;
       if(phase==='ready'){clear();return}
@@ -83,13 +90,17 @@ function createBatch(){
         row:{bay:pending.bay,team:pending.team.slice(),start:pending.start,guest:pending.guest}};
       clear();
     },
-    reconcile(state){
+    reconcile(state,read){
       if(!late||job||!state?.under)return null;
-      if(P.ugOwner({seed:state.trainer})!==late.owner||state.under.day!==late.day||
+      if(P.ugOwner(read?state:{seed:state.trainer})!==late.owner||state.under.day!==late.day||
          +state.under.sent>late.sent+late.done+1){late=null;return null}
       if(+state.under.sent!==late.sent+late.done+1)return null;
+      // Paint has a slim snapshot. Only read the full slot after its counter
+      // advances, and confirm owner, day and slot again in that live save.
+      const full=read?read():state;
+      if(!full?.under||+full.under.sent<late.sent+late.done+1)return null;
       const old=late;late=null;
-      return receipt(old,old.row,state)?old.done+1:null;
+      return receipt(old,old.row,full)?old.done+1:null;
     }
   };
 }
@@ -139,7 +150,10 @@ function actors(infos,results){
     if(!tag)continue;
     const list=results.get(tag)?.res?.actors82;
     if(!Array.isArray(list))return null; // legacy or partial reply: retain strict XP comparison
-    for(const u of list)ids.add(String(u));
+    for(const u of list){
+      if(!(typeof u==='string'&&u.length||Number.isSafeInteger(u)))return null;
+      ids.add(String(u));
+    }
   }
   return [...ids];
 }

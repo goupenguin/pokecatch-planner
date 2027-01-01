@@ -264,10 +264,20 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     await page.addScriptTag({ path: path.join(extDir, f) });
   }
   await page.evaluate(()=>{
+    const bays=new WeakMap();
+    for(const key of ['loanTurns689','loanOptions535']){
+      const solve=PCP[key];
+      PCP[key]=(row,...args)=>{
+        bays.set(row.team,row.bay);
+        return solve(row,...args);
+      };
+    }
     const choose=PCP.jointDepartures689;
     PCP.jointDepartures689=(...args)=>{
       const best=choose(...args);
-      if(best)__t566.plan={borrow:best.borrow,teams:best.picks.map(p=>p.team.map(String))};
+      if(best)__t566.plan={borrow:best.borrow,teams:best.picks.map((p,i)=>({
+        bay:bays.get(args[2].bases689[i]),team:p.team.map(String)
+      }))};
       return best;
     };
   });
@@ -401,13 +411,40 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   // proposal against every saved trio, and require real loans for loan tests.
   const borrowed=flat.filter(u=>u.startsWith('f:'));
   assert.equal(borrowed.length,st.t.plan.borrow,name+': saved loan count');
-  assert.deepEqual(Object.values(st.teams).filter(t=>t.length).map(t=>t.join(',')).sort(),
-    st.t.plan.teams.map(t=>t.join(',')).sort(),name+': every proposed trio saved');
+  assert.equal(new Set(st.t.plan.teams.map(r=>r.bay)).size,bays);
+  for(const {bay,team} of st.t.plan.teams){
+    assert.ok(Number.isInteger(bay),name+': missing bay in proposal');
+    assert.deepEqual(st.teams['under:'+bay],team,name+': proposed trio saved in bay '+bay);
+  }
   if(kind==='empty')assert.equal(borrowed.length,0);
   if(kind==='clean'||kind==='priorLoan'||doSend==='withdrawAtReady'||doSend==='withdrawBeforeSend')
     assert.ok(borrowed.length>0,name+': must exercise live loans');
 
-  if (doSend === 'withdrawAtReady') {
+  if (doSend === 'staleBridge'||doSend === 'lostBridge'||doSend==='liveBridge') {
+    assert.ok(borrowed.length>0,name+': needs a borrowed card');
+    const reads=await page.evaluate(kind=>{
+      const log=window.__t566;
+      log.clicks=[];
+      document.addEventListener('click',e=>{
+        const btn=e.target.closest('[data-ug-go]');
+        if(btn)log.clicks.push(btn.dataset.ugGo);
+      },true);
+      if(kind!=='liveBridge')real440.Cloud.friends.list.forEach(f=>{f.lend=[]});
+      if(kind==='lostBridge')browser.runtime.sendMessage=async()=>({ok:false,status:'loading'});
+      return window.reads709;
+    },doSend);
+    await send.tap();
+    await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:25000});
+    const state=await page.evaluate(()=>({...window.__t566,reads:reads709,sent:real440.Game.S.under.sent}));
+    if(doSend==='liveBridge'){
+      assert.equal(state.sent,st.sent+bays);
+      assert.equal(state.clicks.length,bays);
+    }else{
+      assert.deepEqual(state.clicks,[],name+': unverified guest must prevent the first click');
+      assert.equal(state.sent,st.sent);
+    }
+    if(doSend!=='lostBridge')assert.ok(state.reads>reads,name+': must read the native roster again');
+  } else if (doSend === 'withdrawAtReady') {
     await page.evaluate(()=>{
       const log=window.__t566;
       log.clicks=[];
@@ -460,6 +497,11 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   for (const engine of engines) {
     const browser = await pw[engine].launch({ headless: true });
     try {
+      if(process.env.BRIDGE848||process.env.DISPATCH848==='all'){
+        for(const mode of (process.env.BRIDGE848||'staleBridge,lostBridge,liveBridge').split(','))
+          await runScenario(browser,{name:engine+'-'+mode,isolated:true,kind:'cold1',doSend:mode});
+        if(process.env.BRIDGE848)continue;
+      }
       if(process.env.DISPATCH848){
         await runScenario(browser,{name:engine+'-withdraw-at-ready',isolated:false,kind:'clean',doSend:'withdrawAtReady'});
         continue;
