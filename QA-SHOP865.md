@@ -17,9 +17,10 @@
 - `python "$HOME/.t3/tools/qa-lifecycle/qa_run.py" -- node tests/shop760-native.ui.cjs chromium`，390×844、820×1180、1280×800 通过
 - 同一回归在 Firefox 通过，三种尺寸均通过。目录样本 56 个可售项、140 件，全部按原生回执完成，合计 `+6,387,500 ₽`
 - `node scripts/build.cjs` 和 `node scripts/verify-release.cjs` 通过，三端包均为 6.5.98
+- 主线提交 `5b186931` 已推送，固定包提交 `49a8388d`。`python scripts/check-downloads.py` 回读 Chrome ZIP、Firefox XPI 和用户脚本，版本、大小与 SHA-256 全部一致。
 - `git diff --check` 通过
 
 ## 尚未跑
 
 - 未使用真实账号、真实存档或实体安卓设备。
-- 未做线上下载地址回读，正式包仍需发布后再核对版本、哈希和固定链接。
+- 浏览器回归使用 0.6.41 合成离线存档，不能代替真实账号、真实存档或实体安卓长时运行。
