@@ -4,7 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
-|REL100|6.5.100 闪光狙击 普通预约 搜索 中文输入 重复同步 浮窗 缩放角 误约 安卓 chrome/style.css|chrome/app.js chrome/core.js chrome/hud-style.js scripts/qa-scope848.cjs|tests/ordinary506.ui.cjs tests/ordinary871.perf.cjs tests/wild771.ui.cjs tests/wild842-script.ui.cjs tests/perf850.ui.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/world736-picker.ui.cjs scripts/qa-release443.cjs QA-REL100.md|
+|REL100|6.5.100 3df9e374 cd0b9da2 闪光狙击 普通预约 搜索 中文输入 重复同步 浮窗 缩放角 误约 安卓 chrome/style.css|chrome/app.js chrome/core.js chrome/hud-style.js scripts/qa-scope848.cjs|tests/ordinary506.ui.cjs tests/ordinary871.perf.cjs tests/wild771.ui.cjs tests/wild842-script.ui.cjs tests/perf850.ui.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/world736-picker.ui.cjs scripts/qa-release443.cjs QA-REL100.md|
 |REL99|6.5.99 阿尔宙斯 团体战 晶洞规划 地下探险 时长 18 属性 商店全卖 版本校验 安卓 闪光狙击 预约|chrome/core.js chrome/game.js chrome/view140.js chrome/app.js scripts/release-window.py|tests/plan867-packed.ui.cjs tests/geo867.ui.cjs tests/world736.ui.cjs scripts/qa-release443.cjs QA-REL99.md|
 |GEO867|地下通道 晶洞规划 开洞顺序 至尊 传说 18 属性 培养天数 库存|chrome/core.js chrome/view140.js chrome/app.js chrome/game.js|tests/geo867-plan.test.cjs tests/geo867.official.cjs tests/geo867.ui.cjs QA-GEO867.md|
 |ARC866|阿尔宙斯 期号 预排 第一面护盾 第二面护盾 精英 官方推荐|chrome/core.js chrome/game.js chrome/app.js chrome/calc.js chrome/planner-store569.js|tests/arc866-world.test.cjs tests/arc866.official.cjs tests/world736.ui.cjs QA-ARC866.md|
