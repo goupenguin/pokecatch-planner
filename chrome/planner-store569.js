@@ -51,7 +51,8 @@
     if (!snap || !D) return { actions: [], loanPlan: null, upcoming: [], summary: '' };
     const items = snap.items || {};
     const gems = snap.under?.gems || {};
-    const endgame = D.endgame565 || null;
+    const root = D.endgame565;
+    const endgame = G.PCEndgameView565?.activeScope?.()==='allMega'&&root?.allMega?.cores?.length?root.allMega:root;
     const todayCandy = snap.program8?.candy || null;
     const todayBloc = snap.program8?.bloc?.boss || null;
     const outlook=loanOutlook699(snap,D,ctx,activity);
@@ -61,7 +62,7 @@
 
     // 2. Score immediately actionable endgame core upgrades (respecting otherTaste564 no-rewash guard!)
     const cores = Array.isArray(endgame?.cores) ? endgame.cores : [];
-    const tasteMap = endgame?.tastes || endgame?.taste || {};
+    const tasteMap = root?.tastes || root?.taste || {};
     const actions = [];
     const rainbowStock = itemQty(items, 'mystery-candy');
     const rareStock = itemQty(items, 'rare-candy');
@@ -215,9 +216,9 @@
   function project(snap, D, cache) {
     if (!snap) return null;
     const key = [
-      snap.seed?.id, snap.seed?.since, snap.updatedAt, !!snap.client640, JSON.stringify(snap.under?.gems),
+      G.PCEndgameView565?.activeScope?.(),snap.seed?.id, snap.seed?.since, snap.updatedAt, !!snap.client640, JSON.stringify(snap.under?.gems),
       snap.under?.sent, cache?.ugRuns, cache?.ugCurrent, snap.program8?.day, snap.program8?.candy, snap.program8?.bloc?.boss,
-      snap.items?.['rare-candy'], snap.items?.['mystery-candy']
+      ...['rare-candy','exp-candy-big','exp-candy-xl','mystery-candy','taste-spicy','taste-dry','taste-bitter','taste-sweet','taste-sour'].map(k=>snap.items?.[k])
     ].join('|');
     const prev = memoCache.get(snap), owned = G.PCP.trainingIndex874(snap);
     const events = D?.eventRules569 || null;

@@ -1,6 +1,6 @@
 /* 后台计算线程：不占用界面。只读存档副本，纯计算。按任务让出时间并报告进度。 */
 importScripts(...['combat-core569.js','core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
-let marketData72,loaded=null,base=null;
+let marketData72,loaded=null,base=null,loadedData874;
 // VX590: zero-PII, zero-spam error telemetry. diag569's PCPD lives in the page and
 // is normally absent in this Web Worker, so fall back to a bounded ring of {time,
 // tag} only — never messages, stacks, saves or paths.
@@ -59,7 +59,7 @@ PCC.tick=()=>{
     last=Date.now();
   }
 };
-const OPT_FILES=new Set(['obtainable','ug-ult','endgame565']);
+const OPT_FILES=new Set(['obtainable','ug-ult']);
 async function fetchJson(url,optional){
   for(let attempt=0;attempt<2;attempt++){
     try{
@@ -76,10 +76,10 @@ async function fetchJson(url,optional){
 }
 async function ensure(b,underground=false,boss=false,needStory=true,generation=null){
   if(base===b&&(loaded==='all'||(loaded==='ug'||loaded==='ugLite'&&!needStory)&&underground||loaded==='boss'&&boss))return;
-  const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards',...(needStory?['story']:[]),'xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','endgame565','farm','story'];const D={};
+  const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards',...(needStory?['story']:[]),'xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
   const got=await Promise.all(f.map(n=>fetchJson(b+n+'.json',OPT_FILES.has(n))));
   if(generation!=null&&generation<cancelGen)return;
-  f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
+  f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);loadedData874=D;base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
 // Only interactive pickers opt in. Legacy clients still supply an absolute deadline.
 function startPicker709(m,reply){
   if(!Number.isFinite(m.budgetMs709)||m.budgetMs709<=0)return m.deadline;
@@ -411,6 +411,14 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
     if(m.snap){snapshot=m.snap;PCP.trainingSnapshot874(snapshot);frame212={snapshot}}
     if(!snapshot)throw new Error('missing snapshot');
+    // Neither the pickup path nor an ordinary fight needs the training
+    // catalog. Attach it once to the active data generation when requested.
+    const study874=(snapshot.client640||snapshot.under?.rules640)&&m.jobs.some(j=>j.job.k==='ugult'||j.job.scope==='ug');
+    if(study874&&!loadedData874.endgame565){
+      const data=loadedData874,eg=await fetchJson(m.base+'endgame565.json',true);
+      if(m.gen<cancelGen||data!==loadedData874){postMessage({t:'idle',id:m.id,gen:m.gen});return}
+      if(eg){data.endgame565=eg;PCC.setData({endgame565:eg})}
+    }
     if(m.budgetMs709)m.deadline=startPicker709(m,payload=>postMessage({...payload,id:m.id,gen:m.gen}));
     phone=m.profile?m.profile==='phone':MOBILE;curGen=m.gen;
     for(const j of m.jobs){if(m.gen<cancelGen)break;curTag=j.tag;calls=0;started=last=Date.now();lastPost=0;const jobStart=self.performance?.now()??Date.now();
@@ -431,7 +439,11 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       PCC.ugRouteStage689=j.job.k==='ugday'&&j.job.routeOnly?routeProgress689:null;
       PCC.storyPreview=j.job.k==='story'&&!m.background?
         preview=>postMessage({t:'storyPreview',tag:j.tag,gen:m.gen,preview}):null;
-      let res;try{res=PCJ.run(j.job,snapshot,m.ver,frame212)}catch(err){res={err:String(err&&err.message||err)}}
+      let res;try{
+        if(study874&&(j.job.k==='ugult'||j.job.scope==='ug')&&!PCJ.ugStudy874(snapshot,j.job.mode))
+          throw Error('地下培养表未能读取，请重试');
+        res=PCJ.run(j.job,snapshot,m.ver,frame212);
+      }catch(err){res={err:String(err&&err.message||err)}}
       finally{PCC.ugRouteStage689=null}
       if(m.gen<cancelGen)break;
       postMessage({t:'done',key:j.key,tag:j.tag,res,gen:m.gen,calls,elapsed:(self.performance?.now()??Date.now())-jobStart,th:!!ia,

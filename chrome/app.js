@@ -947,6 +947,7 @@ function ugPool301(data){
   }
   if(!main.size)return null;
   for(const [b,z] of Object.entries(data.zone||{})){
+    if(data.eg&&trips.includes(z))continue;
     entries.push([b,z]);
     for(const id of z.ids)if(!main.has(id))reserve.set(id,b);
   }
@@ -5128,8 +5129,9 @@ function ugUltimateCard(goal){
   const UGMODE=ugMode874(),hit=cacheGet('ugult|'+UGMODE),toggle=ugScope874(UGMODE);
   const study=PCJ.ugStudy874(SNAP,UGMODE);
   if(!study&&(SNAP.client640||SNAP.under?.rules640))return '<p class="card">地下培养表未能读取，请刷新后重试。</p>';
+  if(hit?.res?.err&&!hit.stale)return '<section class="card">地下培养明细暂不可用，请点击刷新重试。</section>';
   const r=hit?.res&&(!study||!hit.stale&&hit.res.ugSamples===study.samples&&hit.res.allocation?.length===study.trips.length&&
-    study.trips.every(({b,ids},j)=>hit.res.allocation[j].b===b&&hit.res.allocation[j].ids.join()===ids.join()))?hit.res:null;
+    study.trips.every(({b,ids,floor},j)=>hit.res.allocation[j]?.b===b&&hit.res.allocation[j].floor===floor&&hit.res.allocation[j].ids?.join()===ids.join()))?hit.res:null;
   if(!r||!r.zone)return `<section class="card"><h3>🌟 地下培养明细</h3>${toggle}${progFor(['ugult|'+UGMODE],'正在计算培养明细')||'<p class="sub">后台正在计算，请稍候。</p>'}</section>`;
   const names={money:'金钱',shards:'碎片',rare:'神奇糖果',exp:'经验糖果',geode0:'普通晶洞',geode1:'少见晶洞',geode2:'稀有晶洞',geode3:'传说晶洞',geode4:'至尊晶洞',fossil:'化石',plate:'石板',berry:'树果',evo:'进化道具'};
   const pickB=goal&&goal.startsWith('ug:')&&goal!=='ug:all'?goal.slice(3):null;

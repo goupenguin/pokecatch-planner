@@ -324,7 +324,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     const oh=mode==='all'?'all':obtainableIds(job.ids).hash;
     const extra=Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0));
     const study=J.ugStudy874(snap,mode);
-    const selected=study?study.order.join(',')+'|'+study.eg.ugTripKey:'legacy';
+    const selected=study?study.order.join(',')+'|'+study.eg.ugTripKey+'|'+study.samples+'|'+study.keys.map(b=>study.zone[b].floor).join(','):'legacy';
     return 'ugult-v7|'+mode+'|'+hash([SH.ugLimit,ver,ugTrainingKey736(snap),c.shK,trainingFrame874(snap),extra,oh,selected].join('|'));
   }
   if(job.k==='story'){
@@ -2514,7 +2514,7 @@ function ugUltEngOn(){const Cc=C(),bs=Cc.ugBiomes();return !!(bs.length&&Cc.canE
 function ugTrainingKey736(snap){
   const u=snap.under;
   return JSON.stringify([PCP.ugOwner(snap),!!snap.client640,!!snap.client641,!!u?.rules640,
-    PCP.ugRuleStamp736(snap),u?.plateOpen,u?.plateRemaining252===0])+'|';
+    PCP.ugRuleStamp736(snap),u?.megaReady,u?.plateOpen,u?.plateRemaining252===0])+'|';
 }
 function ugUltSig(mode,poolIds,modern=C().is640?.()){
   const bs=C().ugBiomes();
@@ -2671,11 +2671,10 @@ function ugUltimate(job,snap,ver){
   const study=J.ugStudy874(snap,mode);
   // One answer per scope. Compare the entire battle input, never a short
   // hash. Save ticks and changes to the player's money don't affect it.
-  const frame=study&&trainingFrame874(snap),prior=trainingResults874.get(mode);
+  const frame=study&&trainingFrame874(snap);
   const settings=study&&JSON.stringify([ver,shK,snap.under?.extra,study.order,study.samples,study.keys.map(b=>study.zone[b].floor)]);
   if(study&&!cancelFn?.()){
-    const hit=prior?.eg===study.eg?prior:trainingResults874.get(mode==='all'?'obtainable':'all');
-    if(hit&&hit.settings===settings&&hit.frame===frame&&hit.eg.ugTripKey===study.eg.ugTripKey){
+    for(const hit of trainingResults874.values())if(hit.settings===settings&&hit.frame===frame&&hit.eg.ugTripKey===study.eg.ugTripKey){
       const copy=structuredClone(hit.result);
       copy.mode=mode;
       return copy;
@@ -2750,7 +2749,7 @@ function ugUltimate(job,snap,ver){
     const gain=trip.loot.value-loot(baseline).value;
     return {index,baseline,gain};
   }).sort((left,right)=>right.gain-left.gain);
-  const result={mode,zone,current,steps,allocation,route,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!study||!!th.precomp,ugSamples:study?.samples};
+  const result={mode,zone:study?Object.fromEntries(bs.map(b=>[b,{...zone[b],ids:zone[b].ids.slice()}])):zone,current,steps,allocation,route,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!study||!!th.precomp,ugSamples:study?.samples};
   if(study&&!expired&&!partial176&&!cancelFn?.()&&typeof structuredClone==='function')
     trainingResults874.set(mode,{frame,settings,eg:study.eg,result:structuredClone(result)});
   return result;
