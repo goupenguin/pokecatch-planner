@@ -4287,7 +4287,7 @@ function supportCard689(plan,roster,display){
          (result.empty||Array.isArray(result.rows)&&result.rows.length===rows.length&&
           new Set(result.rows.map(r=>r?.bay)).size===rows.length&&result.rows.every((r,i)=>{
             const source=ordered?rows.find(o=>o.bay===r?.bay):rows[i];
-            return source&&r?.b===source.b&&r.bay===source.bay&&r.start===source.start&&r.mons?.length===3&&r.mons.every(m=>Number.isInteger(m.i));
+            return PCP.ugPickMatches(source,r,SNAP)&&r.mons?.length===3&&r.mons.every(m=>Number.isInteger(m.i));
           })))state.result=result;
       if(!document.hidden)render();
     };
@@ -4310,7 +4310,7 @@ function supportCard689(plan,roster,display){
   // The panel only needs the validated order, start and last floor.
   // Never expose a loan ID or turn these display rows into a dispatch ticket.
   const ordered=SNAP.localUnder689&&Number.isSafeInteger(result.sequence)&&result.sequence===SNAP.under.seq;
-  const batch=result.rows.map((r,i)=>({...r,team:r.mons,...(ordered?{fixed252:{seq:result.sequence+i,floor:r.floor}}:{})}));
+  const batch=result.rows.map((r,i)=>({...r,team:r.mons,...(ordered?{fixed252:{seq:result.sequence+i,floor:r.floor,start:r.start}}:{})}));
   display.plan=support689.floorPlan=batch;
   display.gem=gem;
   if(plan.route?.length&&batch.every(r=>Number.isFinite(r.value)&&r.seconds>0)){

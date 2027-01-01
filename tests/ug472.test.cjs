@@ -87,7 +87,14 @@ try{
   const tied=run(held).borrow440;
   assert.equal(tied.retained,true);assert.deepEqual(tied.team,current);
   const heldJoint=run({...held,joint535:true,offers:[...held.offers,{...offer,u:'lend440-2'}]});
-  assert.deepEqual(heldJoint.alternatives535.map(c=>c.team),[current]);
+  // A tie keeps the current selection. A different bay may still need
+  // its teammate, so the joint solver also receives equal alternatives.
+  assert.equal(heldJoint.borrow440.retained,true);
+  assert.deepEqual(heldJoint.borrow440.team,current);
+  assert.equal(heldJoint.alternatives535[0].retained,true);
+  assert.deepEqual(heldJoint.alternatives535[0].team,current);
+  assert(heldJoint.alternatives535.some(c=>c.offer==='lend440-2'&&c.after.value===23));
+  assert(heldJoint.alternatives535.every(c=>c.better&&c.team[c.slot]===c.offer));
   assert.equal(tied.after.value,23);
   for(const [edit,job] of [[{current},{}],[held,{locked:['d']}],[{...held,current:[offer.u,'d','d']},{}]])
     assert.equal(run(edit,job).unverified507,true);
