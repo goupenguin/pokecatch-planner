@@ -535,6 +535,11 @@
     return C.bossRegion670(state.bid)===to?'这场只能选'+name+'的队员。':'这场不能选'+name+'的队员。';
   }
   function updateHint670(ctx,root){
+    const progress=root?.querySelector?.('[data-bc878]');
+    if(progress){
+      progress.hidden=state.bid!==493||!ctx.SNAP?.client641;
+      if(!progress.hidden)progress.querySelector('[data-arc878-status]').textContent=G.PCMega417?.arc878?.status(ctx.SNAP)||'';
+    }
     const el=root?.querySelector('#bc670-region');
     if(!el)return;
     const hint=regionHint670(ctx);
@@ -1224,6 +1229,10 @@
           <option value="4000"${state.samples===4000?' selected':''}>精算 4,000 场</option>
         </select>
       </div>
+      <div data-bc878${entry.bid===493&&ctx.SNAP.client641?'':' hidden'}>
+        <button type="button" class="chip" data-arc878-read>查本期属性</button>
+        <small data-arc878-status role="status">${esc(G.PCMega417?.arc878?.status(ctx.SNAP)||'')}</small>
+      </div>
       <div class="bc584-bar">
         <button type="button" class="chip" data-bc584-act="fill-rec">📋 填入推荐队</button>
         <button type="button" class="chip" data-bc584-act="fill-saved">🎮 填入游戏预设队</button>
@@ -1337,6 +1346,7 @@
     const list=root.__bc584Bosses=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
     if(cancelFriendRead){cancelFriendRead();state.friendsStatus='idle'}
     requestLiveFriends(ctx,root);
+    if(state.bid===493)ctx.checkArc878?.();
 
     root.addEventListener('input',e=>{
       const t=e.target;if(!t)return;
@@ -1394,6 +1404,7 @@
         if(!fillSavedZoneTeam(ctx,entry))fillRecommended(ctx,entry);
         refreshAllSlots(ctx,root);
         recompute(ctx,root,true,true);
+        if(state.bid===493)ctx.checkArc878?.();
         const rh=root.querySelector('#bc584-rank-host');if(rh)rh.innerHTML='';
         return;
       }
@@ -1401,6 +1412,7 @@
         state.mode=t.value;
         state.loanRank=null;
         recompute(ctx,root,true,true);
+        if(state.bid===493)ctx.checkArc878?.();
         const rh=root.querySelector('#bc584-rank-host');if(rh)rh.innerHTML='';
         return;
       }
