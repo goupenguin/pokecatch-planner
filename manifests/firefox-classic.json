@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
   "version": "6.5.98",
-  "description": "闪光狙击战报按需展开，收到新记录不打断查看",
+  "description": "闪光狙击战报按需展开，收到新记录不打断查看。商店设置改为逐项留数，新增全卖勾选，修复钱包与存档短暂不同步时无法出售的问题。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

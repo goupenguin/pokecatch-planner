@@ -51,6 +51,7 @@
 
 
 |SHOP760|商店 卖垃圾 分类 保留 价格 回执|chrome/game.js chrome/core.js|tests/shop760-native.ui.cjs tests/ug736-mechanics.official.cjs QA-SHOP760.md|
+|SHOP865|商店 卖垃圾 逐项保留 全卖 钱包 存档 价格 回执|chrome/game.js chrome/core.js|tests/shop760-native.ui.cjs QA-SHOP865.md|
 |REG766|推币机 商店 报价 闪烁 地下 拖放 选队|chrome/push425.js chrome/game.js|tests/shop438.ui.cjs tests/slot479.ui.cjs tests/friends472.ui.cjs QA-REG766.md|
 |NPC759|交换 NPC 上架 预报 防闪 心愿|chrome/game.js chrome/app.js|tests/npc759-flicker.ui.cjs tests/npc759-app.ui.cjs tests/npc737.ui.cjs QA-NPC759.md|
 |FEED759|喂糖 橙线 黄线 红线 神奇糖 等级 预留 队伍 倒计时 悬浮条|chrome/game.js chrome/calc.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feed759-installed.ui.cjs tests/vx648-team-redline.ui.cjs tests/feed714.ui.cjs QA-FEED759.md|
