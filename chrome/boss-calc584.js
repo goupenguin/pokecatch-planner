@@ -53,7 +53,7 @@
     if(!entry)return ['normal'];
     if(entry.cat==='每日闪光团体战')return ['daily'];
     if(entry.cat==='章节超级团体战')return ['chapter'];
-    if(entry.cat==='传说超级团体战'||entry.cat==='世界首领')return ['normal','elite1','elite2','elite3','elite4','elite5','chroma'];
+    if(entry.cat==='传说超级团体战'||entry.bid===493)return ['normal','elite1','elite2','elite3','elite4','elite5','chroma'];
     if(entry.cat==='传说首领'){
       const z=D?.boss?.z?.[entry.bid];
       if(C?.isDrive93?.(entry.bid))return ['normal','chroma'];
@@ -70,7 +70,7 @@
     try{
       // A preview can temporarily override the global battle tier. Prefer the
       // actual capture record, including the separate first Mega encounter.
-      const stage=C.bossStage?.('boss|'+entry.bid+'|6|e',snap)?.split(':')[1];
+      const stage=entry.bid===493?C.arcRaid873(snap).stage:C.bossStage?.('boss|'+entry.bid+'|6|e',snap)?.split(':')[1];
       if(stage==='initial'||stage==='normal')return 'normal';
       if(stage==='capture'||stage==='done')return 'chroma';
       if(/^[1-5]$/.test(stage))return 'elite'+stage;
@@ -97,13 +97,12 @@
       out.push(row);
     };
     for(const b of G0.megaRaids||[])add({bid:+b.foe,title:b.zh||label(+b.foe),cat:'传说超级团体战',size:6,ruleKind:'mega'});
+    if(snap?.client640)add({bid:493,title:label(493),cat:'阿尔宙斯团战',size:6,ruleKind:'legend'});
     for(const r of D?.live?.raids||[]){
       const bid=+r.mega;if(!bid)continue;
       const st=(D?.mega?.stones||[]).find(x=>x.k===r.key);
       add({bid,title:(st&&st.megaZh)||label(bid),cat:'章节超级团体战',size:6,ruleKind:'plain',raidKey:r.key});
     }
-    // World-event data is snapshot-specific and has no static boss column.
-    if(snap?.client640)add({bid:493,title:label(493),cat:'世界首领',size:6,ruleKind:'legend'});
     for(const id of Object.keys(G0.legends||{}))if(+id!==493)add({bid:+id,title:label(+id),cat:'传说首领',size:6,ruleKind:'legend'});
     // Add today's active daily shiny raid boss if present in program8
     try{
@@ -206,7 +205,7 @@
   function worldIssue736(C,bid,tier,team,snap){
     if(+bid!==493)return '';
     if(!snap?.client640||!C.worldIssue736)return '请先同步新版游戏，再试算阿尔宙斯。';
-    return C.worldIssue736(+bid,tier,team,snap.world736);
+    return C.worldIssue736(+bid,0,team,snap.world736)||(tier?C.arcRaid873(snap).issue:'');
   }
   function worldNote736(w){
     const names=G.PCPCombatCore569?.TYPE_ZH||G.PCP?.TYPE_ZH||{};
@@ -235,7 +234,7 @@
     const night=!!(C.bossUsesClockNight559?.(bid,tier)&&sh.night);
     const faces=team.some(m=>!m.borrowed&&G.PCP.isGod736?.(m.i))?C.bossFaces739(sh):null;
     return [C.bossModel677(snap),C.compat,C.bossStage('boss|'+bid+'|6|e',snap),C.battleStamp736(snap,bid),
-      sh.weather?.[bid],night,faces,team.map(m=>m.s?sh.bonus(m):0)];
+      sh.weather?.[bid],night,faces,team.map(m=>m.s?sh.bonus(m):0),+bid===493&&C.arcRaid873(snap).issue];
   }
   function simulateTeam({bid,mode='normal',entry=null,slots=[],snap=null,C,D,sh,samples=2000,trialSeed=null,panel739=false}={}){
     if(!C||!bid)return {ok:false,err:'缺少战斗引擎或首领目标'};
@@ -591,6 +590,7 @@
     const ids=explicit?SNAP.eventTeams?.[C.bossPresetKey646(entry.bid)]:C.savedBossIds670(SNAP,entry.bid);
     if(!Array.isArray(ids)||!ids.length)return false;
     const team=C.zoneTeam164(SNAP,ids,entry.bid,ruleOf(entry,state.mode,C).elite||0);
+    if(!explicit&&entry.bid===493&&(team.length!==6||C.worldIssue736(493,0,team)||!C.teamLegal(team,ruleOf(entry,state.mode,C))))return false;
     if(!team.length)return false;
     state.slots=[0,1,2,3,4,5].map(i=>{
       const m=team[i];if(!m)return null;
@@ -690,16 +690,22 @@
     state.baseline=r?.ok?r:null;
     state.baselineSlots=r?.ok?state.slots.map(s=>s&&{...s}):null;
   }
-  function openWith(ctx,bid,mode,team,{preview=false}={}){
+  function openWith(ctx,bid,mode,team,{preview=false,samples}={}){
     const owner=ctx.PCP?.ugOwner?.(ctx.SNAP)||'';
     if(state.owner!==owner)resetOwner();
     const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
-    const entry=list.find(x=>x.bid===+bid)||list[0];
+    const entry=list.find(x=>x.bid===+bid)||(+bid===493?null:list[0]);
     if(!entry)return;
     if(debounceTimer)clearTimeout(debounceTimer);
     invalidateRanking();
     state.owner=owner;
     refreshOnOpen667=false;
+    state.bossQuery='';
+    if(entry.bid===493){
+      state.slotQuery.fill('');
+      state.slotPoolMode.fill('own');
+      if(samples===4000)state.samples=samples;
+    }
     state.bid=entry.bid;
     state.mode=mode&&entry.modes.includes(mode)?mode:entry.defaultMode;
     state.loanRank=null;
@@ -904,10 +910,11 @@
     return `<div class="bc584-res ${cls}">
       <div class="bc584-res-top">
         <div class="bc584-win"><b>${esc(pct)}</b>${deltaHtml}</div>
-        <div class="bc584-meta"><small>${esc(entry?.title||'')} · ${esc(MODE_LABELS[state.mode]||state.mode)}</small><span>${esc(meta)}</span></div>
+        <div class="bc584-meta"><small>${esc(entry?.title||'')} · ${esc(MODE_LABELS[state.mode]||state.mode)}${entry?.bid===493?' · 战斗胜率':''}</small><span>${esc(meta)}</span></div>
       </div>
       <div class="bc584-pace">模拟 ${esc(paceText(r))}${comparison?'<br>'+esc(comparison):''}</div>
       ${r.note?'<div class="bc584-pace">'+esc(r.note)+'</div>':''}
+      ${entry?.bid===493&&(state.mode==='normal'||state.mode==='chroma')?'<div class="bc584-pace">每胜一球，每球捕获率 1%。</div>':''}
       ${warn}
     </div>`;
   }

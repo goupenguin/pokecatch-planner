@@ -8,7 +8,14 @@ const pct=q=>q&&Number.isFinite(q.win)?(Math.round(q.win*10000)/100)+'%':'缺员
 function signature(s,id,day){
   if(!s?.mons?.length)return '';
   const zone=PCC.bossZone(+id),owner=PCP.ugOwner(s);
-  if(!owner||s.lockOnly||!PCP.megaIds417.includes(+id))return '';
+  if(!owner||s.lockOnly)return '';
+  if(+id===493){
+    const {issue,stage}=PCC.arcRaid873(s);
+    if(issue)return '';
+    return PCP.inputHash(JSON.stringify(['arc873',PCC.bossModel677(s),owner,day,stage,PCC.battleStamp736(s,id),
+      PCC.raidStamp440(s,id),s.bossWeather?.[id],!!s.bossNight]));
+  }
+  if(!PCP.megaIds417.includes(+id))return '';
   return PCP.inputHash(JSON.stringify([MODEL,PCC.bossModel677(s),owner,day,+id,PCC.bossSideStamp671(s,id),PCC.roster91(s),s.mons.map(m=>[m.w||'box',!!m.link89]),
     PCC.raidIds417(s,+id),PCC.zoneStamp507(s,+id),s.elite?.[zone]?.r?.t??s.elite?.[zone]?.t,s.elite?.[zone]?.mcCaught,s.elite?.[zone]?.cx?.caught,s.bossWeather?.[id],
     !!s.bossNight,s.story?.unlocked,s.story?.badges,s.travelTo,s.linkSide,s.under?.slots?.map(x=>x.mons),s.candy?.run?.mons]));
@@ -194,9 +201,11 @@ function friends472(snap,bid,own,offers,options={}){
        meanWinSteps:best.q.trial.meanWinSteps,meanTurns:best.q.trial.meanTurns}:{})};
 }
 function validRows(rows,snap,overview=false,id=PCP.megaIds417[0]){
+  const arc=+id===493;
+  if(arc&&snap&&PCC.arcRaid873(snap).issue)return false;
   const available=snap&&PCC.bossRoster670(snap,id).byUid;
   function member(m){
-    if(!m?.i||m.u==null)return false;
+    if(!m?.i||m.u==null||arc&&PCP.isGod736(m.i))return false;
     if(!available)return true;
     const live=available.get(String(m.u));
     return live&&m.i===live.i&&!!m.s===!!live.s&&m.l===live.l&&m.r===live.r;
@@ -221,7 +230,8 @@ function validRows(rows,snap,overview=false,id=PCP.megaIds417[0]){
         q(p.q)&&q(p.before)&&[p.big,p.gems,p.xp].every(x=>Number.isFinite(x)&&x>=0));
   }
   return Array.isArray(rows)&&rows.length===6&&rows.every((r,i)=>r?.stage===['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'][i]&&
-    Array.isArray(r.roster)&&r.roster.length===6&&r.roster.every(member)&&PCC.teamLegal(r.roster,PCC.BOSSRULE.mega)&&
+    Array.isArray(r.roster)&&r.roster.length===6&&r.roster.every(member)&&PCC.teamLegal(r.roster,arc?PCC.BOSSRULE.elite:PCC.BOSSRULE.mega)&&
+    (!arc||r.overview===true&&!r.ranking&&!r.list?.length&&new Set(r.roster.map(m=>String(m.u))).size===6)&&
     (!r.current||q(r.current))&&q(r.base)&&ranks(r)&&Array.isArray(r.list)&&r.list.every(p=>q(p?.q)&&Array.isArray(p.edits)&&p.edits.length&&
       p.edits.every(e=>member(e?.from)&&e.m?.u===e.from.u&&e.m.i===e.from.i&&r.roster.some(m=>m.u===e.m.u))));
 }
@@ -249,7 +259,7 @@ async function load({snap,id,day,key},{store,makeWorker,url,signal,valid,onOverv
   // must not evict A or overwrite its price with B's squad.
   const previous=old?.owner===PCP.ugOwner(snap)&&old.day===day&&old.model===MODEL?old.byBoss:{};
   const hit=old?.key===key?old:previous?.[id];
-  if(key&&hit?.key===key&&validRows(hit.rows,snap,false,id))return {rows:price(hit.rows,hit.rules,snap),rules:hit.rules,hit:true};
+  if(key&&hit?.key===key&&validRows(hit.rows,snap,+id===493,id))return {rows:price(hit.rows,hit.rules,snap),rules:hit.rules,hit:true};
   const data=await G.PCPIdle416.execute(makeWorker,'evtworker.js',{t:'run',kind:'prep304',bid:id,snap,base:url,overview:!!onOverview},signal,({rows})=>{
     check();
     if(onOverview&&validRows(rows,snap,true,id))onOverview(rows);
@@ -257,10 +267,10 @@ async function load({snap,id,day,key},{store,makeWorker,url,signal,valid,onOverv
   check();
   const rows=data?.rows;
   if(Array.isArray(rows)&&!rows.length)return {rows};
-  if(!validRows(rows,snap,false,id))throw Error('缺少完整对战结果');
+  if(!validRows(rows,snap,+id===493,id))throw Error('缺少完整对战结果');
   if(key)try{
     const byBoss={...previous};
-    if(old?.id&&old.id!==id&&old?.owner===PCP.ugOwner(snap)&&old.day===day&&old.model===MODEL&&PCP.megaIds417.includes(+old.id))
+    if(old?.id&&old.id!==id&&old?.owner===PCP.ugOwner(snap)&&old.day===day&&old.model===MODEL&&(+old.id===493||PCP.megaIds417.includes(+old.id)))
       byBoss[old.id]={key:old.key,rows:old.rows,rules:old.rules};
     delete byBoss[id];
     await store?.set({[slot]:{model:MODEL,owner:PCP.ugOwner(snap),day,id,key,rows,rules:data.rules,byBoss}});
@@ -378,7 +388,9 @@ function advice458(detail,r,add,nm){
   }
 }
 function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}){
-  const progress=snap.elite?.[PCC.bossZone(+id)];
+  const arc=+id===493?PCC.arcRaid873(snap):null;
+  const progress=arc?{t:arc.stage==='normal'?0:arc.stage==='done'||arc.stage==='capture'?5:Number(arc.stage)-1,
+    mcCaught:arc.stage!=='normal',cx:{caught:arc.stage==='done'}}:snap.elite?.[PCC.bossZone(+id)];
   const at=Math.min(5,Math.max(0,Number.isInteger(stage)?stage:+(progress?.r?.t??progress?.t)||0));
   const add=(where,tag,text,styles='')=>{
     const el=document.createElement(tag);if(text!=null)el.textContent=text;
@@ -389,7 +401,7 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
   if(!rows?.length){add(root,'div','空闲队员不足六只');host.replaceChildren(root);return}
   const nm=m=>(m.s?'✨':'')+name(m.i);
   const info=add(root,'div',null,'margin:6px 0;color:#b7cbe3;font-size:12px;line-height:1.5');
-  add(info,'span',rows[0].overview?'每队模拟 4,000 场 · 正在复核个人排名和培养收益…':'每队模拟 4,000 场 · 箭头后为换人或培养后的胜率');
+  add(info,'span',arc?'阿尔宙斯 · 每队模拟 4,000 场 · 选择档位看出战顺序':rows[0].overview?'每队模拟 4,000 场 · 正在复核个人排名和培养收益…':'每队模拟 4,000 场 · 箭头后为换人或培养后的胜率');
   if(progress?.cx?.caught)add(info,'div','异色已捕获');
   else if(!progress?.mcCaught&&!(progress?.r?.t??progress?.t))add(info,'div','先捕获普通形态');
   // The six buttons never move. Only the one shared detail below them changes.
@@ -404,7 +416,7 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
     const next=best?.q||first;
     const toggle=add(nav,'button',null,'display:grid;gap:2px;place-content:center;min-height:50px;min-width:0;padding:4px 1px;border-radius:8px;cursor:pointer;font:600 12px/1.4 system-ui;white-space:normal;text-align:center;overflow-wrap:anywhere');
     toggle.type='button';toggle.dataset.tier417=String(i+1);
-    add(toggle,'span',(i+1)+' 档 · '+(i===5?'异色捕获':i===2?'边框':'宝石'));
+    add(toggle,'span',arc?r.stage:(i+1)+' 档 · '+(i===5?'异色捕获':i===2?'边框':'宝石'));
     add(toggle,'span',pct(r.base)+(next!==r.base?' → '+pct(next):''),'font-variant-numeric:tabular-nums;letter-spacing:-.25px');
     toggle.onclick=e=>{e.preventDefault();e.stopPropagation();select(i)};
     return {toggle,best,plans,next};
@@ -425,7 +437,7 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
     const detail=document.createDocumentFragment();
     const hero=add(detail,'div',null,'display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 0;font-variant-numeric:tabular-nums');
     if(saved)add(hero,'b','建议保留好友预设 · '+pct(r.current)+PCC.bossPace514(r.current),'color:#a2e9de;flex-basis:100%');
-    add(hero,'b',(i+1)+' 档 · '+(r.before?.some(m=>m.borrowed)?'自有队':r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
+    add(hero,'b',(arc?r.stage:(i+1)+' 档')+' · '+(r.before?.some(m=>m.borrowed)?'自有队':r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
     add(hero,'strong',pct(r.base),'font-size:24px;line-height:1.2;color:#81ebd4');
     add(hero,'span',r.base.trial.wins+' / 4,000 胜'+PCC.bossPace514(r.base),'color:#bfcee5');
     if(r.current&&r.useAlt&&!saved)add(hero,'span','现队 '+pct(r.current)+PCC.bossPace514(r.current)+'（'+r.current.trial.wins+' 胜）'+(r.base.win===r.current.win?' · 胜率持平':' · '+points(r.base,r.current)),'color:#a2e9de');
@@ -444,14 +456,15 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
       }
     }
     if(r.before?.some(m=>m.borrowed)){
-      add(detail,'span','现队含好友借宠，培养方案仅按自有队计算。');
+      add(detail,'span',arc?'现队含好友借宠，上方六只为自有队。':'现队含好友借宠，培养方案仅按自有队计算。');
     }else if(r.useAlt&&r.before?.length){
       const out=r.before.filter(m=>!r.roster.some(n=>n.u===m.u)),into=r.roster.filter(m=>!r.before.some(n=>n.u===m.u));
       if(r.current?.win===r.base.win)add(detail,'span',PCC.bossFaster514(r.base,r.current,SAMPLES)?'两队模拟均全胜，首选队平均更快':'与现队胜率相同，按伤害和回合选队');
       if(out.length)add(detail,'span','换下 '+out.map(nm).join('、')+'，换上 '+into.map(nm).join('、'));
       else add(detail,'span','按上图顺序出战');
     }
-    if(i===5){
+    if(arc&&i===5)add(detail,'span',progress.cx.caught?'本期异色已捕获':'每胜一球，每球捕获率 1%。');
+    else if(i===5){
       const c=PCP.megaCapture640(snap,id,true);
       add(detail,'span',c.caught?'异色已捕获':'异色已投 '+c.tries+' 球 · 下一球 '+Math.round(c.rate*1000)/10+'%'+(c.pity>0?'（含保底）':''));
     }
@@ -471,7 +484,7 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
     }
     const why=add(detail,'details');
     add(why,'summary','查看排名依据','cursor:pointer;padding:4px 0');
-    add(why,'div','可用队伍按胜率、平均伤害、较少回合依次比较，完全相同保留现队。培养方案同胜率先省宝石，再省糖。');
+    add(why,'div','可用队伍按胜率、平均伤害、较少回合依次比较，完全相同保留现队。'+(arc?'':'培养方案同胜率先省宝石，再省糖。'));
     add(why,'div','两组各 2,000 场 · '+r.base.streams.map(win=>pct({win})).join(' / '));
     body.replaceChildren(detail);onSelect?.(i,r);
   }

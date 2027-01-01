@@ -162,19 +162,22 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     await ensure(m.base);
     importScripts((self.__PCP_BASE||'')+'core.js');
     const more=await Promise.all(['live','boss','taste'].map(k=>fetch(m.base+k+'.json').then(r=>r.json())));
-    const C=PCC,id=+m.bid;if(!PCP.megaIds417.includes(id))throw Error('unknown raid');C.setData({live:more[0],boss:more[1],taste:more[2]});C.setTiers(snap);
+    const C=PCC,id=+m.bid,arc=id===493;
+    if(arc?C.arcRaid873(snap).issue:!PCP.megaIds417.includes(id))throw Error('unknown raid');
+    C.setData({live:more[0],boss:more[1],taste:more[2]});C.setTiers(snap);
     const sh=C.shinyCtx(snap),ids=C.raidIds417(snap,id),day=PCP.ugDate();
     const legal=t=>t?.length===6&&new Set(t.map(x=>String(x.u))).size===6&&C.teamLegal(t,C.BOSSRULE.mega)?t:[];
     const pool=C.bossRoster670(snap,id).pool,team=legal(C.zoneTeam164(snap,ids,id,1));
-    const rules=C.candyRules(snap);
+    const rules=arc?null:C.candyRules(snap);
     const review=overview=>{
       const rows=[];
-      if(pool.length>=6)for(const r of C.trials304(id,snap,sh,team,pool,rules,overview))if(r)rows.push(r.useAlt?{...r,before:team}:r);
+      if(pool.length>=6)for(const r of C.trials304(id,snap,sh,team,pool,rules,overview))if(r)rows.push(r.useAlt&&r.current?{...r,before:team}:r);
       if(team.some(m=>m.borrowed)&&day!==PCP.ugDate())throw Error('expired-day');
       return rows;
     };
     // Finish the six actual teams first. The second pass reuses the same
     // worker's exact results. Never persist the in-progress presentation.
+    if(arc){postMessage({rows:review(true),rules});return}
     if(m.overview){
       const rows=review(true);
       if(!rows.length){postMessage({rows,rules});return}
