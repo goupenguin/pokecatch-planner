@@ -11817,7 +11817,26 @@ function refreshQueue642(){
     MAINHTML=null;render();
   }
 }
+let bossProgressRenderTimer588=0,bossProgressRenderRaf588=false;
+function cancelBossProgressRender588(){
+  if(!bossProgressRenderTimer588)return;
+  try{bossProgressRenderRaf588&&typeof cancelAnimationFrame==='function'
+    ?cancelAnimationFrame(bossProgressRenderTimer588):clearTimeout(bossProgressRenderTimer588)}catch(e){clearTimeout(bossProgressRenderTimer588)}
+  bossProgressRenderTimer588=0;bossProgressRenderRaf588=false;
+}
+function renderAfterBossProgress588(){
+  if(!['bosses','raids'].includes(TAB)){render();return}
+  if(bossProgressRenderTimer588)return;
+  const raf=typeof requestAnimationFrame==='function';
+  bossProgressRenderRaf588=raf;
+  bossProgressRenderTimer588=raf
+    ?requestAnimationFrame(()=>{bossProgressRenderTimer588=0;bossProgressRenderRaf588=false;if(!document.hidden)render()})
+    :setTimeout(()=>{bossProgressRenderTimer588=0;bossProgressRenderRaf588=false;if(!document.hidden)render()},0);
+}
 function render(){
+  // A direct navigation or snapshot refresh supersedes a queued worker paint.
+  // This also keeps the BOSS card from being torn down twice in one frame.
+  cancelBossProgressRender588();
   if(TAB!=='breed'){breedView767=null;parkGuide860=false}
   if(TAB!=='box')leaveBoxSource699();
   if(TAB!=='bosscalc'||document.hidden)window.PCBossCalc584?.stopSizes667?.();
@@ -12447,8 +12466,8 @@ function progressFrames(update){
       el.querySelector('.prog-h').innerHTML=next.querySelector('.prog-h').innerHTML;
       el.querySelector('.prog-bar i').style.width=next.querySelector('.prog-bar i').style.width;
     }else fin=true}
-    if(fin&&p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;render()}
-    else if(!p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;render();
+    if(fin&&p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;['bosses','raids'].includes(TAB)?renderAfterBossProgress588():render()}
+    else if(!p.running&&['ug','lv','bosses','raids','story','home'].includes(TAB)){ugCache=null;['bosses','raids'].includes(TAB)?renderAfterBossProgress588():render();
       if(TAB==='lv'&&trainingView==='plan'&&SNAP&&!PCP_CACHE.failed&&!fullRun&&!document.hidden){
         const alt=trainingBossJobs674()?.alt;
         if(alt){

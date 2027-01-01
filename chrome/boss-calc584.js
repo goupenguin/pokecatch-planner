@@ -542,6 +542,19 @@
     if(el.textContent!==hint)el.textContent=hint;
   }
 
+  // A cached boss plan is safe to copy into the calculator only after the
+  // worker's final replay has replaced its quick/partial preview.  The list
+  // page can intentionally show those previews while the worker continues,
+  // but the calculator immediately simulates the copied team and should not
+  // turn an unfinished reserve into the user's one-click recommendation.
+  function cachedBossPlanReady584(plan){
+    if(!plan||plan.stale||plan.quick||plan.partial||plan.first||plan.altQuick)return false;
+    if(!plan.anyBusy)return true;
+    const alt=plan.alt;
+    return !!(alt&&!alt.stale&&!alt.quick&&!alt.partial&&!alt.first&&
+      Array.isArray(alt.team)&&alt.team.length);
+  }
+
   function fillRecommended(ctx,entry){
     const {SNAP,C,D,SH,bossPlanFor}=ctx;
     if(!entry||!SNAP)return;
@@ -556,8 +569,9 @@
     let team=[];
     try{
       const cached=matches&&typeof bossPlanFor==='function'?bossPlanFor(entry.bid,6,rule,elite):null;
-      const chosen=cached?.anyBusy?cached.alt?.team:cached?.team;
-      if(!cached?.stale&&chosen?.length){
+      const chosen=cachedBossPlanReady584(cached)
+        ?(cached.anyBusy?cached.alt?.team:cached.team):null;
+      if(chosen?.length){
         const resolved=chosen.map(m=>!m?.borrowed&&roster.byUid.get(String(m?.u??m)));
         if(resolved.every(m=>m&&D?.bloc?.sp?.[m.i])&&C.teamLegal(resolved,rule)&&
           !worldIssue736(C,entry.bid,tier,resolved,SNAP))team=resolved;
@@ -1558,6 +1572,7 @@
 
   G.PCBossCalc584={
     FRIENDS_BONUS,MODE_LABELS,wilson95,listBosses,bossModesOf,defaultModeOf,
+    cachedBossPlanReady584,
     toSimMember,checkLegal,simulateTeam,rankLoans,snapshotLoanCards,
     openWith,renderPage,bindEvents,resetOwner,stopSizes667,refreshSnapshot667,
     reloadFriends(ctx,root){
