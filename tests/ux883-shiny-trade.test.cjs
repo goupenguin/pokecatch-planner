@@ -1,5 +1,6 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
 const chrome = name => path.resolve(__dirname, '../chrome', name);
 global.self = global;
 require(chrome('core.js'));
@@ -43,4 +44,12 @@ for(const [status,label] of [['settled','已结算'],['cancelled','已撤单'],[
     assert.doesNotMatch(rendered,/待成交|等游戏结算|已到期|核对退回|主动撤单|实付 35|高需求/);
   }
 }
+// UX885 keeps the seven period entry points reachable when the queue or the
+// detailed encounter panel is collapsed. Browser screenshots remain separate.
+const app = fs.readFileSync(path.resolve(__dirname, '../chrome/app.js'), 'utf8');
+assert.match(app, /alwaysPeriodHtml883/);
+assert.match(app, /ws-period-always883/);
+assert.match(app, /return queueHtml\+alwaysPeriodHtml883\(\)/);
+assert.match(app, /closedPeriodHtml883=!huntOpen/);
+console.log('PASS UX885 source guard: fixed 1-7 period row remains reachable with queue closed/open');
 console.log('PASS UX883 pure helpers: 48h booking strip and grouped trade statuses');
