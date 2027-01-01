@@ -77,7 +77,7 @@ async function sample(browser, build, width, height) {
       }
       const data = PCP_APP.data();
       PCC.validateCombat(data);
-      const tables = 'meta species ug boss xp mega guides dex farm taste breed evo route wx bloc moves live wild capture story obtainable legplaces ugUlt atlas special whole403 endgame565 eventRules569'.split(' ');
+      const tables = 'meta species ug boss xp mega guides dex farm taste breed evo route bloc moves live wild capture story obtainable legplaces ugUlt atlas special whole403 endgame565 eventRules569'.split(' ');
       const missing = tables.filter(k => !data[k] || data[k] !== data[k]);
       return {views,times,cold:cold590,commit:commit590,missing,lazy:lazy590};
     });

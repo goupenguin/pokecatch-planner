@@ -12,7 +12,7 @@ const ctx=vm.createContext({console,Math,Date,Number,Object,Array,Map,Set,WeakMa
 ctx.window=ctx;ctx.globalThis=ctx;ctx.self=ctx;
 for(const f of ['combat-core569.js','core.js','calc.js','boss-calc584.js'])
   vm.runInContext(read('chrome/'+f),ctx,{filename:f});
-const D=Object.fromEntries('meta species boss bloc moves guides live mega ug xp taste wx'.split(' ').map(k=>[k,json('chrome/data/'+k+'.json')]));
+const D=Object.fromEntries('meta species boss bloc moves guides live mega ug xp taste'.split(' ').map(k=>[k,json('chrome/data/'+k+'.json')]));
 const C=ctx.PCC,BC=ctx.PCBossCalc584;
 C.setData(D);
 const snap={seed:{id:42,since:1000},story:{unlocked:95,chapter:90,badges:['Maître Kanto','Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys','Maître Kalos']},

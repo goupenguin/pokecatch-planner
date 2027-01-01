@@ -18,7 +18,7 @@ function create(){
  const data={},ctx={PCP:P,window:{},sprImg:()=>'',nm:id=>'M'+id,esc:s=>String(s).replaceAll('<','&lt;'),huntLink:()=>'',dateCN:()=>'2026-12-24',PCR:{HM:()=>''},wildNm:String,
    browser:{storage:{local:{get:async()=>data,set:async x=>Object.assign(data,x)}}}};
  vm.runInNewContext(part(game,'let lockTrail=', 'function huntStore(')+part(app,'function snipeBook(','// Only planner previews')+
-   part(sync,'function traceRows(','function pick(')+';this.wait=()=>resultWrites;',ctx);
+   part(sync,'function traceRows(','const fnv=')+';this.wait=()=>resultWrites;',ctx);
  return Object.assign(ctx,{data});
 }
 test('79 duplicate-to-candy, wrong or missing receipts never prove a failed throw',()=>{
