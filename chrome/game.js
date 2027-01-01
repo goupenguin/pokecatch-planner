@@ -2630,10 +2630,8 @@ function profileSnapshot185(view){
   const manualYellow676=(view,rank)=>view.mode615==='red'&&(rank===0||rank===1)&&calc.RED615[rank]==null;
   const line615=(view,rank)=>view.mode615==='orange'?calc.ORANGE759[rank]:
     view.mode615==='red'&&!manualYellow676(view,rank)?calc.RED615[rank]:calc.YELLOW[rank];
-  function feedNote554(view,snap,level,line,rank){
-    const check=lineSafety554(view,snap,level,line,rank);
-    if(!view.rare.checked)return check.ok?'只用经验糖':check.reason;
-    if(!check.ok)return check.reason;
+  function feedNote554(view,snap,level,line){
+    if(!view.rare.checked)return '只用经验糖';
     const items=snap.items||{},keep=reserve429.n;
     const max=Math.min(Math.max(0,(items['rare-candy']||0)-keep),100-Math.max(level,line));
     return '神奇糖至多 '+max+' 颗 · 留 '+keep+' 颗';
@@ -2650,9 +2648,8 @@ function profileSnapshot185(view){
       const rare=Math.min(Math.max(0,Math.floor(+items['rare-candy']||0)-keep),100-Math.max(level,line));
       return rare>0?{ok:true}:{ok:false,reason:'神奇糖不足或已预留'};
     }
-    if(rulesOverride)view.rules=rulesOverride;
-    else if(view.rulesSnap!==snap){view.rulesSnap=snap;view.rules=calc.candyRules(snap,dataPack)}
-    const rules=view.rules,xp=Number.isFinite(xpOverride)?{xp:xpOverride}:parseLiveXp(view.card.querySelector('.xpbar > span')?.textContent);
+    if(!rulesOverride&&view.rulesSnap!==snap){view.rulesSnap=snap;view.rules=calc.candyRules(snap,dataPack)}
+    const rules=rulesOverride||view.rules,xp=Number.isFinite(xpOverride)?{xp:xpOverride}:parseLiveXp(view.card.querySelector('.xpbar > span')?.textContent);
     if(!xp||rules?.cap!==100)return {ok:false,reason:'等待等级和经验同步'};
     const stock={big:Math.max(0,Math.floor(+items['exp-candy-big']||0)),xl:Math.max(0,Math.floor(+items['exp-candy-xl']||0)),
       m:Math.max(0,Math.floor(+items['exp-candy-m']||0)),s:Math.max(0,Math.floor(+items['exp-candy-s']||0))};
@@ -2846,14 +2843,15 @@ function profileSnapshot185(view){
     const disabled=!view.job&&!!reason;
     if(action.disabled!==disabled)action.disabled=disabled;
     const target=full?'100 级':(manual?'本次按黄线 '+line+' 级':head)+(line&&level>=line?' · 已达标':'');
-    const info=target+' · '+(view.message||reason||(full?(rankBtn?'需游戏确认':'等待游戏显示升阶入口'):view.job?'喂糖中':feedNote554(view,snap,level,line,rank)));
+    const note=reason||(full?(rankBtn?'需游戏确认':'等待游戏显示升阶入口'):view.job?'喂糖中':feedNote554(view,snap,level,line));
+    const info=target+' · '+(view.message||note);
     if(view.info.textContent!==info)view.info.textContent=info;
     if(view.rare.disabled!==!!view.job)view.rare.disabled=!!view.job;
     if(view.choice.hidden!==full)view.choice.hidden=full;
     if(action.title!==info)action.title=info;
-    if(!view.job)paintWs679(view,snap,level,rank,line,head,full,reason,rankBtn);
+    if(!view.job)paintWs679(view,snap,level,rank,line,head,full,note,rankBtn);
   }
-  function paintWs679(view,snap,level,rank,line,head,full,reason,rankBtn){
+  function paintWs679(view,snap,level,rank,line,head,full,note,rankBtn){
     const ws=view.ws;
     if(!ws?.isConnected)return;
     const {card,member:m}=view;
@@ -2936,7 +2934,7 @@ function profileSnapshot185(view){
       `当前 <b>${rank} 阶</b>${level<100?' · 满 100 级后可升阶':''}`;
     const feedReady=!view.action.disabled&&!full&&!view.job;
     const lvTxt=full?`<b>Lv.100 满级</b> · ${m?.pickType735?'待选属性':rank>=5?'全部等级阶位毕业':'可前往下方升阶'}`:
-      `当前 <b>Lv.${level||'--'}</b> · ${escWs679(head)}${line&&level>=line?'（已到线）':''}<small>${escWs679(reason||feedNote554(view,snap||{items:{}},level||1,line||100,rank))}</small>`;
+      `当前 <b>Lv.${level||'--'}</b> · ${escWs679(head)}${line&&level>=line?'（已到线）':''}<small>${escWs679(note)}</small>`;
     const bodySig=[lvTxt,feedReady,evoTxt,canEvoDom,rkTxt,canRkDom,tasteHtml,gtLocked].join('||');
     if(view.wsBodySig===bodySig)return;
     view.wsBodySig=bodySig;
@@ -3369,11 +3367,20 @@ function profileSnapshot185(view){
       if(cur.l===100)return stop('等级已更新，请核对目标');
       const rules=candyRulesFast576(start.s,dataPack),line=line615(view,cur.r);
       if(!line||rules?.cap!==100)return stop('无法核实满级上限');
+      const finishLine=message=>{
+        // The saved inventory may have changed while preferences were read.
+        // Show the immediate receipt even without a frame, then let the next
+        // snapshot decide both buttons and the current inventory message.
+        if(!feedBusy576&&job.raw!==saveRaw)offerSave('feed576',false,job.raw);
+        finish503(view,message);
+        view.action.disabled=true;
+        view.message='';
+      };
       const guard=lineSafety554(view,start.s,cur.l,line,cur.r,cur.x,rules);
-      if(!guard.ok)return stop(guard.reason);
+      if(!guard.ok)return finishLine(guard.reason);
       let queue=doses503(start,line,rules,useRare);
       const shortage=()=>cur.l<line?'经验糖不足':!useRare?'已到线，未选神奇糖':'神奇糖不足或已预留';
-      if(!queue.length)return stop(shortage());
+      if(!queue.length)return finishLine(shortage());
       feedBusy576=true;
       smooth74.beginFeed646?.(controller.signal);
       watchFeed642(view,true);
@@ -3498,8 +3505,8 @@ function profileSnapshot185(view){
         }
       }
       if(view.job===job){
-        if(cur.l===100)view.reached100=true;
-        finish503(view,cur.l===100?'':shortage());
+        if(cur.l===100){view.reached100=true;finish503(view)}
+        else finishLine(shortage());
         // The last native dose is already confirmed. Start listening for
         // interruptions now, even if decoding the new profile takes longer
         // than the detail refresh. Reopening still verifies the live save.
