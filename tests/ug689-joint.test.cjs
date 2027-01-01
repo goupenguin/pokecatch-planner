@@ -44,6 +44,12 @@ const offer={u:'lend440-x',i:248,l:100,r:5,s:1,bonus:15,sb:20,borrowed:true};
 const spin=(s,job={})=>PCJ.run({k:'ugPicker',bay:0,b:'dark',start:1,locked:['f','g','h'],fixed252:true,offset252:0,
   lend440:{auto472:true,joint535:true,rebalance689:['f','g','h'],base:['a','b','c'],slot:-1,offers:[offer]},...job},s,'support689');
 const obs=spin(snap),fixed=spin({...snap,localUnder689:true});
+// Neither a guest nor a max-level unit can gain XP in the fixed replay.
+// A reply without this dependency list forces a full-box freshness check.
+assert.equal(obs.actors82,undefined);
+for(const result of [fixed,spin({...snap,localUnder689:true},{turns689:2})]){
+  assert.deepEqual([...result.actors82].sort(),['a','b','c']);
+}
 assert(obs.owned689.length>0&&obs.owned689.some(r=>r.team.some(u=>'fgh'.includes(u))));
 assert(!obs.borrow440.after.fixed252);
 assert.equal(fixed.borrow440.after.fixed252.seq,3);

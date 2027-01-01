@@ -23,6 +23,29 @@ async function request(data){
   assert.ok(reply?.result,reply?.error||'missing worker reply');
   return reply.result;
 }
+async function daily(){
+  const ids=[6,9,134,130,149,376,445,248,373,384,637,635,65,94,184,272];
+  const mons=ids.map(i=>({u:'daily-'+i,i,l:100,r:5,s:0,w:'box'}));
+  const team=mons.slice(0,6).map(m=>m.u);
+  const snap={seed:{id:'daily-test',since:17},autoSwitch:true,team,mons,dexShiny:[],dexCaught:[],
+    story:{chapter:101,unlocked:101,badges:[]},elite:{},under:{slots:[]},eventTeams:{}};
+  const modern={...snap,client640:true,client641:true};
+  const prime=s=>request({t:'compare91',snap:s,bid:73831,current:team,plan:team});
+  for(const bid of [6,179,445,248,376]){
+    const run=s=>request({t:'friends472',kind:'daily',snap:s,bid,locked:[],npcs:mons.slice(4,8),
+      offers:[{...mons[3],u:'guest',borrowed:true,statMult:1.1,group:'group',quota:2}]});
+    await prime(modern);
+    const current=await run(modern);
+    assert.equal(current.checked,1,'must include the anonymous guest');
+    await prime(snap);
+    const legacy=await run(snap);
+    assert.deepEqual(await run(modern),current,'daily raid after legacy boss '+bid);
+    assert.equal(PCC.is640(),true);
+    assert.deepEqual(await run(snap),legacy,'daily raid after modern rules '+bid);
+    assert.equal(PCC.is640(),false);
+  }
+  console.log('PASS daily raid pair and ally comparisons, five bosses, both rule orders');
+}
 async function check([region,tier,ids]){
   const gyms=story.chapters.filter(c=>c.league&&c.reg===region).flatMap(c=>c.gyms);
   const mons=ids.map((i,j)=>({u:'unit-'+j,i,l:100,r:5,s:['hoenn','sinnoh'].includes(region)?j%2:0,w:'box',x:0}));
@@ -52,5 +75,6 @@ async function check([region,tier,ids]){
   console.log('PASS league rules',region,'legacy',legacy.win,'modern',current.win);
 }
 (async()=>{
+  await daily();
   for(const row of (process.argv.includes('--all')?cases:[cases[3]]))await check(row);
 })().catch(err=>{console.error(err.stack||err);process.exitCode=1});

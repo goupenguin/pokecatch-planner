@@ -3,6 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const {open,inject}=require('./vx633-all-teamswitch-matrix.test.cjs');
+const {selected:client}=require('./client673.cjs');
 const src=file=>fs.readFileSync(path.join(__dirname,'../chrome/'+file+'.js'),'utf8');
 const bg=src('bg');
 async function showPanel(game,browser){
@@ -79,12 +80,12 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
   const width=390,height=844;
   const page=await open(browser,width,height);
   try{
-    await page.evaluate(({fixed,plates,arceus})=>{
+    await page.evaluate(({fixed,plates,arceus,modern,hash})=>{
       const a=client633,G=a.Game,S=G.S;
       if(fixed){
         if(!a.CONFIG.SOLO||a.Cloud.eggServer!==false)throw Error('unexpected public mode');
         const script=document.createElement('script');script.type='application/json';
-        script.src=window.BUILD==='4e68b45bee'?'/bundle/app.89f6c77a6f.js':'/bundle/app.a1d85fb417.js';document.head.append(script);
+        script.src='/bundle/app.'+hash+'.js';document.head.append(script);
       }
       if(arceus)for(const [i,id] of [[10,493],[35,49303],[36,49301],[37,49302],[38,49304]]){
         Object.assign(S.mons[i],{id,shiny:false,level:100,rank:5,reg:'sinnoh'});
@@ -99,7 +100,7 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
       S.under.extra=3;S.under.next.push('ancient');
       // With the new loot table, sequence 3 optimally delays three bays.
       // Use a four-bay first wave for this dispatch and panel fixture.
-      if(window.BUILD==='4e68b45bee')S.under.n=2;
+      if(modern)S.under.n=2;
       if(plates){
         S.under.n=6;S.seen[493]=1;
         if(plates==='transfer'){
@@ -154,7 +155,7 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
         })));
         return post.call(this,msg,...args);
       };
-    },{fixed,plates,arceus});
+    },{fixed,plates,arceus,modern,hash:client?.hash.slice(0,10)||'a1d85fb417'});
     await inject(page,s=>s
       .replace('window.batch633=async()=>{',transfer?"window.batch633=async()=>{ugPreference='depth';":
         plates==='goal'?"window.batch633=async()=>{ugPreference='plate';":'window.batch633=async()=>{')
@@ -162,9 +163,9 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
         "const rows=['dark','ancient','crystal','flooded'].map":"const rows=['dark','crystal','volcanic','ancient'].map")
       .replace('return {b,bay,start:1,team',transfer?'return {b,bay,start:150,team':'return {b,bay,start:1,team')
       .replace("await batch8('prepare');",`
-        window.status689=()=>({busy:busy8,note:note8});
+        window.status689=()=>({busy:ugBatch.busy,note:note8});
         window.offer689={pcp:'readSupport689',owner:offer8.owner,day:offer8.day,stamp:offer8.stamp,goal:offer8.goal,rows};
-        window.prepare689=async()=>{await batch8('prepare');return {ok:ticket8?.prepared,note:note8,picks:ticket8?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
+        window.prepare689=async()=>{await batch8('prepare');return {ok:ugBatch.job?.prepared,note:note8,picks:ugBatch.job?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
         window.current689=()=>({snapshot:snapshot20(),stamp:PCP.ugRoster(undergroundSnap106(snapshot20())).stamp(),fl:snapshot20()?.ugLend440,owner:PCP.ugOwner(snapshot20())});
         return offer689;`)
       );
@@ -185,7 +186,11 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
     assert.equal(result.sequence,fixed?(transfer?2:plates?6:modern?2:3):null);
     assert.equal(result.checked689,fixed?24:undefined);
     assert(requests.every(r=>r.turns===(fixed?4:undefined)));
-    assert(result.borrow>0);
+    assert.equal(result.borrow,result.rows.flatMap(r=>r.mons).filter(m=>m.borrowed).length);
+    // One plate remains. If the owned batch already finds it, borrowing
+    // cannot improve this objective. Never require an unnecessary loan.
+    if(plates==='goal'&&modern)assert.equal(result.borrow,0);
+    if(transfer||change==='withdraw'||change==='taste')assert(result.borrow>0);
     assert.equal(requests.length,4);
     if(fixed)assert(requests.every(r=>r.modern===modern));
     if(arceus)assert(requests.every(r=>r.forms===5));
@@ -253,6 +258,7 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
     }
     const all=prepared.picks.flatMap(r=>r.team);
     assert.equal(new Set(all).size,12);
+    assert.equal(all.filter(u=>u.startsWith('f:')).length,result.borrow);
     if(arceus)assert.equal(all.filter(u=>['m10','m35','m36','m37','m38'].includes(u)).length,1);
     assert(!all.includes('f:guest3:p0')&&!all.includes('f:guest1:p0'));
     assert(all.filter(u=>u.startsWith('f:guest3:')).length<=1);

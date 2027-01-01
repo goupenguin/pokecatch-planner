@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {select,changes}=require('../scripts/qa-scope848.cjs');
+const all=select(null);
+assert.equal(all.groups.length,5);
+for(const f of ['chrome/compute.js','chrome/core.js','chrome/game.js','chrome/worker.js','chrome/joint-loans.js','chrome/ug-batch.js']){
+  const {units,browser}=select([f]);
+  assert(units.includes('ug689-joint')&&units.includes('ug-batch848'),f);
+  assert(browser.some(([,env])=>env.GROWTH82?.includes('partialXp')),f);
+  assert(browser.some(([name,,...args])=>name==='ug689-dispatch'&&args.includes('quickDenied')&&args.includes('cancelAfter')),f);
+}
+for(const f of ['chrome/worker.js','chrome/raid417.js','chrome/calc.js','chrome/app.js','chrome/data/moves.json'])
+  assert(select([f]).units.includes('league848'),f);
+assert.deepEqual(select(['HANDOVER.md']).groups,[]);
+assert.deepEqual(select(['chrome/sync.js']).groups,['sync']);
+assert.deepEqual(select(['chrome/manifest.json']),all);
+assert.deepEqual(select(['chrome/game.js','chrome/core.js','chrome/core.js']),all);
+assert.equal(new Set(all.units).size,all.units.length);
+assert.equal(new Set(all.browser.map(x=>JSON.stringify(x))).size,all.browser.length);
+for(const file of [...all.units.map(n=>n+'.test.cjs'),...all.browser.map(([n])=>n+'.ui.cjs')])
+  assert(fs.statSync(path.join(__dirname,file)).isFile(),file);
+assert.throws(()=>changes('invalid-ref-does-not-exist-848'),/PCP_QA_BASE/);
+console.log('PASS affected tests selected, shared files, missing base, no duplicates or omitted receipts');

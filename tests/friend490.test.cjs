@@ -46,7 +46,7 @@ async function scenario(mode,change,retain){
  const no=()=>false,yes=()=>true,worker={};
  const friend={uid:'q',status:'accepted',lend:change==='withdrawn'?[]:guests.map(m=>({u:m.u.split(':')[2],id:m.i,level:m.l,rank:m.r,shiny:!!m.s}))};
  const c={PCP,swallow588:key=>notices.push(key),window:{Cloud:{friends:{loaded:true,list:[friend]}}},pk,s,a,active472:a,worker,day,target,owner:s.owner,saveSnapshot:{seed},ug,daily,slots,local,
-    monOf:u=>own.find(m=>m.u===u),matches:yes,visible:yes,paused:false,pureAFK:false,PREF:{mark:true},ugPinned8:false,
+    monOf:u=>own.find(m=>m.u===u),matches:yes,visible:yes,paused:false,pureAFK:false,PREF:{mark:true},ugBatch:{job:null},
     dead:no,conflict103:no,wildDomGuard207:no,document:{hidden:false},PCC:{teamLegal:yes,bossPace514:()=>''},rule:{},msg:{},SP:{},
     f:{k:ug?'ug':daily?'pair':mode==='league'?'league':'boss'},key:'fixture',snap:{seed},snapshot20:()=>c.snap,
     remember507(){},stopFriend472(){},showFriend472(){},finish:t=>status=t,saveRaw:null,arRawStr:null,arRawObj:null,rawSave:()=>{reads++;return JSON.stringify(save)},

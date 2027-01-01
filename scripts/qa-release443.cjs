@@ -94,6 +94,7 @@ function main(args){
     run('tests/qa-ui443.test.cjs');
     run('tests/qa-release443.test.cjs');
     run('tests/qa-regressions519.test.cjs');
+    run('scripts/qa-scope848.cjs',['--browser']);
     run('scripts/qa-ui443.cjs',['--jobs',args[0]||'4']);
   }
   if(mode!=='--core')native(Number(args[0]||4),mode==='--all');

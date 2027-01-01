@@ -3328,8 +3328,12 @@ C.theoBossIds=(bid,ids)=>{
 // Compare legal pairs against the actual boss. Other trainers are not ours.
 const dailyPairs=new WeakMap(),recentPairs=new Map();
 C.dailyPair=(snap,bid,locked=new Set())=>{
-  if(!snap?.mons||!D.species||!canEngSim(bid))return null;
-  const key=bid+'|'+JSON.stringify([[...locked].sort(),snap.under?.slots?.map(x=>x.mons),snap.candy?.run?.mons,snap.bossWeather?.[bid]]);
+  if(!snap?.mons||!D.species)return null;
+  // A hit still feeds the four ally simulations. Restore the right moves
+  // before the lookup, even if the chosen pair has not changed.
+  C.ensureTiers(snap);
+  if(!canEngSim(bid))return null;
+  const key=bid+'|'+JSON.stringify([C.bossModel677(snap),[...locked].sort(),snap.under?.slots?.map(x=>x.mons),snap.candy?.run?.mons,snap.bossWeather?.[bid]]);
   let cache=dailyPairs.get(snap);
   if(!cache)dailyPairs.set(snap,cache=new Map());
   if(cache.has(key))return cache.get(key);

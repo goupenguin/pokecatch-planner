@@ -57,6 +57,8 @@ async function exercise(browser,scenario,width=390,height=844){
         const t=ev.target.closest('button');if(!t)return;
         if(t.matches('[data-ug-go]')){
           rec.send.push(+t.dataset.ugGo);rec.at.push(performance.now());
+          if(kind==='cancelAfter'&&rec.send.length===2)
+            queueMicrotask(()=>window.dispatchEvent(new Event('pcp-interrupt200')));
           if(kind==='partial'&&rec.send.length===1)queueMicrotask(()=>expire689(15));
           if(kind==='stop'&&rec.send.length===2){
             ev.stopImmediatePropagation();
@@ -87,11 +89,37 @@ async function exercise(browser,scenario,width=390,height=844){
     const start=quick?'offer8.quick=true;show8();return [true];':"await batch8('prepare');";
     await inject(page,s=>s.replace("const rows=['dark','crystal','volcanic'].map","const rows=['dark','crystal','volcanic','ancient'].slice(0,"+count+").map")
       .replace('10+bay*3+i',scenario==='last'||scenario==='quick3'?'10+('+(count-1)+'-bay)*3+i':'10+bay*3+i')
-      .replace("await batch8('prepare');","window.get689=()=>({note:note8,busy:busy8,rows:ticket8?.rows.length,prepared:ticket8?.prepared});"+start+
-        (['expiry','partial'].includes(scenario)?"ticket8.planEntry={res:{fixedPlan252:{}}};":"")));
+      .replace("await batch8('prepare');","window.get689=()=>({note:note8,busy:ugBatch.busy,rows:ugBatch.job?.rows.length,prepared:ugBatch.job?.prepared});"+start+
+        (['expiry','partial'].includes(scenario)?"ugBatch.job.planEntry={res:{fixedPlan252:{}}};":"")));
     if(quick)await page.locator('[data-pcp-batch8]').first().waitFor({state:'attached'});
     const prepared=await page.evaluate(()=>batch633());
     assert.ok(prepared[0],JSON.stringify(prepared));
+    if(scenario==='quickDenied'){
+      // A save conflict may appear just before the trusted click is handled.
+      // A later "prepare" must still require its own confirmation.
+      await page.evaluate(()=>{
+        const root=document.querySelector('#modal-root');
+        root.classList.add('open');root.style.display='none';
+        const warning=document.createElement('div');
+        warning.className='cl-modal cl-warn';root.append(warning);
+      });
+      await page.locator('[data-batch8=quick]').first().click();
+      assert.equal(await page.evaluate(()=>record689.send.length),0);
+      await page.evaluate(()=>{
+        const root=document.querySelector('#modal-root');
+        root.classList.remove('open');root.style.display='';root.querySelector('.cl-warn').remove();
+      });
+      await page.locator('[data-batch8=prepare]').first().click();
+      await page.waitForFunction(()=>!get689().busy);
+      const result=await page.evaluate(()=>({...get689(),clicks:record689.send,count:saved633().under.sent}));
+      assert.deepEqual(result.clicks,[],'a rejected quick click leaked into the next preparation');
+      assert.equal(result.count,0);
+      assert.equal(result.prepared,true,result.note);
+      assert.equal(await page.locator('[data-batch8=send]').count(),1);
+      assert.deepEqual(page.errors,[]);
+      console.log('PASS blocked quick, then prepare only',browser.browserType().name());
+      return;
+    }
     if(scenario==='expiry'||scenario==='partial')await page.evaluate(kind=>{
       window.expire689=seconds=>{
         // Only the launch cutoff moves. Advancing the browser clock by
@@ -147,6 +175,13 @@ async function exercise(browser,scenario,width=390,height=844){
     if(scenario==='pace'){
       assert.equal(got.count,4);
       assert.deepEqual(got.answers,[]);
+      return;
+    }
+    if(scenario==='cancelAfter'){
+      assert.deepEqual(got.send,[0,1]);
+      assert.equal(got.count,2);
+      assert.match(got.note,/已确认派出 2 队/);
+      assert.deepEqual(got.resets,[]);assert.deepEqual(got.clicked,[]);
       return;
     }
     if(scenario==='stop'||scenario==='owner'){
