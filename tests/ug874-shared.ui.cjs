@@ -6,6 +6,29 @@ const {chromium,firefox}=require('playwright');
 const root=path.resolve(__dirname,'../chrome'),shots=process.env.PCP_SHOTS;
 const source=fs.readFileSync(path.join(root,'app.js'),'utf8');
 const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={
+  bossAlternatives874(){
+    const list=[248,473,461,464,471,131,409,142,376,149,9,130,229,3,429,65];
+    const s=structuredClone(SNAP);
+    s.mons=list.map(i=>({i,u:'boss'+i,s:true,l:100,r:5,w:'box'}));
+    s._sig=s._calcSig='alternatives';
+    setSnap(s,'manual');
+    const alts=Array.from({length:10},(_,j)=>({ids:list.slice(j,j+6)}));
+    const calls=[],boss=C.bossWin;
+    C.bossWin=(id,team,sh,n,...rest)=>{
+      const out=boss(id,team,sh,n,...rest);
+      if(+id===145&&n===600)calls.push(pcW(out.win));
+      return out;
+    };
+    const box=document.createElement('div');
+    box.id='boss-alts874';
+    box.innerHTML=altList(alts,()=>'', 'boss',145);
+    document.body.append(box);
+    window.trials874=calls;
+    const root=D.endgame565;
+    const unique=eg=>[...new Set(Object.values(eg.ugAlts).flat().flatMap(a=>a.ids))];
+    return {blocked:unique(root).filter(i=>!trainingOpen874(i)),
+      future:unique(root.allMega).filter(i=>!trainingOpen874(i)),calls};
+  },
   setup874(){
     const eg=D.endgame565,day=PCP.ugDate(),trios=Object.values(eg.ug);
     const ids=trios[3].concat([trios[0][0],trios[7][1]]).map(p=>p[0]);
@@ -206,6 +229,94 @@ async function run(browser){
   await update(3,'live572',4);
   assert(await page.evaluate(()=>window.stable874===document.querySelector('[data-ug-team]')));
   console.log('PASS',engine,'rank change with identical ownership, manual and live, stable repeat');
+  // An already expanded theme and bench can survive a save tick even if
+  // their outer summary did not change. Use identical timestamps, a
+  // stronger normal copy and an acquired plate form in all alternatives.
+  if(await demand.getAttribute('aria-expanded')==='false')await demand.click();
+  const current=page.locator('[data-ug302] [data-ugmode="obtainable"]');
+  if(await current.getAttribute('aria-pressed')!=='true')await current.click();
+  await page.locator('[data-ug302] [data-ugmode="obtainable"][aria-pressed=true]').waitFor();
+  const members=Array.from(new Set([eg.ug[b].map(p=>p[0]),eg.ugBench[b].map(p=>p[0]),...eg.ugAlts[b].map(a=>a.ids)].flat()));
+  const starter=eg.ug[b][0][0],substitute=eg.ugBench[b][0][0];
+  const alternatives=zone.locator('.top10');
+  const setRoster=async (rank,src,tick,owner=21)=>{
+    await page.evaluate(({original,members,starter,substitute,rank,src,tick,owner})=>{
+      const s=structuredClone(original),eg=PCP_APP.data().endgame565;
+      s.seed={...s.seed,id:owner};
+      s.mons=members.map(i=>{
+        const [up,h]=eg.tastes[i];
+        return {i,u:'u'+i,l:100,r:i===starter||i===substitute?rank:5,w:'box',s:true,taste:{up:{[up]:25},h}};
+      });
+      s.mons.unshift({...s.mons[0],u:'plain',r:5,s:false});
+      s._sig='theme'+tick+':'+owner;s._calcSig='themeRank'+rank+':'+owner;s.money=tick;s.readAt=1700000000000;
+      PCP_APP.setSnap(s,src);
+    },{original,members,starter,substitute,rank,src,tick,owner});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  };
+  const stage=async()=>{
+    for(const el of [comparison,zone,bench]){
+      await el.waitFor();
+      if(!await el.evaluate(e=>e.open))await el.locator('>summary').click();
+    }
+    await bench.locator('[data-mon631]').nth(14).waitFor();
+  };
+  const check=async state=>{
+    for(const [grid,id] of [['wave',starter],['bench',substitute]]){
+      const cell=zone.locator('.eg631-'+grid+'-grid [data-mon631="'+id+':1"] .eg631-'+state).first();
+      await cell.waitFor({state:'visible',timeout:3500});
+    }
+  };
+  await comparison.evaluate(n=>n.open=false);
+  await page.evaluate(b=>{
+    window.depths874=[];
+    const depth=PCC.ugDepth;
+    PCC.ugDepth=(...args)=>{
+      const value=depth(...args);
+      if(args[0]===b&&args[4]===80&&args[5]===5)depths874.push(value.toFixed(1));
+      return value;
+    };
+  },b);
+  await setRoster(5,'manual',1);
+  await stage();await check('done');
+  await setRoster(4,'manual',2);await check('todo');
+  await setRoster(5,'live572',3);await check('done');
+  await setRoster(4,'live572',4);await check('todo');
+  await bench.evaluate(n=>window.bench874=n);
+  await setRoster(4,'live572',5);await check('todo');
+  assert(await bench.evaluate(n=>window.bench874===n),'counter-only tick replaced bench');
+  assert.equal(await alternatives.locator('.t10-r small').filter({hasText:'你现在'}).count(),0,'collapsed comparisons should not simulate');
+  assert.deepEqual(await page.evaluate(()=>window.depths874),[],'collapsed underground list ran a trial');
+  await alternatives.locator('>summary').click();
+  await alternatives.locator('.t10-r small').nth(9).waitFor();
+  assert.doesNotMatch(await alternatives.innerText(),/还没开放|未开放|未确认可得/);
+  assert.equal(await alternatives.locator('.t10-r small').filter({hasText:'平均第'}).count(),10);
+  const floors=await page.evaluate(()=>window.depths874);
+  assert.equal(floors.length,10);
+  assert.deepEqual(await alternatives.locator('.t10-r small').allTextContents(),floors.map(f=>'你现在这几只，平均第 '+f+' 层'));
+  for(let i=0;i<2;i++)await alternatives.locator('>summary').click();
+  await setRoster(4,'live572',8);await check('todo');
+  assert.deepEqual(await page.evaluate(()=>window.depths874),floors,'reopened list repeated depths');
+  await setRoster(5,'live572',6);await check('done');
+  assert(await alternatives.evaluate(n=>n.open),'top ten collapsed on rank change');
+  await alternatives.locator('.t10-r small').nth(9).waitFor();
+  assert.equal(await page.evaluate(()=>window.depths874.length),20,'changing rank did not refresh the visible comparison');
+  await setRoster(4,'manual',7,22);await stage();await check('todo');
+  console.log('PASS',engine,'existing shiny form, ten alternatives, open starters and reserves, same timestamp, rank and account changes');
+  const boss=await page.evaluate(()=>PCP_APP.bossAlternatives874());
+  assert.deepEqual(boss.blocked,[]);
+  const eligible=new Set(Object.values(eg.ugAlts).flat().flatMap(a=>a.ids));
+  assert(boss.future.every(i=>!eligible.has(i)));
+  assert.deepEqual(boss.calls,[],'closed boss alternatives ran a trial');
+  const ten=page.locator('#boss-alts874 .top10');
+  await ten.locator('>summary').click();
+  await ten.locator('.t10-r small').nth(9).waitFor();
+  const wins=await page.evaluate(()=>window.trials874);
+  assert.equal(wins.length,10);
+  assert.deepEqual(await ten.locator('.t10-r small').allTextContents(),wins.map(w=>'你现在这几只，胜率 '+w));
+  for(let i=0;i<2;i++)await ten.locator('>summary').click();
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.deepEqual(await page.evaluate(()=>window.trials874),wins,'reopened list repeated trials');
+  console.log('PASS',engine,'closed boss list 0 calls, open 10 x 600, reopen 0 extra');
   assert.deepEqual(errors,[]);
   await page.close();
 }

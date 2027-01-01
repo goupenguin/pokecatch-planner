@@ -4618,7 +4618,7 @@ const THEO_MAX=()=>({taste:1+C.tasteGain(25)});
 function theoMon(i){return {u:'T'+i,i:+i,l:100,r:5,s:true,_o:THEO_MAX(),theo:1}}
 let THEO_SH=null;const theoSH=()=>THEO_SH||(THEO_SH=C.shinyCtx({dexShiny:Object.keys(D.species.sp).map(Number)}));
 function theoCards(ids,slots){const arr=ids.map(i=>{const o=ownBest(i);const note=o?`你有：${o.l} 级 · ${o.r} 阶${o.s?' · 异色':''}`:'你还没有';
-  return `<span class="slot ok theo tap${o?'':' dim'}${theoOk().has(+i)?'':' closed'}" ${jumpOf(i,o?'own':'catch')}>${sprImg(i,!!(o&&o.s))}<span class="sn">${esc(nm(i))}</span><small>理论：满级 · 5 阶 · 异色 · 糖满</small><small class="why">${theoOk().has(+i)?note:'游戏里还没开放'}</small></span>`});
+  return `<span class="slot ok theo tap${o?'':' dim'}${(o?.s||trainingOpen874(i))?'':' closed'}" ${jumpOf(i,o?'own':'catch')}>${sprImg(i,!!(o&&o.s))}<span class="sn">${esc(nm(i))}</span><small>理论：满级 · 5 阶 · 异色 · 糖满</small><small class="why">${(o?.s||trainingOpen874(i))?note:'游戏里还没开放'}</small></span>`});
   while(arr.length<slots)arr.push('<span class="slot empty"></span>');return `<div class="gteam six">${arr.join('')}</div>`}
 let JCTX='';
 function jumpOf(i,kind,stone){const G=D.guides||{};const base=(D.species.sp[i]||{}).b||i;
@@ -4627,11 +4627,11 @@ function jumpOf(i,kind,stone){const G=D.guides||{};const base=(D.species.sp[i]||
   if(G.legends&&(G.legends[i]||G.legends[base]))return `data-jump="bosses" data-bo="${G.legends[i]?i:base}"`;
   if(MEGA_RAID_L.includes(+i))return `data-jump="raids" data-focus="${esc(nm(i))}"`;
   return `data-jump="dex" data-focus="${esc(nm(i))}"`}
-function stepLi(st,unit){return `<li class="tap ${st.own?'':'dim'}" ${jumpOf(st.i,st.kind)}><span class="u-ic">${st.icon}</span>${sprImg(st.i,st.kind==='shiny'||(st.kind==='mega'&&st.icon==='\u2728')?true:!!(st.own&&ownBest(st.i)&&ownBest(st.i).s))}<span class="u-t">${esc(st.txt)}</span><span class="u-g">${unit(st.d)}</span></li>`}
+function stepLi(st,unit,member=ownBest){return `<li class="tap ${st.own?'':'dim'}" ${jumpOf(st.i,st.kind)}><span class="u-ic">${st.icon}</span>${sprImg(st.i,st.kind==='shiny'||(st.kind==='mega'&&st.icon==='\u2728')?true:!!(st.own&&member(st.i)&&member(st.i).s))}<span class="u-t">${esc(st.txt)}</span><span class="u-g">${unit(st.d)}</span></li>`}
 // 一步一步的候选（四种：去捉、升到 5 阶、换异色、喂满口味糖）；cur 是他现在拿得出来的那一版
-function theoStepOpts(ids,withTaste){
-  const out=[],reserved=new Set(ids.map(ownBest).filter(Boolean).map(m=>String(m.u)));
-  for(const i of ids){const o=ownBest(i);
+function theoStepOpts(ids,withTaste,member=ownBest){
+  const out=[],reserved=new Set(ids.map(member).filter(Boolean).map(m=>String(m.u)));
+  for(const i of ids){const o=member(i);
   if(!o){const st=megaOf(i);if(st&&!MEGA_RAID_L.includes(+i)){
       const candidates=[false,true].map(sh=>({sh,base:PCP.form103(SNAP,st.base,sh,reserved),n:PCP.stone103(SNAP,st,sh)}));
       const cost=x=>Number(!x.n)+Number(!x.base)*2+Number(x.base&&x.base.w!=='box'||false)*4;
@@ -4660,13 +4660,56 @@ function theoBossPlan(b){const tag='theo|boss|'+b.bid+'|'+b.size+(b.isLeg&&b.tie
     const g=C.bossTeam(b.bid,pool,SHT,b.size,[],b.rule||{});if(g&&g.team.length){const t=g.team.map(x=>x.m||x);const w=C.bossWin(b.bid,t,SHT,400);q={ids:t.map(m=>m.i),win:w.win,dealt:w.dealt,quick:1,tag}}}catch(e){q=null}
   THEOQ.set(tag,q);return q}
 // 一套方案现在能不能用：还没开放 / 现在就能用 / 要去捉或练（说是谁）
-function feas(ids){const closed=ids.filter(i=>!theoOk().has(+i));if(closed.length)return {k:3,txt:`还没开放：${closed.map(nm).join('、')}`};
-  const miss=ids.filter(i=>!ownBest(i));if(!miss.length){const weak=ids.map(ownBest).filter(m=>m.r<5||m.l<100||!m.s);return {k:1,txt:'现在就能用'+(weak.length?`（练满更强：${weak.map(m=>nm(m.i)).join('、')}）`:'')}}
-  return {k:2,txt:`要去捉：${miss.map(nm).join('、')}`}}
-const ALTC=new Map();function curMemo(a,cur,ck){const k=ck+'|'+a.ids.join()+'|'+(SNAP&&SNAP.readAt)+'|'+(a.floor!=null?'u':'b');if(!ALTC.has(k))ALTC.set(k,cur(a));return ALTC.get(k)}
-function altList(alts,res,cur,ck){if(!alts||alts.length<2)return '';const rows=alts.map((a,n)=>({a,n,f:feas(a.ids)})).sort((x,y)=>(x.f.k===3)-(y.f.k===3)||x.n-y.n);
-  return `<details class="why top10"><summary>📋 前 10 套方案（点开看）</summary><ol class="t10">${rows.map(({a,f})=>`<li class="${f.k===3?'dim':''}"><div class="t10-m">${a.ids.map(i=>`<span class="t10-s tap" ${jumpOf(i,ownBest(i)?'own':'catch')}>${sprImg(i,!!(ownBest(i)&&ownBest(i).s))}<small>${esc(nm(i))}</small></span>`).join('')}</div><div class="t10-r"><b>${res(a)}</b> · <span class="fz f${f.k}">${esc(f.txt)}</span>${f.k===1&&cur?`<small>你现在这几只：${curMemo(a,cur,ck)}</small>`:''}</div></li>`).join('')}</ol></details>`}
-const THEO_BS=new Map();
+// Use the same acquisition check as the full-training table. A raid drop
+// or a plate form need not exist in the old list of wild encounters.
+function trainingOpen874(i){
+  if((SNAP?.client640||SNAP?.under?.rules640)&&D.whole403?.mons&&globalThis.PCGraduate?.open408)
+    return PCGraduate.open408({i:+i,s:1},D.whole403,false,{client640:true});
+  return theoOk().has(+i);
+}
+function targetMember874(i){
+  const index=PCP.trainingIndex874(SNAP);
+  return index.get(i+':1')?.m||index.get(i+':0')?.m||null;
+}
+// Never reuse another account's trials or retain previous save generations.
+// section600 scopes this map by account, battle inputs, data and day.
+function theoryCache874(){
+  return section600('theory874',[SNAP._calcSig||SNAP,C.compat],()=>new Map());
+}
+function feas(ids,member){
+  const closed=ids.filter(i=>!member(i)?.s&&!trainingOpen874(i));
+  if(closed.length)return {k:3,txt:'仅作参考，当前不可得的有 '+closed.map(nm).join('、')};
+  const miss=ids.filter(i=>!member(i));
+  if(miss.length)return {k:2,txt:'还缺 '+miss.map(nm).join('、')};
+  const team=ids.map(member),plain=team.filter(m=>!m.s),weak=team.filter(m=>m.s&&(m.r<5||m.l<100||m.pickType735||!PCP.trainingFull874(m)));
+  const note=['已持有这几种'];
+  if(plain.length)note.push('普通替位 '+plain.map(m=>nm(m.i)).join('、'));
+  if(weak.length)note.push('待练 '+weak.map(m=>nm(m.i)).join('、'));
+  return {k:1,txt:note.join(' · ')};
+}
+function altList(alts,res,kind,id){
+  if(!alts||alts.length<2)return '';
+  const member=kind==='ug'?targetMember874:ownBest;
+  const rows=alts.map((a,n)=>({a,n,f:feas(a.ids,member)})).sort((x,y)=>(x.f.k===3)-(y.f.k===3)||x.n-y.n);
+  return `<details class="why top10" data-alt874="${kind}" data-match874="${esc(id)}"><summary>📋 前 10 套方案（点开看）</summary><ol class="t10">${rows.map(({a,f})=>`<li class="${f.k===3?'dim':''}"><div class="t10-m">${a.ids.map(i=>`<span class="t10-s tap" ${jumpOf(i,member(i)?'own':'catch')}>${sprImg(i,!!(member(i)&&member(i).s))}<small>${esc(nm(i))}</small></span>`).join('')}</div><div class="t10-r"><b>${res(a)}</b> · <span class="fz f${f.k}">${esc(f.txt)}</span>${f.k===1?`<small data-team874="${esc(a.ids.join(','))}"></small>`:''}</div></li>`).join('')}</ol></details>`}
+// Closed lists cost no simulations. Keep the original sample counts when
+// the user expands one. The displayed current party is independent of the
+// full-training result and today's dispatch reservations.
+pcpAppBus588.on(document,'toggle',e=>{
+  const d=e.target,kind=d?.dataset?.alt874;
+  if(!kind||!d.open||!d.isConnected||!SNAP)return;
+  const id=d.dataset.match874,ug=kind==='ug',cache=theoryCache874();
+  for(const cell of d.querySelectorAll('[data-team874]')){
+    const k=kind+'|'+id+'|'+cell.dataset.team874;
+    if(!cache.has(k)){
+      const team=cell.dataset.team874.split(',').map(Number).map(ug?targetMember874:ownBest);
+      if(!team.every(Boolean)){cell.textContent='';continue}
+      const result=ug?'平均第 '+C.ugDepth(id,team,SH,1,80,5).toFixed(1)+' 层':'胜率 '+pcW(C.bossWin(+id,team,SH,600).win);
+      cache.set(k,'你现在这几只，'+result);
+    }
+    if(cell.textContent!==cache.get(k))cell.textContent=cache.get(k);
+  }
+},true);
 function trainingTrial100(id,team){
   const key=memo94.key('theory103',[id,C.zoneInfo(id),SH.night,SH.weather?.[id],
     team.map(m=>[m.i,m.u,m.l,m.r,m.s,m.taste,m.b,m._o,m.s?SH.bonus(m):0])]);
@@ -4688,17 +4731,19 @@ function theoBossSection(b){if(!b||!b.size||b.size>6)return '';const T=theoBossP
   h+=theoCards(T.ids,6)+`<p class="theo-res">${wr(T)}${T.win<1?`（平均打掉首领 ${(T.dealt*100).toFixed(0)}% 的血）`:''}</p>`;
   const OKT=(T.ok&&T.ok.ids.join()!==T.ids.join())?T.ok:null;
   if(OKT)h+=`<div class="okbest"><div class="p2-h">⭐ 能拿到的最强队：${wr(OKT)}</div>${theoCards(OKT.ids,6)}</div>`;
-  h+=altList(T.alts,wr,a=>{const t=a.ids.map(ownBest).filter(Boolean);return t.length===a.ids.length?wr(C.bossWin(b.bid,t,SH,600)):''},'b'+b.bid+(b.tier&&b.tier.elite?'e':''));
+  h+=altList(T.alts,wr,'boss',b.bid);
   const TT=OKT?{...T,ids:OKT.ids}:T;
   // 先练什么：拿他现在拿得出来的那一版理论队来比
-  const mk=T.tag+'|'+TT.ids.join(',')+'|'+(SNAP&&SNAP.readAt);let M=THEO_BS.get(mk);if(!M){M=theoBossSteps(b,TT);THEO_BS.set(mk,M)}const {base,st}=M;
+  const mk='steps|'+T.tag+'|'+TT.ids.join(','),cache=theoryCache874();
+  if(!cache.has(mk))cache.set(mk,theoBossSteps(b,TT));
+  const {base,st}=cache.get(mk);
   h+=`<h4>要到这一步，先练什么</h4>`;
   if(base.win>=0.9995){return h+`<p class="sub">✅ 用你现在有的这几只排这队已经预计 ≥99.5%，不用为它专门去练。</p></section>`}
   const unit=d=>d.w!=null?`胜率 <b>+${(d.w*100).toFixed(1)}%</b>`:`多打掉 <b>${(d.dd*100).toFixed(0)}%</b> 的血`;
   h+=st.length?`<p class="sub">你现在拿得出来的这一版：胜率 ${pct(base.win)}。按每一步能多赢多少排（亮的是你已经有的，灰的是还没有的）：</p><ol class="up ups theo-steps">${st.slice(0,6).map(x=>stepLi(x,unit)).join('')}</ol>`:`<p class="sub">单做哪一步都不会让这队明显更好，要几步一起做。</p>`;
   return h+`</section>`}
 // 地下：各区一起排，同一只不会出现在两个区
-const THEO_OPEN=new Set(),THEO_UG_STEPS=new Map();
+const THEO_OPEN=new Set();
 function theoUgPlan(){
   if(SNAP?.client640||SNAP?.under?.rules640){
     const study=ugSource301();
@@ -4728,22 +4773,37 @@ function theoUgPlan(){
       if(t.length===3){t.forEach(m=>used.add(fam(m)));zone[b]={ids:t.map(m=>m.i),floor:C.ugDepth(b,t,SHT,1,60,5)}}}
     q={zone,quick:1}}catch(e){q=null}
   THEOQ.set('ug',q);return q}
-function theoUgSteps(b,ids){const key=b+'|'+ids.join(',')+'|'+(SNAP&&SNAP.readAt);if(THEO_UG_STEPS.has(key))return THEO_UG_STEPS.get(key);
-  const dep=t=>{try{return t.length?C.ugDepth(b,t,SH,1,120,5):100}catch(e){return 100}};const curT=ids.map(ownBest).filter(Boolean);const base=dep(curT);
-  const st=[];for(const o of theoStepOpts(ids,false)){const nt=ids.map(i=>o.i===i?o.mk():ownBest(i)).filter(Boolean);const d=dep(nt)-base;if(d>=0.5)st.push({...o,d})}
-  st.sort((x,y)=>y.d-x.d);const r={base,st};THEO_UG_STEPS.set(key,r);return r}
+function theoUgSteps(b,ids){
+  const key='ugSteps|'+b+'|'+ids.join(','),cache=theoryCache874();
+  if(cache.has(key))return cache.get(key);
+  const member=targetMember874,team=ids.map(member).filter(Boolean);
+  const dep=t=>t.length?C.ugDepth(b,t,SH,1,120,5):0;
+  const base=dep(team),st=[];
+  if(team.length)for(const o of theoStepOpts(ids,false,member)){
+    const nt=ids.map(i=>o.i===i?o.mk():member(i)).filter(Boolean),d=dep(nt)-base;
+    if(d>=.5)st.push({...o,d});
+  }
+  st.sort((x,y)=>y.d-x.d);
+  const result={base,st,empty:!team.length};
+  cache.set(key,result);return result;
+}
 function theoUgBody(b,z){JCTX='ug:'+b;const T=theoUgPlan();const zo=T&&T.ok&&T.ok[b]&&T.ok[b].ids.join()!==z.ids.join()?T.ok[b]:null;const S=theoUgSteps(b,(zo||z).ids);
   const fl=a=>`平均第 ${a.floor.toFixed(1)} 层`;
   const eg=T?.study?.eg||D.endgame565;
   const roster=eg?.ugWaves?.[b]||eg?.ugBench?.[b]||window.PCEndgameView565?.exclusiveUg(eg);
   return (roster?'<div data-roster631></div>'+(T?.study?'':'<h4>分区模拟 · 按当前条件另算</h4>'):'')+(roster&&T?.study?'':theoCards(z.ids,3))+(zo?`<div class="okbest"><div class="p2-h">⭐ 可获得阵容：${fl(zo)}</div>${theoCards(zo.ids,3)}</div>`:'')
-  +altList(T&&T.alts&&T.alts[b],fl,a=>{const t=a.ids.map(ownBest).filter(Boolean);return t.length===3?fl({floor:C.ugDepth(b,t,SH,1,80,5)}):''},'u'+b)+`<h4>要到这一步，先练什么</h4>`+(S.st.length?`<p class="sub">用你现有的队员，平均能到第 ${S.base.toFixed(0)} 层。按每一步多打的层数排（亮的是你已经有的，灰的是还没有的）：</p><ol class="up ups theo-steps">${S.st.slice(0,6).map(x=>stepLi(x,d=>`多打 <b>+${d.toFixed(0)}</b> 层`)).join('')}</ol>`:`<p class="sub">只换或只练一只，层数没明显变化。想看先抓谁、再练谁，去<a href="#" data-jump="lv" data-goal="ug:${b}">养成页「🌟 地下培养明细」→「怎么一步步变强」</a>看每一步能多打几层。</p>`)}
+  +altList(T?.alts?.[b],fl,'ug',b)+`<h4>要到这一步，先练什么</h4>`+(S.empty?'<p class="sub">还没有这队的成员，拿到后再比较培养收益。</p>':S.st.length?`<p class="sub">用你现有的队员，平均能到第 ${S.base.toFixed(0)} 层。按每一步多打的层数排（亮的是你已经有的，灰的是还没有的）：</p><ol class="up ups theo-steps">${S.st.slice(0,6).map(x=>stepLi(x,d=>`多打 <b>+${d.toFixed(0)}</b> 层`,targetMember874)).join('')}</ol>`:`<p class="sub">只换或只练一只，层数没明显变化。想看先抓谁、再练谁，去<a href="#" data-jump="lv" data-goal="ug:${b}">养成页「🌟 地下培养明细」→「怎么一步步变强」</a>看每一步能多打几层。</p>`)}
 function refreshUgComparison874(d){
   if(!d?.open)return;
   const body=d.querySelector('[data-ug-compare301]');
   if(!body)return;
+  const day=cacheGet('ugday')?.res,mode=ugMode874(),owner=PCP.ugOwner(SNAP),stamp=SNAP._calcSig||SNAP;
+  const old=body._comparison874;
+  if(old?.stamp===stamp&&old.mode===mode&&old.owner===owner&&old.day===day)return;
   const expanded=new Set([...body.querySelectorAll('[data-fold631][open]')].map(el=>el.dataset.fold631));
-  body.innerHTML=theoUgSection(cacheGet('ugday')?.res)||'<p>暂无分区模拟结果</p>';
+  for(const list of body.querySelectorAll('[data-alt874][open]'))expanded.add('alt:'+list.dataset.match874);
+  body.innerHTML=theoUgSection(day)||'<p>暂无分区模拟结果</p>';
+  body._comparison874={stamp,mode,owner,day};
   if(expanded.size)for(const row of body.querySelectorAll('[data-theo-ug][open]'))row._expanded874=expanded;
 }
 pcpAppBus588.on(document,'toggle',e=>{
@@ -4765,6 +4825,8 @@ pcpAppBus588.on(document,'toggle',e=>{const d=e.target;if(!d||!d.matches||!d.mat
     if(roster)window.PCEndgameView565?.mountUg(roster,SNAP,D,nm,b);
     if(d._expanded874){
       for(const fold of body.querySelectorAll('[data-fold631]'))if(d._expanded874.has(fold.dataset.fold631))fold.open=true;
+      const alt=body.querySelector('[data-alt874]');
+      if(alt&&d._expanded874.has('alt:'+b))alt.open=true;
       delete d._expanded874;
     }
   },0)},true);
@@ -4924,10 +4986,11 @@ function dailyTraining(result,targets){
   const gems={...SNAP.under?.gems},items={...SNAP.items};
   const trips=result.allocation||[];
   const total=trips.reduce((sum,trip)=>sum+trip.loot.value,0);
-  const available=new Set(PCJ.ultimateIds('obtainable',D.guides._theo));
+  const modern=SNAP.client640||SNAP.under?.rules640;
+  const available=modern?null:new Set(PCJ.ultimateIds('obtainable',D.guides._theo));
   const actions=id=>{
     const owned=targets.get(id),mon=owned?.s?owned:null,stone=megaOf(id),todo=[];
-    if(!available.has(id)&&!mon)return `<b>${esc(nm(id))}</b>：仅作图鉴对照，当前不可得`;
+    if(!mon&&!(modern?trainingOpen874(id):available.has(id)))return `<b>${esc(nm(id))}</b>：仅作图鉴对照，当前不可得`;
     if(!mon){
       const source=stone?`${whereShort(stone.base)}；${stone.zh}：${(stone.spots||[]).map(spot=>place(spot.ch)).join('、')||place(stone.src?.[0]||'见超级石页')}`:whereShort(id);
       todo.push('取得异色（'+source+'）');
@@ -5165,8 +5228,6 @@ pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest(
   // visible to the existing incremental renderer even with identical counts.
   if(TAB==='lv')scheduleVisible(true);
   render();
-  // The lazy comparison's outer markup is identical across scopes.
-  if(TAB==='ug')refreshUgComparison874(document.querySelector('[data-fold="theory84"]'));
 });
 pcpAppBus588.on(document,'toggle',e=>{
   const node=e.target;
@@ -5198,12 +5259,13 @@ function trainingTheory(goal,expanded=false){if(goal.startsWith('ug:'))return ug
   }
   if(!rows.length)return '';
   const ids=[...new Set(rows.flatMap(r=>r.ids))],actions=[];
-  for(const i of ids){const name=nm(i),st=megaOf(i),owned=(SNAP.mons||[]).filter(m=>+m.i===+i&&m.s);
+  const owned=PCP.trainingIndex874(SNAP);
+  for(const i of ids){const name=nm(i),st=megaOf(i);
     // The target is shiny. A strong normal copy does not transfer its rank or
     // level to a separate shiny copy, and must not hide one already owned.
-    const o=owned.sort((a,b)=>C.statMult(b,SH)-C.statMult(a,SH))[0]||null;
-    if(!theoOk().has(+i)){actions.push(`${name} 尚未确认可获取；先核对图鉴来源`);continue}
-    if(!o){if(st&&!MEGA_RAID_L.includes(+i)){const base=(SNAP.mons||[]).find(m=>+m.i===+st.base&&m.s);const stones=SNAP.mega?.ready?.s||{};
+    const o=owned.get(i+':1')?.m;
+    if(!o&&!trainingOpen874(i)){actions.push(`${name} 尚未确认可获取；先核对图鉴来源`);continue}
+    if(!o){if(st&&!MEGA_RAID_L.includes(+i)){const base=owned.get(st.base+':1')?.m;const stones=SNAP.mega?.ready?.s||{};
         if(!base)actions.push(`获取异色 ${nm(st.base)}（${whereShort(st.base)}）`);
         if(!stones[st.k])actions.push(`获取异色「${st.zh}」`);
         actions.push(`将异色 ${nm(st.base)} 超级进化成 ${name}，再检查它自己的等级和阶数`)}
@@ -12276,6 +12338,7 @@ function render(){
       if(TAB==='wild'&&main.querySelector('[data-snipe-slot]')){syncSnipeLog();refreshSnipeBook()}
       if(TAB==='ug'&&ugGeodes867)showGeodes867();
       else if((TAB==='ug'||TAB==='lv'&&trainingView==='plan')&&ugRanks302&&ugRanks302.snap!==SNAP)refreshUgProgress874(SNAP);
+      if(TAB==='ug'&&ugDemand89&&!ugGeodes867)refreshUgComparison874(main.querySelector('[data-fold="theory84"][open]'));
       if(TAB==='casino')refreshCasino2111();
       if(TAB==='megashiny630')mountMega630(document.getElementById('megashiny630-root'));
       if(TAB==='bosscalc'&&window.PCBossCalc584){const bcEl=document.getElementById('bc584-root');if(bcEl)window.PCBossCalc584.bindEvents(bcEl,bossCalcCtx584())}
@@ -12573,7 +12636,10 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     clearDeferred572();SNAPSIG=sig;SNAP=s;
     if(ugGeodes867){
       if(calcChanged)showGeodes867();else geodePane867?.update(s);
-    }else if(calcChanged)refreshUgProgress874(s,true);
+    }else if(calcChanged){
+      refreshUgProgress874(s,true);
+      if(ugDemand89)refreshUgComparison874(document.querySelector('[data-fold="theory84"][open]'));
+    }
     updateRouteNotice739(s,calcChanged);
     refreshStamp435(s);return;
   }
