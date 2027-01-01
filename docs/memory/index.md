@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UX854|闪光狙击 已排 核对 距离 时间 预约 形态|chrome/app.js|tests/wild849.ui.cjs tests/wild722.ui.cjs QA-UX854.md|
 |QA856|历史回归 选测 未分类 运行文件 对战塔 面板 提醒|scripts/qa-scope848.cjs scripts/qa-core441.cjs|tests/qa-scope848.test.cjs QA-QA856.md|
 |CTRL855|控制权 快速返回 Web Locks 锁释放 计时器 读档|chrome/game-control.js chrome/game.js|tests/control855.test.cjs tests/owner441.ui.cjs tests/receipts485.test.cjs QA-CTRL855.md|
 |IDLE853|长时间 闲置 漏读 控制权 标签页 唤醒 电量 充电 监听器 save stalled|chrome/game.js chrome/hud-health.js scripts/qa-scope848.cjs|tests/owner441.test.cjs tests/away783.test.cjs tests/power492.test.cjs tests/vx600-soak-cdp.test.cjs QA-IDLE853.md|
