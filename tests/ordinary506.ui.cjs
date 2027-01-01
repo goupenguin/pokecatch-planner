@@ -7,8 +7,8 @@ const source=fs.readFileSync('chrome/app.js','utf8')
 const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={fixture:(id,disabled=false)=>{
  const s=PCP.slim({trainer:{id,since:11},mons:[],team:[],dex:{25:{caught:1},1:{caught:1},7:{caught:1},10:{caught:1}},wildN:32000,
   adv:{chapter:0,unlocked:101,badges:{},capture:{on:!disabled,shiny:true,target:'new'},gifts:{},nodes:[{name:'Route 1',type:'wild'}]}});
- SNAP=s;SH=C.shinyCtx(s);TAB='wild';MAINHTML=null;huntByPeriod=true;huntOpen=true;guide105=false;wildEdit=null;
- render();
+ TAB='wild';MAINHTML=null;huntByPeriod=true;huntOpen=true;guide105=false;wildEdit=null;
+ setSnap(s,'manual');
 },view506:()=>({q:WQUEUE.items.map(x=>[x.at,x.formId,x.normal506]),rows:ordinary506?.rows.length,query:ordinary506?.query,owner:PCP.ugOwner(SNAP),open:!!ordinary506,only:WCATCH505}),
 change506:patch=>{SNAP={...SNAP,...patch}},repaint506:()=>paintMain(wildPanel(),true),setSnap,`);
 async function run(browser,width,height){
@@ -159,6 +159,7 @@ async function run(browser,width,height){
   const previous=await calls();
   await page.evaluate(()=>PCP_APP.fixture(101,true));
   assert.equal((await state()).open,false);
+  await page.locator('[data-normal506=open][aria-expanded=false]').waitFor();
   await page.waitForTimeout(430);assert.equal(await calls(),previous,'draft crossed trainer boundary');
   await first.click();
   await page.waitForFunction(()=>document.getElementById('ordinary506').textContent.includes('开启捕捉'));

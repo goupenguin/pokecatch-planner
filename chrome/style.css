@@ -1670,6 +1670,10 @@ body #main .home105 button[data-t]:active{filter:brightness(1.35)}
 #wildcard .wq-top b, #wildcard .wild-row .wild-title b{font-size:14px}
 #wildcard .wq-row .wq-st{font-size:11px;white-space:normal}
 #wildcard .wild-meta,#wildcard .wild-place{overflow-wrap:anywhere}
+#wildcard #query506{min-width:0;flex:1;min-height:38px}
+#main #ordinary506 .wild-tabs button{min-height:38px}
+#main #ordinary506 #search506 button{flex:0 0 66px}
+#main #ordinary506 [data-normal506=book]:enabled{color:#10392e;background:#a0ebc4;border-color:#a0ebc4;font-weight:700}
 #wildcard .switch105 button{min-height:38px}
 #wildcard .wq-list:empty{display:none}
 #wildcard .wild-row .wild-place{white-space:normal}

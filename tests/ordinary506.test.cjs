@@ -50,6 +50,18 @@ test('ordinary: plain and full-width Pokédex numbers select the same forms with
  assert.match(plan(snap(),{mode:'add',query:'25'}).why,/首次收录/);
  assert.doesNotMatch(read('不存在的名字').why,/首次收录/);
 });
+test('ordinary: own count, live checks and both worker snapshots exclude borrowed individuals',()=>{
+ const {s,row,id}=sample506('add'),mixed={...s,mons:[...s.mons,{u:'f:guest',i:id},{i:id,lent:true},{i:id,borrowed:true}]};
+ const filtered=P.wildWorkerSnapshot(mixed,true),shiny=P.wildWorkerSnapshot(mixed);
+ assert.equal(filtered.mons.length,s.mons.length);
+ assert.deepEqual(shiny.mons,filtered.mons);
+ assert.equal(P.wildLockQueueAdd(book,row,W,mixed,{now}).item.count506,1);
+ const opts={mode:'add',query:'25',limit:1000};
+ for(const check of [filtered,mixed])assert.deepEqual(plan(check,opts),plan(s,opts));
+ const legacy={...mixed,dexNormal:undefined,dexShiny:[25],dexCaught:[25]};
+ assert.deepEqual(plan(P.wildWorkerSnapshot(legacy,true),opts),plan(legacy,opts));
+ assert.equal(plan(P.wildWorkerSnapshot({...s,lockOnly:true},true),opts).rows.length,0);
+});
 test('ordinary: recheck only the selected occurrence, route and form, and decline an obsolete row',()=>{
  for(const mode of ['new','add']){
    const {s,q,row}=sample506(mode);

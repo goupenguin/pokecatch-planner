@@ -6211,6 +6211,11 @@ function sameWildInputs850(a,s){
     ['capture505','rst','buffs','wildPace'].every(k=>a[k]===s[k]||JSON.stringify(a[k])===JSON.stringify(s[k])));
 }
 let nearest842=null;
+function wildSearchUntil(s,now){
+  const expires=[...Object.values(s.buffs||{}),...Object.values(s.roam?.at||{})].map(b=>b?.until);
+  if(s.wildPace)expires.push(s.wildPace.at+90001,s.wildPace.at+s.wildPace.ms*100);
+  return Math.min(now+60000,(Math.floor(now/3600000)+1)*3600000,...expires.filter(t=>t>now));
+}
 function stopFind842(){
   clearTimeout(nearest842?.timer);nearest842?.worker?.terminate();nearest842=null;
 }
@@ -6283,9 +6288,7 @@ function searchWild842(id=0,extend=false,wait=0){
     const current=v.snapshot=SNAP;
     v.queue=WQUEUE;
     const now=Date.now();
-    const expires=[...Object.values(current.buffs||{}),...Object.values(current.roam?.at||{})].map(b=>b?.until);
-    if(current.wildPace)expires.push(current.wildPace.at+90001);
-    v.until=Math.min(now+60000,(Math.floor(now/3600000)+1)*3600000,...expires.filter(t=>t>now));
+    v.until=wildSearchUntil(current,now);
     const done=result=>{
       if(v!==nearest842)return;
       v.worker?.terminate();v.worker=null;
@@ -6293,13 +6296,10 @@ function searchWild842(id=0,extend=false,wait=0){
       v.result=result;paintFind842();
     };
     try{
-      const {seed,wildN,story,wildGifts,patternZone,wildPace,buffs,dexCaught,dexLost,dexHere,roam,linkSide,capture505,huntCapture,lockOnly,rst}=current;
       const worker=v.worker=spawnWorker588('worker.js','wild-find');
       worker.onmessage=e=>done(e.data);
       worker.onmessageerror=worker.onerror=()=>done({why:'查找中断，请重试'});
-      worker.postMessage({t:'wildFind842',snap:{seed,wildN,story:{unlocked:story?.unlocked},wildGifts,patternZone,wildPace,buffs,
-        dexCaught,dexLost,dexHere,roam,linkSide,capture505,huntCapture,lockOnly,rst:{battleKind:rst?.battleKind,battleWk:rst?.battleWk},
-        mons:current.mons.filter(m=>!m.lent&&!m.borrowed&&!String(m.u??m.uid).startsWith('f:')).map(({i,s,link89,towerRegion})=>({i,s,link89,towerRegion}))},
+      worker.postMessage({t:'wildFind842',snap:PCP.wildWorkerSnapshot(current),
         queue:{items:WQUEUE.items},options:{id,now,limit:extend?4000000:200000}});
     }catch(_){done({why:'查找未启动，请重试'})}
   },wait);
@@ -8065,62 +8065,88 @@ function waitWild311({hour=1,shot,onlyHits=false,baseRows,snap,W,R,n0,now,pace,p
 // the page discards the worker and the candidates without touching a queue.
 let ordinary506=null;
 function stopOrdinary506(){
-  ordinary506?.worker?.terminate();ordinary506=null;
+  clearTimeout(ordinary506?.timer);ordinary506?.worker?.terminate();ordinary506=null;
 }
 function ordinaryPanel506(owner){
   if(ordinary506&&ordinary506.owner!==owner)stopOrdinary506();
   const v=ordinary506;
   let h='<div id="ordinary506"><div class="wild-tabs"><button type="button" data-normal506="open" aria-expanded="'+!!v+'">'+(v?'收起普通狙击':'普通狙击 · 开图鉴 / 数量 +1')+'</button></div>';
   if(!v)return h+'</div>';
-  const rows=v.rows.filter(r=>r.at>=SNAP.wildN);
   h+='<div class="wild-tabs" role="group" aria-label="普通目标"><button data-normal506="new" aria-pressed="'+(v.mode==='new')+'">首次收录</button><button data-normal506="add" aria-pressed="'+(v.mode==='add')+'">数量 +1</button></div>'+
-    '<form id="search506" class="wild-tabs"><input id="query506" aria-label="普通目标" type="search" maxlength="40" style="min-width:0;flex:1" placeholder="名字或编号，留空查全部" value="'+esc0(v.draft??v.query)+'"><button type="submit">查找</button></form>'+
-    '<small class="sub">普通投球现场判定，单球概率见下方。'+(v.mode==='add'?'换成经验糖的个体不计入数量。':'曾收录的目标请选数量 +1。')+'优先保留异色、原预约和活动。</small>';
-  if(v.worker)h+='<p aria-live="polite">正在核对可达地点和捕捉条件…</p>';
-  else if(!rows.length)h+='<p class="wild-none">'+esc(v.why||'本批目标已走过，请重新查找。')+'</p>';
-  else{
-    h+='<p class="sub">'+(v.timed?'按当前速度':'尚未测速，按当前环境')+' · '+rows.length+' 个目标 · 每个序号只可选一个</p><div class="wild-grid">';
-    for(const r of rows){
-      const id=r.formId,selected=WQUEUE.items.some(it=>it.at===r.at&&it.normal506&&it.formId===id);
-      const clash=WQUEUE.items.some(it=>PCP.ordinaryOverlap506(r,it,D.wild));
-      h+='<article class="wild-row" data-normal-id="'+id+'">'+sprImg(id,false)+'<div><b>'+esc(wildName(id))+'</b>'+
-        '<span class="wild-meta">还差 '+(r.at-SNAP.wildN+1)+' 只 · 单球 '+capTxt(r.odds)+'</span>'+
-        '<span class="wild-place">'+esc(r.label)+' · 第'+r.part+'段</span>'+
-        (r.stage<1?'<small>出现此形态约 '+Math.round(r.stage*100)+'%</small>':'')+
-        '</div><div class="wild-act"><button data-normal506="book" data-row506="'+v.rows.indexOf(r)+'" '+(clash?'disabled':'')+'>'+(selected?'已预约':clash?'有预约':'预约')+'</button></div></article>';
-    }
-    h+='</div>';
+    '<form id="search506" class="wild-tabs"><input id="query506" aria-label="普通目标" type="search" maxlength="40" enterkeyhint="search" placeholder="名字或编号，留空查全部" value="'+esc0(v.draft)+'"><button type="submit">查找</button></form>'+
+    '<small class="sub">普通捕捉看单球概率。'+(v.mode==='add'?'转成经验糖不算新增。':'已有的选「数量 +1」。')+'异色、活动和原预约优先。</small>';
+  if(v.pending||v.worker)return h+'<p role="status">'+(v.pending?'输入完成后自动查找':'正在核对地点和捕捉条件…')+'</p></div>';
+  let rows='',count=0;
+  for(const [i,r] of v.rows.entries()){
+    if(r.at<SNAP.wildN)continue;
+    const id=r.formId,clash=WQUEUE.items.find(it=>PCP.ordinaryOverlap506(r,it,D.wild));
+    const selected=clash?.normal506&&clash.at===r.at&&clash.formId===id;
+    count++;
+    rows+='<article class="wild-row" data-normal-id="'+id+'">'+sprImg(id,false)+'<div><b>'+esc(wildName(id))+'</b>'+
+      '<span class="wild-meta">还差 '+(r.at-SNAP.wildN+1)+' 只 · 单球 '+capTxt(r.odds)+'</span>'+
+      '<span class="wild-place">'+esc(r.label)+' · 第'+r.part+'段</span>'+
+      (r.stage<1?'<small>出现此形态约 '+Math.round(r.stage*100)+'%</small>':'')+
+      '</div><div class="wild-act"><button data-normal506="book" data-row506="'+i+'" '+(clash?'disabled':'')+'>'+(selected?'已预约':clash?'有预约':'预约')+'</button></div></article>';
   }
-  return h+'</div>';
+  if(v.changed)h+='<p role="status">进度或条件已变化，请确认新的结果。</p>';
+  if(!count)return h+'<p class="wild-none" role="status">'+esc(v.why||'已错过这批目标，请重新查找。')+'</p></div>';
+  return h+'<p class="sub" role="status">'+(v.timed?'按当前速度':'尚未测速，按当前环境')+' · '+count+' 个目标 · 每个序号只可选一个</p><div class="wild-grid">'+rows+'</div></div>';
 }
-function searchOrdinary506(mode,query){
-  const owner=PCP.ugOwner(SNAP);
+// Leave the shiny forecast, report and queue attached while typing or waiting.
+function paintOrdinary506(){
+  const host=document.getElementById('ordinary506');
+  if(!host||TAB!=='wild')return;
+  const t=document.createElement('template');
+  t.innerHTML=ordinaryPanel506(PCP.ugOwner(SNAP));
+  const fresh=t.content.firstElementChild;
+  if(!keepSearch850(host,fresh,host.querySelector('#query506')))host.replaceWith(fresh);
+}
+function searchOrdinary506(mode,raw,wait=0,changed=false){
+  const s=SNAP,owner=PCP.ugOwner(s),prev=ordinary506,now=Date.now();
+  if(!owner||!D.wild||!D.species||TAB!=='wild'||wildEdit)return stopOrdinary506();
+  const draft=String(raw||'').slice(0,40),query=draft.trim();
+  if(!changed&&prev?.owner===owner&&prev.mode===mode&&prev.query===query&&prev.snapshot===s&&
+     prev.queue===WQUEUE&&now>=prev.started&&now<prev.until&&(prev.worker||prev.finished)){
+    prev.draft=draft;return;
+  }
   stopOrdinary506();
-  if(!owner||!D.wild||!D.species||TAB!=='wild')return;
-  const v=ordinary506={owner,mode,query:String(query||'').trim().slice(0,40),rows:[],why:''};
+  const v=ordinary506={owner,mode,query,draft,rows:[],changed};
+  if(wait){
+    v.pending=true;
+    if(wait>0)v.timer=setTimeout(()=>{
+      if(v===ordinary506&&owner===PCP.ugOwner(SNAP)&&!document.hidden&&document.getElementById('query506')?.value===draft)
+        searchOrdinary506(mode,draft);
+    },wait);
+    if(!prev?.pending)paintOrdinary506();
+    return;
+  }
+  v.snapshot=s;v.queue=WQUEUE;v.started=now;v.until=wildSearchUntil(s,now);
   const done=result=>{
     if(v!==ordinary506)return;
     v.worker?.terminate();v.worker=null;
     if(TAB!=='wild'||owner!==PCP.ugOwner(SNAP)){stopOrdinary506();return}
-    v.rows=result?.rows||[];v.why=result?.why||'';v.timed=result?.timed;
-    render();
+    if(v.snapshot!==SNAP||v.queue!==WQUEUE||Date.now()>=v.until)v.why='进度已变化，请重新查找。';
+    else{
+      v.rows=result?.rows||[];v.why=result?.why;v.timed=result?.timed;
+      v.finished=Number.isInteger(result?.scanned);
+    }
+    paintOrdinary506();
   };
   try{
-    if(PCP.manualHunt506(WQUEUE,SNAP,Date.now()))return done({why:'已指定异色目标，完成后可再预约普通个体。'});
+    if(PCP.manualHunt506(WQUEUE,s,now))return done({why:'已指定异色目标，完成后可再预约普通个体。'});
     const worker=v.worker=spawnWorker588('worker.js','ordinary');
     worker.onmessage=e=>done(e.data);
-    worker.onerror=()=>done({why:'普通预测未完成，请重试'});
-    const s=SNAP;
-    const {seed,wildN,story,patternZone,wildPace,wildGifts,buffs,capture505,linkSide,roam,dexCaught,dexLost,dexHere,dexNormal}=s;
-    worker.postMessage({t:'ordinary506',snap:{seed,wildN,story:{unlocked:story?.unlocked},wildPace,patternZone,wildGifts,buffs,capture505,linkSide,roam,dexCaught,dexLost,dexHere,dexNormal,
-      mons:s.mons.map(({i,s,link89,towerRegion})=>({i,s,link89,towerRegion}))},
-      queue:{items:WQUEUE.items},options:{mode,query:v.query,limit:v.query?1000:160,now:Date.now()}});
-    render();
+    worker.onmessageerror=worker.onerror=()=>done({why:'普通预测未完成，请重试'});
+    worker.postMessage({t:'ordinary506',snap:PCP.wildWorkerSnapshot(s,true),
+      queue:{items:WQUEUE.items},options:{mode,query,limit:query?1000:160,now}});
+    paintOrdinary506();
   }catch(_){done({why:'普通预测未启动，请重试'})}
 }
-pcpAppBus588.on(document,'input',e=>{
-  if(e.target.id==='query506'&&ordinary506)ordinary506.draft=e.target.value;
-});
+function editOrdinary506(e){
+  if(e.target.id==='query506'&&ordinary506)searchOrdinary506(ordinary506.mode,e.target.value,e.isComposing?-1:280);
+}
+pcpAppBus588.on(document,'input',editOrdinary506);
+pcpAppBus588.on(document,'compositionend',editOrdinary506);
 pcpAppBus588.on(document,'submit',e=>{
   if(e.target.id!=='search506')return;
   e.preventDefault();
@@ -8131,19 +8157,22 @@ pcpAppBus588.on(document,'click',e=>{
   if(!el||TAB!=='wild'||!SNAP)return;
   const cmd=el.dataset.normal506,v=ordinary506;
   if(cmd==='open'){
-    if(v){stopOrdinary506();render()}else searchOrdinary506('new','');
+    if(v){stopOrdinary506();paintOrdinary506()}else searchOrdinary506('new','');
     return;
   }
   if(!v||v.owner!==PCP.ugOwner(SNAP))return;
-  if(cmd==='add'||cmd==='new'){searchOrdinary506(cmd,document.getElementById('query506')?.value);return}
-  if(cmd!=='book'||el.disabled)return;
-  const row=v.rows[+el.dataset.row506];
-  if(!row||row.at<SNAP.wildN||wildEdit||PCP.wildPreflight505(row,SNAP,D.wild,D.species,D.capture,Date.now())){
-    WLOCK_TOAST=wildEdit?'请先完成或取消当前替换':'捕获条件已变化，已更新候选';
-    searchOrdinary506(v.mode,v.query);return;
+  const raw=document.getElementById('query506')?.value;
+  if(cmd==='add'||cmd==='new'){searchOrdinary506(cmd,raw);return}
+  if(cmd!=='book'||el.disabled||v.pending||v.worker||wildEdit||raw?.trim()!==v.query)return;
+  const row=v.rows[+el.dataset.row506],now=Date.now();
+  if(!row||row.formId!==+el.closest('[data-normal-id]')?.dataset.normalId)return;
+  const live=PCP.ordinaryPlan506(SNAP,D.wild,D.species,D.wx,D.capture,WQUEUE,{mode:v.mode,only:row,now}).rows[0];
+  if(!live||live.id!==row.id||live.stage!==row.stage||live.odds!==row.odds||live.wx!==row.wx||live.phase!==row.phase||
+     PCP.wildPreflight505(live,SNAP,D.wild,D.species,D.capture,now)){
+    searchOrdinary506(v.mode,raw,0,true);return;
   }
-  const res=PCP.wildLockQueueAdd(WQUEUE,row,D.wild,SNAP);
-  if(res.added)commitWildLockQueue(res.queue,{toast:'已预约普通 '+wildName(row.formId)+' · 第 '+row.at+' 只'});
+  const res=PCP.wildLockQueueAdd(WQUEUE,live,D.wild,SNAP,{now});
+  if(res.added)commitWildLockQueue(res.queue,{toast:'已预约普通 '+wildName(live.formId)+' · 第 '+live.at+' 只'});
   else WLOCK_TOAST=res.reason;
   render();
 });
@@ -11527,7 +11556,7 @@ function keepSearch850(old,fresh,input){
   if(!input||!old.contains(input))return false;
   const next=fresh.querySelector('#'+input.id);
   if(!next||next.placeholder!==input.placeholder||next.type!==input.type||
-     (input.id==='wild-search'&&next.value!==input.value))return false;
+     ((input.id==='wild-search'||input.id==='query506')&&next.value!==input.value))return false;
   const pairs=[];
   for(let a=input,b=next;a!==old||b!==fresh;a=a.parentElement,b=b.parentElement){
     const p=a.parentElement,q=b.parentElement;
@@ -11553,7 +11582,7 @@ function keepSearch850(old,fresh,input){
 }
 function paintPage503(main,html,sameContext){
   const active=document.activeElement;
-  const search=sameContext&&(TAB==='wild'&&active?.id==='wild-search'||TAB==='dex'&&active?.id==='dex-find')?active:null;
+  const search=sameContext&&(TAB==='wild'&&['wild-search','query506'].includes(active?.id)||TAB==='dex'&&active?.id==='dex-find')?active:null;
   if(!sameContext||!MAINHTML&&!search||!main.firstChild){
     main.innerHTML=html;
     for(const n of main.children)n._raw578=n.outerHTML;
@@ -12256,7 +12285,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
   const ownerChanged588=SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s);
   if(ownerChanged588){
-    stopFind842();wildQuery='';
+    stopFind842();stopOrdinary506();wildQuery='';
     WLOCK_NOTICE=null;WLOCK_MSG='';WLOCK_TOAST='';
     try{localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.owner',e)}
   }
