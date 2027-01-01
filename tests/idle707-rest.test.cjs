@@ -224,8 +224,15 @@ async function complete(q){
     await s.advance(1);assert.equal(s.runs.at(-1),'next1');
     s.save(2);assert.equal(s.runs.at(-1),'aborted');
     await s.advance(min);assert.equal(s.runs.at(-1),'next2');
-    s.ctx.paused=true;s.events['pcp-pause']();assert.equal(s.runs.at(-1),'aborted');
-    s.ctx.paused=false;await s.advance(min);
+    const pause=()=>s.events['pcp-pause']({type:'pcp-pause',detail:s.ctx.paused});
+    s.ctx.paused=true;pause();assert.equal(s.runs.at(-1),'aborted');
+    assert.equal(s.pending.size,0);
+    const before=s.runs.length;
+    s.touch();s.save(2);await s.advance(30*min);
+    assert.equal(s.pending.size,0);assert.equal(s.runs.length,before);
+    s.ctx.paused=false;pause();await s.advance(threshold-1);
+    assert.equal(s.runs.length,before);
+    await s.advance(1);assert.equal(s.runs.at(-1),'next2');
     s.battery.charging=false;s.events.chargingchange();assert.equal(s.runs.at(-1),'aborted');
     s.events.pagehide();assert.equal(s.pending.size,0);
   }

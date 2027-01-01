@@ -5600,8 +5600,11 @@ function candyPlanCard(){
     <p class="sub">预案按练到线时经验为零计算，使用前请核对游戏内等级。优先已到线、接近升阶和高种族值的宝可梦。未分配糖果时，建议等级仅供参考。</p>
     <ol>${list(later)}</ol><p>整批后剩余：特大 ${left.big}、XL ${left.xl}、神奇糖果 ${left.rare}、M ${left.m}、S ${left.s}。</p></details>`}</section>`;
 }
+function currentLog889(log){
+  return log?.owner&&log.owner===PCP.ugOwner(SNAP)?log:null;
+}
 function levelTimes(m){const {slot,buddy}=slotOf(m),batch=currentCandy(),dose=batch.byUid.get(m.u);
-  const sim=C.simRate(slot,buddy,batch.rules?.region);const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,batch.rules?.mult):{ok:false};
+  const sim=C.simRate(slot,buddy,batch.rules?.region);const lg=currentLog889(window.PCP_XPLOG);const me=lg?C.measure(lg,m.u,Date.now(),6,batch.rules?.mult):{ok:false};
   const tg=[['g',C.candyLine429(batch,m)],['f',100]];const out={slot,buddy,sim,me,dose,t:{}};
   for(const [k,L] of tg){if(L==null){out.t[k]=null;continue}if(m.l>=L){out.t[k]={done:1,L};continue}const xp=C.candyXpTo(m,L,batch.rules);out.t[k]=xp==null?{L,blocked:true}:{L,xp,hs:xp/sim,hm:me.ok&&me.rate>0?xp/me.rate:null}}return out}
 function levelRow(m,why,T=levelTimes(m)){const cs=(k,which)=>{const v=T.t[k];if(v==null)return '<span class="na">不喂</span>';if(v.blocked)return `<span class="na">${v.L} 级暂不可估</span>`;if(v.done)return '<span class="done">已到</span>';const h=which==='s'?v.hs:v.hm;
@@ -5615,7 +5618,7 @@ function levelRow(m,why,T=levelTimes(m)){const cs=(k,which)=>{const v=T.t[k];if(
   <div class="lvg"><div></div><div class="lvg-s">模拟速度<br><small>（规则算的）</small></div><div class="lvg-m">实测速度<br><small>（你真实的进度）</small></div>
   ${line('g','喂糖')}${line('f','到 100 级')}</div>${T.dose?`<p>${T.dose.start} 级起：${C.candyText(T.dose)} → 100 级</p>`:''}</div>`}
 function lvPaceOf(m){const P=window.PCP_LVPACE;const x=P&&P.r&&P.r[m.u];if(x&&!x.est&&x.rate>0&&Date.now()-(P.at||0)<30*60000)return {rate:x.rate,src:'recent'};
-  const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,currentCandy().rules?.mult):{ok:false};if(me.ok&&me.rate>0)return {rate:me.rate,src:'log'};return null}
+  const lg=currentLog889(window.PCP_XPLOG);const me=lg?C.measure(lg,m.u,Date.now(),6,currentCandy().rules?.mult):{ok:false};if(me.ok&&me.rate>0)return {rate:me.rate,src:'log'};return null}
 const hmZ=h=>{const mm=Math.max(0,Math.round(h*60));if(mm<1)return '不到 1 分';const hh=Math.floor(mm/60),m2=mm%60;return hh?`${hh} 小时${m2?' '+m2+' 分':''}`:`${m2} 分`};
 let giantUntil=0,giantOffset=0,giantJob=null,giantRetryKey='',giantViewMode='carry',giantScope='all';
 function giantCatchHint(id){
@@ -10445,11 +10448,11 @@ function ugTabMark(){const C0=window.PCP_CACHE;if(!C0)return '';if(C0.failed)ret
 const ITEMZH={'razz-berry':'蔓莓果','golden-razz-berry':'金色蔓莓果','cheri-berry':'樱子果','bluk-berry':'墨莓果','nanab-berry':'蕉香果','enigma-berry':'谜芝果','pinap-berry':'凰梨果','lansat-berry':'兰萨果','starf-berry':'星桃果','rowap-berry':'雾莲果','pomeg-berry':'榴石果','taste-spicy':'辣糖','taste-sour':'酸糖','taste-dry':'涩糖','taste-bitter':'苦糖','taste-sweet':'甜糖','mystery-candy':'彩虹糖'};
 const itemZh=k=>ITEMZH[k]||(/geode/i.test(k)?'晶洞':/^gem-/.test(k)?'宝石':k.replace(/-/g,' '));
 const fN=n=>Math.round(n).toLocaleString('en-US');
-function gainsNow(win){try{return PCR.gains(window.PCP_GAINLOG,Date.now(),D.xp,win||60)}catch(e){return null}}
+function gainsNow(win){try{return PCR.gains(currentLog889(window.PCP_GAINLOG),Date.now(),D.xp,win||60)}catch(e){return null}}
 function gainOverview162(){return `    <section class="card access86"><details class="secondary84" data-fold="overview84"><summary>收获记录与地图排行</summary>${dailyTable()}<details class="more-home" data-fold="map8"><summary>🧭 现在去哪里补图鉴</summary></details><details class="more-home" data-fold="week8"><summary>📊 七日收获与地图排行</summary></details><div class="totals"><span>宝可梦<b>${SNAP.mons.length}</b></span><span>异色<b>${SNAP.mons.filter(m=>m.s).length}</b></span><span>超级石<b>${Object.keys(SNAP.mega.g).length}</b></span><span>异色石<b>${Object.keys(SNAP.mega.s).length}</b></span></div></details>
 
     </section>`}
-function gainPage(){const lg=window.PCP_GAINLOG,g=gainsNow(60);
+function gainPage(){const lg=currentLog889(window.PCP_GAINLOG),g=gainsNow(60);
   let h=`<section class="card hero-card"><h3>📈 最近收获</h3>`;
   if(!g){const n=(lg&&lg.s&&lg.s.length)||0;return h+`<p class="sub">${n<2?'每 5 分钟记录一次，满两次且相隔至少 3 分钟后显示收益。':'两次记录相隔太近，再等几分钟。'}</p></section>`}
   const win=g.full?'过去 60 分钟':`只有 ${Math.round(g.mins)} 分钟的记录（还不满 1 小时），下面是这段时间的速度`;
@@ -11102,7 +11105,7 @@ if(!window.__pcpStoryHooked){
 // Estimate only with experience observed on the same chapter, in the
 // same slots, without candy consumption. Do not extrapolate endgame XP.
 function storyObservedEta(team,levels){
-  const ch=SNAP.story?.chapter,history=window.PCP_XPLOG?.s;
+  const ch=SNAP.story?.chapter,history=currentLog889(window.PCP_XPLOG)?.s;
   if(!history?.length||ch==null||!team.every((m,i)=>SNAP.team?.[i]===m.u))return null;
   const rows=[];
   for(let i=history.length-1;i>=0;i--){

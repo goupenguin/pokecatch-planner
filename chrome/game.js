@@ -285,7 +285,7 @@ let resetPulse212=null;
 function conflict103(){
   const root=el588('modal-root');
   // The client also uses tab-modal for ordinary merge/reward dialogs.
-  return !!(root?.classList.contains('open')&&root.querySelector('.cl-modal .cl-saves,.cl-modal.cl-warn,.tab-modal:not(.merge-dlg)'));
+  return !!(root?.classList.contains('open')&&root.querySelector('.cl-modal,.tab-modal:not(.merge-dlg)'));
 }
 const conflictMsg103='已暂停操作。请先在游戏里确认要使用的存档或标签页。';
 const INST=Date.now().toString(36)+Math.random().toString(36).slice(2,8);document.documentElement.dataset.pcpInst=INST;
@@ -496,6 +496,7 @@ let tickClockAFK=()=>{},tickBoss441=null;
 window.__pcpDiagnostics20=()=>({events:control20.history().slice(-12).reverse(),applied:saveApplied,requested:saveSequence,
   session:control20.state(),precompute:idleQueue416?.state(),busy:saveBusy,fallback:saveFallback,recoveries:saveRecoveries20,readError:saveError20,queued:!!savePending,task:window.__pcpIdle105?.(),mode:economy110?'economy':pureAFK?'watch':'normal'});
 let pureAFK=false, panelActive=false, paused=false;
+let pauseRevision889=0,pauseReady889=false;
 let pullPension728,candyPicker728;
 let roamJob222=null,roamTimer222=0,roamBusy222=false,roamRaw222=null,roamParsed222=null;
 window.__pcpRoamActive222=()=>!!roamJob222;
@@ -608,6 +609,7 @@ function runScheduler(){
   }finally{running489=false;if(!dead())startScheduler(delay)}
 }
 function setPaused(value,persist=true){
+  pauseRevision889++;
   paused=!!value;
   if(paused&&typeof invalidateSave==='function')invalidateSave();
   if(persist){
@@ -716,7 +718,7 @@ const onVis=(fn,opts)=>{
 // One visible tab drives the game. Never queue a background page indefinitely.
 const tabOwner=PCP.gameControl.createOwner({id:INST,locks:navigator.locks,store:()=>localStorage,now:()=>Date.now(),
   defer:fn=>rawTimer588(fn,0),onError:err=>swallow588('game.owner',err),
-  dead,paused:()=>paused,hidden:()=>document.hidden,busy:()=>AUTO.who&&AUTO.until>Date.now(),
+  dead,paused:()=>paused||!pauseReady889,hidden:()=>document.hidden,busy:()=>AUTO.who&&AUTO.until>Date.now(),
   notify:held=>window.dispatchEvent(new CustomEvent('pcp-owner',{detail:held}))});
 function refreshOwner(){tabOwner.changed();window.dispatchEvent(new Event('pcp-owner'))}
 onGlobal588(window,'pagehide',tabOwner.leave);
@@ -736,12 +738,26 @@ onGlobal588(window,'pcp-owner',()=>{
 });
 refreshOwner();
 // 0.2.9.6 省电：扩展存储里的快照和提醒设置只在开始时取一次，之后只靠「变了」的通知更新内存里的这一份，各个小模块共用，不再各自每 20 秒去取一大包
-const MEM={},MEMSUB=[];const MEM_KEYS679=['pcpSnap','pcpRem','pcpPenLoan679','pcpCandyWeek'];const MEMP=new Promise(r=>{try{const B=globalThis.browser||globalThis.chrome;const p=globalThis.browser?B.storage.local.get(MEM_KEYS679):B.storage.local.get(MEM_KEYS679,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}}).then(o=>{for(const k of MEM_KEYS679)if(!(k in MEM))MEM[k]=o[k]||null;return MEM});
+const MEM={},MEMSUB=[];const MEM_KEYS679=['pcpSnap','pcpRem','pcpPenLoan679','pcpCandyWeek','pcpPaused'];const MEMP=new Promise(r=>{try{const B=globalThis.browser||globalThis.chrome;const p=globalThis.browser?B.storage.local.get(MEM_KEYS679):B.storage.local.get(MEM_KEYS679,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}}).then(o=>{for(const k of MEM_KEYS679)if(!(k in MEM))MEM[k]=o[k]||null;return MEM});
 /* 0.4.21：全页只挂 1 个 storage.onChanged 监听，按顺序分发给各个小模块（以前 8 个模块各挂各的，每次存储变化 8 次跨进程回调） */
 const ONCH=[];window.__pcpTickStats=window.__pcpTickStats||{farmFull:0,farmLite:0,farmSkip:0,hudRun:0,hudSkip:0,remRun:0,remSkip:0,onch:0};
 try{onExtension588((globalThis.browser||globalThis.chrome).storage.onChanged,(c,a)=>{if(dead())return;window.__pcpTickStats.onch++;for(const f of ONCH)try{f(c,a)}catch(err){swallow588('save.changed',err)}})}catch(err){swallow588('save.subscribe',err)}
 window.__pcpOnCh=f=>{if(!stopped588)ONCH.push(f)};
 try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;let hit=false;for(const k of MEM_KEYS679)if(c[k]){MEM[k]=c[k].newValue||null;hit=true}if(hit&&!paused&&!pureAFK)for(const f of MEMSUB)try{f(c)}catch(err){swallow588('save.broadcast',err)}})}catch(err){swallow588('save.listen',err)}
+// A delayed boot read cannot override a newer choice. Only the page
+// where Resume was pressed may start its own actions again.
+const pauseAtBoot889=pauseRevision889;
+window.__pcpOnCh((changes,area)=>{
+  if(area!=='local'||!changes.pcpPaused)return;
+  pauseRevision889++;
+  if(changes.pcpPaused.newValue===true&&!paused)setPaused(true,false);
+});
+const pauseLoaded889=MEMP.then(o=>{
+  if(dead())return;
+  if(pauseRevision889===pauseAtBoot889&&o.pcpPaused===true&&!paused)setPaused(true,false);
+  pauseReady889=true;
+  tabOwner.changed();
+});
 // 游戏存档原文没变就直接用上次解析好的那份；只有原文真的变了才重新解析一次（全页只此一处解析）
 // Parsing and snapshot construction run in a persistent worker. A newer raw save
 // replaces any pending job, so stale results cannot overwrite the latest state.
@@ -1808,7 +1824,7 @@ onWin('pcp-owner',e=>{
     if(next===blocked)return;
     blocked=next;
     if(next)boundary200(conflictMsg103);
-    else if(!paused&&!document.hidden&&navigator.onLine!==false&&tabOwner.tick())offerSave('conflict-end',false);
+    else if(!paused&&!document.hidden&&navigator.onLine!==false&&tabOwner.tick())readPanel655?.('conflict-end');
     syncWatch();
   }
   const dialogs=observe588(window.MutationObserver,dialogChanged);
@@ -2000,19 +2016,55 @@ window.__pcpOnCh((changes,area)=>{
 const logTimes110=new Map();
 function noteLog110(key,log){
   const t=log?.s?.at?.(-1)?.t;
-  if(Number.isFinite(t))logTimes110.set(key,t);else logTimes110.delete(key);
+  if(log?.owner&&Number.isFinite(t))logTimes110.set(key,{owner:log.owner,t});
+  else logTimes110.delete(key);
 }
 window.__pcpOnCh((changes,area)=>{
   if(area==='local')for(const k of ['pcpXpLog','pcpGainLog'])if(changes[k])noteLog110(k,changes[k].newValue);
 });
-function dueLog110(key,s){
-  const elapsed=s.readAt-logTimes110.get(key);
-  return !(elapsed>=0&&elapsed<240000);
+function canPublish889(s){
+  return s===saveSnapshot&&saveApplied===saveSequence&&pauseReady889&&!paused&&!pureAFK&&!dead()&&
+    !document.hidden&&!conflict103()&&tabOwner.tick();
 }
-function logXp(s){if(!dueLog110('pcpXpLog',s))return;stGet('pcpXpLog',true).then(o=>{if(!o)return;const L=o.pcpXpLog&&Array.isArray(o.pcpXpLog.s)?o.pcpXpLog:{v:1,s:[]};const last=L.s[L.s.length-1];noteLog110('pcpXpLog',L);if(last&&s.readAt-last.t<4*60000)return;
-  const m={};for(const x of s.mons)if(x.l<100)m[x.u]=[x.l,Math.round(x.x),x.r];const candies={};for(const [k,v] of Object.entries(s.items||{}))if(/candy/i.test(k))candies[k]=+v||0;
-  L.s.push({t:s.readAt,candies,m,ch:s.rst?.ch,team:Array.isArray(s.team)?s.team.slice(0,6):[],runs:s.training?.runs,loops:Array.isArray(s.training?.loops)?s.training.loops.slice(0,64):[]});const cut=s.readAt-14*3600e3;L.s=L.s.filter(e=>e?.t>=cut).slice(-170);stSet({pcpXpLog:L})}).catch(e=>swallow588('log.xp',e))}
-function logGain(s){if(!dueLog110('pcpGainLog',s))return;stGet('pcpGainLog',true).then(o=>{if(!o)return;noteLog110('pcpGainLog',o.pcpGainLog);const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
+function xpPush889(log,s){
+  const m={},candies={};
+  for(const x of s.mons)if(x.l<100)m[x.u]=[x.l,Math.round(x.x),x.r];
+  for(const [k,v] of Object.entries(s.items||{}))if(/candy/i.test(k))candies[k]=+v||0;
+  log.s.push({t:s.readAt,candies,m,ch:s.rst?.ch,team:Array.isArray(s.team)?s.team.slice(0,6):[],
+    runs:s.training?.runs,loops:Array.isArray(s.training?.loops)?s.training.loops.slice(0,64):[]});
+  const cut=s.readAt-14*3600e3;
+  log.s=log.s.filter(e=>e?.t>=cut).slice(-170);
+  return log;
+}
+// Keep a bounded second history across switches. Older unlabelled samples
+// cannot be attributed safely, so keep them out of both trainers' estimates.
+async function appendLog889(key,s,push){
+  const owner=PCP.ugOwner(s),at=s.readAt,last=logTimes110.get(key);
+  if(!owner||!Number.isFinite(at)||last?.owner===owner&&at>=last.t&&at-last.t<240000)return;
+  const current=()=>canPublish889(s)&&at===s.readAt&&PCP.ugOwner(s)===owner;
+  try{
+    const bag=await stGet(key,true);
+    if(!bag||!current())return;
+    const source=bag[key],patch={};
+    let log=source;
+    if(source?.s?.length&&source.owner!==owner){
+      const slot=key+(source.owner?'Prior':'Legacy');
+      patch[slot]=source;
+      const prior=source.owner?await stGet(slot,true):{};
+      if(!prior||!current())return;
+      log=prior[slot];
+    }
+    if(log?.owner!==owner||!Array.isArray(log.s))log={v:1,owner,s:[]};
+    const t=log.s.at(-1)?.t;
+    if(Number.isFinite(t)&&at-t<240000){
+      if(log===source){noteLog110(key,log);return}
+    }else log=push(log,s);
+    if(!log||!current())return;
+    patch[key]=log;
+    noteLog110(key,log);
+    stSet(patch,()=>{if(logTimes110.get(key)?.owner===owner)logTimes110.delete(key)});
+  }catch(e){swallow588('log.append',e)}
+}
 // 0.2.9.3 省电：存档内容没变就不再写一遍（以前每 5 分钟都写，规划器、底栏、提醒都会跟着整页重算一次）
 let lastSig='',lastPublished=0,publishPending=false,lastMinute435=0,publishRevision655=0;
 // Track actual storage notifications. The previous in-memory copy may still
@@ -2034,6 +2086,7 @@ onWin('offline',field123.reset);
 onVis(field123.reset);
 function publishSnapshot(force=false){
   if(pureAFK||saveSnapshot?.lockOnly||!saveSnapshot||saveApplied===lastPublished&&!force)return;
+  if(!canPublish889(saveSnapshot))return;
   lastPublished=saveApplied;
   const s=saveSnapshot;
   s.src='本机游戏存档（'+saveReason+'）';
@@ -2050,7 +2103,8 @@ function publishSnapshot(force=false){
     return;
   }
   if(!force)field123.sample(s,file,Date.now(),!paused&&!document.hidden&&navigator.onLine!==false&&!tabOwner.blocked);
-  logXp(s);logGain(s);
+  appendLog889('pcpXpLog',s,xpPush889);
+  appendLog889('pcpGainLog',s,PCR.gainPush);
   const quiet=!force&&!panelActive&&saveReason==='auto'&&!publishPending;
   const deep583=deepIdleActive583||economy110;
   if(panelGate123(s,saveCalcSig,program,Date.now(),quiet,deep583?300000:60000,deep583)){
@@ -2066,6 +2120,12 @@ function publishSnapshot(force=false){
   });
 }
 readPanel655=read;
+// When lease confirmation follows the worker, re-read the current raw save
+// before publishing. A takeover must never propagate an old page's snapshot.
+onWin('pcp-owner',e=>{
+  if(e.detail===true&&lastPublished!==saveApplied&&saveSnapshot&&!saveBusy&&
+     !pureAFK&&!conflict103()&&saveApplied===saveSequence)read('owner');
+});
 refreshDay103=f=>{
   if(f&&saveSnapshot&&!pureAFK&&!saveSnapshot.lockOnly&&saveApplied===saveSequence){
     const k=saveSig+'|'+PCP.programKey106(f);
@@ -3768,14 +3828,16 @@ function read(why){
   try{history.replaceState(history.state,'',location.pathname+location.search+(rest?'#'+rest:''))}
   catch(e){swallow588('bridge.sync',e);return}
   const code=part.slice('pcp-pair='.length);
-  let status='unavailable';
-  if(/^[A-Za-z0-9_-]{24,80}$/.test(code)&&B.runtime.id!=='pcplanner-userscript')try{
+  await pauseLoaded889;
+  if(dead())return;
+  let status=paused?'paused':'unavailable';
+  if(!paused&&/^[A-Za-z0-9_-]{24,80}$/.test(code)&&B.runtime.id!=='pcplanner-userscript')try{
     status=(await B.runtime.sendMessage({pcp:'pairSync884',code}))?.status||'failed';
   }catch(e){swallow588('bridge.sync',e);status='failed'}
   if(dead())return;
   const t=document.createElement('div'),ok=status==='paired';
   t.setAttribute('data-pcp',ok?'pairok':'pairfailed');
-  t.textContent=ok?'配对已验证。首次同步结果请看规划器。':status==='unavailable'?
+  t.textContent=ok?'配对已验证。首次同步结果请看规划器。':status==='paused'?'已暂停。恢复后请重新打开配对链接。':status==='unavailable'?
     '当前版本未启用链接配对，未保存配对码。':'无法验证配对，请检查链接和网络。原设置不变。';
   Object.assign(t.style,{position:'fixed',left:'50%',top:'12px',transform:'translateX(-50%)',zIndex:2147483647,padding:'10px 14px',borderRadius:'12px',background:ok?'#2b8a3e':'#923b32',color:'#fff',font:'700 15px sans-serif',boxShadow:'0 4px 14px #0008',maxWidth:'90vw'});
   (document.body||document.documentElement).appendChild(t);
@@ -24855,6 +24917,8 @@ const now=Date.now();
     }
     function changed(e){
       if(dead()){idleQueue416.stop();return}
+      if(e?.type==='pcp-pause'){visibility();return}
+      if(paused)return;
       if(e?.type==='pcp-save-ready'&&passSeed707){
         const seed=saveSnapshot?.seed;
         if(seed&&(seed.id!==passSeed707.id||seed.since!==passSeed707.since)){
@@ -24872,11 +24936,11 @@ const now=Date.now();
       }:null});
     const inputs=['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click'];
     const events=['pcp-save-ready','pcp-owner','pcp-afk','pcp-economy110','pcp-pause','pcp-interrupt200','pcp-panel-change','pcp-mode8','pcp-probe441'];
-    panelInput707=age=>{if(!away&&!document.hidden){clearPass();idleQueue416.input(age)}};
+    panelInput707=age=>{if(!paused&&!away&&!document.hidden){clearPass();idleQueue416.input(age)}};
     const input=e=>{if(dead())idleQueue416.stop();else if(e.isTrusted)panelInput707?.()};
     function visibility(){
       if(dead())idleQueue416.stop();
-      else if(away||document.hidden&&!night)idleQueue416.suspend();
+      else if(paused||away||document.hidden&&!night)idleQueue416.suspend();
       else{
         if(night){
           clearPass();
@@ -24916,7 +24980,7 @@ const now=Date.now();
     document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',hide);
     window.addEventListener('pageshow',show);
-    if(document.hidden)visibility();
+    if(paused||document.hidden)visibility();
   }
 
 })();
