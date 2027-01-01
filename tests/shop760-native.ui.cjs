@@ -62,7 +62,7 @@ async function pageFor(browser,width,height,zh=true){
   return p;
 }
 async function configure(p,key,n){
-  const check=p.locator('[data-group760='+key+']');
+  const check=p.locator('[data-item760='+key+']');
   const keep=p.locator('[data-keep760='+key+']');
   await keep.fill(String(n));await check.check();
 }
@@ -91,12 +91,12 @@ async function normal(browser,width,height){
   try{
     const run=p.locator(start),btn=p.locator(settings),info=p.locator('[data-preview760]');
     assert.equal(await run.isDisabled(),true);await btn.click();
-    assert.equal(await p.locator('[data-group760]:checked').count(),0);
-    await configure(p,'berry',2);await configure(p,'stone',2);await configure(p,'fossil',0);
+    assert.equal(await p.locator('[data-item760]:checked').count(),0);
+    await configure(p,'berry-oran',2);await configure(p,'berry-pecha',2);await configure(p,'fire-stone',2);await configure(p,'sail-fossil',0);
     assert.equal(await p.locator('[data-id=dome-fossil]').count(),0,'unregistered story trade cannot be sold');
     assert.equal(await info.innerText(),'4 种 · 12 件 · +98,500 ₽');
     const changes=await p.evaluate(()=>{
-      const node=document.querySelector('[data-pcp=shop760]'),field=node.querySelector('[data-keep760=stone]');
+      const node=document.querySelector('[data-pcp=shop760]'),field=node.querySelector('[data-keep760=fire-stone]');
       field.focus();
       const top=field.getBoundingClientRect().top;
       const mo=new MutationObserver(()=>{});mo.observe(node,{subtree:true,attributes:true,childList:true,characterData:true});
@@ -123,8 +123,8 @@ async function normal(browser,width,height){
     await p.evaluate(()=>document.querySelector('[data-sh-mode=buy]').click());
     assert.equal(await p.locator(box).count(),0);
     await p.evaluate(()=>document.querySelector('[data-sh-mode=sell]').click());
-    await btn.click();assert.equal(await p.locator('[data-group760]:checked').count(),3);
-    assert.equal(await p.locator('[data-keep760=fossil]').inputValue(),'0');
+    await btn.click();assert.equal(await p.locator('[data-item760]:checked').count(),4);
+    assert.equal(await p.locator('[data-keep760=sail-fossil]').inputValue(),'0');
     assert.deepEqual(p.errors,[]);
     console.log('PASS',engine,width+'x'+height,result.state,JSON.stringify(changes));
   }finally{await p.close()}
@@ -133,8 +133,8 @@ async function safety(browser){
   const p=await pageFor(browser,390,844),run=p.locator(start),panel=p.locator(settings);
   try{
     await panel.click();
-    await configure(p,'berry',2);
-    const keep=p.locator('[data-keep760=berry]');
+    await configure(p,'berry-oran',2);await configure(p,'berry-pecha',2);
+    const keep=p.locator('[data-keep760=berry-oran]');
     for(const n of ['','-2','1.2','1e2','9007199254740992','8','9']){
       await keep.fill(n);
       assert.equal(await run.isDisabled(),true,'blocked '+n);
@@ -147,13 +147,13 @@ async function safety(browser){
       for(const key of ['unknown-berry','it:berry-oran','__proto__']){
         const clone=native.cloneNode(true);clone.dataset.id=key;native.after(clone);
       }
-      const stop=document.querySelector('[data-group760=rare]');
+      const stop=document.querySelector('[data-item760=rare-candy]');
       stop.click();stop.closest('label').click();
       document.querySelector('[data-sell760]').click();
     });
     await p.waitForTimeout(290);
     assert.deepEqual((await audit(p)).calls,[]);
-    assert.equal(await p.locator('[data-group760=rare]').isChecked(),false,'untrusted checkbox and label clicks must not persist');
+    assert.equal(await p.locator('[data-item760=rare-candy]').isChecked(),false,'untrusted checkbox and label clicks must not persist');
     await p.evaluate(()=>window.dispatchEvent(new Event('pcp-save-ready')));
     assert.equal(await p.locator('[data-preview760]').innerText(),'2 种 · 7 件 · +3,500 ₽');
     // Poison the preview between rendering and the player's click. Do not
@@ -214,13 +214,13 @@ async function safety(browser){
     }
     await p.waitForFunction(()=>window.__pcpFastSave?.(['trainer'])?.trainer?.id===634);
     await panel.click();
-    assert.equal(await p.locator('[data-group760]:checked').count(),0,'new account starts empty');
-    await configure(p,'stone',0);
+    assert.equal(await p.locator('[data-item760]:checked').count(),0,'new account starts empty');
+    await configure(p,'fire-stone',0);
     await p.evaluate(()=>{const G=client633.Game;G.S.trainer.id--;G.save()});
     await p.waitForFunction(()=>window.__pcpFastSave?.(['trainer'])?.trainer?.id===633);
     await panel.click();
-    assert.equal(await p.locator('[data-group760=berry]').isChecked(),true);
-    assert.equal(await p.locator('[data-group760=stone]').isChecked(),false);
+    assert.equal(await p.locator('[data-item760=berry-oran]').isChecked(),true);
+    assert.equal(await p.locator('[data-item760=fire-stone]').isChecked(),false);
     assert.equal(await keep.inputValue(),'2');
     assert.deepEqual((await audit(p)).calls,[]);assert.deepEqual(p.errors,[]);
     console.log('PASS',engine,'7 invalid/empty cases,',corrupt.length,'DOM guards, takeover, shutdown, double tap, isolated settings, zero native sale clicks');
@@ -230,7 +230,7 @@ async function receipts(browser){
   for(const kind of ['money','sold','income','qty','other','dom','wallet','account','shiny','blur','missing']){
     const p=await pageFor(browser,390,844,false);
     try{
-      await p.locator(settings).click();await configure(p,'berry',2);
+      await p.locator(settings).click();await configure(p,'berry-oran',2);
       await p.locator(settings).click();
       await p.evaluate(k=>{
         const a=client633,G=a.Game,s=G.S,draw=a.App.refresh;
@@ -284,11 +284,11 @@ async function catalog(browser){
     });
     await p.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats?.shop760===1,null,{timeout:15000});
     await p.locator(settings).click();
-    const ids=await p.locator('[data-group760]').evaluateAll(nodes=>nodes.map(n=>n.dataset.group760));
-    assert.equal(ids.length,7);
-    for(const key of ids)await configure(p,key,0);
+    const ids=await p.locator('[data-item760]').evaluateAll(nodes=>nodes.map(n=>n.dataset.item760));
+    assert(ids.length>=expected.rows.length,'each sellable item has its own setting');
+    await p.locator('[data-all760]').check();
     const info=await p.locator('[data-preview760]').textContent();
-    assert.equal(info,expected.rows.length+' 种 · '+expected.total+' 件 · +'+expected.cash.toLocaleString('zh-CN')+' ₽');
+    assert.equal(info,expected.rows.length+' 种 · '+expected.total+' 件 · +'+expected.cash.toLocaleString('zh-CN')+' ₽ · 全卖');
     const reads=await p.evaluate(()=>{
       const old=Element.prototype.getClientRects;
       let work=0;
