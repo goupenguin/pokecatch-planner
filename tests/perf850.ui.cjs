@@ -14,6 +14,8 @@ async function run(browser,width,height){
       for(const [fn,key] of [['predictWildRegions','regions'],['wildPicks690','picks'],['wildCatcher505','shots'],['wildRegistered','dex'],['wildShinyIndex','index'],['wildFind842','find']]){
         const orig=PCP[fn];PCP[fn]=function(...args){count850[key]++;return orig.apply(this,args)};
       }
+      const uses=PCP.wildUses690;
+      window.draw850=0;PCP.wildUses690=function(...args){draw850++;return uses.apply(this,args)};
       const first=structuredClone(current690);
       first.mons[0].x=0;
       window.save850=(i,patch={},src='live572')=>{
@@ -65,12 +67,19 @@ async function run(browser,width,height){
     assert.equal(two[1].formId,20101);
     if(!measure){
       const progress=await page.evaluate(()=>({wildPace:{...current690.wildPace,at:Date.now()-70000}}));
+      // Let the scroll deferral finish before checking the work of this
+      // particular paint. Otherwise 78ms can catch a 150ms pending render.
+      const paint=async(i,patch,src)=>{
+        const before=await page.evaluate(()=>draw850);
+        await send(i,patch,src);
+        await page.waitForFunction(n=>draw850>n,before,{timeout:2000});
+      };
       // Buff and pace expire within a single minute. Neither expiry changes the save signature.
       for(const [expiry,patch] of [[10000,{buffs:{shiny:{until:t+10000,key:'starf-berry'}}}],[20001,progress]]){
-        await page.clock.setFixedTime(t+expiry-1);await send(30+expiry,patch);
-        await reset();await page.clock.setFixedTime(t+expiry);await send(31+expiry,patch);
+        await page.clock.setFixedTime(t+expiry-1);await paint(30+expiry,patch);
+        await reset();await page.clock.setFixedTime(t+expiry);await paint(31+expiry,patch);
         assert((await read()).regions>0,'stale forecast at '+expiry);
-        const live=await current();await send(32+expiry,patch,'cold');
+        const live=await current();await paint(32+expiry,patch,'cold');
         assert.deepEqual(await current(),live,'expiry differs from a cold forecast');
       }
     }
@@ -127,6 +136,37 @@ async function run(browser,width,height){
     };
     const checkFocus=async ref=>assert.deepEqual(await ref.evaluate(({input,blur})=>[input.isConnected,
       input===document.activeElement,blur,input.selectionStart,input.selectionEnd]),[true,true,0,1,2]);
+    if(width===390){
+      // Deliver a money/XP-only save before the ordinary worker responds.
+      await page.evaluate(()=>{
+        const post=Worker.prototype.postMessage;
+        window.jobs850=0;
+        Worker.prototype.postMessage=function(m,...args){
+          if(m?.t==='ordinary506'&&++jobs850===1){window.run850=()=>post.call(this,m,...args);return}
+          return post.call(this,m,...args);
+        };
+      });
+      await tap('[data-normal506=open]');
+      await page.waitForFunction(()=>!!window.run850);
+      await send(serial++,snap);
+      await page.evaluate(()=>run850());
+      await loc('#ordinary506 .ordinary-wait').waitFor({state:'detached'});
+      const ordinary=loc('[data-normal506=book]:enabled');
+      assert(await ordinary.count(),'an in-level XP change should not invalidate a search');
+      const old=await ordinary.elementHandle(),input=loc('#query506');
+      await input.focus();
+      for(let i=0;i<3;i++){
+        await send(serial++,snap);await input.press('Enter');
+      }
+      assert.equal(await page.evaluate(()=>jobs850),1,'same input on a fresh save');
+      assert(await old.evaluate(n=>n.isConnected),'ordinary target should remain attached');
+      await send(serial++,{...snap,capture505:{on:false,shiny:false}});
+      await input.press('Enter');
+      await page.waitForFunction(()=>window.jobs850===2&&!document.querySelector('#ordinary506 .ordinary-wait'));
+      assert.equal(await ordinary.count(),0,'capture disabled');
+      await tap('[data-normal506=open]');await send(serial++,snap);
+      console.log(engine,'ordinary results preserved for XP only, rechecked when capture changed');
+    }
     for(const query of ['阿尔宙斯','喷火驼']){
       const ref=await track('#wild-search',query);
       const result=loc('#wild-nearest842 .ws-match842');await result.waitFor();

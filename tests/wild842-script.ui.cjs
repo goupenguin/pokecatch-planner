@@ -88,7 +88,20 @@ async function main(){
     });
     console.log('ORDINARY',engine,at);
     assert(at.hit&&at.bottom<=at.height);
-    await choice.tap();
+    // A frame-local hit can still be intercepted by the host resize grip.
+    const box=await choice.boundingBox();
+    assert(box);
+    const touch={x:Math.floor(box.x+box.width/2),y:Math.floor(box.y+box.height/2)};
+    const cross=await p.evaluate(({x,y})=>{
+      const frame=document.querySelector('iframe[data-pcp=panel]');
+      const grip=document.querySelector('[data-pcp=grip-r]'),g=grip.getBoundingClientRect();
+      const hit=(x,y)=>document.elementFromPoint(x,y);
+      return {center:hit(x,y)===frame,corner:grip.contains(hit(g.right-10,g.bottom-10)),
+        clear:hit(g.left+6,g.top+6)===frame,top:g.top};
+    },touch);
+    console.log('OUTER',engine,cross,'bottom',box.y+box.height);
+    assert(cross.center&&cross.corner&&cross.clear&&box.y+box.height<=cross.top,'keep the button above the resize corner');
+    await p.touchscreen.tap(touch.x,touch.y);
     await f.locator('.wq-row.active').first().waitFor();
     const normalQueue=await queue();
     assert.equal(normalQueue.length,1);assert.equal(normalQueue[0].normal506,'new');

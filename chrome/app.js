@@ -339,12 +339,14 @@ function sprImg(id,sh,cls){
 pcpAppBus588.on(document,'error',e=>{
   const t=e.target;
   if(!t||t.tagName!=='IMG')return;
+  t._request638??=t.outerHTML;
   updatePanelImage638(t,true,()=>{
     if(t.crossOrigin&&t.classList.contains('spr')){t.removeAttribute('crossorigin');t.src=t.src;return}
     if(t.src.includes('/shiny/')&&!t.dataset.fb){t.dataset.fb=1;t.src=t.src.replace('/shiny/','/')}
     else if(t.dataset.fbBase&&!t.dataset.fb2){t.dataset.fb2=1;t.src=t.dataset.fbBase}
     else t.classList.add('x');
   });
+  t._fallback638=t.outerHTML;
 },true);
 function member302(m){
   return m?.u!=null&&!m.theo?'role="button" tabindex="0" data-ug-member="'+esc0(m.u)+'" data-form="'+(+m.i)+'" data-sh="'+Number(!!m.s)+'"':'';
@@ -6053,24 +6055,36 @@ function normQueueUi(rawQ,fallbackLock){
 function activeOfQueueUi(q){
   return (window.PCP&&PCP.wildLockQueueActive)?PCP.wildLockQueueActive(q):(q&&Array.isArray(q.items)&&q.items[0]||null);
 }
+// Storage and the game can report the same queue in either order. Keep
+// the identity used by in-flight searches when the normalized data matches.
+function mirrorWildUi(key,value){
+  try{
+    if(localStorage.getItem(key)===value)return;
+    if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);
+  }catch(e){report588('lock.mirror',e)}
+}
+function applyWildUi(queue,notice,persist){
+  const q=JSON.stringify(queue),n=notice?JSON.stringify(notice):null;
+  const changed=queue!==WQUEUE&&q!==JSON.stringify(WQUEUE);
+  const notify=notice!==WLOCK_NOTICE&&n!==(WLOCK_NOTICE?JSON.stringify(WLOCK_NOTICE):null);
+  if(changed){
+    WQUEUE=queue;
+    WLOCK=activeOfQueueUi(queue);
+  }
+  if(notify)WLOCK_NOTICE=notice;
+  // A status can arrive before the durable update. Check each mirror even
+  // if memory already matches, including after an interrupted write.
+  if(persist){
+    mirrorWildUi(WL_QUEUE_LS,q);
+    mirrorWildUi(WL_LS,WLOCK?JSON.stringify(WLOCK):null);
+    mirrorWildUi(WL_NOTICE_LS,n);
+  }
+  if((changed||notify)&&typeof TAB!=='undefined'&&(TAB==='wild'||changed&&TAB==='home'))render();
+}
 (function initWildLockSync(){
   try{
     const B0=globalThis.browser||globalThis.chrome;
-    const apply=(nq,nn)=>{
-      const normQ=normQueueUi(nq,null);
-      const nl=activeOfQueueUi(normQ);
-      const cleanN=nn?.msg?PCP.captureNotice(nn,SNAP):null;
-      const changed=JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE])!==JSON.stringify([normQ,nl||null,cleanN]);
-      WQUEUE=normQ;
-      WLOCK=nl;
-      WLOCK_NOTICE=cleanN;
-      try{
-        localStorage.setItem(WL_QUEUE_LS,JSON.stringify(WQUEUE));
-        if(WLOCK)localStorage.setItem(WL_LS,JSON.stringify(WLOCK));else localStorage.removeItem(WL_LS);
-      }catch(e){report588('lock.restore',e)}
-      try{if(WLOCK_NOTICE)localStorage.setItem(WL_NOTICE_LS,JSON.stringify(WLOCK_NOTICE));else localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.restore',e)}
-      if(changed&&typeof TAB!=='undefined'&&TAB==='wild'&&typeof render==='function')render();
-    };
+    const apply=(q,n)=>applyWildUi(q===WQUEUE?normQueueUi(q,null):q,n?.msg?PCP.captureNotice(n,SNAP):null,true);
     if(B0&&B0.storage&&B0.storage.local){
       const onGot=o=>{o=o||{};const hasQ=Object.prototype.hasOwnProperty.call(o,'pcpWildLockQueue')&&o.pcpWildLockQueue&&typeof o.pcpWildLockQueue==='object';const hasL=Object.prototype.hasOwnProperty.call(o,'pcpWildLock');const hasN=Object.prototype.hasOwnProperty.call(o,'pcpWildLockNotice');
         const sl=o.pcpWildLock&&Number.isInteger(+o.pcpWildLock.ci)&&Number.isInteger(+o.pcpWildLock.at)&&typeof o.pcpWildLock.nm==='string'?o.pcpWildLock:null;
@@ -6189,23 +6203,17 @@ pcpAppBus588.on(window,'message',e=>{
   if(e.data.queue?PCP.wildQueueOrder31(e.data.queue,WQUEUE)<0:WQUEUE.edit31)return;
   const incoming=e.data.notice?.msg?PCP.captureNotice(e.data.notice,SNAP):null;
   const message=e.data.notice?.msg&&!incoming?'':e.data.msg||'';
-  if(e.data.pcp==='wild-lock-sync'){
-    const nl=e.data.lock&&Number.isInteger(+e.data.lock.ci)&&Number.isInteger(+e.data.lock.at)&&typeof e.data.lock.nm==='string'?e.data.lock:null;
-    const nq=e.data.queue&&typeof e.data.queue==='object'?normQueueUi(e.data.queue,nl):normQueueUi(null,nl);
-    const prev=JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE]);
-    WQUEUE=nq;WLOCK=activeOfQueueUi(nq);WLOCK_NOTICE=incoming;WLOCK_MSG=message;
-    try{localStorage.setItem(WL_QUEUE_LS,JSON.stringify(WQUEUE));if(WLOCK)localStorage.setItem(WL_LS,JSON.stringify(WLOCK));else localStorage.removeItem(WL_LS)}catch(e){report588('lock.receive',e)}
-    try{if(WLOCK_NOTICE)localStorage.setItem(WL_NOTICE_LS,JSON.stringify(WLOCK_NOTICE));else localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.receive',e)}
-    const el=document.querySelector('[data-wlock-status]');if(el)el.textContent=WLOCK_MSG;
-    if(prev!==JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE])&&['wild','home'].includes(TAB))render();
-    return;
-  }
-  if(e.data.queue&&typeof e.data.queue==='object'){WQUEUE=normQueueUi(e.data.queue,null);WLOCK=activeOfQueueUi(WQUEUE)}
-  else if(e.data.done){WLOCK=null;WQUEUE={v:1,updatedAt:Date.now(),items:[]}}
-  if(e.data.done&&incoming)WLOCK_NOTICE=incoming;
+  const sync=e.data.pcp==='wild-lock-sync';
+  const lock=e.data.lock,hasQueue=e.data.queue&&typeof e.data.queue==='object';
+  let queue=WQUEUE;
+  if(sync||hasQueue){
+    const fallback=sync&&lock&&Number.isInteger(+lock.ci)&&Number.isInteger(+lock.at)&&typeof lock.nm==='string'?lock:null;
+    queue=normQueueUi(hasQueue?e.data.queue:null,fallback);
+  }else if(e.data.done)queue={v:1,updatedAt:Date.now(),items:[]};
   WLOCK_MSG=message;
-  const el=document.querySelector('[data-wlock-status]');if(el)el.textContent=WLOCK_MSG;
-  if((e.data.done||e.data.queue)&&TAB==='wild')render();
+  applyWildUi(queue,sync||e.data.done&&incoming?incoming:WLOCK_NOTICE,sync);
+  const el=document.querySelector('[data-wlock-status]');
+  if(el&&el.textContent!==message)el.textContent=message;
 });
 function wildLockText(g){switch(g.state){
   case 'done':return '异色已出现，请留在本章；引导已解除。';
@@ -7986,9 +7994,6 @@ function refreshSnipeBook(expand=false){
     const prev=kept.get(key(node,i));
     if(node.tagName==='SUMMARY'&&prev&&prev.textContent!==node.textContent)prev.textContent=node.textContent;
     if(node.dataset.fold&&prev)node.open=prev.open;
-    // A fitted or fallback sprite can differ while the report is identical.
-    if(node.dataset.snipeRow&&prev&&node.firstElementChild?.tagName==='IMG')
-      node.firstElementChild.replaceWith(prev.firstElementChild.cloneNode(false));
     if(node.dataset.snipeRow&&prev?.querySelector('details[open]')){
       const details=node.querySelector('details');
       if(details){
@@ -7997,7 +8002,7 @@ function refreshSnipeBook(expand=false){
           details.lastElementChild.textContent=prev.querySelector('[data-copy-snipe]').textContent;
       }
     }
-    const use=prev&&(node.hasAttribute('data-snipe-sync')||prev.isEqualNode(node))?prev:node;
+    const use=prev&&(node.hasAttribute('data-snipe-sync')||samePanelNode638(prev,node))?prev:node;
     if(prev&&prev!==use){
       if(prev===cursor)cursor=use;
       prev.replaceWith(use);
@@ -8109,7 +8114,8 @@ function revealWait312(){
 }
 function revealWildChoice(row,control){
   if(!row||!control)return;
-  const below=Math.ceil(row.getBoundingClientRect().bottom-innerHeight);
+  const inset=parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)||0;
+  const below=Math.ceil(row.getBoundingClientRect().bottom+inset-innerHeight);
   if(below<=0)return;
   const tabs=document.getElementById('tabs');
   const top=tabs&&getComputedStyle(tabs).position==='sticky'?tabs.getBoundingClientRect().bottom:0;
@@ -8208,9 +8214,9 @@ function searchOrdinary506(mode,raw,wait=0,changed=false){
   const s=SNAP,owner=PCP.ugOwner(s),prev=ordinary506,now=Date.now();
   if(!owner||!D.wild||!D.species||TAB!=='wild'||wildEdit)return stopOrdinary506();
   const draft=String(raw||'').slice(0,40),query=draft.trim();
-  if(!changed&&prev?.owner===owner&&prev.mode===mode&&prev.query===query&&prev.snapshot===s&&
-     prev.queue===WQUEUE&&now>=prev.started&&now<prev.until&&(prev.worker||prev.finished)){
-    prev.draft=draft;return;
+  if(!changed&&prev?.owner===owner&&prev.mode===mode&&prev.query===query&&prev.queue===WQUEUE&&
+     now>=prev.started&&now<prev.until&&(prev.worker||prev.finished)&&sameWildInputs850(prev.snapshot,s)){
+    prev.snapshot=s;prev.draft=draft;return;
   }
   stopOrdinary506();
   const v=ordinary506={owner,mode,query,draft,rows:[],changed};
@@ -8230,8 +8236,10 @@ function searchOrdinary506(mode,raw,wait=0,changed=false){
     if(v!==ordinary506)return;
     v.worker?.terminate();v.worker=null;
     if(TAB!=='wild'||owner!==PCP.ugOwner(SNAP)){stopOrdinary506();return}
-    if(v.snapshot!==SNAP||v.queue!==WQUEUE||Date.now()>=v.until)v.why='进度已变化，请重新查找。';
+    const at=Date.now();
+    if(v.queue!==WQUEUE||at<v.started||at>=v.until||!sameWildInputs850(v.snapshot,SNAP))v.why='进度已变化，请重新查找。';
     else{
+      v.snapshot=SNAP;
       v.rows=result?.rows||[];v.why=result?.why;v.timed=result?.timed;
       v.finished=Number.isInteger(result?.scanned);
     }
@@ -11017,11 +11025,17 @@ pcpAppBus588.on(document,'change',e=>{
   else return;
   wildPage=0;MSCROLL=false;render();
 });
-pcpAppBus588.on(document,'input',e=>{
+function editWild842(e){
   if(e.target.id!=='wild-search')return;
-  if(wildView?.species717){wildView.species717=null;wildView.more690=false}
-  wildQuery=e.target.value;wildPage=0;updateWildResults();searchWild842(0,false,280);
-});
+  if(wildView?.species717||wildQuery!==e.target.value){
+    if(wildView?.species717){wildView.species717=null;wildView.more690=false}
+    wildQuery=e.target.value;wildPage=0;updateWildResults();
+  }
+  if(e.isComposing){stopFind842();paintFind842();return}
+  searchWild842(0,false,280);
+}
+pcpAppBus588.on(document,'input',editWild842);
+pcpAppBus588.on(document,'compositionend',editWild842);
 pcpAppBus588.document.addEventListener('click',e=>{
   const catchBtn=e.target.closest?.('[data-wcatch505]');
   if(catchBtn&&wildView){
@@ -11375,7 +11389,7 @@ function patchTradeCard759(oldEl,freshEl){
   let status=-1;
   for(let i=0;i<a.length;i++){
     if(a[i].hasAttribute('data-trade-status590')&&b[i].hasAttribute('data-trade-status590'))status=i;
-    else if(!a[i].isEqualNode(b[i]))return false;
+    else if(!samePanelNode638(a[i],b[i]))return false;
   }
   if(status>=0&&!a[status].isEqualNode(b[status]))a[status].replaceWith(b[status]);
   return true;
@@ -11646,6 +11660,16 @@ function refreshUg503(host,s){
   keepImages503(host,t.content);
   host.replaceChildren(t.content);host._ugHTML=html;
 }
+// Loading a fallback only changes the displayed sprite. Compare its exact
+// original request, including form and shiny path. Keep all real edits.
+function samePanelNode638(a,b){
+  if(a.isEqualNode(b))return true;
+  if(a.nodeType!==1||a.tagName!==b.tagName||a.childNodes.length!==b.childNodes.length)return false;
+  if(a.tagName==='IMG')return !!a._request638&&a._request638===b.outerHTML&&a._fallback638===a.outerHTML;
+  if(!a.firstElementChild||!a.querySelector('img')||!a.cloneNode(false).isEqualNode(b.cloneNode(false)))return false;
+  for(let x=a.firstChild,y=b.firstChild;x;x=x.nextSibling,y=y.nextSibling)if(!samePanelNode638(x,y))return false;
+  return true;
+}
 function keepImages503(host,fresh){
   const images=new Map();
   for(const img of host.querySelectorAll('img[src]')){
@@ -11680,7 +11704,7 @@ function keepSearch850(old,fresh,input){
         const x=prev?.[side],y=node?.[side];
         if(!node)prev.remove();
         else if(!prev)a.parentNode[side==='previousSibling'?'prepend':'append'](node);
-        else if(!prev.isEqualNode(node)){
+        else if(!samePanelNode638(prev,node)){
           if(prev.nodeType===1&&node.nodeType===1)keepImages503(prev,node);
           prev.replaceWith(node);
         }
@@ -11747,7 +11771,18 @@ function paintPage503(main,html,sameContext){
       taken.add(old);
       if(old!==node&&old===cursor){cursor=old.nextSibling;old.replaceWith(node);continue}
     }
-    if(node!==cursor)main.insertBefore(node,cursor);
+    if(node!==cursor){
+      // Removing and reinserting a focused card cancels the IME, even if
+      // focus is restored afterwards. Older engines can move its siblings.
+      if(node.parentNode===main&&main.moveBefore)main.moveBefore(node,cursor);
+      else if(cursor&&node.parentNode===main&&node.contains(active)&&cursor.compareDocumentPosition(node)&4){
+        const end=node.nextSibling;
+        while(cursor!==node){
+          const pending=cursor;cursor=cursor.nextSibling;
+          main.insertBefore(pending,end);
+        }
+      }else main.insertBefore(node,cursor);
+    }
     cursor=node.nextSibling;
     if(oldTrain578&&cursor===oldTrain578)cursor=cursor.nextSibling;
   }

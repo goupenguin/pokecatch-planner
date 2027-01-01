@@ -42,7 +42,7 @@ const groups=[
    browser:bothEngines('owner441','away783','hold847'),
    serial:[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']]},
   {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker|wild-panel|wild-options|mega-shiny-guide630)\.js$|^tests\/(?:wild|hunt|ordinary)/,
-   units:['wild842','wild690','wild521','wild480','ordinary506'],browser:bothEngines('ordinary506','wild690','wild849','wild858','wild842','wild842-script','wild480','wild864')},
+   units:['wild842','wild690','wild521','wild480','ordinary506'],browser:bothEngines('ordinary506','wild690','wild849','wild858','wild842','wild842-script','wild480','wild864','wild771','perf850')},
   {name:'feeding',files:/^chrome\/(?:game|calc|core|farm150|farm-worker|save-worker)\.js$|^tests\/(?:feed|candy|lines441|doses)/,
    units:['feed759','feedcost554'],
    browser:bothEngines('feed851')},
@@ -52,8 +52,8 @@ const groups=[
    units:['sync700-queue','plan664-sync','receipts485'],browser:[['plan664-sync',{}]]},
   {name:'overnight',files:/^chrome\/(?:idle416|game|core|glue|worker|evtworker|compute|calc|app|bloc|cf|candy-engine|candy-worker|planner-store569|cache)\.js$|^tests\/night689/,
    units:['night689','night689-read','night689-route','night689-transport','night689-candy','idle744']},
-  {name:'trade',files:/^chrome\/(?:game|core|trade428|market221)\.js$|^tests\/(?:trade|npc)/,
-   units:['trade688','npc482','npc718'],browser:bothEngines('npc718-native')},
+  {name:'trade',files:/^chrome\/(?:game|app|core|trade428|market221)\.js$|^tests\/(?:trade|npc)/,
+   units:['trade688','npc482','npc718'],browser:bothEngines('npc718-native','npc759-app')},
   {name:'shop',files:/^chrome\/(?:game|core|save-worker|farm150)\.js$|^tests\/(?:shop|sellqa)/,
    units:['sellqa505'],browser:bothEngines('shop760-native')}
 ];

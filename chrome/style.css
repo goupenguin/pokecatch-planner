@@ -837,6 +837,9 @@ body .prefs details summary{list-style:none;padding-inline:0}
 body .prefs details summary:after{content:'＋';color:var(--muted);float:right;margin-right:7px}
 body .prefs details[open] summary:after{content:'−'}
 
+/* Keep the last controls scrollable past the floating resize corner. */
+:root:has(>body.embedded-card){--panel-grip:42px;scroll-padding-bottom:var(--panel-grip)}
+body.embedded-card{padding-bottom:var(--panel-grip)}
 body.embedded-card #pcpclock{display:none}
 body main select:not([multiple]):not([size]){
   appearance:none;background-image:linear-gradient(45deg,transparent 50%,#abc0d9 50%),linear-gradient(135deg,#abc0d9 50%,transparent 50%);
