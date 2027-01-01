@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UX858|闪光狙击 延后出发 筛选 新增 会错过 测速 跨日|chrome/app.js|tests/wild858.ui.cjs tests/period479.test.cjs QA-UX858.md|
 |REL94|6.5.94 闲置 控制权 预约 打包 历史回归 IDLE853 CTRL855 QA856 UX854 SIZE855|chrome/game-control.js chrome/game.js chrome/app.js scripts/qa-scope848.cjs scripts/classic-build.cjs|tests/control855.test.cjs tests/owner441.ui.cjs tests/qa-scope848.test.cjs tests/wild849.ui.cjs tests/size855.test.cjs QA-REL94.md|
 |SIZE855|安装包 瘦身 开发注释 版权 共享偏移 入口|scripts/classic-build.cjs scripts/classic-pack.py|tests/size855.test.cjs tests/size765.test.cjs tests/vx600-userscript-slim.test.cjs QA-SIZE855.md|
 |UX854|闪光狙击 已排 核对 距离 时间 预约 形态|chrome/app.js|tests/wild849.ui.cjs tests/wild722.ui.cjs QA-UX854.md|
