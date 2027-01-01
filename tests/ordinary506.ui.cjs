@@ -4,7 +4,7 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright'),engine=process.env.
 const shots=process.env.PCP_SHOTS;
 const source=fs.readFileSync('chrome/app.js','utf8')
  .replace('function render(){','function render(){window.paints506=(window.paints506||0)+1;');
-const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={samePanelNode638,sprImg,fixture:(id,disabled=false)=>{
+const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={samePanelNode638,sprImg,refresh506:()=>{MAINHTML=null;render()},fixture:(id,disabled=false)=>{
  const s=PCP.slim({trainer:{id,since:11},mons:[],team:[],dex:{25:{caught:1},1:{caught:1},7:{caught:1},10:{caught:1}},wildN:32000,
   adv:{chapter:0,unlocked:101,badges:{},capture:{on:!disabled,shiny:true,target:'new'},gifts:{},nodes:[{name:'Route 1',type:'wild'}]}});
  TAB='wild';MAINHTML=null;huntByPeriod=true;huntOpen=true;guide105=false;wildEdit=null;
@@ -115,22 +115,32 @@ async function run(browser,width,height){
   await shot('found');
   const before=await calls(),input=page.locator('#query506');
   await input.focus();
-  await page.evaluate(()=>{window.searchNode506=document.activeElement;window.paints506=0});
+  await input.evaluate(n=>{window.searchNode506=n;window.paints506=0});
+  await page.waitForFunction(()=>document.activeElement===searchNode506);
   for(let i=0;i<4;i++)await input.press('Enter');
   await page.locator('[data-normal506=add]').click();
   assert.equal(await calls(),before,'identical query and mode must reuse the live search');
   assert.equal(await page.evaluate(()=>paints506),0);
+  // Clicking the category legitimately moves focus to the button. Begin
+  // the typing check after the field has focus again, on the same node.
+  await input.focus();
+  await page.waitForFunction(()=>document.activeElement===searchNode506);
+  await page.evaluate(()=>{window.lost506=0;searchNode506.addEventListener('blur',()=>lost506++)});
   await input.fill('绿毛虫');
   assert.equal(await page.locator('[data-normal506=book]:visible').count(),0,'never book the previous name');
   await page.locator('[data-normal-id="10"]').waitFor();
   await page.waitForFunction(()=>PCP_APP.view506().query==='绿毛虫');
   assert.equal(await calls(),before+1);
   assert.deepEqual((await state()).q,[]);
-  assert(await page.evaluate(()=>document.activeElement===searchNode506),'query lost focus or IME');
-  await page.evaluate(()=>PCP_APP.render());
-  await page.waitForFunction(()=>paints506>0&&!!document.querySelector('[data-snipe-slot] summary'));
+  assert(await page.evaluate(()=>!lost506&&document.activeElement===searchNode506),'query lost focus or IME');
+  await page.evaluate(legacy=>{
+    const main=document.querySelector('#main'),old=document.createElement('div');
+    if(legacy)Object.defineProperty(main,'moveBefore',{value:undefined});
+    old.id='old-card506';main.prepend(old);PCP_APP.refresh506();
+  },width===357);
+  await page.waitForFunction(()=>paints506>0&&!document.getElementById('old-card506')&&!!document.querySelector('[data-snipe-slot] summary'));
   await page.evaluate(()=>{window.paints506=0});
-  assert(await page.evaluate(()=>document.activeElement===searchNode506),'live update replaced search input');
+  assert(await page.evaluate(()=>!lost506&&document.activeElement===searchNode506),'live update interrupted search input');
   await page.evaluate(()=>{
     const el=document.querySelector('#query506');
     el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));

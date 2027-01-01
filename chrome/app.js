@@ -8114,7 +8114,8 @@ function revealWait312(){
 }
 function revealWildChoice(row,control){
   if(!row||!control)return;
-  const below=Math.ceil(row.getBoundingClientRect().bottom-innerHeight);
+  const inset=parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom)||0;
+  const below=Math.ceil(row.getBoundingClientRect().bottom+inset-innerHeight);
   if(below<=0)return;
   const tabs=document.getElementById('tabs');
   const top=tabs&&getComputedStyle(tabs).position==='sticky'?tabs.getBoundingClientRect().bottom:0;
@@ -11770,7 +11771,18 @@ function paintPage503(main,html,sameContext){
       taken.add(old);
       if(old!==node&&old===cursor){cursor=old.nextSibling;old.replaceWith(node);continue}
     }
-    if(node!==cursor)main.insertBefore(node,cursor);
+    if(node!==cursor){
+      // Removing and reinserting a focused card cancels the IME, even if
+      // focus is restored afterwards. Older engines can move its siblings.
+      if(node.parentNode===main&&main.moveBefore)main.moveBefore(node,cursor);
+      else if(cursor&&node.parentNode===main&&node.contains(active)&&cursor.compareDocumentPosition(node)&4){
+        const end=node.nextSibling;
+        while(cursor!==node){
+          const pending=cursor;cursor=cursor.nextSibling;
+          main.insertBefore(pending,end);
+        }
+      }else main.insertBefore(node,cursor);
+    }
     cursor=node.nextSibling;
     if(oldTrain578&&cursor===oldTrain578)cursor=cursor.nextSibling;
   }
