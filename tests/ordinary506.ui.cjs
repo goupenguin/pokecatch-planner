@@ -10,7 +10,7 @@ const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={fixture:(id
  TAB='wild';MAINHTML=null;huntByPeriod=true;huntOpen=true;guide105=false;wildEdit=null;
  setSnap(s,'manual');
 },view506:()=>({q:WQUEUE.items.map(x=>[x.at,x.formId,x.normal506]),rows:ordinary506?.rows.length,query:ordinary506?.query,owner:PCP.ugOwner(SNAP),open:!!ordinary506,only:WCATCH505}),
-change506:patch=>{SNAP={...SNAP,...patch}},repaint506:()=>paintMain(wildPanel(),true),setSnap,`);
+change506:patch=>{SNAP={...SNAP,...patch}},setSnap,`);
 async function run(browser,width,height){
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000,timezoneId:'Asia/Shanghai'});
   await page.clock.setFixedTime(Date.UTC(2027,0,1,2));
@@ -68,11 +68,27 @@ async function run(browser,width,height){
   await first.click();
   const button=page.locator('[data-normal506=book]:enabled').first();
   await button.waitFor();
+  // Locator.click() scrolls automatically. Require a direct hit on the
+  // first visible choice and the search box before attempting any click.
+  const visible=async()=>page.evaluate(()=>{
+    const rect=el=>{
+      const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      return {x,y,ok:r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(x,y))};
+    };
+    return {input:rect(document.querySelector('#query506')),btn:rect(document.querySelector('[data-normal506=book]:enabled'))};
+  });
+  const direct=async side=>{
+    const r=await visible();
+    assert(r.input.ok&&r.btn.ok,JSON.stringify(r));
+    if(!side)return;
+    const {x,y}=r.btn;
+    if(width<1000)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+  };
   const target=await button.evaluate(x=>x.closest('[data-normal-id]').dataset.normalId);
   assert(target);
   const layout=await page.locator('#ordinary506').evaluate(x=>[x.scrollWidth,x.clientWidth,x.querySelector('[data-normal506=book]').getBoundingClientRect().right]);
   assert(layout[0]<=layout[1]+2&&layout[2]<=width,JSON.stringify(layout));
-  await button.click();
+  await shot('open');await direct(true);
   await page.waitForFunction(()=>PCP_APP.view506().q.length===1);
   const q=(await state()).q;assert.equal(q[0][1],+target);assert.equal(q[0][2],'new');
   await page.locator('[data-wq-del]').first().click();
@@ -82,6 +98,7 @@ async function run(browser,width,height){
   await page.fill('#query506','皮卡丘');await page.locator('#search506 button').click();
   await page.waitForFunction(()=>PCP_APP.view506().rows===1&&document.querySelectorAll('[data-normal-id]').length===1&&!!document.querySelector('[data-normal-id="25"]'));
   assert.equal(await page.locator('[data-normal-id]').count(),1);
+  await direct(false);
   await shot('found');
   const before=await calls(),input=page.locator('#query506');
   await input.focus();
@@ -97,7 +114,9 @@ async function run(browser,width,height){
   assert.equal(await calls(),before+1);
   assert.deepEqual((await state()).q,[]);
   assert(await page.evaluate(()=>document.activeElement===searchNode506),'query lost focus or IME');
-  await page.evaluate(()=>PCP_APP.repaint506());
+  await page.evaluate(()=>PCP_APP.render());
+  await page.waitForFunction(()=>paints506>0&&!!document.querySelector('[data-snipe-slot] summary'));
+  await page.evaluate(()=>{window.paints506=0});
   assert(await page.evaluate(()=>document.activeElement===searchNode506),'live update replaced search input');
   await page.evaluate(()=>{
     const el=document.querySelector('#query506');
@@ -144,9 +163,10 @@ async function run(browser,width,height){
     assert.equal(await calls(),current+2,'new snapshot');
     assert.equal(await page.evaluate(()=>calls506.at(-1)[3]),0,'exclude loans from own storage');
   }
-  await button.click();
+  await direct(true);
   await page.waitForFunction(()=>PCP_APP.view506().q[0]?.[2]==='add');
   assert.equal((await state()).q[0][1],25);
+  await page.locator('[data-normal-id="25"] [data-normal506=book]:disabled').waitFor();
   await shot('booked');
   await page.locator('[data-wq-del]').first().click();
   await page.waitForFunction(()=>!PCP_APP.view506().q.length);
@@ -166,7 +186,7 @@ async function run(browser,width,height){
   await first.click();
   assert.equal((await state()).open,false);assert.deepEqual(errors,[]);
   assert.equal(await page.evaluate(()=>writes506),0);
-  console.log(engine,width,'shiny filter, ordinary new/+1, IME, auto, retry, queue, remove, owner, off, width OK',await calls());
+  console.log(engine,width,'direct taps, shiny filter, ordinary new/+1, IME, auto, retry, queue, remove, owner, off, width OK',await calls());
   await page.close();
 }
 (async()=>{

@@ -172,3 +172,53 @@ test('ordinary: active manual hunts, shiny reservations, events and owner take p
  assert.equal(run({...s,capture505:{...s.capture505,on:false}},q,{guide:{state:'continue'}}).rec.status,'drift_pause');
  assert.equal(run({...s,dexCaught:[id],dexNormal:[id]},q,{guide}).settled[0].rec.outcome,'registered');
 });
+
+// The release suite supplies the pinned client. Standalone unit runs stay offline.
+if(process.env.PCP_CLIENT==='0640'&&process.env.PCP_DIST633)test('ordinary: native Adventure.tick and catchProb agree with the selected route',()=>{
+ const file=require('node:path').join(process.env.PCP_DIST633,'public-0640-app.js');
+ const build=require('./client673.cjs').client(file),{loadOfficialBundle}=require('../scripts/audit-official569.cjs');
+ let rand=.99,time=Date.UTC(2027,0,1,2);
+ const {win:A}=loadOfficialBundle(file,{random:()=>rand}),G=A.Game,B=A.Adventure;
+ G.time=()=>time;
+ for(const r of A.STORY.REGIONS)if(r.key)r.open=true;
+ const st=G.freshState();
+ st.trainer={id:'ord871',since:9};st.travel={to:A.STORY.REGIONS.map(x=>x.key).filter(Boolean)};
+ st.mons=[{uid:'lead',id:150,level:100,shiny:false,reg:'kanto',hp:400}];st.team=['lead'];st.wildN=32000;
+ G.sandbox(st,()=>{
+  G.setClock(time);B.ensure();
+  st.adv.unlocked=101;st.adv.capture={on:true,shiny:true,target:'new'};st.adv.gifts={};
+  const cases=[['plain',{}],['golden',{capture:{key:'golden-razz-berry',until:time+3600000}}],['mixed',{capture:{key:'razz-berry',until:time+3600000},dex:{key:'enigma-berry',until:time+3600000},rare:{key:'nanab-berry',until:time+3600000}}],['rare',{rare:{key:'cheri-berry',until:time+3600000}}],['add',{}],['night',{}]];
+  let rows=0;
+  for (const [name,buffs] of cases){
+   if(name==='night'){time+=11*3600000;G.setClock(time)}
+   st.wildN=32000;st.buffs=structuredClone(buffs);
+   const add=name==='add';
+   st.dex=Object.fromEntries((add?[1,7,10,16,19,25,52,54,63,133]:[16]).map(id=>[id,{caught:1,regs:{kanto:1},n:1}]));
+   const s=P.slim(st),opts={now:time,mode:add?'add':'new'},run=o=>P.ordinaryPlan506(s,W,SP,wx,cap,{items:[]},{...opts,...o});
+   const batch=run({});
+   if(add){
+    assert(batch.rows.length>2);assert.deepEqual(run({query:'＃２５',limit:1000}).rows,run({query:'25',limit:1000}).rows);
+   }else assert.equal(batch.rows.length,20,name);
+   for (const row of batch.rows){
+     const check=run({only:row});assert.equal(check.scanned,1);assert.deepEqual(check.rows,[row]);
+     const chapter=W.ch.find(x=>x.i===row.ci);
+     rand=.99;B.buildChapter(row.ci);
+     const i=st.adv.nodes.findIndex((n,k)=>n.type==='wild'&&n.name===row.nm&&!n.roamer&&!n.phenom&&P.wildRouteAt(chapter,st.adv.nodes,k)===chapter.routes[row.part-1]);
+     assert(i>=0,'missing route '+row.ci+' '+row.nm);
+     let matched=false;
+     for(const val of [.001,.72,.999]){
+       st.wildN=row.at;st.adv.node=i;st.adv.battle=null;rand=val;B.tick();
+       const foe=st.adv.battle?.enemies?.[0];
+       if(foe?.id===row.formId){
+         matched=true;
+         const prob=B.catchProb({mon:{id:row.formId,level:20,shiny:false},level:20});
+         assert(Math.abs(prob-row.odds)<1e-9,name+' '+row.formId+' '+prob+' vs '+row.odds);
+       }
+     }
+     assert(matched,name+' '+row.ci+' '+row.nm+' form '+row.formId);
+     rows++;
+   }
+  }
+  console.log('Native ordinary routes and probabilities',build.version,rows);
+ });
+});
