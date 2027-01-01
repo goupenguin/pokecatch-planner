@@ -10910,7 +10910,7 @@ function tradeGuide107(){
   const fold=(key,title,content)=>panelFold699(key,title,content,'');
   const advice=window.PCP_UI570?.tradeListingAdvisor?.(SNAP,D,sprImg,state,fold,now,notes)||'';
   const guide=state?`<details class="card" data-fold="trade107"><summary>心愿与额度 · 普通 ${state.normal.length}/5 · 异色 ${state.shiny.length}/5</summary>
-    ${SNAP.trade107.day?'<p>'+PCP.tradeQuota221(state).join('<br>')+'</p>':'<p>今日异色额度待同步。</p>'}
+    ${window.PCTradeView590?.quotaKnown(SNAP.trade107)?'<p>'+PCP.tradeQuota221(state).join('<br>')+'</p>':'<p>今日异色额度待同步。</p>'}
     ${row('普通',state.normal)}${row('异色',state.shiny)}
     ${state.patterns.length?'<p>彩粉蝶指定花纹 · '+names(state.patterns)+'</p>':''}
     <small>${PCP.tradeRule221}</small><p class="sub">打开游戏「交换 → 异色」可查看挂单时段与未来 48 小时的 NPC 预告。</p>
@@ -10924,7 +10924,7 @@ function tradeGuide107(){
 // Share the panel clock. An order without a ticking forecast only needs a
 // wake at its commitment or expiry. The existing day switch updates quota.
 let tradeAt759=Infinity,tradeRead759=0,tradeExpiry759=Infinity;
-const tradeJob759=pcpEvery(refreshTradeNotes759,1000,()=>TAB==='trade'&&Number.isFinite(tradeAt759));
+const tradeJob759=pcpEvery(refreshTradeNotes759,1000,()=>TAB==='trade'&&!!SNAP?.trade107&&Number.isFinite(tradeAt759));
 function timeTrade759(now,notes){
   let next=Infinity,expiry=Infinity;
   const t=SNAP?.trade107;
@@ -10942,10 +10942,20 @@ function timeTrade759(now,notes){
 function refreshTradeNotes759(){
   if(TAB!=='trade'||!SNAP?.trade107)return;
   const now=Date.now();
-  if(now<tradeRead759||now>=tradeExpiry759){render();return}
-  if(now<tradeAt759)return;
+  if(now>=tradeRead759&&now<tradeAt759)return;
   const notes=PCP.tradeNotes221(SNAP.trade107.offers,now);
-  for(const el of document.querySelectorAll('#main .trade699 [data-trade-note759]')){
+  if(now<tradeRead759||now>=tradeExpiry759){
+    // A clock boundary changes the bill, never the actual in-flight roster.
+    // Keep the user's open controls, focus and pointer target attached.
+    const status=document.querySelector('#main .trade699 [data-trade-status590]');
+    if(status){
+      const state=PCP.tradeState107(SNAP,D.species,now);
+      const t=document.createElement('template');
+      t.innerHTML=BJTXT(PCP_UI570.tradeStatus590(SNAP,D.species,now,state,notes));
+      const next=t.content.firstElementChild;
+      if(next&&!status.isEqualNode(next))status.replaceWith(next);
+    }
+  }else for(const el of document.querySelectorAll('#main .trade699 [data-trade-note759]')){
     const n=notes[+el.dataset.tradeNote759];
     if(!n)continue;
     const cls=n.late?'warn':'sub',txt=BJTXT(n.text);

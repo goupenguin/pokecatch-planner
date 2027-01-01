@@ -68,6 +68,11 @@ try {
   assert.match(expired,/暂占 0 · 已扣 1 · 到期退费待核对/);
   assert.doesNotMatch(expired,/承诺/);
   assert.match(advisor([{...offer,dem:1}],[]),/低需求/);
+  // Older snapshots can carry a game day without all three debit counters.
+  for(const used of [undefined,[],[1,0],[0,null,0],[0,-1,0],[0,1.5,0]]){
+    const old={...snap,trade107:{...snap.trade107,used}};
+    assert.match(PCP_UI570.tradeListingAdvisor(old,{species}),/已扣 待核/);
+  }
   const ledger=PCP.tradeLedger107, demand=PCP.tradeDemand107;
   PCP.tradeLedger107=undefined;
   PCP.tradeDemand107=undefined;
@@ -125,13 +130,14 @@ async function checkUI(engine){
       document.querySelector('#advisor').innerHTML=PCP_UI570.tradeListingAdvisor(snap,{species});
       // Leave one concurrent slot free for the native pre-listing preview.
       snap.trade107.offers.pop();
+      window.testSnap844=snap;
       PCPD.swallow('worker.candy.connect',new TypeError('PRIVATE'));
       document.querySelector('#hub').innerHTML=PCP_UI570.settingsQuickHub(snap);
       window.submits=0;
       document.querySelector('.primary').onclick=()=>window.submits++;
       window.dialog=PCP.tradeDialog428({
         Observer:MutationObserver,idOf:n=>n.classList.contains('give')?25:4,
-        shiny:()=>true,snapshot:()=>snap,active:()=>true,request:async()=>[[25,5,true,.5]],
+        shiny:()=>true,snapshot:()=>testSnap844,active:()=>true,request:async()=>[[25,5,true,.5]],
         load:async()=>[species,{score:{},shinyScore:{25:3,4:1}}]
       });
       dialog.bind(true);
@@ -181,6 +187,14 @@ async function checkUI(engine){
     assert.doesNotMatch(await tip.innerText(),/承诺|%/);
     await page.context().setOffline(false);
     await page.evaluate(()=>{
+      testSnap844.trade107.used=[];
+      window.testSnap844={...testSnap844};
+      dialog.refresh();
+    });
+    assert.doesNotMatch(await tip.innerText(),/已扣 \d/);
+    await page.evaluate(()=>{
+      testSnap844.trade107.used=[1,0,0];
+      window.testSnap844={...testSnap844};
       PCP.tradeLedger107=PCP.tradeDemand107=undefined;
       dialog.refresh();
     });

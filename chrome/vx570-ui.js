@@ -553,7 +553,7 @@ function tradeStatus590(snap,data,now,state,notes){
   // The live planner has the game's pending counts. Expiry alone does not
   // remove an order from worldOuts or restore a free slot.
   const held=known&&t.day?total(state?.pending||ledger.active):'待核';
-  const used=ledger&&t.day&&ledger.used.length===3?total(ledger.used):'待核';
+  const used=ledger&&G.PCTradeView590.quotaKnown(t)?total(ledger.used):'待核';
   const quota=ledger?'今日异色 · 暂占 '+held+' · 已扣 '+used:'异色挂单暂占 · 成交后才计入已扣';
   const expiry=ledger&&total(ledger.expired)?'到期退费待核对':'自然到期退费';
   const name=id=>data.sp[id]?.n||'#'+id;
@@ -564,7 +564,9 @@ function tradeStatus590(snap,data,now,state,notes){
     const expired=status==='expired'||o.expires>0&&o.expires<=now;
     const from=(shiny?'异色':'普通')+name(o.id),to=o.want?name(o.want):'随机';
     const note=shiny&&notes?.[i];
-    const fee=!expired&&(!shiny||status==='active')&&G.PCP?.tradeCancelNote611?.(o);
+    const paid=expired&&G.PCP?.tradePaidFee611?.(o);
+    const fee=expired?(note?'手续费 · ':'已到期 · ')+(paid?'实付 '+paid+' ₽':'实付未知')+(note?'':' · 等游戏结算'):
+      (!shiny||status==='active')&&G.PCP?.tradeCancelNote611?.(o);
     let label='';
     if(shiny&&!expired){
       const demand=G.PCP?.tradeDemand107?.(o.dem,o.at,now);
@@ -574,8 +576,7 @@ function tradeStatus590(snap,data,now,state,notes){
         if(mins===30||mins===120)label=mins+' 分钟高需求承诺';
       }
     }
-    const line=note?'<span data-trade-note759="'+i+'" class="'+(note.late?'warn':'sub')+'">'+esc(note.text)+'</span>':
-      expired?'<span class="sub">已到期，等游戏结算</span>':'';
+    const line=note?'<span data-trade-note759="'+i+'" class="'+(note.late?'warn':'sub')+'">'+esc(note.text)+'</span>':'';
     return '<div data-trade-order><div><strong>'+esc(from+' → '+to)+'</strong>'+
       (label&&(!note||o.npc409)?'<small>'+esc(label)+'</small>':'')+'</div>'+
       line+(fee?'<small>'+esc(fee)+'</small>':'')+'</div>';
@@ -760,7 +761,7 @@ function surplusShinyReverseHtml679(snap,D,now,res,prefs,sprite,state,fold){
       ${band3.length?`<div>预计高需求 · ${band3.length} 只</div><div class="ta570-list">${renderTargets(band3)}</div>`:''}
       ${band2.length?`<details data-trb2-679${prefs.showBand2||!band3.length?' open':''}><summary>预计有需求 · ${band2.length} 只</summary><div class="ta570-list">${renderTargets(band2)}</div></details>`:''}
       <p class="sub">身价比达到 2.5 倍按高需求估算，达到 0.8 倍按有需求估算。实际需求和成交以游戏为准。</p>`;
-    const quota=state&&snap.trade107?.day?state.left[selected.tier]:null;
+    const quota=state&&G.PCTradeView590?.quotaKnown(snap.trade107)?state.left[selected.tier]:null;
     const blocked=state&&!state.concurrentLeft?'挂单位置已满，等结算后再换。':quota===0?'这档今天没有剩余额度。':'';
     const n=selected.groupTotal,stock=goalMode==='fam1'?'家族合计':'持有';
     body=`<div class="tr-lead699">
@@ -1040,7 +1041,7 @@ G.PCP_UI570 = {
   dailyCockpit,
   dexChannel,
   dexChannelHtml,
-  tradeListingAdvisor,
+  tradeListingAdvisor,tradeStatus590,
   readShinyGoal679,
   writeShinyGoal679,
   livingShinyCard679,
