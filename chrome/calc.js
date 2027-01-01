@@ -3742,14 +3742,14 @@ C.worldIssue736=(bid,tier,team,w=world736)=>{
 // A shield attack uses only the higher offensive stat and one shared roll.
 // Keep the native picker's stable tie order. Type bonuses do not stretch time.
 C.worldShield736=(snap,table,sp=D.species?.sp,tc=D.bloc?.tc,opt={})=>{
-  const modern=!!snap?.client640,w=modern?snap.world736:null;
+  const modern=!!snap?.client640,preview=modern&&opt.preview===true,w=modern&&!preview?snap.world736:null;
   const st=G.PCPCombatCore569?.wbStats735?.(table,modern)??table;
   const capture=!!opt.capture&&!modern;
   const boost=w?.boost>0?w.boost:1;
-  const issue=!modern?'':!w?.n||w.stale?'请先打开世界首领页同步本期进度':
+  const issue=!modern||preview?'':!w?.n||w.stale?'请先打开世界首领页同步本期进度':
     w.two&&!w.ready?'先完成本期普通捕获战':w.stage!=='shield'&&!w.two?'当前没有可攻击的护盾':
     !w.left?'今日护盾次数已用完':w.two&&(!w.type||!tc)?'等待第二面护盾属性':'';
-  const used=new Set(capture?[]:(w?.used||snap.wbUsed||[]).map(String));
+  const used=new Set(capture||preview?[]:(w?.used||snap.wbUsed||[]).map(String));
   const power=m=>{
     const pair=st[m.i]||st[sp[m.i]?.b];
     if(!pair)return 0;
@@ -3809,7 +3809,7 @@ function worldProgress736(snap){
 // Only an eligible player can proceed to the current edition's elite ladder.
 C.worldBattle736=(snap,now=Date.now())=>{
   const w=snap?.world736,stage=worldProgress736(snap);
-  const issue=!w?.n||w.stale?'请先打开世界首领页同步本期进度':
+  const issue=!w?.n||w.stale||w.first&&!G.PCP.worldCalendar866(w,null,now)?.valid?'请先打开世界首领页同步本期进度':
     w.stage!=='capture'||w.captureEnd<=now?'捕获战当前未开放':
     stage==='done'?'本期异色捕获已完成':
     (w.caught||w.ready&&(w.two||w.second))&&!w.second?'等待第二面护盾击破':

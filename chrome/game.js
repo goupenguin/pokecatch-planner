@@ -1217,8 +1217,9 @@ function worldCache736(){
     const num=x=>Number.isFinite(x)?x:0;
     const list=(v,n)=>Array.isArray(v)?v.slice(0,n).map(num):undefined;
     const type=t=>typeof t==='string'&&/^[a-z]{3,9}$/.test(t)?t:null;
-    return wbData736={first,at:num(at),ed:{n:ed.n,fallAt:num(ed.fallAt),boost:[0,1,2].map(i=>num(ed.boost?.[i])),
+    return wbData736={first,at:num(at),ed:{n:ed.n,fallAt:num(ed.fallAt),hp:num(ed.hp),dealt:num(ed.dealt),boost:[0,1,2].map(i=>num(ed.boost?.[i])),
       s2:s?.at?{at:num(s.at),fallAt:num(s.fallAt),hp:num(s.hp),dealt:num(s.dealt),type:type(s.type),
+        tips:Array.isArray(s.tips)?s.tips.filter(i=>Number.isSafeInteger(i)&&i>0&&!PCP.isGod736(i)).slice(0,36):undefined,
         types:Array.isArray(s.types)?s.types.slice(0,3).map(type):undefined,hpx:list(s.hpx,4)}:null}};
   }catch(_){return}
 }

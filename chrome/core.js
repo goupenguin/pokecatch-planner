@@ -396,9 +396,17 @@ function godState736(mons,rows,s){
 // The game's world event resets at 18:00 in Paris. Subtracting a fixed
 // number of hours from UTC would misclassify the two DST weekends.
 let wbClock736;
+const wbHours866=new Map();
 function wbDay736(at){
+  // The Paris 18:00 reset and all modern offset changes fall on whole
+  // UTC hours. Cache both "now" and the series anchor, not player state.
+  const hour=Math.floor(at/36e5);
+  if(wbHours866.has(hour))return wbHours866.get(hour);
   wbClock736??=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
-  return wDayParis(at)-Number(+wbClock736.format(at)<18);
+  const value=wDayParis(at)-Number(+wbClock736.format(at)<18);
+  if(wbHours866.size>=8)wbHours866.clear();
+  wbHours866.set(hour,value);
+  return value;
 }
 function worldState736(s,cache,now=Date.now(),normal=0){
   const wb=s.wb||{},f=wb.fight,b=s.adv?.battle?.enemies?.[0];
@@ -428,10 +436,51 @@ function worldState736(s,cache,now=Date.now(),normal=0){
   const fresh=active&&counter?.ed===n&&counter.day===day;
   const used=fresh?Object.keys(counter.used||{}).filter(u=>counter.used[u]):[];
   const boost=two?1:+edition?.boost?.[day]||1;
-  const stale=!edition||stage==='over'&&!second&&!(cache?.at>=captureEnd);
+  const stale=!edition||stage==='over'&&!second&&!(cache?.at>=captureEnd)||
+    stage==='gone'&&!(cache?.at>0&&cache.at<864e13&&wbDay736(cache.at)>=wbDay736(now)-day+3);
+  // Only the public counters for the current shield are needed. Its HP
+  // exceeds 32 bits. Do not retain contributor names or the source row.
+  const source=two?sec:edition,hp=source?.hp,bars=two&&types?types.length:4;
+  let shield,tips;
+  if(active&&!stale&&Number.isSafeInteger(hp)&&hp>0&&Number.isSafeInteger(source.dealt)&&source.dealt>=0){
+    const remaining=Math.max(0,hp-source.dealt);
+    shield={hp,left:remaining,bars,barsLeft:Math.ceil(remaining/(hp/bars))};
+  }
+  if(stage==='capture'&&!stale&&Array.isArray(sec?.types)&&sec.types.length===3&&sec.types.every(valid)&&Array.isArray(sec.tips))
+    tips=sec.tips.filter(id=>Number.isSafeInteger(id)&&id>0&&!isGod736(id)).slice(0,36);
   return {types,hpx,live,phase:live?Math.max(0,Math.min(2,b.ph|0)):0,type,
     n,day,first:first||0,second,two,stage,fallAt,captureEnd,used,boost,caught,ready,stale,
+    ...(shield?{shield}:{}),...(tips?.length?{tips}:{}),
     left:active&&!stale&&(!two||ready)?Math.max(0,3-(fresh?+counter.n||0:0)):0};
+}
+// The January rules started during an existing series. The weekly counter
+// stays anchored to the game's original first Friday, including DST changes.
+function worldCalendar866(w,ev,now=Date.now()){
+  const announced=Date.parse(ev?.effectiveAt),anchor=Date.parse(ev?.firstEditionAt);
+  const first=Number.isSafeInteger(w?.first)&&w.first>0&&w.first<864e13?w.first:anchor||announced;
+  if(!Number.isFinite(first)||!Number.isSafeInteger(now)||now<0||now>=864e13)return null;
+  const launch=Math.max(announced||first,first);
+  const at=Math.max(launch,now),d=wbDay736(at)-wbDay736(first),day=d%7,n=1+Math.floor(d/7);
+  const pending=now<launch;
+  const valid=!pending&&w?.n===n&&!w.stale&&
+    (!(w.stage==='shield'||w.two)||w.day===day)&&
+    (w.stage!=='shield'||day<3)&&(w.stage!=='capture'||w.captureEnd>now);
+  return {n,day,pending,valid,launch};
+}
+function worldTips866(w,D){
+  const types=w?.types;
+  if(w?.stage!=='capture'||w.stale||!Array.isArray(types)||types.length!==3||
+     new Set(types).size!==3||!types.every(t=>t==='normal'||PLATE_TYPES252.includes(t)))return [];
+  const usable=i=>Number.isSafeInteger(i)&&!isGod736(i)&&!!D?.species?.sp?.[i];
+  const given=Array.isArray(w.tips)?w.tips.filter(usable):[];
+  if(given.length>=6)return given.slice(0,12);
+  const rows=types.map(t=>D?.eventRules569?.worldTips?.[t]);
+  if(!rows.every(Array.isArray))return [];
+  // Same stable interleaving as WorldBoss.trioTips. Never use a specific
+  // fight's shuffled order in place of this week's published type order.
+  const candidates=new Set();
+  for(let i=0;i<12;i++)for(const row of rows)if(usable(row[i]))candidates.add(row[i]);
+  return [...candidates].slice(0,12);
 }
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
@@ -5416,7 +5465,7 @@ G.PCP.wxEpoch739=wxEpoch739;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
-Object.assign(G.PCP,{isGod736,worldState736,wbDay736,refreshGod736,godBonus736});
+Object.assign(G.PCP,{isGod736,worldState736,wbDay736,worldCalendar866,worldTips866,refreshGod736,godBonus736});
 
 Object.assign(G.PCP,{wildFind842,sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
@@ -8558,7 +8607,7 @@ P.dailyTiles=(s,now=Date.now())=>{
     if(ready||left||!known)add('ug','ug','⛏️','地下',ready?'领'+ready:known?left:'待核',ready||!known?0:max,
       '地下通道 · 可领 '+ready+' 队 · '+(known?'还可派 '+left+' 趟':'派遣次数待同步'));
   }
-  if(s.world736?.n&&!s.world736.stale&&badges.includes('Maître Sinnoh')){
+  if(s.world736?.n&&!s.world736.stale&&(!s.world736.first||worldCalendar866(s.world736,null,now)?.valid)&&badges.includes('Maître Sinnoh')){
     const w=s.world736;
     if(w.left)add('world','raids','🌐',w.two?'二盾':'护盾',w.left,3,'阿尔宙斯 · '+(w.two?'第二面护盾':'第一面护盾')+'今天还可打 '+w.left+' 次');
     if(w.stage==='capture'&&!w.caught&&!(w.ready&&(w.two||w.second))&&w.captureEnd>now)add('worldCatch','raids','🌐','捕获','开放',0,'阿尔宙斯 · 距捕获结束约 '+Math.ceil((w.captureEnd-now)/60000)+' 分钟');

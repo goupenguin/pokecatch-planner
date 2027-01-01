@@ -208,19 +208,15 @@
       if (ev?.id !== 'world-boss-arceus-rotating-2027') return ev;
       if (!modern) return {...ev, status:'announced_unreleased', statusLabel:'旧客户端 · 未开放预告',
         effectiveFrom:'', effectiveAt:null, note:ev.legacyNote};
-      const announced = Date.parse(ev.effectiveAt);
-      const first = Number.isSafeInteger(w?.first) && w.first >= announced && w.first < 864e13 ? w.first : announced;
+      const cal = G.PCP?.worldCalendar866?.(w,ev,now);
       const stamp = t => new Date(t+8*36e5).toISOString().slice(0,16).replace('T',' ')+'（北京时间）';
-      if (!Number.isFinite(first) || !Number.isSafeInteger(now) || now<0 || now>=864e13) return {...ev, statusLabel:'开放时间待同步', effectiveFrom:''};
-      if (now < first) return {...ev, statusLabel:'首次开放', effectiveFrom:stamp(first),
+      if (!cal) return {...ev, statusLabel:'开放时间待同步', effectiveFrom:''};
+      if (cal.pending) return {...ev, statusLabel:'新规则首次开放 · 第 '+cal.n+' 期', effectiveFrom:stamp(cal.launch),
         detail:'每周六开放，冬令时 01:00，夏令时 00:00（北京时间）。'};
-      const cal = G.PCP?.worldState736?.({}, {first}, now);
       const start = cal && G.PCR?.nextParis?.(5,18,0,(G.PCP.wbDay736(now)-cal.day)*864e5);
       const effectiveFrom = start && start <= now ? stamp(start) : '';
-      const synced = cal && w?.n===cal.n && !w.stale;
       const shield = w?.stage==='shield' || w?.two;
-      const valid = synced && (!shield || w.day===cal.day) &&
-        (w.stage!=='shield' || cal.day<3) && (w.stage!=='capture' || w.captureEnd>now);
+      const valid = cal.valid;
       let stage = '进度待同步', detail = '';
       if (valid) {
         if (w.stage==='shield') stage='第一面护盾';
