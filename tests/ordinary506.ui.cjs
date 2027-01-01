@@ -71,6 +71,55 @@ async function run(browser,width,height){
   await page.locator('[data-normal506=book]:enabled').first().waitFor();
   assert(!await page.locator('#wild-search').isVisible());
   assert.equal(await page.evaluate(()=>scrollY),0,'first ordinary target needs no scrolling');
+  const defaultList=()=>page.locator('[data-normal-id]').evaluateAll(nodes=>nodes.map(n=>[n.dataset.normalId,n.innerText]));
+  const fresh=await defaultList(),cold=await calls();
+  for(let i=0;i<2;i++){
+    await first.click();await page.locator('#wild-search').waitFor();
+    await first.click();await page.locator('[data-normal506=book]:enabled').first().waitFor();
+    assert.deepEqual(await defaultList(),fresh,'same ordinary results after returning');
+  }
+  assert.equal(await calls(),cold,'reopening the same default list restarted the worker');
+  if(width===390){
+    const t=Date.UTC(2027,0,1,2);
+    let jobs=cold;
+    const reopen=async (when,patch)=>{
+      await first.click();
+      if(patch)await page.evaluate(p=>PCP_APP.change506(p),patch);
+      await page.clock.setFixedTime(when);
+      await first.click();await page.locator('#ordinary506 .ordinary-wait').waitFor({state:'detached'});
+      assert.equal(await calls(),++jobs,'stale ordinary list reused');
+    };
+    await reopen(t+60000);
+    await reopen(t+5000);
+    await reopen(t+6000,{wildN:32001});
+    await reopen(t+7000,{wildN:32000,buffs:{capture:{until:t+8000}}});
+    await reopen(t+8000);
+    await reopen(t+3599900);
+    await reopen(t+3600000);
+    await reopen(t+3601000,{capture505:{on:false}});
+    assert.equal(await page.locator('[data-normal506=book]').count(),0);
+    await first.click();await page.evaluate(()=>PCP_APP.fixture(100));
+    await page.clock.setFixedTime(t);
+    await first.click();await page.locator('[data-normal506=book]:enabled').first().waitFor();
+    assert.deepEqual(await defaultList(),fresh);
+    // A closed list must not outlive its queue, even without a new snapshot.
+    await page.locator('[data-normal506=book]:enabled').first().click();
+    await page.waitForFunction(()=>PCP_APP.view506().q.length===1);
+    const booked=(await state()).q[0][1],n=await calls();
+    await first.click();await first.click();
+    await page.locator('[data-normal506=book]:enabled').first().waitFor();
+    assert.equal(await calls(),n+1,'queue changed while viewing the default list');
+    assert.equal(await page.locator('[data-normal-id="'+booked+'"]').count(),0);
+    await page.locator('[data-wq-del]').first().click();
+    await page.waitForFunction(()=>!PCP_APP.view506().q.length);
+    await first.click();
+    await page.evaluate(()=>{window.delay506=true});
+    await first.click();await page.locator('#ordinary506 .ordinary-wait').waitFor();
+    await first.click();await page.evaluate(()=>late506());
+    assert(!await page.locator('#query506').count(),'late worker reopened a closed panel');
+    await first.click();await page.locator('[data-normal506=book]:enabled').first().waitFor();
+    assert.deepEqual(await defaultList(),fresh);
+  }
   await first.click();
   await page.locator('#wild-search').waitFor();
   await page.locator('[data-ws-toggle=ws-filter]').click();
