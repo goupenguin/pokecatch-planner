@@ -27,7 +27,7 @@ if(!side){
   global.self=global;
   const root=path.resolve(side==='before'?before:'chrome');
   require(path.join(root,'core.js'));
-  const [W,S,wx,cap]=['wild','species','wx','capture'].map(k=>require(path.join(root,'data',k+'.json')));
+  const wx=null,[W,S,cap]=['wild','species','capture'].map(k=>require(path.join(root,'data',k+'.json')));
   const runs=[],checks=[];
   let ms=0,checked=0;
   for(const id of [62,88,99,125,1031])for(const [month,hour] of [[0,1],[3,6],[6,12],[9,18]])for(const flags of [0,1,2]){

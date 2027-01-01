@@ -9,7 +9,7 @@ for(const file of ['combat-core569','core','calc','boss-calc584']){
  if(file==='calc')src=src.replace('function compileAlly(m,sh,cfg){','C.debug677=(id,m,sh,opt)=>compileAlly(m,sh,bossModeCfg(id,C.bossIdx(id),[m],opt,sh));function compileAlly(m,sh,cfg){');
  vm.runInContext(src,ctx,{filename:file});
 }
-const C=ctx.PCC,BC=ctx.PCBossCalc584,D=Object.fromEntries(['species','boss','bloc','moves','taste','live','evo','xp','meta','mega','ug','guides','wx'].map(k=>[k,require('../chrome/data/'+k+'.json')]));
+const C=ctx.PCC,BC=ctx.PCBossCalc584,D=Object.fromEntries(['species','boss','bloc','moves','taste','live','evo','xp','meta','mega','ug','guides'].map(k=>[k,require('../chrome/data/'+k+'.json')]));
 C.setData(D);const snap={legacyBoss677:client!=='06354',seed:{id:1,since:1},dexShiny:[],dexCaught:[],elite:{},mons:[],story:{chapter:95,unlocked:101},team:[]};C.setTiers(snap);
 const sh=C.shinyCtx(snap),mon=(i,r,l=100,s=0)=>({i,u:'m'+i,l,r,s,w:'box'});
 let cases=0,errors=0;

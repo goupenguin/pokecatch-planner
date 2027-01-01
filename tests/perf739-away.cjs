@@ -4,7 +4,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const W=require('../chrome/data/wild.json'),species=require('../chrome/data/species.json');
-const table=require('../chrome/data/wx.json'),now=Date.parse('2026-12-11T06:01:00+08:00');
+const table=require('./legacy-weather.cjs')('wx'),now=Date.parse('2026-12-11T06:01:00+08:00');
 const before=process.env.PCP_BASE739||'46b2b6bb7d39';
 function load(old){
   const path='chrome/core.js';

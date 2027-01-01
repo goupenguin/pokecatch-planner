@@ -2,8 +2,8 @@
 // Compare only the unchanged ranking cases. New behavior has separate correctness tests.
 process.env.TZ='Asia/Shanghai';
 const fs=require('node:fs'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
-const [L,W,wx,rt]=['live','wild','wx','route'].map(k=>require('../chrome/data/'+k+'.json'));
-const before=execFileSync('git',['show',(process.argv[2]||'cee36f1')+':chrome/core.js'],{encoding:'utf8',maxBuffer:8000000});
+const wx=null,[L,W,rt]=['live','wild','route'].map(k=>require('../chrome/data/'+k+'.json'));
+const before=execFileSync('git',['show',(process.argv[2]||'63749a9e')+':chrome/core.js'],{encoding:'utf8',maxBuffer:8000000});
 const after=fs.readFileSync(require.resolve('../chrome/core.js'),'utf8');
 const api=[before,after].map(src=>{
   const env={};

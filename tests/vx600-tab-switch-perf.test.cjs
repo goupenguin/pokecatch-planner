@@ -9,8 +9,16 @@ const root = path.resolve(__dirname,'..');
 const chrome = path.join(root,'chrome');
 const baseline = '702fcea';
 const optimized = 'fe625825';
-const previous = '4d03cc86'; // 6.5.102 includes the notification and motion settings.
+const previous = '63749a9e'; // 6.5.104 includes the pad reminder and the motion settings.
+// Only replace the exact missed reminder in the 6.5.104 expectation. The
+// public client verifies Route 1 at both ends of this hour in wx887.official.
+function expectedHome(html){
+  const old='到期提醒 1 项 · 地下通道还能派 6 趟</summary>';
+  assert.equal(html.split(old).length,2,'unexpected 6.5.104 reminder fixture');
+  return html.replace(old,'到期提醒 2 项 · 超级石 · 还剩 1 小时</summary>');
+}
 function checkSettings(html){
+  assert.match(html,/data-rk="pad" checked/);
   assert.ok(html.includes('<button class="chip" id="tradeanno" aria-pressed="true" title="普通和异色上新只标记对应心愿单的报价">交换助手 · 开</button>'));
   assert.ok(html.includes('连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'));
 }
@@ -224,7 +232,7 @@ async function checkChanges(page){
 }
 
 const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
-module.exports={sample,checkChanges,server,files,snap,median,time,loadRevision,previous,checkSettings};
+module.exports={sample,checkChanges,server,files,snap,median,time,loadRevision,previous,checkSettings,expectedHome};
 if(require.main===module)(async()=>{
   loadRevision('base',baseline);
   loadRevision('optimized',optimized);
@@ -237,6 +245,7 @@ if(require.main===module)(async()=>{
     // against the previous release, including the state of every control.
     const original=(await sample(browser,'optimized',false)).views;
     const expected=(await sample(browser,'previous',false)).views;
+    for(let n=0;n<expected.length;n+=4)expected[n][1]=expectedHome(expected[n][1]);
     for(let n=1;n<expected.length;n+=4)checkSettings(expected[n][1]);
     for(let i=0;i<9;i++){
       const pair={};
@@ -256,7 +265,7 @@ if(require.main===module)(async()=>{
         }
       }
     }
-    console.log('PASS Chromium '+baseline+' vs '+optimized+' DOM parity, 225 views vs 6.5.102, 480 mons, lazy atlas/special');
+    console.log('PASS Chromium '+baseline+' vs '+optimized+' DOM parity, 225 views vs 6.5.104, 480 mons, lazy atlas/special');
     console.log('Performance: '+baseline+' vs current, 9 interleaved pairs');
     const measure=(label,select)=>{
       const [a,b]=[runs.base,runs.new].map(rows=>median(rows.map(select)));

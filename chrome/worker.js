@@ -125,22 +125,22 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='options521'){
     try{
       if(!PCP.wildOptions521)importScripts((self.__PCP_BASE||'')+'wild-options.js');
-      const files=await Promise.all(['wild','species','wx','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
-      postMessage(PCP.wildOptions521(m.snap,...files,m.options));
+      const [w,sp,cap]=await Promise.all(['wild','species','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
+      postMessage(PCP.wildOptions521(m.snap,w,sp,null,cap,m.options));
     }catch(_){postMessage({rows:[],why:'missing'})}
     return;
   }
   if(m.t==='wildFind842'){
     try{
-      const files=await Promise.all(['wild','species','wx','capture','evo'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
-      postMessage(PCP.wildFind842(m.snap,...files,m.queue,m.options));
+      const [w,sp,cap,evo]=await Promise.all(['wild','species','capture','evo'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
+      postMessage(PCP.wildFind842(m.snap,w,sp,null,cap,evo,m.queue,m.options));
     }catch(err){swallowWorker('wild.find',err);postMessage({rows:[],why:'预测资料未载入，请重试'})}
     return;
   }
   if(m.t==='ordinary506'){
     try{
-      const [w,sp,wx,cap]=await Promise.all(['wild','species','wx','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
-      postMessage(PCP.ordinaryPlan506(m.snap,w,sp,wx,cap,m.queue,m.options));
+      const [w,sp,cap]=await Promise.all(['wild','species','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
+      postMessage(PCP.ordinaryPlan506(m.snap,w,sp,null,cap,m.queue,m.options));
     }catch(_){postMessage({rows:[],why:'预测资料未就绪，请重试'})}
     return;
   }
@@ -674,8 +674,8 @@ function leaguePick7(s,targets,pool,auto,gate,until){
 async function runSeven(m){
   const until=Date.now()+25800;
   if(m.kind==='flash'){
-    const [W,sp,wx,cap,bloc]=await Promise.all(['wild','species','wx','capture','bloc'].map(k=>fetchJson(m.base+k+'.json')));
-    return PCP.flashPlan(m.snap,W,sp,wx,cap,m.queue,m.mode,Date.now(),20,m.eggs,bloc.sp);
+    const [W,sp,cap,bloc]=await Promise.all(['wild','species','capture','bloc'].map(k=>fetchJson(m.base+k+'.json')));
+    return PCP.flashPlan(m.snap,W,sp,null,cap,m.queue,m.mode,Date.now(),20,m.eggs,bloc.sp);
   }
   await ensure(m.base);
   let s=structuredClone(m.snap);

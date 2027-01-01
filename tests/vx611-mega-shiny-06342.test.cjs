@@ -16,7 +16,7 @@ for (const file of ['combat-core569.js', 'core.js', 'calc.js', 'boss-calc584.js'
 }
 const C = ctx.PCC, BC = ctx.PCBossCalc584;
 const D = {};
-for (const name of 'meta species boss bloc moves guides live mega ug xp taste wx'.split(' ')) {
+for (const name of 'meta species boss bloc moves guides live mega ug xp taste'.split(' ')) {
   D[name] = JSON.parse(read('data/' + name + '.json'));
 }
 C.setData(D);

@@ -81,7 +81,7 @@ async function testFriendBridgeUnit() {
     ug: readJson('chrome/data/ug.json'),
     xp: readJson('chrome/data/xp.json'),
     taste: readJson('chrome/data/taste.json'),
-    wx: readJson('chrome/data/wx.json')
+    wx: null
   };
   ctx.PCC.setData(D);
   const snap = {
@@ -586,7 +586,7 @@ function testPerformanceReduction() {
       moves: readJson('chrome/data/moves.json'), guides: readJson('chrome/data/guides.json'),
       live: readJson('chrome/data/live.json'), mega: readJson('chrome/data/mega.json'),
       ug: readJson('chrome/data/ug.json'), xp: readJson('chrome/data/xp.json'),
-      taste: readJson('chrome/data/taste.json'), wx: readJson('chrome/data/wx.json')
+      taste: readJson('chrome/data/taste.json'), wx: null
     };
     c.PCC.setData(D);
     c.PCC.ensureTiers(snap);

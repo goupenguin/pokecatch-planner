@@ -4,7 +4,7 @@
 'use strict';
 const optional=new Set(['obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565','event-rules569']);
 const aliases={'ug-ult':'ugUlt','event-rules569':'eventRules569'};
-const required=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story'];
+const required=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','bloc','moves','live','wild','capture','story'];
 async function retry(read){
   try{return await read()}catch{
     await new Promise(resolve=>setTimeout(resolve,1200));
@@ -24,6 +24,9 @@ async function source(){
 }
 async function readTables(){
   const base=G.PCP_DATA_BASE=await source();
+  // Current bundles derive hourly weather from the client's climate rules.
+  // Older remote data sets may additionally supply an override series.
+  if(base!=='data/')optional.add('wx');
   const entries=await Promise.all([...required,...optional].map(async name=>{
     const index=name==='atlas'||name==='special';
     const read=async()=>{
