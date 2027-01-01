@@ -18,8 +18,16 @@ C.setData(D);
 F.set(D.bloc,D.moves,D.species,D.evo);
 const client={client640:true,client641:true};
 C.setTiers(null,undefined,client);
-const eg=D.endgame565,ids=Object.keys(D.species.sp).map(Number),sh=C.shinyCtx({...client,dexShiny:ids});
-const mon=([i,s])=>({i,s,u:i+':'+s,l:100,r:5,_o:{taste:1.2,cm:1/1.2}});
+const eg=D.endgame565,ids=Object.keys(D.species.sp).map(Number);
+const mon=([i,s])=>{
+  const preset=eg.tastes[i];
+  const t=preset||[PCP.careDefault({i,s,l:100,r:5,b:[]},client,D).plus];
+  return {i,s,u:i+':'+s,l:100,r:5,w:'box',taste:{up:{[t[0]]:25},h:t[1]||(t[0]==='atk'?'spa':'atk')}};
+};
+const faces=ids.filter(PCP.isGod736).map(i=>mon([i,1]));
+assert.equal(faces.length,18);
+const sh=C.shinyCtx({...client,dexShiny:ids,god736:{faces,count:18,mastered:faces.map(m=>m.i),bonus:.2}});
+const slot=({i,s})=>(D.species.sp[i].L?D.species.sp[i].b||i:i)+':'+s;
 const distinct=rows=>new Set(rows.map(x=>x.join(':'))).size;
 const biomes=C.ugBiomes().sort();
 assert.equal(biomes.length,12);
@@ -42,12 +50,17 @@ for(const all of [false,true]){
       assert.equal(t.length,3);
       assert(F.legal(t)&&C.teamLegal(t,C.BOSSRULE.ug),b);
       assert(floor>0);
-      assert.equal(floor,Math.round(C.ugDepth(b,t,sh,1,32,7)*10)/10,b);
+      assert.equal(tier.ugSamples,64);
+      assert.equal(floor,Math.round(C.ugDepth(b,t,sh,1,64,7)*10)/10,b);
     }
     assert.equal(bench.length,15);
     assert.equal(distinct([...lead,...bench]),18);
-    const available=mons.filter(m=>!lead.some(([i,s])=>m.i===i&&m.s===s));
-    assert.deepEqual(bench,C.ugPool(b,available,sh,available.length).slice(0,15).map(m=>[m.i,m.s]),b);
+    const used=new Set(lead.map(p=>slot(mon(p))));
+    const ranked=C.ugPool(b,mons,sh,mons.length).filter(m=>{
+      if(used.has(slot(m)))return false;
+      used.add(slot(m));return true;
+    });
+    assert.deepEqual(bench,ranked.slice(0,15).map(m=>[m.i,m.s]),b);
     for(const [i,s] of [...bench,...waves.flatMap(w=>w.team)]){
       assert([0,1].includes(s)&&allowed({i,s}));
       const taste=eg.tastes[i];

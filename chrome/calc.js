@@ -3267,7 +3267,7 @@ C.ugPool=(b,mons,sh,top=18,bestByUid=null,workspace=null)=>{
   return chosen.map(x=>x.m);
 };
 C.LV_CAP=100;// 各处队伍等级上限都是 100（源码 RAID.LEVEL、MAX_LEVEL），上限只会把等级往下调
-C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh,22);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
+C.ugBest=(b,mons,sh,start=1,prepared=null)=>{const pool=prepared||C.ugPool(b,mons,sh,22);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
   const tried40=new Map(),tried120=new Map();const keyOf=t=>t.map(m=>String(m.u)).sort().join('|');
   const sc40=t=>{const k=keyOf(t);if(!tried40.has(k))tried40.set(k,{t:t.slice(),v:C.ugDepthFast(b,t,sh,start,40)});return tried40.get(k).v};
   const sc120=t=>{const k=keyOf(t);if(!tried120.has(k))tried120.set(k,{t:t.slice(),v:C.ugDepthFast(b,t,sh,start,120)});return tried120.get(k).v};
@@ -3556,12 +3556,14 @@ function tasteTxt(m,t){const nmx=(D.species.sp[m.i]&&D.species.sp[m.i].n)||'这�
 C.tasteTxt=tasteTxt;
 C.ugFeedPlan=m=>{
   if(!m?.taste?.h)return null;
-  const stats=D.bloc?.sp?.[m.i]?.[0],guide=D.taste?.by?.[m.i]?.up;
+  const stats=D.bloc?.sp?.[m.i]?.[0],guide=D.endgame565?.tastes?.[m.i]?.[0]||D.taste?.by?.[m.i]?.up;
+  if(G.PCP?.trainingFull874?.(m))return null;
   const priorities=stats?['atk','spa','def','spd','spe'].sort((a,b)=>{
     const value=k=>stats[['hp','atk','def','spa','spd','spe'].indexOf(k)];
     return value(b)-value(a);
   }):[];
-  const stat=[guide,...priorities].find(k=>k&&k!==m.taste.h);
+  const fed=G.PCP?.trainingOther874?.(m,guide)?.k;
+  const stat=[fed,guide,...priorities].find(k=>k&&k!==m.taste.h);
   if(!stat)return null;
   let taste=m.taste,n=0;
   while(n<80&&(taste.up?.[stat]||0)<TG.MAX-1e-6){
@@ -3825,11 +3827,20 @@ C.arcRaid873=(snap,now=Date.now())=>{
   const w=snap?.world736;
   let issue='';
   if(!snap?.client640)issue='请先同步新版游戏，再试算阿尔宙斯。';
+  else if(w?.first&&w.n&&G.PCP.worldCalendar866(w,null,now)?.n===w.n&&
+    (w.stage==='over'||w.stage==='gone'||w.stage==='capture'&&w.captureEnd<=now)){
+    const at=G.PCR?.nextParis?.(5,18,0,now);
+    issue='第 '+w.n+' 期已结束。'+(at?'第 '+(w.n+1)+' 期'+G.PCR.bjWhen(at,now)+'（北京时间）开始。':'等待新一期开放。');
+  }
   else if(w?.stale||w?.stage==='over'||w?.stage==='gone'||w?.stage==='calm'||
     w?.stage==='capture'&&w.captureEnd<=now||w?.first&&!G.PCP.worldCalendar866(w,null,now)?.valid)
     issue='本期团战属性待同步，暂不沿用上期胜率';
-  else if(snap.client641&&!validTypes736(w?.live)&&!validTypes736(w?.types))
-    issue='本期三种属性尚未全部揭晓，暂不估算精英和异色胜率';
+  else if(snap.client641&&!validTypes736(w?.live)&&!validTypes736(w?.types)){
+    const shown=w?.types?.filter(t=>worldTypes736.includes(t))||[];
+    issue=w?.stage==='shield'?'第一面护盾尚未击破。第二面护盾会逐步揭晓三种属性。':
+      (shown.length?'已揭晓 '+shown.length+'/3 · '+shown.map(t=>G.PCP.TYPE_ZH[t]).join('、')+'。':'')+
+      '本期三种属性尚未全部揭晓，暂不估算精英和异色胜率';
+  }
   else issue=C.worldIssue736(493,1,null,w||null);
   return {issue,stage:issue?'normal':worldProgress736(snap)};
 };
@@ -6995,7 +7006,7 @@ function storyBetter(a,b){
 // Keep only the current series. Matchups use complete combat profiles
 // including bans, transformations and the effective borrowed shiny bonus.
 let leagueMemo689=null;
-C.league89=(s,gyms,tier,region,offers=[])=>{
+C.league89=(s,gyms,tier,region,offers=[],replayN=1000)=>{
   // Both worker entry points share this solver with the panel. Select the
   // request's rules before compiling either side or consulting the round memo.
   C.setTiers(s);
@@ -7134,7 +7145,9 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
     const solo=finals.find(v=>v.t.every(x=>!x.m.borrowed));
     if(solo)replay(solo.t);
   }
-  const result=[...verified.values()].sort((a,b)=>b.win-a.win||pace(a,b)||a.loan-b.loan||b.score-a.score)[0];
+  const chosen=[...verified.values()].sort((a,b)=>b.win-a.win||pace(a,b)||a.loan-b.loan||b.score-a.score)[0];
+  // The earnings view varies only the final replay, never the shortlist or ranking.
+  const result=replayN===1000?chosen:evaluate(chosen.t,replayN);
   return {team:result.t.map(x=>x.m.u),win:result.win,rows:result.rows,prev:prev?.win??null,checked:seen.size,
     turns:result.win===1?result.slow:null,prevTurns:prev?.win===1?prev.slow:null,
     eligible:guests.length,screened:screened.size,finalists:verified.size};
@@ -8597,6 +8610,44 @@ C.raidPool417=s=>{
   return (s.mons||[]).filter(m=>(!m.w||m.w==='box')&&!m.link89&&m.u!=null&&!ugIsBorrowed(m)&&!busy.has(String(m.u)));
 };
 C.trials304=trials304;C.expense304=expense304;
+// One optional replay of the active, legal team per stage. Never use a forecast
+// for another tier, an occupied team's score, or a truncated search as a win.
+C.eliteTrial876=(s,cell,n,gyms,sh=C.shinyCtx(s))=>{
+  const {bid,reg,t}=cell;
+  if(![400,2000,4000].includes(n)||!Number.isInteger(t)||t<1||t>(reg?5:6))throw Error('复测条件无效');
+  if(reg){
+    const r=C.league89(s,gyms,t,reg,[],n);
+    return {n,team:r.team,win:r.win,rounds:r.rows.map(g=>g.win)};
+  }
+  const rule=C.BOSSRULE.elite,mega=G.PCP.megaIds417.includes(bid);
+  C.setTiers(s);
+  try{
+    if(!C.setBattleMode(bid,Math.min(5,t),t===6))throw Error('该档暂无战斗资料');
+    const pool=C.bossRoster670(s,bid).pool;
+    const saved=C.zoneTeam164(s,C.raidIds417(s,bid),bid,1);
+    const valid=a=>a?.length===6&&C.teamLegal(a,rule);
+    const current=valid(saved)?saved:[];
+    const plan=mega?C.raidPlanner440(bid,pool,sh,current,s)():C.bossPlan(bid,pool,sh,6,rule);
+    if(plan?.partial)throw Error('配队未算完，点此关重试');
+    const candidate=mega?plan?.roster:plan?.team;
+    let team=valid(candidate)?candidate:current;
+    if(!valid(team))throw Error('可上场成员不足六只');
+    const replay=a=>{
+      const r=C.bossTrials661(bid,a,sh,n);
+      if(!r||C.bossTrial674(r)?.n!==n)throw Error('战斗未算完，点此关重试');
+      return r;
+    };
+    let result=replay(team);
+    if(!mega&&current.length===6&&!current.every(m=>team.some(x=>x.u===m.u))){
+      const prior=replay(current);
+      if(prior.win>result.win||prior.win===result.win&&(prior.win===1?C.bossFaster514(prior,result):prior.dealt>=result.dealt)){
+        team=current;result=prior;
+      }
+    }
+    const {wins,meanTurns}=result.trial;
+    return {n,team:team.map(m=>m.u),win:result.win,wins,turns:meanTurns,dealt:result.dealt};
+  }finally{C.setTiers(s)}
+};
 // LEAGUE029 (0.6.332): League trainers pay a one-time 1.8x first-clear bonus and
 // 0.5x on repeat. A trainer is repeatable once its key is in story.paid, or once
 // its chapter is already unlocked (cleared region). Without story.paid the result

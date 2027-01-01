@@ -52,7 +52,11 @@ async function run(browser,width,height){
     await advance(3500);
     const late=await card.innerText();
     console.log(engine,width,'late check',late.includes('核对成交记录'));
-    if(!before)assert.match(late,/已满 2 小时，?请核对成交记录/);
+    if(!before){
+      assert.match(late,/已满 2 小时，?请核对成交记录/);
+      assert.equal(await row.first().getAttribute('data-trade-status'),'到点待核对');
+      assert.equal(await row.first().locator('.trade-state590').innerText(),'到点待核对');
+    }
     await show('mixed');await page.waitForFunction(()=>document.querySelector('.trade699')?.innerText.includes('35 ₽'));
     const rows=await row.allInnerTexts();
     console.log(engine,width,'orders',rows.length,'names',(await card.innerText()).split('皮卡丘').length-1);

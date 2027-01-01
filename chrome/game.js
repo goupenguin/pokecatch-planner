@@ -64,14 +64,14 @@ if((()=>{
     });
   }
 }else{
-// renderMode519 and PCInvestView.controller install document-lifetime hooks
-// without returning unregister functions. Bind them once per document. Keep
-// this factory OUTSIDE the instance scope so no hook captures an old save/HUD.
+// Keep the view factory outside the instance scope. Its document-wide hooks
+// cannot capture the previous save/HUD. Rendering is disposed on replacement.
 const services611=window.__pcpServices611??=(()=>{
   let owner,renderer,style,reset;
   const views=new Map();
   function detach(){
     owner=null;
+    if(renderer?.dispose){renderer.dispose();renderer=reset=null}
     style?.remove();
   }
   function render(next){
@@ -3706,7 +3706,7 @@ loadDataOnce('wild').then(data=>{
   }
 }).catch(error=>console.warn('[PC规划器] 培育屋倒计时',error));
 function read(why){
-  if(paused||feedBusy576)return null;
+  if(dead()||paused||feedBusy576)return null;
   const raw=rawSave();
   if(!raw)return null;
   publishPending=true;
@@ -3739,16 +3739,14 @@ function read(why){
 }catch(err){swallow588('bridge.sync',err)}})();
 setInterval(()=>read('每5分钟自动'),5*60*1000);
 
-/* 游戏页关掉双击放大：只动触控手势，不碰存档、不点任何按钮 */
-(function(){const s=document.createElement('style');s.setAttribute('data-pcp','nozoom');s.textContent='html,body{touch-action:manipulation}';document.documentElement.appendChild(s);
-  const stop=e=>{if(!dead())e.preventDefault()};
-  ['gesturestart','gesturechange','gestureend'].forEach(ev=>onGlobal588(document,ev,stop,{passive:false,capture:true}));
-  s.textContent='html,body,*{touch-action:manipulation}';
-  function fixVp(){const h=document.head||document.documentElement;let m=document.querySelector('meta[name=viewport]');
-    if(!m){m=document.createElement('meta');m.name='viewport';m.content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';h.appendChild(m);return}
-    const c=m.getAttribute('content')||'';const parts=c.split(',').map(x=>x.trim()).filter(x=>x&&!/^(maximum-scale|user-scalable)\s*=/i.test(x));parts.push('maximum-scale=1','user-scalable=no');
-    const nc=parts.join(', ');if(nc!==c)m.setAttribute('content',nc)}
-  if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||('ontouchstart' in window&&navigator.maxTouchPoints>0)){fixVp();if(document.head){const viewport=document.querySelector('meta[name=viewport]');if(viewport)new NativeObserver(fixVp).observe(viewport,{attributes:true,attributeFilter:['content']})}}
+// Suppress accidental double taps without blocking pinch zoom or rewriting
+// the game's viewport. The browser's original touch settings survive teardown.
+(()=>{
+  const s=document.createElement('style');
+  s.setAttribute('data-pcp','nozoom');
+  s.textContent='html,body{touch-action:manipulation}';
+  document.documentElement.appendChild(s);
+  cleanup588(()=>s.remove());
 })();
 
 
@@ -6399,6 +6397,9 @@ function pilotCommand7(m){
   if(m.action==='status')return pilotSend7();
   if(m.action==='display'){smooth74.change(m.mode);return pilotSend7('display')}
   if(m.action==='boost'){smooth74.changeBoost(m.on);return pilotSend7('boost')}
+  if(m.action==='decor884'&&typeof m.on==='boolean'&&saveSnapshot?.seed&&m.owner===PCP.ugOwner(saveSnapshot)){
+    smooth74.changeNative(m.on);return pilotSend7('decor884');
+  }
   if(m.action==='start'||m.action==='resume')return pilotSend7(m.action,'该入口已停用，请在规划页查看结果并手动操作');
   if(!saveSnapshot?.seed||m.owner!==PCP.ugOwner(saveSnapshot))return;
   if(m.action==='queue645'){

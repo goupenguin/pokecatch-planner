@@ -2449,6 +2449,11 @@ body :is(button,summary,select,input):focus-visible{
 #wildcard .ws-modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0}
 #wildcard .ws-tools{margin:6px 0 8px}
 #wildcard .ws-tools.choosing{grid-template-columns:auto minmax(0,1fr) auto}
+#wildcard .ws-tools:has(>#ordinary506){grid-template-columns:minmax(0,1fr) auto auto}
+#wildcard .ws-tools>#ordinary506:has(>#search506){grid-column:1/-1;min-width:0}
+#wildcard .ws-tools>#ordinary506>.wild-tabs:first-child{margin-top:0}
+#main #wildcard .ws-tools:has(>#ordinary506>#search506)>:not(#ordinary506),
+#main #wildcard .ws-tools:has(>#ordinary506>#search506)~*{display:none}
 #wildcard .ws-tools .ws-choice-head{margin:0}
 #main #wildcard .ws-choice-head button{white-space:nowrap}
 #wildcard .ws-tools :is(#wild-search,select){grid-column:auto;box-sizing:border-box;min-width:0;width:100%;height:40px;margin:0;font-size:14px;color:#e0eef8;background:#161d2d;border:1px solid #414e66;border-radius:9px;padding:0 8px;text-overflow:ellipsis}
@@ -2666,6 +2671,9 @@ html[data-fit] body #main[data-page=dex] .dex-filter699 button{grid-column:auto}
 #main .trade699 .tr679-evo{padding:7px;line-height:1.45}
 #main .trade699 [data-trade-status590]{margin:4px 0 9px;line-height:1.5;overflow-wrap:anywhere}
 #main .trade699 [data-trade-order]{padding:7px 9px;margin:5px 0;border:1px solid var(--line);border-radius:10px;background:#111e2e;font-variant-numeric:tabular-nums}
+#main .trade699 [data-trade-group]{margin:6px 0;padding:4px 6px;border:1px solid #30445f;border-radius:11px;background:#152338}
+#main .trade699 .trade-group-head{padding:2px 4px 3px;color:#c9e4ff;font-size:12px}
+#main .trade699 .trade-state590{display:inline-block;margin-top:3px;color:#8fe7c8}
 #main .trade699 [data-trade-order]>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px}
 #main .trade699 [data-trade-order] strong{font-size:14px;color:#e3f3ff}
 #main .trade699 [data-trade-order] small{display:block;font-size:12px;color:#b8cbde}
@@ -2678,7 +2686,7 @@ html[data-fit] body #main[data-page=dex] .dex-filter699 button{grid-column:auto}
 #main .eg565-tabs{scroll-margin-top:calc(var(--hdrh,50px) + var(--tabsh,120px) + 10px)}
 
 /* Keep the same five destinations in one row, including on phones. */
-#main .battle699{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.55fr) minmax(0,1fr);gap:3px;padding:3px}
+#main .battle699{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.55fr) minmax(0,1fr);gap:3px;padding:3px}
 html[data-fit] body #main[data-page] .battle699 button{
   min-width:0;min-height:var(--hit590,44px);padding:3px 1px;line-height:1.25;overflow-wrap:anywhere;white-space:normal
 }
@@ -2734,6 +2742,10 @@ html[data-skin=native] body #main[data-page=home] .plannerHome782-actions>.chip{
 #main .arc873>div{display:flex;align-items:center;gap:8px;flex:1 1 185px;min-width:0;overflow-wrap:anywhere}
 #main .arc873>div>img{width:44px;height:44px;flex:none;object-fit:contain}
 #main .arc873 small{display:block;line-height:1.5;color:var(--muted);margin-top:3px}
+#main .arc873 [data-arc878-status]{flex-basis:100%}
+#main .arc873 [data-arc878-status]:empty,#main [data-bc878][hidden]{display:none}
+#main [data-bc878]{display:flex;align-items:center;flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+#main [data-bc878] button{min-height:var(--hit590,44px)}
 #main #raid440 :is(.arc873 button,[data-arc873-mode]){min-height:var(--hit590,44px);white-space:normal;max-width:100%}
 #main #raid440 .arc873 [data-open-bosscalc584],#main #raid440 [data-arc873-team]{background:#17483e;color:#c5ffef;border-color:#57bba3}
 .arc-progress866{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -2757,6 +2769,16 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #wildcard [data-state=empty] .ws-state{color:#acb9cd;font-weight:500}
 #wildcard [data-state=booked] .ws-state,#wildcard [data-state=partial] .ws-state{color:#80ebc8}
 #wildcard .ws-period [data-state=booked]{border-color:#347468;background:#173238}
+#wildcard .ws-bookings883{grid-column:1/-1;margin-top:7px;padding:8px 9px;border:1px solid #35425b;border-radius:10px;background:#182337}
+#wildcard .ws-bookings-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+#wildcard .ws-bookings-head b{font-size:13px;color:#dcecff}
+#wildcard .ws-bookings-head small{font-size:11px;color:#9eb2cc}
+#wildcard .ws-bookings883>button,#wildcard .ws-bookings883>span:not(.ws-bookings-empty){display:inline-grid;grid-template-columns:auto 1fr;gap:1px 7px;min-width:150px;margin:2px 4px 2px 0;padding:5px 7px;text-align:left;color:#eaf4ff;border:1px solid #3a526d;border-radius:8px;background:#202e43;font:inherit}
+#wildcard .ws-bookings883>button:hover,#wildcard .ws-bookings883>button:focus-visible{border-color:#50c8ad;background:#214a4c}
+#wildcard .ws-bookings883>button b,#wildcard .ws-bookings883>span b{grid-row:1/3;color:#9fe7d3;font-size:11px}
+#wildcard .ws-bookings883>button strong,#wildcard .ws-bookings883>span strong{font-size:12px}
+#wildcard .ws-bookings883>button small,#wildcard .ws-bookings883>span small{font-size:11px;color:#b9cce0}
+#wildcard .ws-bookings-empty{display:block;color:#9eb2cc;font-size:12px;padding:3px 0}
 #wildcard .ws-compact button{justify-content:center;min-height:44px;padding:4px 1px}
 #wildcard :is(.ws-choice-head,.ws-booked,.ws-sort,.edit105){display:flex;align-items:center;justify-content:space-between;gap:7px;margin:4px 0;color:#e6efff;font-size:15px;line-height:1.45}
 #wildcard #wild-results .switch105{margin:4px 0 0}
@@ -2772,7 +2794,7 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #wildcard .ws-kicker .ws-overview{font-weight:400;font-size:12px;margin:0}
 #wildcard .ws-browsing .ws-board{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 #wildcard .ws-browsing .ws-board button{display:block;min-height:44px;padding:1px;text-align:center;font-size:12px}
-#wildcard .ws-browsing :is(.ws-board-head,.ws-samples,.ws-state,.ws-date small){display:none}
+#wildcard .ws-browsing :is(.ws-board-head,.ws-samples,.ws-state,.ws-date small,.ws-bookings883){display:none}
 #wildcard .ws-sort select{flex:1 1 0;min-width:0;max-width:100%}
 #main #wildcard :is(.ws-choice-head button,.ws-booked button,.ws-sort button,.ws-sort select,.edit105 button,.ws-quick button,.wild-pages button){color:#c9e7ff;border:1px solid #405472;background:#202e43;border-radius:9px;font-size:14px;line-height:1.35;min-height:43px;padding:6px 9px}
 #main #wildcard .ws-quick button{font-size:13px;padding:6px 5px}
@@ -3042,3 +3064,72 @@ html[data-fit] body #main[data-page=breed]>.jump84{display:flex!important;gap:4p
   #park-guide860 .park-tools860 div{gap:4px}
 }
 #park-guide860 .park-art860:has(>img.x):not(:has(>img:not(.x))){display:none}
+
+/* Elite rewards are scoped to this tab. Compact stages share the panel palette. */
+#elite876{container-type:inline-size;font-variant-numeric:tabular-nums;line-height:1.4;--earn-accent:var(--green);--earn-tint:color-mix(in srgb,var(--green) 9%,transparent)}
+#elite876 .card{padding:11px;margin:0;min-width:0}
+#elite876 .earn-top{margin:8px 0}
+#elite876 :is(.earn-heading,.earn-caption,.earn-actions,.earn-pages,.earn-row-head,.earn-run,.earn-progress){display:flex;align-items:center;justify-content:space-between;gap:6px}
+#elite876 :is(.earn-heading,.earn-caption,.earn-actions){flex-wrap:wrap}
+#elite876 .earn-heading>strong{font-size:17px}
+#elite876 small,#elite876 label,#elite876 summary,#elite876 .earn-caption{font-size:12px;line-height:1.45;color:var(--muted)}
+#elite876 :is(.earn-row-head,.earn-detail,.earn-team) small{display:block}
+#elite876 button,#elite876 select,#elite876 input{min-width:0;max-width:100%;min-height:var(--hit590,40px);padding:5px 7px;font:inherit;font-size:13px;line-height:1.35;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+#elite876 [hidden]{display:none!important}
+#elite876 .earn-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:9px 0}
+#elite876 .earn-metrics button{display:grid;justify-items:center;gap:3px;padding:6px 0;background:var(--earn-tint);border:1px solid transparent;border-radius:9px;box-shadow:none}
+#elite876 .earn-metrics b{font-size:21px;line-height:1.12;color:var(--earn-accent)}
+#elite876 .earn-metrics span{color:var(--text);font-size:12px}
+#elite876 button[aria-pressed=true],#elite876 button[aria-expanded=true]{outline:2px solid var(--acc);outline-offset:-2px}
+#elite876 .earn-opts{display:grid;grid-template-columns:1fr 1.2fr;gap:7px}
+#elite876 .earn-opts label{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
+#elite876 .earn-opts select{flex:1}
+#elite876 .earn-run{margin:7px 0 4px}
+#elite876 :is(.earn-run,.earn-actions) button{flex:1 1 0}
+#elite876 .earn-run button:first-child{flex-grow:1.4}
+#elite876 .earn-progress{min-height:24px}
+#elite876 progress{width:29%;height:9px;accent-color:var(--earn-accent)}
+#elite876 .earn-top details{margin:3px 0 0;border:0;padding:0;font-size:13px}
+#elite876 .earn-top summary{padding:5px 0;cursor:pointer}
+#elite876 .earn-top details p{margin:6px 0}
+#elite876 .earn-sum{color:var(--earn-accent)}
+#elite876 .earn-filter{display:grid;grid-template-columns:1.45fr 1fr 1.2fr;gap:5px}
+#elite876 .earn-filter>*{width:100%}
+#elite876 .earn-caption{padding:7px 2px}
+#elite876 .earn-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,355px),1fr));gap:8px;align-items:start;scroll-margin-block-start:12px}
+#elite876 .earn-row-head>img,#elite876 .earn-league{width:38px;height:38px;object-fit:contain;flex:none}
+#elite876 .earn-league{display:grid;place-items:center;border-radius:50%;background:var(--earn-tint);color:var(--earn-accent);font-weight:bold}
+#elite876 .earn-row-head>div{flex:1;min-width:0}
+#elite876 .earn-row-head>button{flex:none}
+#elite876 .earn-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:9px 0 6px}
+#elite876 .earn-grid .earn-cell{display:flex;flex-direction:column;gap:3px;justify-content:center;align-items:center;background:color-mix(in srgb,var(--text) 4%,transparent);padding:6px 0;border:1px solid var(--line);border-radius:8px;box-shadow:none;color:var(--text)}
+#elite876 .earn-cell span{font-weight:600;font-size:12px}
+#elite876 .earn-cell b{font-size:clamp(11px,3.4cqi,13px);font-variant-numeric:tabular-nums;letter-spacing:-.35px}
+#elite876 .earn-cell small{font-size:11px}
+#elite876 .earn-cell.next{border-color:var(--earn-accent);background:var(--earn-tint)}
+#elite876 .earn-cell.done small,#elite876 .earn-cell.pass b,#elite876 .earned{color:var(--earn-accent)}
+#elite876 .earn-cell.miss b,#elite876 .earn-cell.err b,#elite876 .earn-warn{color:var(--yellow)}
+#elite876 .earn-note{font-size:13px}
+#elite876 .earn-forms{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#elite876 .earn-forms button{display:flex;align-items:center;gap:2px;font-size:12px;padding:3px}
+#elite876 .earn-forms img{width:26px;height:26px;object-fit:contain}
+#elite876 .earn-detail{margin-top:9px;border-top:1px solid var(--line);padding-top:9px;overflow-wrap:anywhere;font-size:14px}
+#elite876 .earn-rate{margin-top:7px}
+#elite876 .earn-team{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+#elite876 .earn-team>div{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;background:color-mix(in srgb,var(--text) 4%,transparent);padding:5px 0;border-radius:8px;font-size:12px}
+#elite876 .earn-team img{width:34px;height:34px;object-fit:contain}
+#elite876 .earn-actions{margin-top:8px}
+#elite876 .earn-pages{justify-content:center;margin:9px 0;gap:12px;font-size:13px}
+@container(max-width:470px){
+  #elite876 .earn-opts label{display:grid;grid-template-columns:1fr;gap:2px}
+  #elite876 .earn-opts select{width:100%}
+  #elite876 .earn-filter{grid-template-columns:1fr 1fr}
+  #elite876 .earn-filter input{grid-column:1/-1}
+  #elite876 .card{padding:8px}
+  #elite876 .earn-grid{gap:3px}
+}
+@container(max-width:327px){
+  #elite876 .earn-grid .earn-cell b{font-size:10px;letter-spacing:-.45px}
+  #elite876 .earn-grid .earn-cell small{font-size:10px}
+  #elite876 .earn-team{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

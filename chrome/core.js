@@ -482,6 +482,27 @@ function worldTips866(w,D){
   for(let i=0;i<12;i++)for(const row of rows)if(usable(row[i]))candidates.add(row[i]);
   return [...candidates].slice(0,12);
 }
+// Separate from the synced elite record. Keep only the receipt kind per tier,
+// league gem choices and the per-form capture flags. No teams, times or UIDs.
+function eliteReceipts876(s){
+  const got={},league={},forms=[],formWins=[],items=[];
+  for(const [id,entry] of Object.entries(s.elite||{})){
+    if(!/^\d{1,5}$/.test(id)||!entry)continue;
+    if(entry.got)got[id]=[1,2,3,4,5].map(t=>({gem:'g',item:'i',frame:'f',capture:'c',shiny:'s'})[entry.got[t]]||'').map(k=>typeof k==='string'?k:'');
+  }
+  for(const id of [386,38601,38602,38603]){
+    const record=s.elite?.[386]?.cxf?.[id];
+    if(record?.caught)forms.push(id);
+    if(record?.won)formWins.push(id);
+  }
+  for(const reg of ['kanto','johto','hoenn','sinnoh','unova','kalos']){
+    const gems=s.eliteLeague?.[reg]?.gems;
+    if(gems)league[reg]=[1,2,3,4,5].map(t=>gems[t]===null?null:typeof gems[t]==='string'&&/^[a-z]{2,10}(:3)?$/.test(gems[t])?gems[t].split(':')[0]:'');
+  }
+  for(const key of ['auroraticket','griseous-orb','prison-bottle','burn-drive','douse-drive','shock-drive','chill-drive'])
+    if(s.items?.[key]>0||s.link?.stash?.items?.[key]>0||key!=='auroraticket'&&s.adv?.gifts?.[key])items.push(key);
+  return {got,league,forms,formWins,items,megaOpen:!!s.megaRaid?.ignoreLock};
+}
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
   const modern=meta?.client640??G.PCP.client640?.();
@@ -677,6 +698,7 @@ function slim(raw,meta,reuse174=null){
     league89:{link:S.link?.to||null,active:S.adv?.league?.reg||null,tiers:Object.fromEntries(['kanto','johto','hoenn','sinnoh','unova','kalos'].map(k=>[k,+S.eliteLeague?.[k]?.t||0]))},
     rst:wildProgress(S),
     ...zoneCopies507(S),
+    ...(client640?{elite876:eliteReceipts876(S)}:{}),
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
     zoneTeam218:zone?.id&&!zone.riddle?(S.road?.length?S.road:S.eventTeams?.['zone:'+zone.id]?.length?S.eventTeams['zone:'+zone.id]:S.team||[]).filter(u=>!zone.again||!String(u).startsWith('f:')).slice(0,6).map(String):[],
     worldLive:!!S.wb?.live,
@@ -1784,6 +1806,100 @@ function programKey106(file){
   return file?JSON.stringify([file.day,file.mega,file.candy,file.candyReset,file.bloc,file.bosses,file.seed,file.gift,file.preview304]):'';
 }
 function ugArceus640(m){return isGod736(m?.i)}
+// A training goal is an exact form and colour, not a dex entry, loan or
+// evolution item. Prefer progress that survives ranking up. This index is
+// never used for live battle strength or to decide who can depart today.
+const trainingIndexes874=new WeakMap(),trainingInputs874=new WeakSet();
+// Accepted panel snapshots and worker messages have read-only party data.
+// Mutable callers (previews and tests) have no such guarantee.
+function trainingSnapshot874(s){if(s?.mons)trainingInputs874.add(s)}
+function trainingOwn874(m){
+  return !!m&&m.u!=null&&!m.lent&&!m.borrowed&&!String(m.u).startsWith('f:')&&!String(m.u).startsWith('lend440-');
+}
+function trainingOther874(m,plus){
+  const t=m?.taste,up=t?.up;
+  let best=null;
+  if(up)for(const k in up){
+    if(k===t.h||k===plus)continue;
+    const v=+up[k]||0;
+    if(v>9.5&&(!best||v>best.v))best={k,v,full:v>=25-1e-6};
+  }
+  return best;
+}
+function trainingTaste874(m){
+  let taste=0;
+  if(m?.taste?.up)for(const k in m.taste.up)if(k!==m.taste.h)taste=Math.max(taste,+m.taste.up[k]||0);
+  return taste;
+}
+function trainingFull874(m){return trainingTaste874(m)>=25-1e-6}
+function trainingIndex874(snap){
+  const mons=snap?.mons;
+  if(!Array.isArray(mons))return new Map();
+  const prior=trainingIndexes874.get(snap);
+  const stamp=trainingInputs874.has(snap)?null:JSON.stringify(mons.map(m=>m&&[m.u,m.i,m.s,m.l,m.r,m.w,m.pickType735,m.taste,m.borrowed,m.lent,m.b,m._o,m.sb,m.c,m.o,m.statMult,m.link89,m.god736]));
+  if(prior?.mons===mons&&prior.count===mons.length&&prior.stamp===stamp&&
+     (stamp===null||prior.refs.every((m,i)=>m===mons[i])))return prior.index;
+  const index=new Map();
+  for(const m of mons){
+    if(!trainingOwn874(m))continue;
+    const key=m.i+':'+Number(!!m.s),old=index.get(key);
+    const taste=trainingTaste874(m);
+    const v=(m.r||0)*101+(m.l||0)+taste/30;
+    if(!old||v>old.v||v===old.v&&m.w==='box'&&old.m.w!=='box')index.set(key,{v,m,taste});
+  }
+  trainingIndexes874.set(snap,{mons,count:mons.length,index,stamp,refs:stamp===null?null:mons.slice()});
+  return index;
+}
+const studyTables874=new WeakMap(),studyCache874=new WeakMap();
+function studyTable874(eg){
+  if(!eg?.ug||!eg.ugTrips)return null;
+  const cached=studyTables874.get(eg);
+  if(cached)return cached;
+  const keys=Object.keys(eg.ug),t=eg.ugTrips,samples=eg.ugSamples;
+  if(keys.length!==12||!Number.isSafeInteger(samples)||samples<64||
+    eg.ugTripKey!==JSON.stringify(eg.ug))return null;
+  const seen=new Set(),zone={},sums=new Int32Array(keys.length);
+  for(const [j,b] of keys.entries()){
+    const team=eg.ug[b],row=t[b];
+    if(!Array.isArray(team)||team.length!==3||!Array.isArray(row)||row.length!==keys.length||
+      !row.every(x=>Number.isInteger(x)&&x>0&&x<=1000*samples)||
+      Math.round(row[j]*10/samples)/10!==eg.ugFloors?.[b])return null;
+    for(const pair of team){
+      if(!Array.isArray(pair)||!Number.isSafeInteger(pair[0])||pair[1]!==1)return null;
+      const slot=isGod736(pair[0])?493:pair[0];
+      if(seen.has(slot))return null;
+      seen.add(slot);
+    }
+    for(let k=0;k<row.length;k++)sums[k]+=row[k];
+    zone[b]={b,ids:team.map(p=>p[0]),floor:row[j]/samples};
+  }
+  const table={eg,keys,t,samples,sums,zone};
+  studyTables874.set(eg,table);
+  return table;
+}
+// All views use the same first ten teams. Missing forms and unfinished
+// members come before mean depth over the twelve equally weighted themes.
+function ugStudy874(snap,eg){
+  const table=studyTable874(eg);
+  if(!table)return null;
+  const index=trainingIndex874(snap);
+  let cache=studyCache874.get(index);
+  if(!cache)studyCache874.set(index,cache=new WeakMap());
+  if(cache.has(eg))return cache.get(eg);
+  const {keys,sums,zone}=table;
+  const groups=keys.map((b,j)=>{
+    let missing=0,todo=0;
+    for(const id of zone[b].ids){
+      const hit=index.get(id+':1');
+      if(!hit)missing++;
+      else if(!(hit.m.l>=100&&hit.m.r>=5&&hit.taste>=25-1e-6&&!hit.m.pickType735))todo++;
+    }
+    return {j,missing,todo,sum:sums[j]};
+  });
+  const order=groups.slice().sort((a,b)=>a.missing-b.missing||a.todo-b.todo||b.sum-a.sum||a.j-b.j).map(g=>g.j);
+  const result={...table,groups,order,trips:order.slice(0,10).map(j=>zone[keys[j]]),index};
+  cache.set(eg,result);return result;
+}
 function ugRuleStamp736(s,review=false){
   if(!s?.client640&&!s?.under?.rules640)return null;
   const g=s.god736;
@@ -4955,6 +5071,26 @@ function wildForecast(R,n,W,snap,pace,now=Date.now()){
   }
   return {hits,timeOf,timed,cut};
 }
+// Return actual shiny reservations that can be shown in the fixed 48-hour strip.
+// The encounter number is converted with the current measured pace. Without a
+// trustworthy pace we keep the reservation visible as unknown instead of
+// claiming that it falls inside a wall-clock window.
+function wildBookingStrip883(items,opt={}){
+  const n0=Number.isSafeInteger(opt.n0)?opt.n0:0, now=Number.isFinite(+opt.now)?+opt.now:Date.now();
+  const forecast=opt.forecast, horizon=Number.isFinite(+opt.horizon)?Math.max(0,+opt.horizon):48*60*60*1000;
+  const periodOf=typeof opt.periodOf==='function'?opt.periodOf:()=>null;
+  const out=[];
+  for(const item of Array.isArray(items)?items:[]){
+    if(!item||item.normal506||!Number.isSafeInteger(+item.at)||+item.at<n0)continue;
+    const left=+item.at-n0+1;
+    const timed=!!forecast?.timed&&typeof forecast.timeOf==='function';
+    const eta=timed?Number(forecast.timeOf(left)):null;
+    const within48=Number.isFinite(eta)&&eta>=now&&eta<=now+horizon;
+    if(timed&&!within48)continue;
+    out.push({...item,left,eta:Number.isFinite(eta)?eta:null,within48,unknown:!timed,period:periodOf(item)});
+  }
+  return out.sort((a,b)=>(a.eta??Infinity)-(b.eta??Infinity)||a.at-b.at||String(a.uid).localeCompare(String(b.uid)));
+}
 function wildForecastEntry(routes,i,left,forecast){
   const route=routes[i];
   if(!route)return null;
@@ -5257,11 +5393,10 @@ function careDefault(m,snap,careData){
   let why=best?.[6]||best?.[0]||'';
   const canon=careData.endgame565?.tastes?.[m.i];
   if(canon&&Array.isArray(canon)&&canon.length>=2){
-    const up=m?.taste?.up||{};
-    const otherFed=Object.entries(up).find(([k,v])=>k!==canon[0]&&+v>9.5);
-    if(otherFed&&(otherFed[0]==='atk'||otherFed[0]==='spa')){
-      plus=otherFed[0];minus=plus==='atk'?'spa':'atk';
-      why=(why?why+' · ':'')+'保留已喂主攻';
+    const otherFed=trainingOther874(m,canon[0]);
+    if(otherFed&&!(m.taste?.h!==canon[0]&&m.taste?.up?.[canon[0]]>=25-1e-6)){
+      plus=otherFed.k;minus=m.taste.h||(plus==='atk'?'spa':'atk');
+      why=(why?why+' · ':'')+'保留已喂口味';
     }else{
       plus=canon[0];minus=canon[1];
       why=(why?why+' · ':'')+'通用参考';
@@ -5468,10 +5603,31 @@ function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
   }
   status.textContent='点玩法试算，不会消耗糖果。';box.append(status);
 }
-const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,wildWorkerSnapshot,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,UG_PREP479,ugReset479,ugDayLabel483,ugDisplay535,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugRuleStamp736,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,wildWorkerSnapshot,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,UG_PREP479,ugReset479,ugDayLabel483,ugDisplay535,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildBookingStrip883,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugRuleStamp736,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 G.PCP.penUntil836=penUntil836;
+// A comparison must leave the other helpers (including twins) in place.
+// Cache only the shortlist. Recheck the team and free slots on every view.
+const shinyDittos880=new WeakMap();
+G.PCP.dittoCompare880=s=>{
+  const x=s?.pen734;
+  if(!s?.client641||!x||x.returning||s.lockOnly||s.eggEstimated165||s.eggWait165||s.eggServer||s.johtoEgg183===false)return 0;
+  if(x.mult>1)return 1;
+  if(!x.lay||!(x.aid.length<x.open)||!s.mons)return 0;
+  let batch=shinyDittos880.get(s.mons);
+  if(!batch){
+    batch=s.mons.filter(m=>+m.i===132&&m.s);
+    shinyDittos880.set(s.mons,batch);
+  }
+  let rank=-1;
+  for(const m of batch){
+    if(m.u==null||m.link89||m.lent||m.borrowed||String(m.u).startsWith('f:')||
+       !(m.w==='box'||m.w==='pension'&&m.penLay&&x.lay.shiny)||s.team?.includes(m.u))continue;
+    rank=Math.max(rank,Math.min(5,Math.max(0,Math.floor(+m.r||0))));
+  }
+  return rank<0?0:penBoost836.eggs[rank+Number(x.aid.some(a=>a.id===494))];
+};
 // Only the visible nursery needs the best Jirachi. A stable roster can
 // reuse it while the game day or the wish receipt changes independently.
 const wishes836=new WeakMap();
@@ -5491,7 +5647,7 @@ G.PCP.wxEpoch739=wxEpoch739;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
-Object.assign(G.PCP,{isGod736,worldState736,wbDay736,worldCalendar866,worldTips866,refreshGod736,godBonus736});
+Object.assign(G.PCP,{isGod736,worldState736,wbDay736,worldCalendar866,worldTips866,refreshGod736,godBonus736,trainingIndex874,trainingSnapshot874,trainingOwn874,trainingOther874,trainingFull874,ugStudy874});
 
 Object.assign(G.PCP,{wildFind842,sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';

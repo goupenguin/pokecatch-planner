@@ -80,7 +80,14 @@ try{window.PCP_VERSION=B.runtime.getManifest().version}catch(e){}
 window.PCP_REM_SAVE=r=>{window.PCP_REM=PCR.norm(r);notify652('panel.rem',()=>B.storage.local.set({pcpRem:window.PCP_REM}));};
 window.PCP_MEGAQ=[];window.PCP_MEGAQ_SAVE=q=>{window.PCP_MEGAQ=q||[];notify652('panel.mega',()=>B.storage.local.set({pcpMegaQ:window.PCP_MEGAQ}));};
 
-window.PCP_TEST_NOTIFY=()=>{notify652('panel.test',()=>B.runtime.sendMessage({pcp:'test'}));};
+window.PCP_SYSTEM_NOTIFICATIONS=B.runtime?.id!=='pcplanner-userscript';
+window.PCP_TEST_NOTIFY=async(test=true)=>{
+  if(!window.PCP_SYSTEM_NOTIFICATIONS)return 'script';
+  try{
+    const r=await B.runtime.sendMessage({pcp:test?'test':'notify-status'});
+    return r?.status||'offline';
+  }catch(e){globalThis.PCPD?.swallow?.('panel.test',e);return 'offline'}
+};
 window.PCP_RAID_RATES={};
 // The only variable names in the initial panel data are raid timers. New
 // storage APIs can list keys without cloning unrelated simulations and sync

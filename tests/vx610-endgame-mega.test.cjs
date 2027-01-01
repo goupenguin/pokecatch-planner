@@ -94,7 +94,7 @@ async function ui(launcher){
     async function load(legacy=false){
       await page.goto('https://planner.test/');
       await page.addStyleTag({path:path.join(root,'chrome/style.css')});
-      for(const f of ['planner-store569','vx570-ui','endgame-view565']){
+      for(const f of ['core','planner-store569','vx570-ui','endgame-view565']){
         await page.addScriptTag({path:path.join(root,'chrome',f+'.js')});
       }
       await page.evaluate(({D,snap,legacy})=>{

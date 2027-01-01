@@ -172,30 +172,41 @@ function serializePack765(pack){
   parts.push('}');
   return {buf:Buffer.from(parts.join(''),'utf8'),splits};
 }
-// Only standalone line comments can be omitted. Keep file headers, license
-// groups, build markers, inline comments and every original line terminator.
+// Work only in gaps between parser tokens. A multiline template, regexp,
+// string or legal notice must keep every byte. Preserve all line breaks
+// including those after return/throw and before ++/-- (automatic semicolons).
 function scriptCopy(source,parse){
-  const notes=[];
-  const ast=parse(source,{ecmaVersion:2024,sourceType:'script',onComment:notes});
+  const notes=[],spans=[];
+  const ast=parse(source,{ecmaVersion:2024,sourceType:'script',
+    onToken(t){spans.push(t)},
+    onComment(block,value,start,end){
+      const c={block,value,start,end,comment:true};notes.push(c);spans.push(c);
+    }});
   const first=ast.body[0]?.start??source.length;
   const keep=/^\s*[@!#=]|copyright|licen[cs]e|spdx|©|版权|授权|许可|著作权|all rights reserved|@preserve|\b(?:BEGIN|END)\b/i;
-  const out=[];
-  let from=0;
   for(let i=0,j;i<notes.length;i=j){
     // A legal notice or directive can cover adjacent lines.
     for(j=i+1;j<notes.length&&/^\s*$/.test(source.slice(notes[j-1].end,notes[j].start));j++);
     if(notes[i].start<first||notes.slice(i,j).some(c=>keep.test(c.value)))continue;
-    for(let k=i;k<j;k++){
-      const {start,end}=notes[k];
-      if(!source.startsWith('//',start))continue;
-      let line=start;
-      while(line&&/[ \t]/.test(source[line-1]))line--;
-      if(line&&!/[\n\r\u2028\u2029]/.test(source[line-1]))continue;
-      out.push(source.slice(from,line));
-      from=end;
-    }
+    for(let k=i;k<j;k++)if(!notes[k].block&&source.startsWith('//',notes[k].start))notes[k].omit=true;
   }
-  return from?out.join('')+source.slice(from):source;
+  const out=[];
+  let from=0,previous;
+  for(const span of spans){
+    const {start,end}=span;
+    assert.ok(start>=from,'overlapping script tokens');
+    let gap=source.slice(from,start);
+    if(start>=first&&!previous?.comment&&!span.comment){
+      // Only punctuation which cannot merge with another lexical token.
+      if(/[\r\n\u2028\u2029]/.test(gap))gap=gap.replace(/[ \t]+/g,'');
+      else if(gap&&(/[(){}[\],;:]/.test(source[from-1])||/[(){}[\],;:]/.test(source[start])))gap='';
+    }
+    if(span.omit)gap=gap.replace(/[ \t]+$/,'');
+    out.push(gap);
+    if(!span.omit)out.push(source.slice(start,end));
+    from=end;previous=span;
+  }
+  return out.join('')+source.slice(from);
 }
 function packedScripts(files){
   const scripts=[...files].filter(([f])=>f.endsWith('.js')&&f!=='action-guard569.js');
@@ -211,6 +222,7 @@ function packedScripts(files){
 }
 function userScript(files,packed=packedTables765(files)){
   // Calculate all shared offsets after filtering, in the same UTF-16 text.
+  const originalCalc=files.get('calc.js');
   files=new Map([...files,...packedScripts(files)]);
   const content=chrome.content_scripts[0].js;
   // Keep static execution and the existing scope. For panel/worker copies record
@@ -247,7 +259,7 @@ function userScript(files,packed=packedTables765(files)){
   pack['data/ug.json']=encoded;
   pack['data/boss.json']=extensions['data/boss.json'];
   pack['data/bloc.json']=extensions['data/bloc.json']??files.get('data/bloc.json');
-  const decoder=files.get('calc.js').match(/function decodeGrid765\([\s\S]*?\n\}/)?.[0];
+  const decoder=originalCalc.match(/function decodeGrid765\([\s\S]*?\n\}/)?.[0];
   assert.ok(decoder,'missing grid765 decoder');
   const gridRestore=decoder+'\nconst gridCfg765='+JSON.stringify(cfg765)+';\n'+
     "files['data/ug.json']=files['data/ug.json'].replace(/\"(![\\x23-\\x5b\\x5d-\\x7e]{80,})\"/g,(_,raw)=>{\n"+
