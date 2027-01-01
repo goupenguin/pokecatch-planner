@@ -103,7 +103,8 @@ async function check(page,which,s){
 (async()=>{
   const browser=await play[engine].launch({headless:true});
   try{
-    const game=await native(browser,prefs);
+    const game=await native(browser,prefs,engine==='firefox');
+    if(engine==='firefox')assert(await game.evaluate(()=>!window.PCInvestView));
     const s=await game.evaluate(()=>{publish745();return store633.pcpSnap});
     const seq=await check(game,'native',s);await game.close();
     const page=await panel(browser,s,prefs);

@@ -29,7 +29,7 @@ function watch(){
   };
   document.addEventListener('click',e=>{if(e.target.closest?.('[data-ug-go],[data-batch8]'))audit745.sends++},true);
 }
-async function native(browser,prefs={}){
+async function native(browser,prefs={},isolateView=false){
   const p=await open(browser,390,844);
   p.setDefaultTimeout(16500);
   await p.evaluate(({hash,prefs})=>{
@@ -50,7 +50,17 @@ async function native(browser,prefs={}){
     window.initial745=localStorage.getItem(a.CONFIG.SAVE_KEY);
   },{hash:selected.hash.slice(0,10),prefs});
   await p.evaluate(watch);
-  await inject(p,s=>s.replace('function publishSnapshot(force=false){','window.publish745=()=>publishSnapshot(true);function publishSnapshot(force=false){'));
+  await inject(p,s=>{
+    const code=s.replace('function publishSnapshot(force=false){','window.publish745=()=>publishSnapshot(true);function publishSnapshot(force=false){');
+    if(!isolateView)return code;
+    // In Firefox the extension shares a content-script global across files
+    // without exposing the shared view to the game's own window.
+    return `((PCInvestView)=>{
+      delete window.PCInvestView;
+      const globalThis=new Proxy(window,{get:(w,key)=>key==='PCInvestView'?PCInvestView:w[key]});
+      ${code}
+    })(window.PCInvestView);`;
+  });
   return p;
 }
 async function panel(browser,s,prefs={}){
