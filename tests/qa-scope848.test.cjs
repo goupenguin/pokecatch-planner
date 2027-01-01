@@ -2,7 +2,13 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {select,changes}=require('../scripts/qa-scope848.cjs');
 const all=select(null);
-assert.deepEqual(all.groups,['underground','combat','control','wild','feeding','sync','overnight','trade']);
+assert.deepEqual(all.groups,['underground','combat','control','wild','feeding','park','sync','overnight','trade']);
+for(const file of ['chrome/pen-fun.js','chrome/core.js','chrome/render-mode.js','chrome/save-worker.js','chrome/game.js','chrome/app.js','tests/pen-fun860-native.ui.cjs']){
+  const plan=select([file]);
+  assert(plan.units.includes('pen-fun860'),file);
+  for(const name of ['pen-fun860','pen-fun860-native'])
+    assert.deepEqual(plan.browser.filter(([n])=>n===name).map(([,env])=>env.ENGINE407),['chromium','firefox'],file);
+}
 // A split, rename or new entry point should never silently drop regressions.
 for(const file of ['chrome/future-driver.js','chrome/ui/page.html','chrome/feature/style.css','manifests/test.json']){
   assert.deepEqual(select([file]),all,file);

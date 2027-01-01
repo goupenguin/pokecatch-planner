@@ -46,6 +46,8 @@ const groups=[
   {name:'feeding',files:/^chrome\/(?:game|calc|core|farm150|farm-worker|save-worker)\.js$|^tests\/(?:feed|candy|lines441|doses)/,
    units:['feed759','feedcost554'],
    browser:bothEngines('feed851')},
+  {name:'park',files:/^chrome\/(?:game|app|core|save-worker|pension-view|pen-fun|render-mode|glue)\.js$|^tests\/pen-fun860/,
+   units:['pen-fun860'],browser:bothEngines('pen-fun860','pen-fun860-native')},
   {name:'sync',files:/^chrome\/(?:sync|bg|core|game|app|save-worker|idle416|drive-auto|drive|vault|recovery)\.js$|^tests\/(?:sync|plan664)/,
    units:['sync700-queue','plan664-sync','receipts485'],browser:[['plan664-sync',{}]]},
   {name:'overnight',files:/^chrome\/(?:idle416|game|core|glue|worker|evtworker|compute|calc|app|bloc|cf|candy-engine|candy-worker|planner-store569|cache)\.js$|^tests\/night689/,
@@ -82,7 +84,7 @@ function browser(plan){
       delete env[k];
     Object.assign(env,opts);
     if(name==='owner441'){delete env.BEFORE441;env.NETWORK723='1'}
-    if(name.startsWith('ug')||name.startsWith('feed')||name.startsWith('npc')){
+    if(name.startsWith('ug')||name.startsWith('feed')||name.startsWith('npc')||name==='pen-fun860-native'){
       env.PCP_CLIENT??='0640';
       if(!fs.existsSync(path.join(env.PCP_DIST633||path.join(root,'dist'),'public-'+env.PCP_CLIENT+'-app.js')))
         throw Error('Missing pinned public client for '+name+'. Set PCP_DIST633 and PCP_CLIENT.');

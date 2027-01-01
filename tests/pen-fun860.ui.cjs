@@ -55,6 +55,8 @@ async function run(browser,w,h){
   await tap('#tabs .subtabs [data-t="breed"]');
   await tap('.park-entry860');
   await waitCount('9 / 50');
+  assert.deepEqual(await p.locator('.park-now860 [data-park-key]').evaluateAll(els=>els.map(e=>e.dataset.parkKey)),['water','39','243']);
+  assert.equal(await p.locator('[data-park-key]').evaluateAll(els=>new Set(els.map(e=>e.dataset.parkKey)).size),41);
   assert.equal(await total(),41);await check('overview');
   await flag('here');assert.equal(await total(),3);
   assert.equal(await card(243).getAttribute('data-state'),'here');
@@ -88,7 +90,8 @@ async function run(browser,w,h){
   await tap('[data-park-reset]');assert.equal(await p.locator('[data-park-key][data-state=done]').count(),50);
   await p.emulateMedia({reducedMotion:'reduce'});
   await tap('[data-park-check]');await p.waitForSelector('.park-off860');
-  await tap('#park-guide860 summary');
+  await tap('[data-park-help]');
+  assert.match(await p.locator('#park-how860:visible').textContent(),/等它醒来/);
   assert.match(await p.locator('[data-park-motion]').textContent(),/系统/);
   await check('motion');
   await tap('#park-guide860 [data-action302="breed"]');
@@ -107,8 +110,11 @@ async function run(browser,w,h){
   throw e;
  }finally{await p.close()}
 }
+let complete=false;
+process.once('beforeExit',()=>{if(!complete&&!process.exitCode){console.error('Incomplete park UI test');process.exitCode=1}});
 (async()=>{
  if(out)fs.mkdirSync(out,{recursive:true});
  const browser=await pw[engine].launch({headless:true});
  try{for(const [w,h] of sizes)await run(browser,w,h)}finally{await browser.close()}
+ complete=true;
 })().catch(e=>{console.error(e);process.exitCode=1});

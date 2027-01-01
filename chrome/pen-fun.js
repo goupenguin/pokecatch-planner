@@ -61,7 +61,7 @@ function status(snap){
 function changed(a,b){
   const x=a.pen734,y=b.pen734;
   if(x?.fun!==y?.fun)return true;
-  const f=x?.found860,g=y?.found860;
+  const f=Array.isArray(x?.found860)?x.found860:null,g=Array.isArray(y?.found860)?y.found860:null;
   return f!==g&&(f?.length!==g?.length||!!f?.some((k,i)=>k!==g[i]));
 }
 function entry(snap){
@@ -71,7 +71,7 @@ function entry(snap){
 }
 // A single roster index per snapshot. Filter changes never touch the box.
 function index(snap,sp){
-  const park=new Set(),owned=new Set(),assist=new Set(),possible=new Map();
+  const park=new Set(),owned=new Set(),assist=new Set(),available=new Set(),possible=new Map();
   const team=new Set((snap.team||[]).map(String));
   for(const m of snap.mons||[]){
     if(!m||String(m.u).startsWith('f:'))continue;
@@ -81,36 +81,42 @@ function index(snap,sp){
       if(!m.penSupport)park.add(id);
       else assist.add(id);
     }
-    if(m.w==='box'&&!team.has(String(m.u))&&!special.has(id)&&!sp[id]?.m){
-      for(const k of sp[id]?.t||[]){
-        const t=k.toLowerCase();
-        if(!possible.has(t))possible.set(t,id);
-      }
-    }
+    if(m.w==='box'&&!team.has(String(m.u))&&!special.has(id)&&!sp[id]?.m)available.add(id);
   }
   const ditto=!!snap.pen734?.lay||!!snap.pen734?.aid?.some(m=>+m.id===132);
   if(ditto)owned.add(132);
-  const blocked=new Set();
-  for(const [ids] of groups)if(ids.filter(id=>park.has(id)).length>=2)
-    for(const id of ids)blocked.add(id);
-  if(park.has(383)&&park.has(382))blocked.add(384);
+  const blocked=new Set(),wouldPair=new Set();
+  for(const [ids] of groups){
+    const present=ids.filter(id=>park.has(id));
+    if(present.length>=2)for(const id of ids)blocked.add(id);
+    if(present.length)for(const id of ids)if(!park.has(id))wouldPair.add(id);
+  }
+  if(park.has(383)&&park.has(382)){blocked.add(384);wouldPair.add(384)}
+  // A suggested guest must still perform a type action after joining this park.
+  for(const id of available){
+    if(wouldPair.has(id)||blocked.has(id))continue;
+    for(const k of sp[id]?.t||[]){
+      const t=k.toLowerCase();
+      if(!possible.has(t))possible.set(t,id);
+    }
+  }
   const active=new Map();
   for(const id of park)if(!special.has(id)&&!blocked.has(id))
     for(const k of sp[id]?.t||[])if(!active.has(k.toLowerCase()))active.set(k.toLowerCase(),id);
-  return {park,owned,assist,ditto,active,possible};
+  return {park,owned,assist,ditto,active,possible,available};
 }
 function list(snap,sp,roster=index(snap,sp)){
-  const {found}=status(snap),{park,owned,assist,ditto,active,possible}=roster;
+  const {found}=status(snap),{park,owned,assist,ditto,active,possible,available}=roster;
   const name=id=>sp[id]?.n||'#'+id,rows=[];
   function add(group,key,ids,label,tip,where,ready,extra=''){
     rows.push({group,key,ids,label,tip,where,ready,done:found?found.has(key):null,
       search:[label,tip,where,extra,...ids.flatMap(i=>[name(i),String(i).padStart(3,'0')])].join(' ').toLowerCase()});
   }
   for(const [key,zh,sample,effect] of types){
-    const here=active.get(key),id=here||(owned.has(sample)&&!assist.has(sample)?sample:possible.get(key))||sample;
+    const here=active.get(key),id=here||(available.has(sample)?sample:possible.get(key))||sample;
     const attrs=sp[id]?.t||[],pair=attrs.length>1;
     const step=pair?'双属性会轮换，等动作结束再点。':'点一次即可。';
-    const where=here?'公园里点'+name(id):'例如'+name(id);
+    const where=here?'点'+name(id):available.has(id)?'可寄养'+name(id):'例如'+name(id);
     add('type',key,[id],zh+' · '+effect,where+'。'+step,here?'已在场':owned.has(id)?'已持有':'可换同属性',!!here,key+' '+name(sample));
   }
   for(const [id,tip] of solos){
@@ -126,7 +132,7 @@ function list(snap,sp,roster=index(snap,sp)){
     const left=ids.filter(id=>!park.has(id)),here=present.length>=2;
     const needed=left.filter(id=>!owned.has(id));
     const where=here?'已在场':have.length<2?'缺伙伴':present.length?'差一只':'已持有';
-    let next=here?'点其中任意一只。':(snap.penSlots107??2)<2?'先将饲育屋升到 2 级，开放第二个寄养位。':
+    let next=here?(present.length<ids.length?'点'+present.map(name).join('或')+'。':'点其中任意一只。'):(snap.penSlots107??2)<2?'先将饲育屋升到 2 级，开放第二个寄养位。':
       have.length<2?'还缺'+needed.map(name).join('、')+(ids.length===3?'中的'+(2-have.length)+'只':'')+'。':
       '还需寄养'+left.filter(id=>owned.has(id)).slice(0,2-present.length).map(name).join('、')+'。';
     if(!here&&left.some(id=>assist.has(id)))next+='辅助位不计。';
@@ -144,20 +150,21 @@ function motionText(state){
   const reduced=state?.reduced||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const off=state?.alive===false;
   const path='设置 → 动画 → 氛围 → 生动的宝可梦';
-  if(reduced)return ['系统正在减少动态效果。先在设备的辅助功能里恢复动画。'+(off?'再打开游戏的「生动的宝可梦」。':''),true];
+  if(reduced)return ['系统正在减少动态效果。先在设备的辅助功能里恢复动画。'+(off?'再打开「'+path+'」。':''),true];
   if(off)return ['游戏关了公园动画。请打开「'+path+'」。',true];
   if(state?.alive===true)return ['「生动的宝可梦」已开启。让游戏保持在前台。',false];
   return ['公园不动？请检查「'+path+'」。',false];
 }
-function checkMotion(root){
+function checkMotion(root,manual=false){
   const status=root.querySelector('[data-park-motion]'),button=root.querySelector('[data-park-check]');
   const paint=state=>{
     const [msg,warning]=motionText(state);
-    status.textContent=msg;status.parentNode.classList.toggle('park-off860',warning);
+    status.textContent=!state&&!warning&&manual?'没读到游戏的动画设置。请到「设置 → 动画 → 氛围」查看「生动的宝可梦」。':msg;
+    status.parentNode.classList.toggle('park-off860',warning);
     button.disabled=false;
   };
-  paint(null);
-  if(parent===window||!window.PCP_TK||typeof MessageChannel!=='function')return;
+  if(parent===window||!window.PCP_TK||typeof MessageChannel!=='function'){paint(null);return}
+  if(!status.textContent)status.textContent='正在检查游戏动画…';
   button.disabled=true;
   const channel=new MessageChannel(),finish=state=>{
     clearTimeout(timer);channel.port1.close();
@@ -178,15 +185,16 @@ function mount(root,snap,sp,sprite,esc){
       '<div class="park-title860"><button type="button" data-action302="breed">‹ 饲育屋</button><h2>互动彩蛋</h2><strong data-park-count aria-live="polite"></strong></div>'+
       '<progress max="'+total+'" aria-label="已发现互动"></progress><p data-park-reward></p>'+
       '<div class="park-motion860"><span data-park-motion role="status"></span><button type="button" data-park-check>检查动画</button></div>'+
-      '<details><summary>怎么触发？为什么点了没反应？</summary>'+
-      '<p>点上方公园里的宝可梦，别点下方的寄养卡。等它醒来、吃完树果或演出结束后再试。首次触发会提示「发现互动」，普通和异色共用进度。</p>'+
-      '<p>在游戏「设置 → 动画 → 氛围」打开「生动的宝可梦」。省电预设会关掉它。系统开启「减少动态效果」时也会停，电脑切到其他窗口后请先点回游戏。</p>'+
-      '<p>进度跟随本机游戏存档。发现后若数字没变，等游戏保存，再点规划器的刷新按钮。集齐后在训练家卡里佩戴头像框。</p></details>'+
       '</section><div class="park-tools860">'+
       '<div data-park-groups role="group" aria-label="互动类别"></div>'+
       '<div data-park-filters role="group" aria-label="发现状态"></div>'+
-      '<input type="search" aria-label="搜索互动彩蛋" placeholder="搜宝可梦、图鉴编号或动作" maxlength="40" autocomplete="off">'+
-      '</div><div data-park-list></div>';
+      '<div class="park-find860"><input type="search" aria-label="搜索互动彩蛋" placeholder="搜名称、编号或动作" maxlength="40" autocomplete="off">'+
+      '<button type="button" data-park-help aria-controls="park-how860" aria-expanded="false">触发说明</button></div></div>'+
+      '<section id="park-how860" hidden>'+
+      '<p>点上方公园里的宝可梦，别点下方的寄养卡。等它醒来、吃完树果或演出结束后再试。首次触发会提示「发现互动」，普通和异色共用进度。</p>'+
+      '<p>在游戏「设置 → 动画 → 氛围」打开「生动的宝可梦」。省电预设会关掉它。系统开启「减少动态效果」时也会停，电脑切到其他窗口后请先点回游戏。</p>'+
+      '<p>进度跟随本机游戏存档。发现后若数字没变，等游戏保存，再点规划器的刷新按钮。集齐后在训练家卡里佩戴头像框。</p>'+
+      '</section><div data-park-list></div>';
     const q=sel=>root.querySelector(sel);
     const input=q('input');
     view.paint=()=>{
@@ -200,8 +208,9 @@ function mount(root,snap,sp,sprite,esc){
       const ready=subset.filter(r=>r.ready&&!r.done).length;
       const filters=[['todo','未发现'],['here','在场 '+ready],['done','已发现'],['all','全部']];
       update(q('[data-park-filters]'),filters.map(([k,v])=>chip('filter',k,v,view.filter===k,!p.found&&k!=='all'&&k!=='here')).join(''));
-      const word=input.value.trim().toLowerCase().replace(/^#/,'');
-      const matches=subset.filter(r=>(view.filter==='all'||(view.filter==='here'?r.ready&&!r.done:view.filter==='done'?r.done:!r.done))&&r.search.includes(word));
+      const word=input.value.trim().toLowerCase(),number=/^#?\d+$/.test(word)?Number(word.replace(/^#/,'')):null;
+      const matches=subset.filter(r=>(view.filter==='all'||(view.filter==='here'?r.ready&&!r.done:view.filter==='done'?r.done:!r.done))&&
+        (number!==null?r.ids.includes(number):r.search.includes(word)));
       const card=r=>{
         const tag=r.done?'✓ 已发现':r.done===null?'待同步':r.where;
         return '<li data-park-key="'+r.key+'" data-state="'+(r.done?'done':r.done===null?'unknown':r.ready?'here':'todo')+'">'+
@@ -209,8 +218,13 @@ function mount(root,snap,sp,sprite,esc){
           '<div class="park-copy860"><div><b>'+esc(r.label)+'</b><span>'+esc(tag)+'</span></div><p>'+esc(r.tip)+'</p></div></li>';
       };
       let body='';
+      const first=view.group==='all'&&(view.filter==='todo'||view.filter==='here');
+      if(first){
+        const here=matches.filter(r=>r.ready);
+        if(here.length)body='<section class="park-block860 park-now860"><h3>在场可补 <small>'+here.length+' 项</small></h3><ul>'+here.map(card).join('')+'</ul></section>';
+      }
       for(const [k,v] of Object.entries(titles)){
-        const hits=matches.filter(r=>r.group===k);
+        const hits=matches.filter(r=>r.group===k&&(!first||!r.ready));
         if(!hits.length)continue;
         if(view.filter==='todo')hits.sort((a,b)=>Number(b.ready)-Number(a.ready));
         body+='<section class="park-block860"><h3>'+v+'互动 <small>'+hits.length+' 项</small></h3><p>'+instructions[k]+'</p><ul>'+hits.map(card).join('')+'</ul></section>';
@@ -225,7 +239,11 @@ function mount(root,snap,sp,sprite,esc){
     root.onclick=e=>{
       const btn=e.target.closest('button');
       if(!btn)return;
-      if(btn.hasAttribute('data-park-check')){checkMotion(root);return}
+      if(btn.hasAttribute('data-park-check')){checkMotion(root,true);return}
+      if(btn.hasAttribute('data-park-help')){
+        const help=q('#park-how860');help.hidden=!help.hidden;
+        btn.setAttribute('aria-expanded',String(!help.hidden));return;
+      }
       if(btn.hasAttribute('data-park-reset')){input.value='';view.group=view.filter='all'}
       else if(btn.dataset.parkGroup)view.group=btn.dataset.parkGroup;
       else if(btn.dataset.parkFilter)view.filter=btn.dataset.parkFilter;
@@ -248,7 +266,7 @@ function mount(root,snap,sp,sprite,esc){
   root.querySelector('[data-park-reward]').textContent=!progress.found?
     (progress.n===null?'尚未读到互动记录。':'旧快照只有总数。')+'回游戏刷新存档，仍可先看攻略。':
     progress.n===total?'✓ 已解锁「开心果」头像框，去训练家卡佩戴。':
-    '再发现 '+(total-progress.n)+' 种，解锁「开心果」头像框。点公园里的宝可梦。';
+    '再发现 '+(total-progress.n)+' 种，解锁「开心果」头像框。';
   view.rows=list(snap,sp);
   view.paint();
 }

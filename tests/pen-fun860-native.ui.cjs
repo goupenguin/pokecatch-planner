@@ -63,6 +63,7 @@ async function run(b,engine,w,h){
   const check=msg=>frame.waitForFunction(msg=>document.querySelector('[data-park-motion]')?.textContent.includes(msg),msg);
   await count(0);
   await check('关了公园动画');
+  assert.equal(await page.evaluate(()=>client633.Frames.open('penfun')),false);
   const keys=await frame.evaluate(()=>PCP.penFun860.list({},PCP_APP.data().species.sp).map(r=>r.key));
   assert.deepEqual(keys.filter(k=>typeof k==='number').sort((a,b)=>a-b),spec.keys);
   assert.deepEqual(keys.filter(k=>typeof k==='string').sort(),spec.types);
@@ -86,8 +87,13 @@ async function run(b,engine,w,h){
   await count(2);
   await frame.locator('[data-park-filter=done]').tap();
   assert.equal(await frame.locator('[data-park-key]').count(),2);
-  const done=await insert(keys.filter(k=>k!==39&&k!=='fire'));
-  assert.deepEqual(done.at(-1),{n:50,all:true});
+  const remaining=keys.filter(k=>k!==39&&k!=='fire'),last=remaining.pop();
+  const done=await insert(remaining);
+  assert.deepEqual(done.at(-1),{n:49,all:false});
+  await count(49);
+  assert.equal(await page.evaluate(()=>client633.Frames.open('penfun')),false);
+  assert.deepEqual(await insert([last]),[{n:50,all:true}]);
+  assert.equal(await page.evaluate(()=>client633.Frames.open('penfun')),true);
   const full=await read();
   await count(50);
   assert.match(await frame.locator('[data-park-reward]').textContent(),/已解锁.*开心果/);
@@ -95,7 +101,7 @@ async function run(b,engine,w,h){
   await shot('complete');
   assert.deepEqual(await read(),full,'viewing all entries must leave game storage untouched');
   assert.deepEqual(page.errors,[]);
-  console.log('PASS PENFUN860 native',engine,w,h,user?'userscript':'extension','50 official keys, native route, eco, alive, OS, 0 → 2 → 50, 0 plugin writes');
+  console.log('PASS PENFUN860 native',engine,w,h,user?'userscript':'extension','50 official keys, native route, eco, alive, OS, 0 → 2 → 49 → 50, frame unlock, 0 plugin writes');
  }catch(e){
   await shot('error').catch(()=>{});
   console.log('native',await page.evaluate(()=>[!!window.__pcpFastSave,document.querySelector('iframe[data-pcp=panel]')?.dataset.health,
