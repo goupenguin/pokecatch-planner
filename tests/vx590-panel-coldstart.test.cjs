@@ -174,7 +174,7 @@ async function benchmark(browser) {
   }
   const ms = (build,key) => median(runs[build].map(r=>r[key]));
   const before = ms('base','cold'), after = ms('new','cold');
-  console.log('Chromium '+optimized+' DOM parity vs parent, current Home/Settings/Dex vs 6.5.89, 480 mons');
+  console.log('Chromium '+optimized+' DOM parity vs parent, current Home/Settings/Dex vs 6.5.90, 480 mons');
   console.log('Performance: '+baseline+' vs current, 9 paired cold pages');
   console.log('app.js to Home DOM '+ms('base','commit').toFixed(1)+' -> '+ms('new','commit').toFixed(1)+' ms, including layout '+before.toFixed(1)+' -> '+after.toFixed(1)+' ms (-'+(100-100*after/before).toFixed(1)+'%)');
   const tabs = build => median(runs[build].map(r=>r.times.reduce((a,b)=>a+b))).toFixed(1);
