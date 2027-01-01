@@ -16,9 +16,9 @@ function load(old) {
   const ctx = vm.createContext({});
   vm.runInContext('globalThis.self=globalThis; Date.now=()=>1798113600000;', ctx);
   vm.runInContext(read('core.js'), ctx);
-  // CF681 retires old lineup decisions. Only the version tag changes,
+  // TEAM846 retires old lineup decisions. Only the version tags change,
   // all other bytes must match the uncached 6.5.24 computation.
-  const sig=old?'(s,k)=>PCP.eventSignature(s&&{...s},k).replace("|replay412.cf654|","|replay412.cf681|")':'PCP.eventSignature';
+  const sig=old?'(s,k)=>PCP.eventSignature(s&&{...s},k).replace("|replay412.cf654|","|replay412.cf846|")':'(s,k)=>PCP.eventSignature(s,k).replace("|bloc846|","|")';
   return vm.runInContext('let SNAP;'+game.slice(start,end)+
     ';({use:s=>SNAP=s,monOf,busy:()=>'+busy+',sig:'+sig+'})', ctx);
 }

@@ -232,7 +232,7 @@ function blocReplay600(job,D,B){
     lastBloc600={frame,data:D.bloc,moves:D.moves,battles:D.bloc._bmv,plan:B.plan,units:new Map(),scores:new Map()};
   return lastBloc600;
 }
-function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null}){
+function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null,worldOffset=0}){
   const memo=new Map(),templates=new Map(),ids=new Map();
   const steps=B.steps(day.taste),cap=steps.length-1;
   const prepare=team=>{
@@ -276,7 +276,7 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null}){
     let gSum=0,rbSum=0,sSum=0,stSum=0;
     for(let j=0;j<n;j++){
       dayObj575.attempt=j+used+1;
-      const r=B.plan(team,dayObj575,shb,world?Math.imul(j+113,29461771)>>>0:undefined,templates,true,true);
+      const r=B.plan(team,dayObj575,shb,world?Math.imul(j+113+worldOffset,29461771)>>>0:undefined,templates,true,true);
       if(!r)return null;
       const progress=Math.min(cap,r.step+1-r.pct);
       values[j]={step:r.step,progress,got:r.got,rb:r.rb,dmg:r.dmg};
@@ -489,7 +489,8 @@ function bloc(job,D){
   if(!all.length||!day||!taste)throw Error('missing-day');
   const rank=m=>(byDamage.get(m.i)||0)*(m.s?1.2:1),sort=(a,b)=>rank(b)-rank(a);
   const refPool=all.slice().sort(sort);
-  const refKey=(snap.client640?'640:'+(snap.god736?.mastered||[]).join()+':':'')+boss+'|'+taste+'|'+Number(!!job.includeFuture)+'|'+Number(!!job.deep)+'|'+all.length+'|'+(tastes565?'eg':'sl');
+  const refKey=JSON.stringify([!!snap.client640,boss,taste,!!job.includeFuture,!!job.deep,
+    refPool.map(m=>[m.i,m.s,m.plus,m.minus,m.god736])]);
   let cachedRef=worldRef564.get(refKey),worldCount=0;
   if(!cachedRef){
     const world=blocArena({B,day:spec,shb:()=>.2,world:true,samples:job.deep?12:2});

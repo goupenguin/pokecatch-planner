@@ -50,9 +50,11 @@ for(const f of [prior.PCF,F]){
   assert.equal(f.replay404(changed,team,day,'steel',12).key,f.replay404(snap,team,day,'steel',12).key);
 }
 assert.notEqual(current.PCP.eventSignature(snap,'candy'),prior.PCP.eventSignature(snap,'candy'));
-assert.equal(current.PCP.eventSignature(snap,'bloc'),prior.PCP.eventSignature(snap,'bloc'));
+const blocSig=current.PCP.eventSignature(snap,'bloc');
+assert.notEqual(blocSig,prior.PCP.eventSignature(snap,'bloc'));
+assert.equal(blocSig.replace('|bloc846|','|'),prior.PCP.eventSignature(snap,'bloc'));
 assert.equal(F.replay404(snap,team,day,'steel',12).key,prior.PCF.replay404(snap,team,day,'steel',12).key);
-console.log('PASS old candy decisions retired, exact replay inputs and bloc cache retained');
+console.log('PASS old candy and bloc decisions retired, exact replay inputs retained');
 function profile(env){
   let scans=0;
   const box=Array.from({length:1500},(_,i)=>i<6?team[i]:{...snap.mons[6],u:'bench'+i});

@@ -976,18 +976,15 @@ function eventSignature(snap,kind,selected,day=ugDate()){
       if(box)eventBoxes739.set(box,memo);
     }
     const {base,links}=memo;
-    row={mons:snap.mons,owner:snap.seed?.id,since:snap.seed?.since,links,prefix:base+'|replay412.cf681|',
-      bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??'')};
+    row={mons:snap.mons,owner:snap.seed?.id,since:snap.seed?.since,links,prefix:base+'|replay412.cf846|',base};
     eventInputs.set(snap,row);
   }
   // Day files and save-independent release tokens can change in place.
   // Keep the large roster hash, but always check the live reservation.
+  if(kind==='bloc')row.bloc=row.base+'|bloc846|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??'');
   if(kind==='candy'&&selected===undefined){
     const team=snap.eventTeams?.candy;
-    if(!row.candy||(Array.isArray(team)?row.team?.length!==team.length||row.team.some((u,i)=>u!==team[i]):row.team!==null)){
-      row.team=Array.isArray(team)?Array.from(team):null;
-      row.candy=row.prefix+candyInput495(snap,team,row.links);
-    }
+    row.candy=row.prefix+candyInput495(snap,team,row.links);
   }
   let value=kind==='candy'&&selected!==undefined?row.prefix+candyInput495(snap,selected,row.links):row[kind];
   if(value&&snap.client640)value+='|640:'+Number(snap.god736?.bonus||0);

@@ -61,7 +61,12 @@ function event({P,work}){
   return {cold,warm,patchReads,result:[first,c,b,...changed]};
 }
 const a=event(old),b=event(now);
-assert.deepEqual(b.result,a.result);assert.equal(a.cold,mons.length);assert.equal(b.cold,a.cold);
+// Only the decision versions change. Check every byte of every input.
+for(const [bloc,candy] of b.result){
+  assert(bloc.includes('|bloc846|')&&candy.includes('|replay412.cf846|'));
+}
+assert.deepEqual(b.result.map(([bloc,candy])=>[bloc.replace('|bloc846|','|'),candy.replace('|replay412.cf846|','|replay412.cf681|')]),a.result);
+assert.equal(a.cold,mons.length);assert.equal(b.cold,a.cold);
 assert.equal(a.warm,100*mons.length);assert.equal(b.warm,0);
 console.log('PASS event signatures, reads cold / 100 XP-only patches',a.cold,b.cold,a.warm,b.warm,'plus delta validation',a.patchReads,b.patchReads);
 assert(a.warm+a.patchReads>0);assert(b.warm+b.patchReads<.8*(a.warm+a.patchReads));

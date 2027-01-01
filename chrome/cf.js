@@ -1162,14 +1162,20 @@ F.formChecks681=(teams,free,add)=>{
   }
 };
 F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
-  const by=new Map(),teams=[],seen=new Set(),originals=[];
+  // A background verifier can follow another client's preview without
+  // visiting the normal worker setup path. Select the rules before scoring.
+  F.useClient736(snap);
+  const by=new Map(),teams=[],seen=new Set(),originals=[],megas=[];
   const want=new Set([...(table?.ids||[]),...(table?.baseIds||[])]),best=new Map();
   const ctx=PCC.shinyCtx(snap),bonus=m=>ctx.bonus(m)||0;
   for(const m of F.candyPool494(snap,held)){
     if(!F.available141(m)||!F.supports140(m)||m.u==null)continue;
     by.set(String(m.u),m);
-    if(!want.has(m.i))continue;
+    const mega=EV_MEGA.has(m.i);
+    if(!mega&&!want.has(m.i))continue;
     const score=F.trainingScore(m,res.type,bonus,res.maxDex,90);
+    if(mega)megas.push({m,score});
+    if(!want.has(m.i))continue;
     const k=m.i+':'+Number(!!m.s);
     if(!best.has(k)||best.get(k).score<score)best.set(k,{m,score});
   }
@@ -1199,6 +1205,40 @@ F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
     if(swaps.length&&tried<3){for(const row of swaps)add(row.team);tried++}
     if(!leadFound&&swaps[0]?.slot===0){add(swaps[0].team);leadFound=true}
     if(leadFound&&tried===3)break;
+  }
+  // The solo top ten may contain only regular forms. Check the top two
+  // distinct Megas in legal slots, plus a no-Mega control. Only a real
+  // available UID can fill a hole, and the native replay decides the winner.
+  if(K581?.megaSwaps846&&team.length===6&&team.every(Boolean)){
+    const bench=prioritizedOut.filter(m=>!EV_MEGA.has(m.i));
+    if(bench.length<2)for(const m of by.values()){
+      if(!EV_MEGA.has(m.i)&&!team.includes(m)&&!bench.includes(m))bench.push(m);
+      if(bench.length>=6)break;
+    }
+    const slot=team.findIndex(m=>EV_MEGA.has(m.i));
+    if(slot>=0)for(const m of bench){
+      const t=team.slice();t[slot]=m;
+      if(F.legal(t)){add(t);break}
+    }
+    const triedForms=new Set();
+    for(const {m} of megas.sort((a,b)=>b.score-a.score)){
+      // Same-form upgrades belong to formChecks681 (level and rank aware).
+      if((slot>=0&&m.i===team[slot].i)||triedForms.has(m.i))continue;
+      const options=[];
+      K581.megaSwaps846(team,m,bench,F.legal,t=>options.push(t));
+      if(!options.length)continue;
+      triedForms.add(m.i);
+      if(!options.some(t=>seen.has(JSON.stringify(t.map(x=>String(x.u)))))){
+        let bestT=options[0],bestScore=-Infinity;
+        if(options.length>1)for(const t of options){
+          const r=F.evalTeam(t,res.type,bonus,{maxDex:res.maxDex,days:[day],today:day});
+          const score=F.teamScore(r.floors);
+          if(score>bestScore){bestT=t;bestScore=score}
+        }
+        add(bestT);
+      }
+      if(triedForms.size>=2)break;
+    }
   }
   const refTeam678=reference?.team?.map(u=>by.get(String(u)));
   if(refTeam678?.every(Boolean)){

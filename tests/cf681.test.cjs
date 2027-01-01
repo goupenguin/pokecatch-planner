@@ -23,8 +23,11 @@ for(let i=0;i<6;i++){
   assert.equal(ts.length,2,'only one exact-form challenger, no other permutations');
 }
 const mixed={...snap,mons:[...mons,mk('unc',383,2,1),mk('other',383,1),mk('f:shiny',73831,5,1)]};
-assert.deepEqual(list(mixed),[old,next]);
-assert.deepEqual(list(mixed,base,['z']),[old]);
+// The same-slot original form is now also replayed as the no-Mega control.
+const baseOnly=old.with(1,'unc');
+assert.deepEqual(list(mixed),[old,baseOnly,next]);
+assert.deepEqual(list(mixed,base,['z']),[old,baseOnly]);
+assert.deepEqual(list(mixed,base,['z','unc','other']),[old]);
 for(const patch of [{w:'under0'},{w:'pension'},{w:'candy'},{link89:true},{w:'away'},{l:20}]){
   const s={...snap,mons:mons.map(m=>m.u==='z'?{...m,...patch}:m)};
   assert.deepEqual(list(s),[old],JSON.stringify(patch));
