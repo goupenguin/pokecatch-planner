@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL99|6.5.99 阿尔宙斯 团体战 晶洞规划 地下探险 时长 18 属性 商店全卖 版本校验 安卓|chrome/core.js chrome/game.js chrome/view140.js chrome/app.js scripts/release-window.py|tests/plan867-packed.ui.cjs tests/geo867.ui.cjs tests/world736.ui.cjs scripts/qa-release443.cjs QA-REL99.md|
 |GEO867|地下通道 晶洞规划 开洞顺序 至尊 传说 18 属性 培养天数 库存|chrome/core.js chrome/view140.js chrome/app.js chrome/game.js|tests/geo867-plan.test.cjs tests/geo867.official.cjs tests/geo867.ui.cjs QA-GEO867.md|
 |ARC866|阿尔宙斯 期号 预排 第一面护盾 第二面护盾 精英 官方推荐|chrome/core.js chrome/game.js chrome/app.js chrome/calc.js chrome/planner-store569.js|tests/arc866-world.test.cjs tests/arc866.official.cjs tests/world736.ui.cjs QA-ARC866.md|
 |REL98|6.5.98 闪光狙击战报按需展开、商店逐项留数、全卖、迟到回执、训练家隔离、发布回归|chrome/app.js chrome/game.js scripts/qa-scope848.cjs scripts/classic-build.cjs|tests/wild864.ui.cjs tests/shop760-native.ui.cjs scripts/qa-release443.cjs QA-REL98.md|
