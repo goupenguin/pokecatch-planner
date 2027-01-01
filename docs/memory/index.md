@@ -4,6 +4,8 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG892|地下 采用队伍 未选好友 亲密度 起始层 重新比较|chrome/game.js|tests/ug-unify568.ui.cjs QA-REL105.md|
+|REL105|6.5.105 天气 解锁条件 云备份 隐私 地下|chrome/app.js chrome/core.js chrome/game.js chrome/sync.js|scripts/qa-release443.cjs tests/fold441.ui.cjs QA-REL105.md|
 |SAFE889|暂停 控制权 多标签 配对 借宠 账号隔离 云备份|chrome/game.js chrome/sync.js chrome/app.js|tests/safe889.test.cjs tests/safe889.ui.cjs tests/fix884-sync.test.cjs QA-SAFE889.md|
 |WX887|天气 雨天 巨沼怪石 雷暴 团战 预报 合并提醒|chrome/core.js chrome/app.js chrome/game.js chrome/reminders.js chrome/bg.js|tests/wx887.official.cjs tests/wx887.test.cjs tests/wx887.perf.cjs tests/wx887.ui.cjs QA-WX887.md|
 |REL104|6.5.104 首领投球 换队 逐件出售 同队胜率 并发缓存 发布|chrome/app.js chrome/core.js chrome/bg.js chrome/game.js|scripts/qa-release443.cjs tests/project-preflight.test.cjs QA-REL104.md|
