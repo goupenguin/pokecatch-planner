@@ -547,43 +547,62 @@ function dexChannelHtml(id, D, snap, dexMode, routes){
 function tradeStatus590(snap,data,now,state,notes){
   const t=snap?.trade107;
   if(!Array.isArray(t?.offers)||!t.day&&!t.offers.length&&!t.normalOffers?.length)return '';
-  const ledger=G.PCTradeView590?.ledger(snap,data,now);
+  // The trade card can be refreshed while the species table is still loading.
+  // Keep the status panel readable in that short window instead of throwing
+  // from a partial `data` object and taking the whole planner page down.
+  const species=data?.sp&&typeof data.sp==='object'?data.sp:{};
+  const tradeView=G.PCTradeView590;
+  const ledger=tradeView?.ledger?.(snap,{...data,sp:species},now);
   const total=values=>values.reduce((sum,n)=>sum+n,0);
   const known=ledger&&ledger.offers.length===t.offers.length&&ledger.offers.every(o=>o.tier>=0);
   // The live planner has the game's pending counts. Expiry alone does not
   // remove an order from worldOuts or restore a free slot.
   const held=known&&t.day?total(state?.pending||ledger.active):'待核';
-  const used=ledger&&G.PCTradeView590.quotaKnown(t)?total(ledger.used):'待核';
+  const used=ledger&&tradeView?.quotaKnown?.(t)?total(ledger.used):'待核';
   const quota=ledger?'今日异色 · 暂占 '+held+' · 已扣 '+used:'异色挂单暂占 · 成交后才计入已扣';
   const expiry=ledger&&total(ledger.expired)?'到期退费待核对':'自然到期退费';
-  const name=id=>data.sp[id]?.n||'#'+id;
+  const name=id=>species[id]?.n||'#'+id;
   function order(o,i,shiny){
-    if(!o)return '';
+    if(!o)return null;
     const status=shiny&&ledger?.offers[i]?.status;
-    if(status&&status!=='active'&&status!=='expired')return '';
-    const expired=status==='expired'||o.expires>0&&o.expires<=now;
+    const settled=status==='completed'||status==='cancelled'||status==='sending';
+    const expired=!settled&&(status==='expired'||o.expires>0&&o.expires<=now);
     const from=(shiny?'异色':'普通')+name(o.id),to=o.want?name(o.want):'随机';
-    const note=shiny&&notes?.[i];
+    const note=shiny&&!settled&&notes?.[i];
     const paid=expired&&G.PCP?.tradePaidFee611?.(o);
     const fee=expired?(note?'手续费 · ':'已到期 · ')+(paid?'实付 '+paid+' ₽':'实付未知')+(note?'':' · 等游戏结算'):
       (!shiny||status==='active')&&G.PCP?.tradeCancelNote611?.(o);
-    let label='';
-    if(shiny&&!expired){
+    let label='',stateLabel='',dueAt=0;
+    if(shiny&&!settled&&!expired){
       const demand=G.PCP?.tradeDemand107?.(o.dem,o.at,now);
       label=({none:'无需求',low:'低需求',demand:'有需求'})[demand?.demand]||'未知需求';
+      const mins=Number.isFinite(o.tt)&&o.tt>0?o.tt:demand?.commitMin;
+      if(o.npc409?.state==='match')dueAt=o.npc409.at;
+      else if(!o.npc409&&demand?.known&&o.at>0&&Number.isSafeInteger(o.at)&&mins>0)dueAt=o.at+mins*60000;
       if(demand?.known&&Number.isSafeInteger(o.at)&&o.at>0&&o.at<=now){
         const mins=o.tt??demand.commitMin;
         if(mins===30||mins===120)label=mins+' 分钟高需求承诺';
       }
     }
+    if(status==='completed')stateLabel='已结算';
+    else if(status==='cancelled')stateLabel='已撤单';
+    else if(status==='sending')stateLabel='发送中';
+    else if(expired||status==='expired')stateLabel='到期待核对';
+    else if(note?.late||note?.checkAt&&now>=note.checkAt||dueAt&&now>=dueAt)stateLabel='到点待核对';
+    else stateLabel=dueAt||note?.checkAt?'预计接单':'待成交';
     const line=note?'<span data-trade-note759="'+i+'" class="'+(note.late?'warn':'sub')+'">'+esc(note.text)+'</span>':'';
-    return '<div data-trade-order><div><strong>'+esc(from+' → '+to)+'</strong>'+
+    return {key:(shiny?'shiny:':'normal:')+String(o.id),html:'<div data-trade-order data-trade-status="'+esc(stateLabel)+'"><div><strong>'+esc(from+' → '+to)+'</strong>'+
       (label&&(!note||o.npc409)?'<small>'+esc(label)+'</small>':'')+'</div>'+
-      line+(fee?'<small>'+esc(fee)+'</small>':'')+'</div>';
+      '<small class="trade-state590">'+esc(stateLabel)+'</small>'+line+(fee?'<small>'+esc(fee)+'</small>':'')+'</div>'};
   }
-  const shiny=t.offers.map((o,i)=>order(o,i,true)).join('');
-  const plain=t.normalOffers?.map((o,i)=>order(o,i,false)).join('')||'';
-  return '<div data-trade-status590><small>'+quota+' · '+expiry+'</small>'+shiny+plain+'</div>';
+  const grouped=new Map();
+  const add=(entry)=>{if(!entry)return;const group=grouped.get(entry.key)||[];group.push(entry);grouped.set(entry.key,group)};
+  t.offers.forEach((o,i)=>add(order(o,i,true)));
+  (t.normalOffers||[]).forEach((o,i)=>add(order(o,i,false)));
+  const body=[...grouped.values()].map(group=>'<div data-trade-group data-trade-count="'+group.length+'">'+
+    (group.length>1?'<div class="trade-group-head"><strong>'+esc((group[0].key.startsWith('shiny:')?'异色':'普通')+name(group[0].key.split(':')[1]))+' · '+group.length+' 笔挂单</strong></div>':'')+
+    group.map(x=>x.html).join('')+'</div>').join('');
+  return '<div data-trade-status590><small>'+quota+' · '+expiry+'</small>'+body+'</div>';
 }
 function tradeListingAdvisor(snap, D, sprite=()=>'',state=null,fold=(key,title,content)=>
   `<details data-fold="${key}"><summary>${title}</summary>${content()}</details>`,now=Date.now(),notes){
@@ -984,7 +1003,7 @@ function boostText837(boostOn,h74){
   return boostOn
     ? (h74?.nativePerfRestartHint
         ? '已开启。刷新游戏后，后台将暂停闪光扫描特效和天气动画。'
-        : '优先显示屏幕内的内容，减少战斗重绘和后台动画。')
+        : h74?.nativePerfSynced?'已按你的选择关闭游戏装饰。':'加速只调整当前页面，不会自动改游戏设置。')
     : '已关闭，使用游戏默认显示。';
 }
 // Readbacks may arrive after a tap. Never replace an open diagnostic,

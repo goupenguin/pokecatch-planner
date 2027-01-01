@@ -4,6 +4,15 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL102|6.5.102 8c0dd131 1a6cc095 ELITE876 精英收益 劳动所得 地下十队 闪光预约 交换 饲育 通知 三端 下载|chrome/elite-earnings.js chrome/app.js chrome/core.js chrome/calc.js chrome/worker.js|tests/elite876.test.cjs tests/elite876.ui.cjs tests/elite876.official.cjs tests/ux885-periods.ui.cjs scripts/qa-release443.cjs QA-ELITE876.md QA-REL102.md|
+|FIX884-B|游戏加速 装饰 原生设置 性能模式 触屏 双击 重新注入 监听器|chrome/render-mode.js chrome/app.js chrome/game.js chrome/vx570-ui.js|tests/fix884-render.ui.cjs tests/fix884-decor.ui.cjs tests/vx579-game-fps.test.cjs tests/vx579-game-fps.ui.cjs tests/vx611-stale-replacement.test.cjs QA-FIX884.md|
+|UX884|NPC 交换 状态窗口 物种表未加载 部分数据 防崩|chrome/vx570-ui.js|tests/npc884-status-guard.test.cjs tests/vx570-overhaul.test.cjs QA-UX884.md|
+|FIX884-A|系统通知 提醒 权限 闹钟 暂停 升级 chrome/manifest.json manifests/firefox-classic.json|chrome/bg.js chrome/glue.js chrome/app.js|tests/fix884-notifications.test.cjs tests/fix884-settings.ui.cjs tests/rem705-calendar.test.cjs QA-FIX884.md|
+|ELITE876|精英收益 劳动所得 五阶奖励 联盟宝石 异色登记 逐关复核 带队 头像框|chrome/elite-earnings.js chrome/app.js chrome/calc.js chrome/worker.js chrome/boss-calc584.js chrome/core.js|tests/elite876.test.cjs tests/elite876.ui.cjs tests/elite876.official.cjs tests/elite876.sweep.cjs tests/elite876.perf.cjs QA-ELITE876.md|
+|UX885|闪光狙击 常驻 1～7 期按钮 未来48小时预约 队列展开 面板收起|chrome/app.js chrome/core.js|tests/ux883-shiny-trade.test.cjs tests/ux885-periods.ui.cjs QA-UX885.md|
+|UX883|闪光狙击 未来48小时 预约 七期 交换状态 到点待核对 挂单分组|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/ux883-shiny-trade.test.cjs QA-UX883.md|
+
+|ARC878|阿尔宙斯 个人团战 当期属性 待同步 三属性 查本期属性 公开进度 跨期 异色捕获|chrome/raid417.js chrome/app.js chrome/calc.js chrome/boss-calc584.js|tests/arc873.test.cjs tests/arc873.ui.cjs QA-ARC878.md|
 |UG874|地下十队 分区替补 未开放 首领候选 形态来源 最终版 全闪光 终极培养 30只 36只 收集 口味 重复主题 64趟 瘦身 SIZE855 precompute-endgame565.cjs|chrome/core.js chrome/compute.js chrome/app.js chrome/endgame-view565.js chrome/worker.js chrome/calc.js chrome/bg.js chrome/planner-store569.js scripts/classic-build.cjs|tests/ug874-shared.test.cjs tests/ug874-shared.ui.cjs tests/fold441.test.cjs tests/ug874-perf.cjs tests/plan663-ug-all.cjs tests/size855.test.cjs QA-UG874.md|
 |REL101|6.5.101 30de83d0 4f359b4e ARC873 阿尔宙斯 个人团战 六档 带队 试算 下载 安卓|chrome/app.js chrome/boss-calc584.js chrome/calc.js chrome/raid417.js|tests/arc873.test.cjs tests/arc873.ui.cjs scripts/qa-release443.cjs QA-ARC873.md QA-REL101.md|
 |ARC873|阿尔宙斯 个人团战 普通捕获 精英 异色 六档 试算 好友借宠 胜率 chrome/style.css|chrome/app.js chrome/boss-calc584.js chrome/calc.js chrome/evtworker.js chrome/raid417.js|tests/arc873.test.cjs tests/arc873.ui.cjs tests/arc736-calculator.test.cjs tests/arc736.official.cjs QA-ARC873.md|
@@ -18,6 +27,8 @@
 |UX870|闪光狙击 搜索 前身 形态 小窗 预约 连约 未命中 chrome/style.css|chrome/app.js scripts/qa-scope848.cjs|tests/wild842.ui.cjs tests/wild842-script.ui.cjs tests/qa-scope848.test.cjs QA-UX870.md|
 |UX871|普通狙击 改词 误约 数量 +1 搜索 输入法 借用 复核 小窗 chrome/style.css|chrome/app.js chrome/core.js scripts/qa-scope848.cjs|tests/ordinary506.test.cjs tests/ordinary506.ui.cjs tests/ordinary871.perf.cjs tests/wild842-script.ui.cjs tests/qa-scope848.test.cjs QA-UX871.md|
 |UX872|闪光 普通 狙击 同步 撤单 预约 失焦 弱网 备用图 缩放 浮窗 chrome/style.css|chrome/app.js chrome/hud-style.js scripts/qa-scope848.cjs|tests/wild771.ui.cjs tests/ordinary506.ui.cjs tests/wild842-script.ui.cjs tests/perf850.ui.cjs tests/npc759-app.ui.cjs tests/qa-scope848.test.cjs QA-UX872.md|
+|UX875|普通狙击 首屏 返回异色 闪光搜索 收藏 跳转 开图鉴 数量 +1 撤销 按钮 chrome/style.css|chrome/app.js scripts/qa-scope848.cjs|tests/ordinary506.ui.cjs tests/dex729.ui.cjs tests/wild771.ui.cjs tests/qa-scope848.test.cjs QA-UX875.md|
+|UX877|普通狙击 首次收录 重复切换 预约 过期 进度|chrome/app.js|tests/ordinary506.ui.cjs tests/perf850.ui.cjs tests/wild771.ui.cjs QA-UX877.md|
 |REL96|6.5.96 PENFUN860 UX861 饲育屋 彩蛋 头像框 生动的宝可梦 狙击 晚出发 搜索|chrome/pen-fun.js chrome/game.js chrome/app.js chrome/core.js chrome/save-worker.js scripts/qa-scope848.cjs|tests/pen-fun860-native.ui.cjs tests/pen-fun860-tap.ui.cjs tests/wild858.ui.cjs QA-REL96.md|
 |BOSS863|首领配队 quick/partial 误填、一键配对胜率不一致、BOSS 卡片同帧重绘合并|chrome/boss-calc584.js chrome/app.js|tests/boss863-pair.test.cjs tests/boss863-render.test.cjs QA-BOSS863.md|
 |PENFUN860|培育屋 饲育屋 公园 50 种 互动彩蛋 开心果 头像框 特效 生动的宝可梦 动画|chrome/pen-fun.js chrome/core.js chrome/game.js chrome/app.js chrome/save-worker.js|tests/pen-fun860.test.cjs tests/pen-fun860.ui.cjs tests/pen-fun860-native.ui.cjs tests/pen-fun860-tap.ui.cjs tests/pen-fun860.bench.cjs QA-PENFUN860.md|
@@ -54,6 +65,7 @@
 |AWAY783|多标签 接管 断线 跨小时 存档冲突 夜间 推币机|chrome/game.js chrome/push425.js|tests/away783.test.cjs tests/away783.ui.cjs tests/resume498.test.cjs QA-AWAY783.md|
 |SIZE840 / SIZE765|安卓 安装包 无损 压缩 地下 首领 数据旧版兼容|scripts/deflate765.cjs scripts/classic-build.cjs chrome/calc.js|tests/size765.test.cjs tests/build-release755.test.cjs QA-SIZE765.md|
 |REL88 / UX839|关面板 立即点击 补发 触屏 键盘 产蛋位|chrome/game.js chrome/app.js|tests/nav444.ui.cjs tests/pen734.ui.cjs QA-REL88.md|
+|EGG880|刺刺耳皮丘 异色百变怪 产蛋位 辅助位 混养 双蛋 靛莓果 0.6.41|chrome/pichu.js chrome/core.js|tests/egg880.test.cjs tests/egg880.official.cjs tests/egg880.ui.cjs tests/egg880.perf.cjs QA-EGG880.md|
 |GAME836 / UX837|0.6.41 许愿 基拉祈 饲育屋 百变怪 双蛋 精英 阿尔宙斯 今日 设置|chrome/core.js chrome/pichu.js chrome/calc.js chrome/vx570-ui.js|tests/game836.official.cjs tests/mega736.cache.cjs tests/ux837.ui.cjs QA-GAME836.md|
 |UG762-E / UG838|地下 配队 暂留 已知洞窟 借宠 截止时间|chrome/compute.js chrome/game.js chrome/core.js|tests/ug762-depth.test.cjs tests/ug762-compare.cjs tests/ug-turbo566.ui.cjs QA-UG762-88.md|
 |REL87|PEN-UX834 ARC779 NIGHT775 REG770 闪光狙击 培育屋 夜间准备 世界首领|chrome/pichu.js chrome/grad-view403.js chrome/planner-store569.js|tests/night689.test.cjs tests/arc779-event-rules.test.cjs tests/arc779-event-rules.ui.cjs tests/pen734.ui.cjs tests/visible498.test.cjs QA-REL87.md|

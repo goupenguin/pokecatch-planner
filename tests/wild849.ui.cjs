@@ -33,6 +33,10 @@ async function check(browser,width,height){
     await tap(first);await wait('.wq-row.active');await wait('[data-ws-first] [data-wperiod="1"]');
     const [one]=await q();assert.equal(one.at,5034);assert.equal(one.formId,83);
     const before=await counts();
+    if(!base){
+      assert.equal(await page.locator('[data-ws-bookings883] [data-wperiod="0"]').count(),1);
+      assert.match(await loc('[data-ws-bookings883]').innerText(),/未来 48 小时预约/);
+    }
     await pic('booked');
     if(base){
       await tap('[data-ws-first] [data-wperiod="1"]');await wait('#ws-sort');
