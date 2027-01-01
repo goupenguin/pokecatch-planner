@@ -192,9 +192,17 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         if(m.normal){if(!PCC.setBattleMode(bid,0,false))throw Error('难度未确认')}
         else if(mode575)PCC.setBattleMode(bid,mode575.tier,!!mode575.chroma);
         const rule=m.rule,sh=PCC.shinyCtx(s);
+        // A preference restricts new loans. An already held, verified guest
+        // must still be scored with its actual team, even after a filter change.
         const rows=new Map(own.concat(offers).map(x=>[String(x.u),x]));
+        if(only)for(const guest of m.offers){
+          if(guest.selected&&guest.borrowed&&!rows.has(String(guest.u)))rows.set(String(guest.u),guest);
+        }
         const current=m.current.map(u=>rows.get(String(u)));
-        const ready=current.length===6&&current.every(Boolean)&&PCC.teamLegal(current,rule);
+        const ready=current.length===6&&current.every(Boolean)&&current.filter(x=>x.borrowed).length<=1&&PCC.teamLegal(current,rule);
+        const eligibleBase=ids=>ids.length===6&&ids.every(u=>{
+          const row=rows.get(String(u));return row&&!row.borrowed;
+        })&&PCC.teamLegal(ids.map(u=>rows.get(String(u))),rule);
         let base=m.team||[];
         let unifiedReplay582=null,tempoReady647=!!m.tempo647;
         // In a zone with only five eligible owners there is no other group
@@ -202,13 +210,13 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         if(own.length===5&&PCC.isZoneBoss671(bid)&&PCC.teamLegal(own,rule)){
           const shown=current.length===5&&current.every(x=>x&&!x.borrowed)&&PCC.teamLegal(current,rule);
           base=(shown?current:own).map(x=>x.u);
-        }else if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed)){
+        }else if(!eligibleBase(base)){
           const job560={k:'boss',bid,size:6,rule,...(rule?.elite?{elite:1}:{}),...(mode575?{mode575}:{}),noUps:1};
           const unified560=PCJ.run(job560,PCC.availableBoss496(s,own,bid),m.ver||'unified560');
           PCC.setTiers(s);
           if(m.normal){if(!PCC.setBattleMode(bid,0,false))throw Error('难度未确认')}
           else if(mode575)PCC.setBattleMode(bid,mode575.tier,!!mode575.chroma);
-          base=unified560?.team?.length===6&&unified560.team.every(u=>rows.has(String(u))&&!rows.get(String(u)).borrowed)?
+          base=unified560?.team&&eligibleBase(unified560.team)?
             unified560.team:PCC.bossPlan(bid,own,sh,6,rule)?.team?.map(x=>x.u)||[];
           tempoReady647=!!(unified560?.tempo647&&!unified560.tempo647.limited&&!unified560.quick);
           if(unified560?.team?.length===6&&unified560.team.every((u,i)=>String(u)===String(base[i]))&&
@@ -243,7 +251,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         };
         if(unifiedReplay582)replayMemo582.set(replayKey(base),unifiedReplay582);
         const baseTeam560=base.length===6&&base.every(u=>rows.has(String(u)))?base.map(u=>rows.get(String(u))):null;
-        if(baseTeam560&&!PCC.teamLegal(baseTeam560,rule))throw Error('自有队已变化');
+        if(baseTeam560&&!PCC.teamLegal(baseTeam560,rule))return reply582({reason:'invalid-team',error:'自有队已变化'});
         const baseReplay560=baseTeam560?replayOnce582(base,baseTeam560):null;
         const currentReplay=ready?replayOnce582(m.current,current):null;
         const unbeaten=PCC.bossPerfect514?.(baseReplay560,4000)||PCC.bossPerfect514?.(currentReplay,4000);
@@ -296,7 +304,13 @@ onmessage=async e=>{const m=e.data;if(!m)return;
           if(!fallback){reply582({error:'借宠还没比完',limited676:true});return}
           result={team:(currentReplay?m.current:base).slice(),borrowed:null,win:fallback.win,trial:fallback.trial};
         }
-        if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
+        if(result?.team?.length!==6){
+          if(!currentReplay||currentReplay.invalid||currentReplay.trial?.n!==4000)
+            return reply582({reason:'short-team',error:'可上场成员不足'});
+          // No legal replacement for a complete team. In particular, five
+          // owners and a held loan require no sixth owner to stay in place.
+          result={team:m.current.slice(),borrowed:null,win:currentReplay.win,trial:currentReplay.trial};
+        }
         const zi575=PCC.zoneInfo(bid);
         if(zi575)result.mode575={tier:zi575.tier||0,chroma:!!zi575.chroma};
         if(baseReplay560){
@@ -356,7 +370,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
               const regular=result.win===1?replayOnce582(result.team,result.team.map(u=>rows.get(String(u)))):null;
               const tie=regular&&replay.win===1&&PCC.bossPerfect514?.(regular,4000)&&PCC.bossPerfect514?.(replay,4000)&&
                 regular.stepStreams?.every((v,i)=>v===replay.stepStreams?.[i]);
-              if(Number.isFinite(replay?.win)&&(!regular||tie||PCC.bossUpgrade514(replay,regular))){
+              const preservesCurrent=!ready||pick.team.every((u,i)=>String(u)===String(m.current[i]))||
+                PCC.bossUpgrade514(replay,currentReplay);
+              if(preservesCurrent&&Number.isFinite(replay?.win)&&(!regular||tie||PCC.bossUpgrade514(replay,regular))){
                 result=usePriority(result,{...result,...pick,win:replay.win,trial:replay.trial,
                   retained:ready&&pick.team.every((u,i)=>String(u)===String(m.current[i]))});
               }
