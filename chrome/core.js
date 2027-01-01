@@ -1784,6 +1784,77 @@ function programKey106(file){
   return file?JSON.stringify([file.day,file.mega,file.candy,file.candyReset,file.bloc,file.bosses,file.seed,file.gift,file.preview304]):'';
 }
 function ugArceus640(m){return isGod736(m?.i)}
+// A training goal is an exact form and colour, not a dex entry, loan or
+// evolution item. Prefer progress that survives ranking up. This index is
+// never used for live battle strength or to decide who can depart today.
+const trainingIndexes874=new WeakMap();
+function trainingIndex874(snap){
+  const mons=snap?.mons;
+  if(!Array.isArray(mons))return new Map();
+  const prior=trainingIndexes874.get(snap);
+  if(prior?.mons===mons&&prior.count===mons.length)return prior.index;
+  const index=new Map();
+  for(const m of mons){
+    if(!m||m.u==null||m.lent||m.borrowed||String(m.u).startsWith('f:')||String(m.u).startsWith('lend440-'))continue;
+    const key=m.i+':'+Number(!!m.s),old=index.get(key);
+    let taste=0;
+    if(m.taste?.up)for(const k in m.taste.up)if(k!==m.taste.h) taste=Math.max(taste,+m.taste.up[k]||0);
+    const v=(m.r||0)*101+(m.l||0)+taste/30;
+    if(!old||v>old.v||v===old.v&&m.w==='box'&&old.m.w!=='box')index.set(key,{v,m,taste});
+  }
+  trainingIndexes874.set(snap,{mons,count:mons.length,index});
+  return index;
+}
+const studyTables874=new WeakMap(),studyCache874=new WeakMap();
+function studyTable874(eg){
+  if(!eg?.ug||!eg.ugTrips)return null;
+  const cached=studyTables874.get(eg);
+  if(cached)return cached;
+  const keys=Object.keys(eg.ug),t=eg.ugTrips,samples=eg.ugSamples;
+  if(keys.length!==12||!Number.isSafeInteger(samples)||samples<64||
+    eg.ugTripKey!==JSON.stringify(eg.ug))return null;
+  const seen=new Set(),zone={},sums=new Int32Array(keys.length);
+  for(const [j,b] of keys.entries()){
+    const team=eg.ug[b],row=t[b];
+    if(!Array.isArray(team)||team.length!==3||!Array.isArray(row)||row.length!==keys.length||
+      !row.every(x=>Number.isInteger(x)&&x>0&&x<=1000*samples)||
+      Math.round(row[j]*10/samples)/10!==eg.ugFloors?.[b])return null;
+    for(const pair of team){
+      if(!Array.isArray(pair)||!Number.isSafeInteger(pair[0])||pair[1]!==1)return null;
+      const slot=isGod736(pair[0])?493:pair[0];
+      if(seen.has(slot))return null;
+      seen.add(slot);
+    }
+    for(let k=0;k<row.length;k++)sums[k]+=row[k];
+    zone[b]={b,ids:team.map(p=>p[0]),floor:row[j]/samples};
+  }
+  const table={eg,keys,t,samples,sums,zone};
+  studyTables874.set(eg,table);
+  return table;
+}
+// All views use the same first ten teams. Missing forms and unfinished
+// members come before mean depth over the twelve equally weighted themes.
+function ugStudy874(snap,eg){
+  const table=studyTable874(eg);
+  if(!table)return null;
+  const index=trainingIndex874(snap);
+  let cache=studyCache874.get(index);
+  if(!cache)studyCache874.set(index,cache=new WeakMap());
+  if(cache.has(eg))return cache.get(eg);
+  const {keys,sums,zone}=table;
+  const groups=keys.map((b,j)=>{
+    let missing=0,todo=0;
+    for(const id of zone[b].ids){
+      const hit=index.get(id+':1');
+      if(!hit)missing++;
+      else if(!(hit.m.l>=100&&hit.m.r>=5&&hit.taste>=25-1e-6&&!hit.m.pickType735))todo++;
+    }
+    return {j,missing,todo,sum:sums[j]};
+  });
+  const order=groups.slice().sort((a,b)=>a.missing-b.missing||a.todo-b.todo||b.sum-a.sum||a.j-b.j).map(g=>g.j);
+  const result={...table,groups,order,trips:order.slice(0,10).map(j=>zone[keys[j]]),index};
+  cache.set(eg,result);return result;
+}
 function ugRuleStamp736(s,review=false){
   if(!s?.client640&&!s?.under?.rules640)return null;
   const g=s.god736;
@@ -5471,7 +5542,7 @@ G.PCP.wxEpoch739=wxEpoch739;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
-Object.assign(G.PCP,{isGod736,worldState736,wbDay736,worldCalendar866,worldTips866,refreshGod736,godBonus736});
+Object.assign(G.PCP,{isGod736,worldState736,wbDay736,worldCalendar866,worldTips866,refreshGod736,godBonus736,trainingIndex874,ugStudy874});
 
 Object.assign(G.PCP,{wildFind842,sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
