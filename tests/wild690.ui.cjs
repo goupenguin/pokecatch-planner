@@ -95,7 +95,16 @@ async function run(browser,width,height){
     await inspect('keep',true);await shot('keep');
     assert.equal(await loc('#wild-owned').inputValue(),'smart');
     await page.fill('#wild-search','飞天螳螂');await loc('.wild-grid [data-wid="123"] [data-wq-add]').waitFor();
-    assert.match(await loc('.wild-grid [data-wid="123"]').innerText(),/已有.*糖厂、地下毕业队/s);
+    const text=await loc('.wild-grid [data-wid="123"]').innerText();
+    const current=await page.evaluate(()=>{
+      const table=PCP_APP.data().endgame565;
+      return [['candy','糖厂'],['bloc','方块'],['ug','地下']].filter(([kind])=>
+        Object.values(table[kind]).some(team=>team.some(([id,shiny])=>shiny&&[123,212,72121].includes(id))))
+        .map(([,label])=>label);
+    });
+    assert.match(text,/已有/);
+    if(current.length)assert.ok(text.includes(current.join('、')+'毕业队'),text);
+    else{assert.doesNotMatch(text,/毕业队/);assert.match(text,/可进化为 Mega/)}
     await page.fill('#wild-search','');await loc(lead).waitFor();
     await tap('[data-ws-gap]');await loc('.ws-links [role=status]').waitFor();
     await tap(lead+' summary');assert.match(await loc(lead).innerText(),/预计能抓到|预计可抓|预判命中/);

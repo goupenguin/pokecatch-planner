@@ -20,27 +20,28 @@ function changes(base=process.env.PCP_QA_BASE){
     return null; // archive/offline checkout: run all known suites
   }
 }
+const bothEngines=(...names)=>names.flatMap(name=>['chromium','firefox'].map(ENGINE407=>[name,{ENGINE407}]));
 const groups=[
   {name:'underground',files:/^chrome\/(?:ug-batch|joint-loans|compute|calc|worker|combat-core569|team-switch630|game|app|core|save-worker)\.js$|^tests\/(?:ug|save702)/,
-   units:['ug-batch848','ug689-joint','ug689-conflicts','ug689-order','ug689-plates','ug535-output','ug-global-gate'],
+   units:['ug-batch848','ug689-joint','ug689-conflicts','ug689-order','ug689-plates','ug535-output','ug-global-gate','ug762-pairs'],
    browser:[
      ['ug-turbo566',{GROWTH82:'partialXp,otherXp,actorXp,withdraw,switch,wild'}],
      ['ug-turbo566',{DISPATCH848:'all'}],
      ['ug-turbo566',{FLIGHT762:'flight,flightLocal,flightWithdraw,flightSwitch,flightCancel,flightWild'}],
      ['ug-turbo566',{COLD709:'cold4,coldNone4,coldCancel4'}],
      ['ug689-dispatch',{},'quickDenied','cancelAfter','normal','quick4','stop','owner','partial','expiry'],
-     ['ug-unify568',{}]
+     ['ug-unify568',{}],['ug689-support',{}]
    ]},
-  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc)\.js$|^tests\/(?:league|combat|boss|opt640)/,
-   units:['league848','league541','combat614','boss845','opt640-view-cache']},
-  {name:'control',files:/^chrome\/(?:game|core|bg|idle416|save-worker|push425)\.js$|^tests\/(?:away|hidden|resume)/,
-   units:['away783','resume498'],browser:[['away783',{ENGINE407:'chromium'}],['away783',{ENGINE407:'firefox'}]]},
+  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565)\.js$|^tests\/(?:league|combat|boss|opt640|team846)|^scripts\/(?:precompute-endgame|team-)/,
+   units:['league848','league541','combat614','boss845','opt640-view-cache','team846-bloc','team846-candy','team846-live']},
+  {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425)\.js$|^tests\/(?:away|hidden|resume|hold847)/,
+   units:['away783','resume498'],browser:bothEngines('away783','hold847')},
   {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker)\.js$|^tests\/(?:wild|hunt)/,
-   units:['wild842']},
+   units:['wild842','wild690'],browser:bothEngines('wild690','wild849')},
   {name:'sync',files:/^chrome\/(?:sync|bg|core|game|app|save-worker|idle416|drive-auto)\.js$|^tests\/(?:sync|plan664)/,
-   units:['sync700-queue','plan664-sync']}
+   units:['sync700-queue','plan664-sync'],browser:[['plan664-sync',{}]]}
 ];
-const shared=/^(?:chrome\/(?:data\/|manifest\.json)|manifests\/firefox-classic\.json|scripts\/(?:classic-build|classic-user|qa-|build\.cjs)|tests\/(?:qa-scope|client673))/;
+const shared=/^(?:chrome\/(?:data\/|manifest\.json|style\.css)|manifests\/firefox-classic\.json|scripts\/(?:classic-build|classic-user|qa-|build\.cjs)|tests\/(?:qa-scope|client673))/;
 function select(files){
   const all=files===null||files.some(f=>shared.test(f));
   const picked=groups.filter(g=>all||files.some(f=>g.files.test(f)));

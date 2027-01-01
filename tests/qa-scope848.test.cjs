@@ -13,6 +13,14 @@ for(const f of ['chrome/worker.js','chrome/raid417.js','chrome/calc.js','chrome/
   assert(select([f]).units.includes('league848'),f);
 assert.deepEqual(select(['HANDOVER.md']).groups,[]);
 assert.deepEqual(select(['chrome/sync.js']).groups,['sync']);
+assert.deepEqual(select(['chrome/sync.js']).browser,[['plan664-sync',{}]]);
+for(const f of ['chrome/data/endgame565.json','scripts/precompute-endgame565.cjs','chrome/bloc.js'])
+  assert(select([f]).units.includes('team846-bloc'),f);
+for(const f of ['chrome/data/endgame565.json','chrome/app.js','chrome/style.css']){
+  const {units,browser}=select([f]);
+  assert(units.includes('wild690'),f);
+  for(const k of ['wild690','wild849','hold847'])assert.equal(browser.filter(([name])=>name===k).length,2,f);
+}
 assert.deepEqual(select(['chrome/manifest.json']),all);
 assert.deepEqual(select(['chrome/game.js','chrome/core.js','chrome/core.js']),all);
 assert.equal(new Set(all.units).size,all.units.length);

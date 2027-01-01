@@ -1,6 +1,6 @@
 'use strict';
 // Only mock settings, synthetic errors and local screenshots. Never use a live profile.
-const assert=require('node:assert/strict'),pw=require('playwright'),path=require('node:path'),fs=require('node:fs');
+const assert=require('node:assert/strict'),pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),path=require('node:path'),fs=require('node:fs');
 const dir=process.env.PCP_QA_664;
 async function run(browser,width,height,relay){
   const page=await browser.newPage({viewport:{width,height}});

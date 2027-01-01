@@ -70,7 +70,20 @@ test('complete dex: restore a strong missing shiny before a keepable second Scyt
   assert.equal(lock.at,5034);assert.equal(lock.formId,628);assert.equal(pick.state,'gone');
   assert.equal(pick.reason,'补回强力异色');
   const [copy]=P.wildPicks690(s,D,q,[row(123,95,5034)],{now,automatic:true});
-  assert.equal(copy.state,'have');assert.deepEqual(copy.info.teams,['糖厂','地下']);assert.equal(copy.info.grad,72121);
+  assert.equal(copy.state,'have');
+  // Membership in the live graduation table changes when stronger teams
+  // are found. Retain the original two-mode example as an explicit input.
+  const scyther={...D,endgame565:{candy:{grass:[[72121,1]]},ug:{lush:[[72121,1]]}}};
+  const [prior]=P.wildPicks690(s,scyther,q,[row(123,95,5034)],{now,automatic:true});
+  assert.equal(prior.state,'have');assert.deepEqual(prior.info.teams,['糖厂','地下']);assert.equal(prior.info.grad,72121);
+  assert.equal(prior.tier842,7);
+  const without={...D,endgame565:{candy:{grass:[[72121,0]]},ug:{lush:[]}}};
+  const [removed]=P.wildPicks690(s,without,q,[row(123,95,5034)],{now,automatic:true});
+  assert.equal(removed.info.grad,undefined);assert.deepEqual(removed.info.teams,[]);
+  const modes=[['candy','糖厂'],['bloc','方块'],['ug','地下']];
+  const expected=modes.filter(([k])=>Object.values(D.endgame565[k]).some(team=>
+    team.some(([id,shiny])=>shiny&&[123,212,72121].includes(id))));
+  assert.deepEqual(copy.info.teams,expected.map(([,label])=>label));
   assert.equal(copy.tier842,7);
   assert.equal(P.wildPreflight505(lock,s,D.wild,D.species,D.capture,now),'');
   const more=P.nearWild690({...s,dexShiny:[123]},D,q,now,cache);
