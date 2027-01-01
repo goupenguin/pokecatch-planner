@@ -10,8 +10,9 @@ async function check(browser,embedded){
     const p=await load();await fixture('normal');
     assert.equal(await p.locator('#minpanel').isVisible(),embedded);
     assert.equal(await p.locator('#closepanel').isVisible(),embedded);
-    assert.equal(await p.locator('[data-pilot7=train162]').isVisible(),embedded);
-    if(embedded)assert.match(await p.locator('.cockpit7').innerText(),/封禁|清档/);
+    assert.equal(await p.locator('[data-pilot7],[data-fold="rare169"],[data-fold="v7-pilot"]').count(),0);
+    assert.equal(await p.locator('header [data-pilot-jump105]').innerText(),'常用');
+    await p.locator('.cockpit7 [data-game2111]').waitFor();
     const failures=[];
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height});
@@ -57,13 +58,18 @@ async function check(browser,embedded){
     assert.equal(await p.locator('#zoom-value').textContent(),'91%');
     await p.locator('header [data-pilot-jump105]').tap();
     await p.locator('.cockpit7').waitFor();
-    if(embedded){
-      const rare=p.locator('[data-fold="rare169"]');
-      assert.ok(await rare.evaluate(d=>d.previousElementSibling?.dataset.pilot7==='night'&&!d.open));
-      await rare.locator('summary').tap();
-      assert.match(await rare.innerText(),/新增收入摇老虎机，再打弹珠.*清档或封号/);
-      assert.ok(await rare.locator('button[data-pilot7="rare169"]').isVisible());
-    }
+    await p.locator('header [data-find218]').tap();
+    const query=p.locator('dialog[open] input').first();
+    await query.fill('挂机与轮班');
+    const dest=p.locator('dialog[open] [data-dest2112="home:pilot"]');
+    assert.equal(await dest.innerText(),'常用功能');
+    await dest.tap();await p.locator('.cockpit7 [data-fold="guide96"]').waitFor();
+    await p.locator('header [data-find218]').tap();await query.fill('挂机地点');
+    await p.locator('dialog[open] [data-dest2112=farm]').tap();
+    const back=p.locator('.farmLinks162 [data-pilot-jump105]');
+    assert.equal(await back.innerText(),'‹ 常用功能');
+    await back.tap();await p.locator('.cockpit7 [data-game2111]').waitFor();
+    assert.equal(await p.locator('[data-pilot7]').count(),0);
     assert.deepEqual(errors,[]);assert.equal(await p.evaluate(()=>saveWrites),0);
     return failures.length;
   }finally{await page.close()}
@@ -73,6 +79,6 @@ async function check(browser,embedded){
   try{
     const n=await check(browser,false)+await check(browser,true);
     assert.equal(n,0);
-    console.log('PASS',engine,sizes.length,'sizes, two font settings, both contexts, search, checklist, zoom and pilot');
+    console.log('PASS',engine,sizes.length,'sizes, two font settings, both contexts, search, checklist, zoom and live shortcuts');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

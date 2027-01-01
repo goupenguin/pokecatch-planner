@@ -1441,7 +1441,6 @@ function training162(active,p,c,now){
     PCFarm150.preview162(SNAP,inputs,now,period)+'<button type="button" data-t="farm">比较地图收益，记录推币收入 ›</button>'+(active?'':'</details>')+'</div>';
   trainingView165={s:SNAP,stamp,html};return html;
 }
-function custom163(){return '<p class="sub">长期挂机、睡前值守、8 小时和 24 小时轮班已移除。这里保留手动练级、闪光预约、刷石排队和游戏城入口。</p><div class="chips-row"><button type="button" class="chip" data-t="farm">手动练级与收益</button><button type="button" class="chip" data-t="wild">闪光预约</button><button type="button" class="chip" data-t="mega">刷石排队</button><button type="button" class="chip" data-t="casino">游戏城</button></div>'}
 function dashboard7(day){
   const owner=owner7(),legacy=owner&&owner===hostKey7?host7:null;
   if(owner&&Date.now()-requested7>30000){requested7=Date.now();talk7('status')}
@@ -1891,11 +1890,6 @@ pcpAppBus588.on(document,'toggle',e=>{
     return;
   }
   if(node.dataset?.fold==='goals164'||node.dataset?.fold==='todo164'){fillDrawer488(node);return}
-  if(node.dataset?.fold==='v7-pilot'){
-    const holder=node.querySelector('[data-custom163]');
-    if(holder&&!holder.childElementCount)holder.innerHTML=custom163(config7());
-    return;
-  }
   if(node.childElementCount>1)return;
   if(node.closest?.('#pc-agenda')&&node.dataset.fold?.startsWith('more84-')){
     const build=homeStoneCache?.more?.get(node.dataset.fold);
@@ -8741,7 +8735,7 @@ function ranksForView442(){
 }
 // ---------- 刷钱/糖 ----------
 function farm(){
-  return '<div class="farmLinks162"><button data-t="home" data-pilot-jump105>‹ 自动挂机</button><button data-t="giant">巨人洞窟车头 ›</button></div>'+PCFarm150.html(SNAP)
+  return '<div class="farmLinks162"><button data-t="home" data-pilot-jump105>‹ 常用功能</button><button data-t="giant">巨人洞窟车头 ›</button></div>'+PCFarm150.html(SNAP)
 }
 // 培育屋满级倒计时：家族糖果经验（源码 pensionTick + feedFamily/wo）
 // 经验按寄养成员计算。辅助位单独加成，旧版异色 ×10，0.6.40 异色 ×5。
@@ -9963,7 +9957,7 @@ const GROUPS=[
  ['farm','冒险',['farm','story']],
  ['rem','设置',['rem']]
 ];
-const TABLABEL={home:'总览',gain:'最近收获',rem:'设置',story:'主线通关',bosses:'传说首领',league:'联盟精英',box:'我的宝可梦',lv:'终极培养',dex:'图鉴',mega:'超级石',wild:'闪光狙击',breed:'饲育屋',trade:'交换',casino:'游戏城',ug:'地下派遣',raids:'首领与团战',candy:'糖果工厂',tower:'对战塔',bloc:'宝可方块',farm:'挂机与练级',giant:'巨人洞窟一拖五'};
+const TABLABEL={home:'总览',gain:'最近收获',rem:'设置',story:'主线通关',bosses:'传说首领',league:'联盟精英',box:'我的宝可梦',lv:'终极培养',dex:'图鉴',mega:'超级石',wild:'闪光狙击',breed:'饲育屋',trade:'交换',casino:'游戏城',ug:'地下派遣',raids:'首领与团战',candy:'糖果工厂',tower:'对战塔',bloc:'宝可方块',farm:'手动练级',giant:'巨人洞窟一拖五'};
 const group2111=k=>{
   if(k==='bosses'||k==='league'||k==='bosscalc'||k==='megashiny630')return GROUPS[0];
   if(k==='giant'||k==='gain'||k==='casino')return GROUPS[3];
@@ -10060,7 +10054,7 @@ function findTask218(training=false){
     ['挑战','宝可方块 · 培养与配队','bloc','十人队 方块队伍 先练谁 能量方块 宝可梦块'],['挑战','糖果工厂 · 培养与配队','candy','糖工 糖厂 先练谁'],['挑战','对战塔配队','tower','爬塔 24只'],['挑战','阿尔宙斯世界首领','bosses:target-493','世界boss 世界BOSS'],['挑战','首领配队和培养','bosses','传说 boss'],['挑战','BOSS 胜率计算器（自有+借宠调队）','bosscalc','胜率 计算器 借宠 试算 boss 队伍'],['挑战','传说超级闪光攻略','megashiny630','异色捕获 传说超级团体战'],['挑战','团体战配队','raids','团战'],['挑战','地下派遣与收益','ug','探险'],['挑战','主线通关','story','推图'],['挑战','联盟精英','league',''],
     ['饲育屋','闪光亲本补图鉴','breed','生蛋 异色 繁殖'],['饲育屋','孵蛋闪光预测','breed:eggs','孵化器 蛋序 生蛋 闪光蛋'],['饲育屋','多久能喂糖和满级','breed:eta','寄养 黄线'],
     ['收集','闪光狙击','wild','异色'],['收集','指定狙击与自动重置','wild:hunt','洛托姆 双问号'],['收集','狙击战报','wild:results','闪光记录'],['收集','刷超级石','mega','mega 巨石 刷石 mega石'],['收集','查图鉴缺口','dex',''],['活动','交换','trade','npc 心愿'],['活动','游戏城','casino','老虎机 弹珠机 推币机 复投'],['收集','我的盒子','box',''],
-    ['挂机','挂机与轮班','home:pilot','自动 空闲轮班'],['挂机','挂机地点和车头','farm','一拖五'],['挂机','最近收获','gain',''],['挂机','设置','rem','省电']];
+    ['挂机','常用功能','home:pilot','自动挂机 挂机与轮班 空闲轮班'],['挂机','手动练级与车头','farm','一拖五 挂机地点'],['挂机','最近收获','gain',''],['挂机','设置','rem','省电']];
   const tasks=source.map(([old,title,to,alias])=>{
     const group=group2111(to.split(':')[0])[1];
     const legacy={home:'冒险',farm:'冒险',gain:'冒险',rem:'冒险',story:'进度',bosses:'进度',league:'进度',box:'队伍',lv:'队伍',breed:'活动',trade:'活动',casino:'活动',ug:'活动',raids:'赛事',tower:'赛事',candy:'赛事',bloc:'赛事'};
@@ -10159,7 +10153,7 @@ const groupPaths767={
 function navHtml(subOnly=false){
   const group=group2111(TAB);
   const kalosDone=!!SNAP?.story?.badges?.includes('Maître Kalos');
-  const short={home:'总览',farm:'挂机练级',story:kalosDone?'主线(已通)':'主线',raids:'首领团战',box:'盒子',lv:'终极培养',ug:'地下',bloc:'宝可方块',candy:'糖果工厂'};
+  const short={home:'总览',farm:'手动练级',story:kalosDone?'主线(已通)':'主线',raids:'首领团战',box:'盒子',lv:'终极培养',ug:'地下',bloc:'宝可方块',candy:'糖果工厂'};
   const btn=(k,label,active,title,extra='')=>'<button type="button" data-t="'+k+'" aria-label="'+title+'" title="'+title+'" class="'+(active?'on':'')+'"'+(active?' aria-current="page"':'')+'>'+label+extra+'</button>';
   const isSubOn=k=>k===TAB||k==='raids'&&['bosses','league','bosscalc','megashiny630'].includes(TAB)||k==='farm'&&(TAB==='giant'||TAB==='gain'||TAB==='casino');
   const sub=group[2].map(k=>btn(k,short[k]||TABLABEL[k],isSubOn(k),TABLABEL[k])).join('');
