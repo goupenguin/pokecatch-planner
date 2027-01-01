@@ -58,8 +58,26 @@ function parisAt(ts){
 const PARC=new Map();const PAR=x=>{let v=PARC.get(x);if(v===undefined){v=new Date(String(x).replace(' ','T')+':00+08:00').getTime();if(PARC.size>5000)PARC.clear();PARC.set(x,v)}return v};
 // The bundled schedule is immutable. Keep its original ordering, including ties.
 const windowTimes=new WeakMap();
-function megaWindows(mega){
-  const rows=mega.windows;
+function megaWindows(data,snap,now){
+  const calendar=G.PCP?.stoneCalendar?.(data,snap,now);
+  if(calendar){
+    if(windowTimes.has(calendar))return windowTimes.get(calendar);
+    const groups=new Map();
+    for(const x of calendar.slots){
+      const key=x.s+'|'+x.e+'|'+x.ci+'|'+x.raid;
+      let slot=groups.get(key);
+      if(!slot){
+        slot={st:x.s,en:x.e,w:{s:x.s,ch:x.ch,st:[],id:key}};
+        groups.set(key,slot);
+      }
+      if(!slot.w.st.includes(x.stone.zh))slot.w.st.push(x.stone.zh);
+    }
+    const slots=[...groups.values()];
+    windowTimes.set(calendar,slots);
+    return slots;
+  }
+  // A previous JSON package can still supply explicit clock ranges.
+  const rows=data.mega.windows;
   if(!Array.isArray(rows))return [];
   if(!windowTimes.has(rows))windowTimes.set(rows,rows.map(w=>({w,st:PAR(w.s),en:PAR(w.e)})));
   return windowTimes.get(rows);
@@ -107,8 +125,8 @@ function nextStones(nearby,stones,missing,now){
 // Cache just the visible time slice. A changed inventory is read on every
 // call. Ignore already expired schedules without filtering all stones.
 let range441;
-function nearbyStones441(mega,now){
-  const all=megaWindows(mega);
+function nearbyStones441(data,snap,now){
+  const all=megaWindows(data,snap,now);
   if(range441?.all===all&&range441.from<=now&&now<range441.until)return range441;
   const rows=[];let until=Infinity;
   for(const slot of all){
@@ -167,7 +185,7 @@ function eventInputs(s,p,scheduledOnly=false){
   const trade=p.on.trade&&(Array.isArray(s?.tradeDeadlines214)?s.tradeDeadlines214:
     [s?.tradeExp,Array.isArray(s?.trade107?.offers)?s.trade107.offers.map(o=>o?.expires):null]);
   return [!!s,s?.seed,p,p.on.berry&&[s?.linkSide||s?.link?.side,s?.buffs],
-    p.on.egg&&s?.eggs,trade,p.on.mega&&[s?.mega?.g,s?.mega?.s],
+    p.on.egg&&s?.eggs,trade,p.on.mega&&[s?.mega?.g,s?.mega?.s,G.PCP?.skyInputs?.(s)],
     !scheduledOnly&&p.on.pad&&s?.rst?.padDay?[s.rst.padDay,s.bossN]:null];
 }
 // Live reminders follow the current throw. They never arm a clock alarm.
@@ -213,14 +231,14 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
     if(P.on.weekly){if(p.dow===2&&p.h<3)weekly(midnight);weekly(nextParis(2,0,0,now))}
   }
   const wb=P.on.world&&nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,startMs:wb,endMs:wb,span:lead,urgent:false,title:'世界首领快开放',body:`${BJ(wb)} 开放世界首领。`});
-  const schedule=P.on.mega&&data?.mega&&nearbyStones441(data.mega,now);
+  const schedule=P.on.mega&&data?.mega&&nearbyStones441(data,snap,now);
   const missing=schedule&&missingColours723(schedule,data.mega.stones,snap);
   if(missing){
     for(const slot of schedule.rows){
       const want=missingStones723(slot,data.mega.stones,missing);if(!want.length)continue;
       const {w,st,en}=slot;
       const names=want.map(s=>s.zh+(missing.get(s)===1?'（只缺异色）':missing.get(s)===2?'（只缺普通）':'')).join('、');
-      add({key:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,startMs:st,endMs:en,span:en-(st-lead),urgent:false,title:now>=st?`\u8d85\u7ea7\u77f3\u65f6\u6bb5\u5df2\u5f00\u59cb\uff0c\u5269\u4f59 ${Math.ceil((en-now)/MIN)} \u5206\u949f`:`\u8d85\u7ea7\u77f3\u65f6\u6bb5 ${Math.ceil((st-now)/MIN)} \u5206\u949f\u540e\u5f00\u59cb`,body:`${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
+      add({key:w.id?`mega|${w.id}`:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,startMs:st,endMs:en,span:en-(st-lead),urgent:false,title:now>=st?`\u8d85\u7ea7\u77f3\u65f6\u6bb5\u5df2\u5f00\u59cb\uff0c\u5269\u4f59 ${Math.ceil((en-now)/MIN)} \u5206\u949f`:`\u8d85\u7ea7\u77f3\u65f6\u6bb5 ${Math.ceil((st-now)/MIN)} \u5206\u949f\u540e\u5f00\u59cb`,body:`${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
   if(P.on.trade)for(const {at,key,label} of tradeTimers214(snap,now))
     add({key,kind:'trade',at:at-lead,startMs:at,endMs:at,span:lead,urgent:false,title:label+'快到期',body:`你挂出的${label}于 ${HM(at)} 到期。`});
   out.sort((a,b)=>a.at-b.at);return out}
@@ -261,8 +279,8 @@ function ugTeams(snap,now=Date.now()){const U=snap&&snap.under;if(!U||!Array.isA
 const PCP_NAMES_G=()=>((typeof self!=='undefined'?self:window).PCP_NAMES)||{biome:{}};
 // Cache the active schedule only up to the next open/close. Never cache a player's inventory.
 let activeSchedule;
-function activeWindows(mega,now){
-  const rows=nearbyStones441(mega,now).rows;
+function activeWindows(data,snap,now){
+  const rows=nearbyStones441(data,snap,now).rows;
   if(activeSchedule?.rows===rows&&now>=activeSchedule.from&&now<activeSchedule.until)return activeSchedule.slots;
   const slots=[];let until=Infinity;
   for(const x of rows){
@@ -288,14 +306,14 @@ function megaEnds(snap,data,now,push){
   const h=3600000,day=24*h,bj=((now+8*h)%day+day)%day,night=bj<8*h||bj>=20*h;
   const phase=(night?scheduleIndex.night:scheduleIndex.day).filter(s=>missing(s.k)).map(s=>s.zh);
   const seen=new Set();
-  for(const {w,en} of activeWindows(mega,now)){
+  for(const {w,en} of activeWindows(data,snap,now)){
     const want=(w.st||[]).filter(zh=>scheduleIndex.byName.has(zh)&&missing(scheduleIndex.byName.get(zh)));
     if(!want.length)continue;
     const text='超级石时段结束（'+want.slice(0,2).join('、')+(want.length>2?'…':'')+'）';
     if(!seen.has(en+text))push(en,'mega',text);
     seen.add(en+text);
   }
-  if(phase.length){
+  if(phase.length&&!data.route?.r){
     const at=now-bj+(bj<8*h?8:night?32:20)*h;
     push(at,'mega',(night?'夜晚':'白天')+'超级石时段结束（'+phase.slice(0,2).join('、')+(phase.length>2?'…':'')+'）');
   }
@@ -413,7 +431,7 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   const eggs=(snap.eggs||[]).filter(e=>e&&Number.isFinite(+e.hatchAt));const ready=eggs.filter(e=>+e.hatchAt<=now);
   if(ready.length){const ns=[...new Set(ready.map(e=>eggName(e.id,data)).filter(Boolean))];out.push({pri:0,portraits:[...new Set(ready.map(e=>e.id))].slice(0,4),icon:'🥚',txt:`培育屋有 ${ready.length} 个蛋可以领了`,sub:ns.length?ns.slice(0,4).join('、')+(ns.length>4?' 等':''):'回培育屋领一下'})}
   else{const nx=eggs.filter(e=>+e.hatchAt>now).sort((a,b)=>a.hatchAt-b.hatchAt)[0];if(nx&&+nx.hatchAt-now<=12*3600e3){const n=eggName(nx.id,data);out.push({pri:6,portraits:[nx.id],icon:'🥚',txt:`下一个蛋 ${sh(+nx.hatchAt)}后孵好`,sub:`${n?n+'蛋，':''}${HM(+nx.hatchAt)}`})}}
-  const nearby=data?.mega&&nearbyStones441(data.mega,now);
+  const nearby=data?.mega&&nearbyStones441(data,snap,now);
   const missing=nearby&&missingColours723(nearby,data.mega.stones,snap);
   if(missing){
     // 游戏掉落规则：有普通的只会掉异色；有异色的只会掉普通；都没有时两种都可能（异色约 10%）

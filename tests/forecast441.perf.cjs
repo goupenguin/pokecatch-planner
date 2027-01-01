@@ -21,7 +21,7 @@ async function size(source){
  return Buffer.byteLength(JSON.stringify(result.save.raids));
 }
 (async()=>{
- const oldGame=old('game.js'),M=require('../chrome/data/mega.json');
+ const oldGame=old('game.js'),M=require('./legacy-weather.cjs')('mega');
  const t=Date.parse('2026-12-24T13:27:48+08:00'),end=(Math.floor(t/36e5)+1)*36e5;
  const raid=M.stones.find(r=>r.k==='pidgeotite');
  let parses=0,paints=0;

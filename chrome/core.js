@@ -5022,9 +5022,9 @@ function wildFilterMatch(itemOrState,filter,keepOk){
   if(f==='have')return st==='have';
   return true;
 }
-// Game 0.6.233. A chapter shares one roll, then each outdoor route
-// translates unsupported weather. Most routes accept rain, sun and storm.
-const routeClimate={"0|Route 1":"rain storm","0|Route 2":"rain storm","0|Forêt de Jade":"rain storm","1|Route 3":"rain snow storm","1|Mont Sélénite":"","1|Route 4":"rain storm","1|Pont Pépite":"rain storm","2|Route 5":"rain storm","2|Route 6":"rain storm","2|Route 11":"rain storm","2|Grotte Taupiqueur":"","3|Route 9":"rain snow storm","3|Route 10":"rain snow storm","3|Grotte":"","3|Route 8":"rain storm","3|Route 7":"rain storm","4|Tour Pokémon":"","4|Route 12-13":"rain storm","4|Route 14-15":"rain storm","4|Parc Safari":"rain storm","5|Piste Cyclable":"rain storm","5|Routes 7-8":"rain storm","6|Routes 19-20":"rain storm","6|Centrale":"","6|Îles Écume":"rain storm","6|Manoir Pokémon":"","7|Route 21":"rain storm","7|Route 1":"rain storm","7|Forêt de Jade":"rain storm","7|Route 22":"rain storm","8|Route 23":"rain snow storm","8|Route Victoire":"","14|Route 29":"rain storm","14|Routes 30-31":"rain storm","14|Tour Chétiflor":"","15|Route 32":"rain storm","15|Ruines d'Alpha":"rain storm","15|Caves Jumelles":"","15|Route 33":"rain storm","15|Puits Ramoloss":"","16|Bois aux Chênes":"rain storm","16|Route 34":"rain storm","16|Route 35":"rain storm","17|Parc Naturel":"rain storm","17|Route 36":"rain storm","17|Route 37":"rain storm","17|Tour Cendrée":"","18|Route 38":"rain storm","18|Route 39":"rain storm","18|Routes 40-41":"rain storm","19|Îles Tourbillon":"","19|Route 39":"rain storm","20|Route 42":"rain snow storm","20|Mont Creuset":"","20|Route 43":"rain storm","20|Lac Colère":"rain storm","21|Route 43":"rain storm","21|Repaire Rocket":"","21|Repaire Rocket B2":"","22|Doublonville":"rain","22|Sous-sol":"","23|Route 44":"rain snow storm","23|Route de Glace":"","23|Routes 45-46":"rain snow storm","23|Antre du Dragon":"rain storm","24|Route 26":"rain snow storm","24|Route 27":"rain snow storm","24|Route Victoire":"","30|Route 22":"rain storm","30|Route 28":"rain snow storm","30|Mont Argenté":"","30|Sommet":"snow storm","32|Tunnel Mérazon":"","32|Grotte Granite":"","33|Épave":"","34|Chemin Ardent":"","34|Route 113":"ash sun","35|Chutes Météore":"rain storm","36|Désert de la Route 111":"sand sun","36|Tour Mirage":"sand sun","36|New Lavandia":"","36|Tunnel Mérazon":"","38|Mont Mémoria":"","38|Sommet du Mont Mémoria":"fog rain snow","38|Planque Aqua":"","39|Grotte Tréfonds":"","39|Salle de glace":"","40|Planque Magma":"","40|Fonds marins":"","40|Caverne Fondmer":"","41|Grotte Origine":"","42|Route Victoire":"","48|Entrée de Charbourg":"","48|Mine de Charbourg":"","49|Vieux Château":"","50|Route 206":"rain sun snow storm","50|Grotte Revêche":"","50|Route 207":"rain sun snow storm","50|Mont Couronné":"","50|Square Paisible":"rain sun","51|Tour Perdue":"","51|Route 215":"rain fog","52|Tunnel du Ruinemaniac":"","52|Grand Marais":"rain fog","52|Route 212 (sud)":"rain fog","53|Route 210 (nord)":"fog rain","53|Route 211":"rain sun snow storm","53|Mont Couronné (Route 211)":"","54|Île de Fer":"","55|Mont Couronné (Route 216)":"","55|Route 216":"snow blizzard","55|Route 217":"blizzard snow","55|Rive du Lac Savoir":"blizzard snow","55|Lac Savoir":"blizzard snow","57|Mont Couronné":"","57|Mont Couronné enneigé":"snow blizzard fog","59|Route Victoire":"","65|Route 225":"rain sun snow storm","65|Route 227":"ash sun","65|Route 228":"sand sun","65|Mont Abrupt":"","66|Vestiges du Rêve":"fog rain sun","67|Veine Souterraine":"","69|Route 4":"sand sun","69|Désert Délassant":"sand sun","69|Château Enfoui":"","70|Route 4 (nord)":"sand sun","71|Pont Yoneuve":"rain storm","71|Hangar Frigorifique":"","72|Grotte Électrolithe":"","72|Grotte Parsemille":"","73|Route 7":"snow rain blizzard","73|Tour des Cieux":"","73|Route 7 (nord)":"snow rain blizzard","73|Mont Foré":"","74|Tourbière Flocombe":"rain fog","74|Route 8":"rain fog","74|Tour Dragospire":"snow rain blizzard","76|Route Victoire":"","83|Pont du Hameau":"rain storm","83|Bois des Illusions":"fog rain","83|Grotte Cyclopéenne":"","86|Cave Connecterre":"","87|Route 9":"sand sun","87|Grotte Étincelante":"","88|Grotte Miroitante":"","90|Route 13":"sand sun","90|Route 13 (nord)":"sand sun","91|Route 14":"rain fog storm","92|Caverne Gelée":"","92|Route 17":"snow blizzard","94|Route 18":"rain sun snow storm","94|Route 19":"rain fog snow","94|Route 19 (ouest)":"rain fog snow","95|Route 20":"fog rain","95|Route Victoire":"","95|Route Victoire (sommet)":"","101|Grotte Coda":"","101|Grotte Coda (fond)":""};
+// A chapter shares one roll. Only non-default routes need a climate mask.
+// For a repeated name, a trainer-only step must not override the encounter route.
+const routeClimate={"0|Route 1":"rain storm","0|Route 2":"rain storm","0|Forêt de Jade":"rain storm","1|Route 3":"rain snow storm","1|Mont Sélénite":"","1|Route 4":"rain storm","1|Pont Pépite":"rain storm","2|Route 5":"rain storm","2|Route 6":"rain storm","2|Océane":"","2|Route 11":"rain storm","2|Grotte Taupiqueur":"","3|Route 9":"rain snow storm","3|Route 10":"rain snow storm","3|Grotte":"","3|Route 8":"rain storm","3|Route 7":"rain storm","4|Tour Pokémon":"","4|Route 12-13":"rain storm","4|Route 14-15":"rain storm","4|Parc Safari":"rain storm","5|Piste Cyclable":"rain storm","5|Repaire Rocket":"","5|Routes 7-8":"rain storm","5|Sylphe SARL":"","6|Routes 19-20":"rain storm","6|Centrale":"","6|Îles Écume":"","6|Manoir Pokémon":"","7|Route 21":"rain storm","7|Route 1":"rain storm","7|Forêt de Jade":"rain storm","7|Route 22":"rain storm","8|Route 23":"rain snow storm","8|Route Victoire":"","9|Salle":"","10|Salle":"","11|Salle":"","12|Salle":"","13|Salle":"","14|Route 29":"rain storm","14|Routes 30-31":"rain storm","14|Tour Chétiflor":"","15|Route 32":"rain storm","15|Ruines d'Alpha":"rain storm","15|Caves Jumelles":"","15|Route 33":"rain storm","15|Puits Ramoloss":"","16|Bois aux Chênes":"rain storm","16|Route 34":"rain storm","16|Route 35":"rain storm","17|Parc Naturel":"rain storm","17|Route 36":"rain storm","17|Route 37":"rain storm","17|Tour Cendrée":"","18|Route 38":"rain storm","18|Route 39":"rain storm","18|Routes 40-41":"rain storm","19|Îles Tourbillon":"","19|Route 39":"rain storm","19|Phare d'Oliville":"","20|Route 42":"rain snow storm","20|Mont Creuset":"","20|Route 43":"rain storm","20|Lac Colère":"rain storm","21|Route 43":"rain storm","21|Repaire Rocket":"","21|Repaire Rocket B2":"","22|Doublonville":"rain","22|Sous-sol":"","22|Tour Radio":"","23|Route 44":"rain snow storm","23|Route de Glace":"","23|Routes 45-46":"rain snow storm","23|Antre du Dragon":"","24|Route 26":"rain snow storm","24|Route 27":"rain snow storm","24|Route Victoire":"","25|Salle":"","26|Salle":"","27|Salle":"","28|Salle":"","29|Salle":"","30|Route 22":"rain storm","30|Route 28":"rain snow storm","30|Mont Argenté":"","30|Sommet":"snow storm","32|Tunnel Mérazon":"","32|Grotte Granite":"","33|Épave":"","34|Chemin Ardent":"","34|Route 113":"ash sun","35|Chutes Météore":"rain storm","35|Mont Chimnée":"storm sun","36|Désert de la Route 111":"sand sun","36|Tour Mirage":"sand sun","36|New Lavandia":"","36|Tunnel Mérazon":"","37|Institut Météo":"","38|Mont Mémoria":"","38|Sommet du Mont Mémoria":"fog rain snow","38|Planque Aqua":"","39|Grotte Tréfonds":"","39|Salle de glace":"","39|Centre Spatial":"","40|Planque Magma":"","40|Fonds marins":"","40|Caverne Fondmer":"","41|Grotte Origine":"","42|Route Victoire":"","43|Salle":"","44|Salle":"","45|Salle":"","46|Salle":"","47|Salle":"","48|Entrée de Charbourg":"","48|Mine de Charbourg":"","49|Vieux Château":"","49|Bâtiment Galaxie de Vestigion":"","50|Route 206":"rain snow storm sun","50|Grotte Revêche":"","50|Route 207":"rain snow storm sun","50|Mont Couronné":"","50|Square Paisible":"rain sun","51|Tour Perdue":"","51|Route 215":"fog rain","52|Hangar Galaxie":"","52|Tunnel du Ruinemaniac":"","52|Grand Marais":"fog rain","52|Route 212 (sud)":"fog rain","53|Route 210 (nord)":"fog rain","53|Route 211":"rain snow storm sun","53|Mont Couronné (Route 211)":"","54|Île de Fer":"","55|Mont Couronné (Route 216)":"","55|Route 216":"blizzard snow","55|Route 217":"blizzard snow","55|Rive du Lac Savoir":"blizzard snow","55|Lac Savoir":"blizzard snow","56|QG Galaxie":"","57|Mont Couronné":"","57|Mont Couronné enneigé":"blizzard fog snow","59|Route Victoire":"","60|Salle":"","61|Salle":"","62|Salle":"","63|Salle":"","64|Salle":"","65|Route 225":"rain snow storm sun","65|Route 227":"ash sun","65|Route 228":"sand sun","65|Mont Abrupt":"","66|Ogoesse":"rain sun","66|Vestiges du Rêve":"fog rain sun","67|Veine Souterraine":"","67|Maillard":"rain sun","68|Pont Sagiciel":"rain storm","68|Volucité":"rain sun","69|Route 4":"sand sun","69|Désert Délassant":"sand sun","69|Château Enfoui":"","70|Route 4 (nord)":"sand sun","70|Méanville":"rain sun","71|Pont Yoneuve":"rain storm","71|Port Yoneuve":"rain sun","71|Hangar Frigorifique":"","72|Grotte Électrolithe":"","72|Grotte Parsemille":"","73|Route 7":"blizzard rain snow","73|Tour des Cieux":"","73|Route 7 (nord)":"blizzard rain snow","73|Mont Foré":"","73|Flocombe":"rain sun","74|Tourbière Flocombe":"fog rain","74|Route 8":"fog rain","74|Tour Dragospire":"blizzard rain snow","75|Janusia":"rain sun","76|Route Victoire":"","77|Salle":"","78|Salle":"","79|Salle":"","80|Salle":"","81|Palais de N":"","82|Palais de N":"","83|Pont du Hameau":"rain storm","83|Ville Noire":"rain sun","83|Bois des Illusions":"fog rain","83|Grotte Cyclopéenne":"","85|Illumis":"rain sun","85|Illumis (Avenue)":"rain sun","85|Illumis (Tour Prismatique)":"rain sun","86|Fort-Vanitas":"rain sun","86|Cave Connecterre":"","87|Route 9":"sand sun","87|Grotte Étincelante":"","88|Grotte Miroitante":"","89|Port Tempères":"rain sun","90|Route 13":"sand sun","90|Illumis":"rain sun","90|Route 13 (nord)":"sand sun","90|Centrale de Kalos":"","90|Illumis (Tour Prismatique)":"rain sun","91|Route 14":"fog rain storm","91|Usine de Poké Balls":"","92|Hôtel Désolation":"","92|La Frescale":"rain sun","92|Caverne Gelée":"","92|Route 17":"blizzard snow","92|Flusselles":"rain sun","93|Illumis":"rain sun","93|Labos Lysandre":"","93|Cromlac’h":"rain sun","93|Repaire Team Flare":"","93|Repaire Team Flare (fond)":"","94|Route 18":"rain snow storm sun","94|Route 19":"fog rain snow","94|Route 19 (ouest)":"fog rain snow","94|Auffrac-les-Congères":"rain sun","95|Route 20":"fog rain","95|Route Victoire":"","95|Route Victoire (sommet)":"","96|Salle":"","97|Salle":"","98|Salle":"","99|Salle":"","100|Salle":"","101|Batisques":"rain sun","101|Maison de Combat":"","101|Grotte Coda":"","101|Grotte Coda (fond)":""};
 const raidSkies={
  '0|Route 1':['pidgeotite','gale'],'0|Route 2':['pidgeotite','gale'],
  '4|Route 12-13':['slowbronite','rain'],'20|Lac Colère':['gyaradosite','storm'],
@@ -5057,13 +5057,16 @@ function wildSky(ci,name,indoor,t,roam,table){
     const i=slot-Math.floor(wxEpoch739(table.t0)/3600000);
     if(i>=0&&i<series.length)return calm(series[i]||null);
   }
+  return calm(routeSky(ci,key,slot));
+}
+const skyTranslations={rain:['snow'],storm:['rain','snow'],snow:['rain','blizzard'],blizzard:['snow','rain']};
+function routeSky(ci,key,slot){
   const climate=zoneClimates[ci],allowed=routeClimate[key]??'rain sun storm';
   if(!climate||!allowed)return null;
-  const raw=chapterSky(ci,slot,wildIsNight(t),climate);
+  const raw=chapterSky(ci,slot,wildIsNight(slot*3600000),climate);
   if(!raw)return null;
-  const translated={rain:['snow'],storm:['rain','snow'],snow:['rain','blizzard'],blizzard:['snow','rain']};
   const types=allowed.split(' ');
-  return calm([raw,...(translated[raw]||[])].find(x=>types.includes(x))||null);
+  return types.includes(raw)?raw:skyTranslations[raw]?.find(x=>types.includes(x))||null;
 }
 // Split the shiny stream at the exact expiry. Never infer extra boosted
 // encounters beyond the measured pace, or apply a future rate to earlier rolls.
@@ -5720,18 +5723,10 @@ const weatherRaidRoutes565={
   sharpedonite:{ci:39,name:'Route 124',when:'rain'},
   glalitite:{ci:38,name:'Sommet du Mont Mémoria',when:'snow'}
 };
-const raidSkyTrans565={rain:['snow'],storm:['rain','snow'],snow:['rain','blizzard'],blizzard:['snow','rain']};
 function naturalRaidSlot565(key,slot){
   const cfg=weatherRaidRoutes565[key];
   if(!cfg)return false;
-  const climate=zoneClimates[cfg.ci];
-  if(!climate)return false;
-  const night=wildIsNight(slot*3600000);
-  const raw=chapterSky(cfg.ci,slot,night,climate);
-  if(!raw)return false;
-  const allowed=(routeClimate[cfg.ci+'|'+cfg.name]??'rain sun storm').split(' ');
-  const rolled=[raw,...(raidSkyTrans565[raw]||[])].find(x=>allowed.includes(x)&&!(night&&x==='sun'))||null;
-  return rolled===cfg.when;
+  return routeSky(cfg.ci,cfg.ci+'|'+cfg.name,slot)===cfg.when;
 }
 function rawRaidSlot559(key,slot){
   let n=0;
@@ -5792,6 +5787,98 @@ G.PCP.raidSpanStart565=function(key,time,roamOrSnap){
   return y*3600000;
 };
 G.PCP.roamBuffSlot559=roamBuffSlot559;
+// Same conditions for the map, the catalogue and notifications. Encounter
+// weather and a stone's extra drop rule are independent constraints.
+function stonePhase(t){return wildIsNight(t)?'night':'day'}
+function stoneWhen(when,phase,sky){
+  return !when||when===(when==='day'||when==='night'?(phase==='night'?'night':'day'):sky);
+}
+G.PCP.stoneWhen=stoneWhen;
+function stoneMatches(when,ci,name,indoor,t,roam,table){
+  if(!when)return true;
+  if(indoor)return false;
+  const sky=when==='day'||when==='night'?null:wildSky(ci,name,false,t,roam,table);
+  return stoneWhen(when,stonePhase(t),sky);
+}
+G.PCP.stoneMatches=stoneMatches;
+G.PCP.stoneRouteChance=function(route,t,roam,table){
+  if(!route.pc)return route.p||0;
+  const last=route.nodes.at(-1),phase=stonePhase(t);
+  const sky=wildSky(route.ci,last.nm,last.indoor,t,roam,table)||'clear';
+  return route.pc[phase+'|'+sky]||0;
+};
+// A calendar contains public time intervals only. Do not retain an account,
+// inventory or party. Keep at most one hour per route table, even across saves.
+const stoneCalendars=new WeakMap();
+const stoneWeatherLabel={rain:'下雨',storm:'雷暴',sun:'大晴天',fog:'起雾',snow:'下雪',gale:'刮大风',blizzard:'暴风雪',day:'白天',night:'夜间'};
+function skyInputs(s){
+  const r=s?.roam;
+  return [r?.megaThrough,r?.at,r?.caught,roamBuffSig559(s)];
+}
+G.PCP.skyInputs=skyInputs;
+G.PCP.stoneCalendar=function(data,snap,now=Date.now()){
+  const source=data?.route?.r,stones=data?.mega?.stones,table=data?.wx;
+  if(!source||!stones?.length||!Number.isFinite(now))return null;
+  const H=3600000,hour=Math.floor(now/H)*H,end=hour+168*H;
+  const sig=JSON.stringify(skyInputs(snap)),tz=new Date(now).getTimezoneOffset();
+  const old=stoneCalendars.get(source);
+  if(old?.hour===hour&&old.stones===stones&&old.table===table&&old.sig===sig&&old.tz===tz)return old;
+  const slots=[],byKey=new Map(),roam=snap?.roam;
+  const changes=new Set();
+  // Phase changes follow device time. Preserve half-hour offsets, DST and
+  // mid-hour roaming expiries in addition to the game's hourly weather.
+  for(let t=hour-14*H;t<=end;t+=H)changes.add(t);
+  for(let d=-1;d<=8;d++){
+    const date=new Date(hour);date.setDate(date.getDate()+d);
+    for(const h of [8,20]){
+      const at=date.setHours(h,0,0,0);
+      if(at>hour-14*H&&at<end)changes.add(at);
+    }
+  }
+  for(const item of Object.values(roam?.at||{})){
+    const at=+item?.until;
+    if(at>hour-14*H&&at<end)changes.add(at);
+  }
+  const times=[...changes].sort((a,b)=>a-b);
+  for(const stone of stones){
+    const list=[];
+    for(const route of source[stone.k]||[]){
+      const raid=route.kind==='raid',node=route.nodes?.at(-1);
+      let when=route.when||stone.when;
+      if(!raid&&!when&&route.pc){
+        const phases=new Set(Object.keys(route.pc).filter(k=>route.pc[k]>0).map(k=>k.split('|')[0]));
+        if(phases.size===1)when=phases.values().next().value;
+      }
+      if(!raid&&(!node||!when))continue;
+      const wx=raid?route.whenZh||stone.weatherZh||'团体战':stoneWeatherLabel[when]||when;
+      let prev;
+      const add=(s,e)=>{
+        if(prev&&prev.e===s){prev.e=e;return}
+        prev={s,e,ch:route.ch,ci:route.ci,wx,raid,stone};
+        list.push(prev);
+      };
+      if(raid){
+        for(let t=hour;t<end;t+=H){
+          if(!raidHour(stone.k,t,snap))continue;
+          const start=t===hour?G.PCP.raidSpanStart565(stone.k,t,snap)??t:t;
+          add(start,t+H);
+        }
+      }else{
+        for(let i=0;i<times.length-1;i++){
+          const t=times[i];
+          if(stoneMatches(when,route.ci,node.nm,node.indoor&&route.kind!=='wild',t,roam,table))add(t,times[i+1]);
+        }
+      }
+    }
+    const active=list.filter(x=>x.e>hour).sort((a,b)=>a.s-b.s||a.e-b.e);
+    byKey.set(stone.k,active);
+    slots.push(...active);
+  }
+  slots.sort((a,b)=>a.s-b.s||a.e-b.e);
+  const result={hour,end,sig,tz,stones,table,byKey,slots};
+  stoneCalendars.set(source,result);
+  return result;
+};
 // Chapter battles advance on a win or loss. Only a win of the matching
 // color can change its stone counter. Old saves may lack both counters.
 G.PCP.chapterOdds441=function(raid,mega,live){
@@ -5810,16 +5897,9 @@ G.PCP.chapterOdds441=function(raid,mega,live){
   };
   return {attempts,shiny:forced?1:base,n:forced?null:color(false),s:ownCnt(mega,key,true)>0?null:color(true)};
 };
-G.PCP.stoneSky=function(ci,name,time,roam){
-  const override=wildRoamWeather(roam,ci,time);
-  if(override)return override;
-  if(ci===0&&name==='Route 1'&&raidHour('pidgeotite',time,roam))return 'gale';
-  if(ci===38&&name==='Sommet du Mont Mémoria'&&raidHour('glalitite',time,roam))return 'snow';
-  if(!zoneClimates[ci])return null;
-  const raw=chapterSky(ci,Math.floor(time/3600000),wildIsNight(time),zoneClimates[ci]);
-  if(ci===38)return raw==='storm'?'rain':['rain','fog','snow'].includes(raw)?raw:'clear';
-  if(raw==='snow')return 'rain';
-  return ['sun','rain','storm'].includes(raw)?raw:'clear';
+G.PCP.stoneSky=function(ci,name,time,roam,table){
+  if(!zoneClimates[ci]&&ci!==40)return null;
+  return wildSky(ci,name,false,time,roam,table)||'clear';
 };
 // Raid forecasts depend on the hour, stone and optional roam buff window.
 let hour472;
@@ -7837,7 +7917,7 @@ function routeYield175(P,s,W,wx,c,d,route,source,now,ph,ctx,parts){
           if(!r.wild||!route.places.has(r.nm)||!P.wildRouteActive(r,now))continue;
           const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
           if(d.when&&r.indoor&&!d.inside&&d.gem!=='houndoominite')continue;
-          if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
+          if(d.when&&!P.stoneWhen(d.when,ph,sky))continue;
           const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
           let sum=0,hit=0;
           for(const x of pool){sum+=x.w;if(d.fam.includes(x.id))hit+=x.w*(1+4*hordeProb559(x.id,u559,hm559))}
@@ -7995,7 +8075,7 @@ function routes7(s,W,L,wx,now=Date.now(),both=false){
       if(!sum)continue;
       for(const {d,want,chance,hordeChance} of new Set(rules)){
         if(d.when&&r.indoor&&!d.inside&&d.gem!=='houndoominite')continue;
-        if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
+        if(d.when&&!P.stoneWhen(d.when,ph,sky))continue;
         let hitExp=0;
         for(const b of pool){
           if(!d.fam.includes(b.id))continue;

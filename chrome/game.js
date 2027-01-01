@@ -7118,7 +7118,13 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
 });
 
 let XPT=null;loadDataOnce('xp').then(j=>{XPT=j;window.__pcpXPT=j}).catch(()=>{});
-let MEGA=null;Promise.all([loadDataOnce('mega'),loadDataOnce('species').catch(()=>null)]).then(([j,sj])=>{MEGA={mega:j,species:sj?{sp:Object.fromEntries(Object.entries(sj.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}:null};window.__pcpMEGA=MEGA;syncBanner494()}).catch(()=>{});
+let MEGA=null;
+Promise.all(['mega','route','wx','species'].map(k=>loadDataOnce(k).catch(()=>null))).then(([mega,route,wx,species])=>{
+  if(!mega)return;
+  const sp=species&&Object.fromEntries(Object.entries(species.sp||{}).map(([k,v])=>[k,{n:v?.n}]));
+  window.__pcpMEGA=MEGA={mega,route,wx,species:sp?{sp}:null};
+  syncBanner494();
+}).catch(e=>swallow588('reminders.data',e));
 function dexMegaRows(id,save,mega,live,routes,now){
   const state=save.mega||{},trainer=save.trainer;
   const roll=trainer?.since!=null&&trainer.id!=null?PCP.mkRoll(live.key,trainer.since,trainer.id):null;
@@ -7175,9 +7181,9 @@ function dexMegaRows(id,save,mega,live,routes,now){
       const start=PCP.nextMegaHour(key,now,save),end=start!=null?(PCP.raidEnd445?.(key,start,save)||start+3600000):0;
       lines.push(start==null?'未来 7 天未预测到窗口':`${start<=now?'开放时段':'下次开放'} · ${format(start)}–${format(end).slice(-5)}`);
     }else if(rule.when&&!['day','night'].includes(rule.when)){
-      const parse=value=>Date.parse(value.replace(' ','T')+':00+08:00');
-      const win=mega.windows.find(entry=>entry.st.includes(stone.zh)&&parse(entry.e)>now&&sources.some(source=>source.ch===entry.ch));
-      if(win)lines.push(`预报 · ${win.ch} ${win.s.slice(5)}–${win.e.slice(11)}`);
+      const calendar=PCP.stoneCalendar({mega,route:routes,wx:window.__pcpWX},save,now);
+      const win=calendar?.byKey.get(key)?.find(x=>!x.raid&&x.e>now);
+      if(win)lines.push(`预报 · ${win.ch} ${format(win.s)}–${format(win.e).slice(-5)}`);
     }
     row.progress=raid?'已打 '+count+' 场（含战败）':`已累计 ${count} ${unit}`+(drop?` · 连续未掉 ${wildDry} 次`:'');
     if(spot&&(key in (state.wait||{})||state.spot?.key===key)){
@@ -7407,7 +7413,7 @@ function stoneCatalog104(L,pin){
       if(c.i>s.story.unlocked)continue;
       const r=c.routes.find(r=>c.reg+':'+r.nm===p.at&&PCP.wildRouteActive(r,now));
       if(!r)continue;
-      if(!check.waiting&&p.when&&p.when!==(['day','night'].includes(p.when)?(PCP.wildPhaseAt(now)==='night'?'night':'day'):(PCP.stoneSky(c.i,r.nm,now,s.roam)??PCP.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx))))continue;
+      if(!check.waiting&&!PCP.stoneMatches(p.when,c.i,r.nm,r.indoor,now,s.roam,wx))continue;
       rows.push({k:p.gem,ci:c.i,kind:'spot',when:p.when});
     }
   }
@@ -20504,7 +20510,7 @@ const now=Date.now();
     const match=t=>{if(w==='day'||w==='night')return phase(t)===w;
       const name=F.nodeNames?.[x.idx[0]]||F.cur;
       if(typeof PCP!=='undefined'&&PCP.stoneSky&&name){
-        const sky=PCP.stoneSky(F.ci,name,t,typeof saveSnapshot!=='undefined'?saveSnapshot?.roam:null);
+        const sky=PCP.stoneSky(F.ci,name,t,typeof saveSnapshot!=='undefined'?saveSnapshot?.roam:null,wx);
         if(sky!=null)return sky===w;
       }
       usedTable107=true;
@@ -20522,7 +20528,7 @@ const now=Date.now();
       const route=F.nodeNames?.[x.idx[0]]||F.cur;
       const key=JSON.stringify([F.ci,route,w,start,Math.ceil(end/hour),
         new Date(now).getTimezoneOffset(),new Date(end).getTimezoneOffset(),
-        roam?.at,roam?.caught]);
+        roam?.at,roam?.caught,roam?.megaThrough,roam?.roamBuff559]);
       const saved=windows107.get(key);
       if(saved&&saved.sky===sky&&saved.wx===wx&&saved.base===wx?.t0&&saved.eff===rec?.eff){
         next=saved.next;
