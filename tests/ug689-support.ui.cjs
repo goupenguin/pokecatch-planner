@@ -165,7 +165,10 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
       .replace("await batch8('prepare');",`
         window.status689=()=>({busy:ugBatch.busy,note:note8});
         window.offer689={pcp:'readSupport689',owner:offer8.owner,day:offer8.day,stamp:offer8.stamp,goal:offer8.goal,rows};
-        window.prepare689=async()=>{await batch8('prepare');return {ok:ugBatch.job?.prepared,note:note8,picks:ugBatch.job?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
+        // A native repaint may clear the injected preview during the async
+        // oracle replay. Supply the same synthetic offer at the prepare event.
+        const fixture689=offer8;
+        window.prepare689=async()=>{offer8=fixture689;await batch8('prepare');return {ok:ugBatch.job?.prepared,note:note8,picks:ugBatch.job?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
         window.current689=()=>({snapshot:snapshot20(),stamp:PCP.ugRoster(undergroundSnap106(snapshot20())).stamp(),fl:snapshot20()?.ugLend440,owner:PCP.ugOwner(snapshot20())});
         return offer689;`)
       );

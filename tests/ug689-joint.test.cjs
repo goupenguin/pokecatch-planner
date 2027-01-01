@@ -87,21 +87,45 @@ for(const changed of [{bonus:10},{sb:0},{taste:{h:'spe',up:{atk:25}}},{l:99}])as
 assert.notEqual(fingerprint({},{ugLend440:{day,counts:{L:1},used:{a:true}}}),fingerprint({},{ugLend440:{day,counts:{L:1},used:{b:true}}}));
 assert.equal(fingerprint({},{money:11,battles:22}),fp);
 console.log('PASS UG689 source guard, own upgrade, reserved members, released slots, cyclic and quota conflicts, dex, changes');
-function compare(s,n=70){
+function compare(s,n=70,wanted=null,mutate=null){
   const list=Array.from({length:n},(_,i)=>({uid:'guest'+i,status:'accepted',since:i+1,pts:[0,1,15,40,79][i%5],
     fpIn:[1,i+1],lend:[248,376,445].map((id,j)=>({u:'p'+j,id,level:100,rank:5,shiny:true,sb:18}))}));
   const raw=JSON.stringify({mons:Array.from({length:1500},(_,i)=>({id:i%721+1,level:100,rank:5,uid:i})),fl:{fp:{guest0:[40,1]}}});
+  if(mutate)mutate(list);
   let parses=0;
   const fn=new Function('PCP','globalThis','rawSave',
     part(s,'function cloudFriendTier555(','function friendRows472(')+part(s,'function cloudRead566(','verifyLoansMem566=')+';return cloudRead566;')(
       PCP,{window:{Cloud:{friends:{loaded:true,list}}}},()=>{parses++;return raw});
-  const t=performance.now(),result=fn(list,snap,[0,1],day);
-  return {ms:performance.now()-t,parses,cards:result.allCards};
+  const t=performance.now(),result=fn(list,snap,[0,1],day,wanted);
+  return {ms:performance.now()-t,parses,cards:result?.allCards};
 }
 const current=compare(src);
 assert.equal(current.parses,1);
 assert.equal(current.cards.length,210);
 assert.deepEqual([0,3,6,9,12].map(i=>current.cards[i].bonus),[10,3,6,10,15]);
+const wanted=new Set(['f:guest0:p0','f:guest14:p1','f:guest36:p0','f:guest69:p2']);
+for(const change of [null,list=>list[36].lend.pop(),list=>list[69].lend.pop(),
+    list=>list[0].status='gone',list=>list[14].pts=0,
+    list=>list[0].lend.push({...list[0].lend[0]})]){
+  const full=compare(src,70,null,change),held=compare(src,70,wanted,change);
+  assert.deepEqual(held.cards,full.cards?.filter(m=>wanted.has(m.uid)));
+}
+if(process.argv.includes('--perf848')){
+  const base=execFileSync('git',['show','084f6479:chrome/game.js'],{encoding:'utf8',maxBuffer:4000000,windowsHide:true});
+  for(const [kind,ids] of [['preview',null],['four',wanted],['one',new Set(['f:guest69:p2'])]]){
+    const times=[[],[]],counts=[];
+    for(let i=0;i<32;i++)for(const index of (i%2?[0,1]:[1,0])){
+      const sample=compare([base,src][index],70,ids);
+      const select=cards=>ids?cards.filter(m=>ids.has(m.uid)):cards;
+      assert.deepEqual(select(sample.cards),select(current.cards));
+      assert.equal(sample.parses,1);
+      counts[index]=sample.cards.length;
+      if(i>=4)times[index].push(sample.ms);
+    }
+    const median=times.map(a=>+a.sort((a,b)=>a-b)[a.length/2].toFixed(3));
+    console.log('REL90',kind,'cards',counts,'median ms',median);
+  }
+}
 if(process.argv.includes('--perf')){
  const base=execFileSync('git',['show','5109f858:chrome/game.js'],{encoding:'utf8',maxBuffer:4000000,windowsHide:true});
  const times=[[],[]];

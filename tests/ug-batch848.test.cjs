@@ -36,6 +36,8 @@ for(const quick of [true,false]){
   }
   batch.finish(job);
   assert(batch.busy);
+  assert(batch.finishing);
+  if(quick){batch.cancel();assert(!batch.owns(job));assert(!batch.finishing)}
   assert.equal(batch.begin(offer),null);
   assert.throws(()=>batch.send(job));
   batch.end(job);

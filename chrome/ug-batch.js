@@ -34,6 +34,7 @@ function createBatch(){
   return {
     get job(){return job},
     get busy(){return phase!=='idle'&&phase!=='ready'},
+    get finishing(){return phase==='finishing'},
     get waiting(){return !!pending},
     get late(){return !!late},
     owns,

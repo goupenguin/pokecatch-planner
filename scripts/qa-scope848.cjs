@@ -31,8 +31,8 @@ const groups=[
      ['ug689-dispatch',{},'quickDenied','cancelAfter','normal','quick4','stop','owner','partial','expiry'],
      ['ug-unify568',{}]
    ]},
-  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630)\.js$|^tests\/(?:league|combat|boss)/,
-   units:['league848','league541','combat614','boss845']},
+  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc)\.js$|^tests\/(?:league|combat|boss|opt640)/,
+   units:['league848','league541','combat614','boss845','opt640-view-cache']},
   {name:'control',files:/^chrome\/(?:game|core|bg|idle416|save-worker|push425)\.js$|^tests\/(?:away|hidden|resume)/,
    units:['away783','resume498'],browser:[['away783',{ENGINE407:'chromium'}],['away783',{ENGINE407:'firefox'}]]},
   {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker)\.js$|^tests\/(?:wild|hunt)/,

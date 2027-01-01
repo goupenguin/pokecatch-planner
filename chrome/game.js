@@ -11572,7 +11572,10 @@ function undergroundProgress(data){
   function refreshBays(){
     if(dead()||paused||document.hidden||!ugActive()){
       ugInvest150?.stop();if(!ugActive()){ugExpanded=ugRequested=renew739=false;reviewPlan739=null;manualStarts620.clear()}
-      invalidate8();ugShared8=null;cancelUnified568(false);cancelBays();stopPreview();clearInterval(clockTimer);clockTimer=0;bayObserver.disconnect();observedRoot=null;return;
+      // Once all receipts are in, refilling the lead opens the native team
+      // screen. A real interruption still cancels the party editor.
+      if(!ugBatch.finishing||dead()||paused||document.hidden)invalidate8();
+      ugShared8=null;cancelUnified568(false);cancelBays();stopPreview();clearInterval(clockTimer);clockTimer=0;bayObserver.disconnect();observedRoot=null;return;
     }
     if(!observedRoot)offerSave('underground',false);
     if(ugStartPref602)syncNativeStarts602();
