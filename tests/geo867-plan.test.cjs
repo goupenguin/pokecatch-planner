@@ -15,6 +15,13 @@ const row={start:150,floor:280,bay:0,team:['a','b','c'],seconds:300,mega:1,direc
 const plan={goal:'mega',route:[row],runs:1,perDay:8};
 const read=(x=s,tier=4,r=plan,options={})=>PCP.geodePlan867(x,d,tier,r,{now,...options});
 const a=read(),b=read(s,3);
+const borrowed={...row,mega:undefined,direct:undefined,current535:true,fixed252:{loot:{geo:[0,0,0,5,2]}}};
+assert.equal(read(s,4,{...plan,route:[borrowed]}).today,2);
+assert.equal(read(s,3,{...plan,route:[borrowed]}).today,5);
+assert.equal(read(s,4,{...plan,route:[{...row,mega:10}]}).daily,a.daily);
+assert(a.daily>0&&a.daily!==8,'future rate uses floor probabilities rather than repeating one fixed reward');
+assert.equal(read(s,4,{...plan,route:[{...row,start:1,floor:149,mega:0}]}).daily,0);
+assert.equal(read(s,3,{...plan,route:[{...row,start:1,floor:99,direct:0}]}).daily,0);
 assert.equal(a.rows.length,18);assert.equal(b.rows.length,18);
 assert.equal(a.rows.filter(r=>r.available).length,9);
 assert.equal(b.rows.filter(r=>r.available).length,17);
@@ -56,6 +63,19 @@ slot.rc=null;slot.end=PCP.resetAt479(now)+60000;
 assert.equal(read(away).today,0);
 assert.equal(target(read(away)).hits[0].day,2);
 assert.equal(read(away).next[0],focus);
+const full=clone();full.under.sent=8;
+assert.equal(target(read(full,4,null,{daily:3})).hits[0].day,2);
+full.under.slots=[{...slot,start:now-1000,end:now+1000,loot:{geodes:[0,0,0,2,0],plateGeodes:[0,0,0,0,1]}}];
+const complete=read(full);
+assert.equal(complete.exhausted,true);assert.equal(complete.pending,1);
+assert.equal(complete.sample,1);assert(complete.daily>0);assert.equal(complete.today,0);
+assert.equal(target(complete).hits[0].source,'return');
+const partial=clone();partial.story.unlocked=14;partial.story.badges=[];
+assert.equal(read(partial,3).rows.filter(r=>r.available).length,d.by.kanto.gems[3].length);
+assert.deepEqual(read(partial).next,a.next);
+assert.deepEqual(read(s,3).next,b.next);
+const late=read(s,4,plan,{now:PCP.resetAt479(now)-10000});
+assert.equal(late.carry,1);assert.equal(target(late).hits[0].day,2);
 const manual=read(s,4,null,{daily:2});
 for(const r of manual.rows.filter(r=>r.available))for(const hit of r.hits)
   assert.equal(hit.day,Math.ceil(hit.need/2));
@@ -75,7 +95,21 @@ for(const open of [null,[],[0,0,0]]){
   const z=slim({...raw,under:{...raw.under,opened:open}});
   assert.equal(z.under.opened3,0);assert.equal(z.under.opened4,0);
 }
+for(const bad of [-1,'4',null,3.5,NaN,1e20]){
+  const z=slim({...raw,under:{...raw.under,opened:[0,0,0,bad,bad]}});
+  assert(read(z).issue&&read(z,3).issue);
+}
+const fresh=slim({...raw,under:{...raw.under,opened:null,geodes:undefined}});
+assert.equal(read(fresh).stock,0);assert.equal(read(fresh).next.length,10);
+const kept=clone();kept.under.opened4=210;
+PCP.gemTarget745({...kept,ugGem745:'fire'},d.top);
 const draws=PCP.rewardStats174.draws;
+assert(read(kept).rows.every(r=>r.hits.every(h=>h.at<=128)));
+assert.equal(PCP.rewardStats174.draws,draws,'reuse the existing goal forecasts');
+// Rolling back to an unrelated counter starts a new window. Repaint that
+// same window with changing battle and money fields only.
+assert.deepEqual(read(s).next,a.next);
+const warm=PCP.rewardStats174.draws;
 for(let j=0;j<50;j++)read({...s,ugGem745:focus,money:j,battles:j});
-assert.equal(PCP.rewardStats174.draws,draws,'view refresh must not reroll geodes');
+assert.equal(PCP.rewardStats174.draws,warm,'view refresh must not reroll geodes');
 console.log('PASS GEO867 18 types, separate counters, stock, current route, returns, rollover, goal, identity, missing evidence and cache');

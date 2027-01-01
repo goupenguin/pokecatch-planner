@@ -618,6 +618,7 @@ function slim(raw,meta,reuse174=null){
         const n=opened==null||Array.isArray(opened)&&opened.length<=t?0:opened[t];
         if(Number.isSafeInteger(n)&&n>=0)under['opened'+t]=n;
       }
+      if(S.under.geodes==null)under.geodes=[0,0,0,0,0];
       under.rules640=true;
       under.lootMask640=ugGate640(S.travel?.to,S.adv?.unlocked);
     }
@@ -6300,8 +6301,9 @@ G.PCP.flushForecast100=forecast100.flush;
 // 0.6.251 app.242da9ca97 · only store numeric outcomes, never save data.
 // Each tier advances independently. Keep the original roll for variable pools.
 const rolls174=G.PCP.rewardStats174={draws:0};
+const streamKey174=(s,tag)=>forecast100.key(s,'251.174:'+tag);
 function stream174(s,tag,start,n,make){
-  const key=forecast100.key(s,'251.174:'+tag);
+  const key=streamKey174(s,tag);
   let R;
   const roll=(...args)=>{rolls174.draws++;return (R??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id))(...args)};
   return forecast100.windowOf(key,start,n,i=>make(roll,i));
@@ -6455,9 +6457,10 @@ const gemPool174=(d,regions,t)=>[...new Set(regions.flatMap(k=>d.by[k].gems[t]))
 // change their interpretation without consuming a position.
 function geodeOrder867(s,t,start,pool){
   const tag='geode'+t,hits=new Map(pool.map(k=>[k,[]])),next=[];
+  const prior=forecast100.get(streamKey174(s,tag+':252'));
   let missing=hits.size,i=0;
   for(let count=32;count<=2048;count*=2){
-    const rolls=stream174(s,tag+':picks867',start,count,(R,n)=>R(tag,n,9)*2**53);
+    const rolls=stream174(s,tag+':picks867',start,count,(R,n)=>prior?.[1]?.[n-prior[0]]?.[1]??R(tag,n,9)*2**53);
     for(;i<count;i++){
       const type=pool[Math.floor(rolls[i]/2**53*pool.length)],list=hits.get(type);
       if(i<10)next.push(type);
@@ -6478,27 +6481,37 @@ function geodeSupply867(s,t,result,options){
   for(const r of pending.rows)add(returns,dayOf(r.end),r.geo[t]);
   const perDay=8+Math.min(2,u.extra||0),limit=Math.max(0,perDay-(u.sent||0));
   const step=t===4?'mega':'direct';
+  // The native loan picker carries a classified loot receipt. Its public
+  // panel projection exposes only the two numbers, with no player fields.
+  const amount=r=>r?.current535?r.fixed252?.loot?.geo?.[t]??r[step]:r?.[step];
   const valid=result?.goal===ugGoal(s)&&!result.over&&!result.budgetLimited&&
-    result.route?.length>0&&result.route.length<=limit&&
+    Array.isArray(result.route)&&result.route.length>0&&result.route.length<=limit&&
     (!result.gem745||result.gem745.type===s.ugGem745)&&
-    result.route.every(r=>Number.isFinite(r?.[step])&&r[step]>=0&&Number.isFinite(r.floor)&&Number.isFinite(r.start));
+    result.route.every(r=>Number.isFinite(amount(r))&&amount(r)>=0&&Number.isFinite(r.floor)&&Number.isFinite(r.start));
   const reset=valid&&ugReset479(result,u,now,delay);
-  let count=0,sum=0,duration=0;
+  let count=0,sum=0,duration=0,peak=0;
+  function sample(floor,start,seconds){
+    if(!Number.isFinite(floor)||!Number.isFinite(start)||!(seconds>0))return;
+    const ev=G.PCC?.ugLootEV?.(floor,start,u,true)?.['geode'+t];
+    if(Number.isFinite(ev)){
+      count++;sum+=ev;duration+=seconds+Math.min(60,Math.max(0,delay))*60;
+      peak=Math.max(peak,Math.ceil(floor));
+    }
+  }
   if(reset)for(const [i,r] of result.route.entries()){
     const dep=reset.departures[i];
     if(dep.delay==null)continue;
-    if(dep.today)add(routes,dayOf(now+(dep.delay+r.seconds)*1000),r[step]);
+    if(dep.today)add(routes,dayOf(now+(dep.delay+r.seconds)*1000),amount(r));
     // Future themes are unknown. Use ordinary floor rates, not a fortunate
     // (or empty) fixed drop repeated over and over for every later day.
-    const ev=G.PCC?.ugLootEV?.(r.floor,r.start,u,true)?.['geode'+t];
-    if(Number.isFinite(ev)){
-      count++;sum+=ev;duration+=r.seconds+Math.min(60,Math.max(0,delay))*60;
-    }
+    sample(r.floor,r.start,r.seconds);
   }
+  const exhausted=u.day===day&&!limit;
+  if(exhausted)for(const r of slots)if(r.start>0)sample(r.trip.last,r.from,(r.end-r.start)/1000);
   const pace=count&&duration?Math.min(perDay,(1+(u.extra||0))*86400*count/duration):0;
   const manual=Number.isFinite(options.daily)&&options.daily>0&&options.daily<=10000;
   const daily=manual?options.daily:count?sum/count*pace:0;
-  const today=routes.get(1)||0,first=manual&&!reset?1:2;
+  const today=routes.get(1)||0,first=manual&&!reset&&!exhausted?1:2;
   const arrivals=[...new Set([...returns.keys(),...routes.keys()])].sort((a,b)=>a-b);
   function estimate(at){
     const need=Math.max(0,at-stock);
@@ -6518,7 +6531,7 @@ function geodeSupply867(s,t,result,options){
   }
   return {estimate,info:{stock,pending:pending.total.geo[t],returnToday:returns.get(1)||0,
     today,carry:[...routes.values()].reduce((a,b)=>a+b,0)-today,daily,manual,pace,
-    planned:!!reset,perDay,sample:count,first,nextAt:reset?.nextAt??resetAt479(now,day)}};
+    planned:!!reset,exhausted,perDay,sample:count,peak,first,nextAt:reset?.nextAt??resetAt479(now,day)}};
 }
 G.PCP.geodePlan867=(s,d,t,result,options={})=>{
   const fail=issue=>({tier:t,issue,next:[],rows:[]});

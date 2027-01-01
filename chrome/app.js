@@ -11069,7 +11069,7 @@ function pcpJumpTo(to,paint=true){
   lastJump=to;lastJumpAt=Date.now();PJUMP='';
   parkGuide860=page==='breed'&&key==='fun';
   ugGeodes867=page==='ug'&&key==='geodes';
-  if(ugGeodes867)ugDemand89=true;
+  if(ugGeodes867)ugDemand89=true;else geodePane867?.close();
   if(page==='mega'){
     MSEL=D.mega?.stones?.find(s=>s.k===key)?.k||null;
     MSCROLL=!!MSEL;
@@ -12242,7 +12242,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     try{localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.owner',e)}
   }
   // The game adds eggServer after the save worker computes both signatures.
-  const resolverChanged749=SNAP&&!!SNAP.eggServer!==!!s.eggServer;
+  const resolverChanged749=SNAP&&(!!SNAP.eggServer!==!!s.eggServer||SNAP.localUnder689!==s.localUnder689);
   const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&!ownerChanged588&&!resolverChanged749&&sig===SNAPSIG&&src!=='manual'){if(!SNAP.readAt||s.readAt>=SNAP.readAt){
     SNAP.readAt=s.readAt;SNAP.savedAt435=s.savedAt435;
     refreshStamp435(SNAP);
@@ -12270,7 +12270,9 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     if(!calcChanged)carryPanel638(SNAP,s);
     else{SH=C.shinyCtx(s);ugCache=null;LASTCSIG=csig}
     clearDeferred572();SNAPSIG=sig;SNAP=s;
-    if(ugGeodes867)showGeodes867();
+    if(ugGeodes867){
+      if(calcChanged)showGeodes867();else geodePane867?.update(s);
+    }
     updateRouteNotice739(s,calcChanged);
     refreshStamp435(s);return;
   }
@@ -13646,6 +13648,7 @@ function restoreApp588(){
   }
 }
 function destroyApp588(persisted=false){
+  geodePane867?.close();
   clearPanelCache600();
   window.removeEventListener('pageshow',restoreApp588);
   pcpAppBus588.stop(persisted);

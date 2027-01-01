@@ -917,7 +917,7 @@ function geodeTabs867(open){
       ';border-radius:10px;font:600 13px/1.4 system-ui;cursor:pointer;color:'+(+open===i?'#0a3338;background:#96e7dc':'#e1eaff;background:#253553')+'">'+name+'</button>').join('')+'</div>';
 }
 function geodeView867(){
-  let owner=null,tier=4,total=false,manual={},facts,loading,failed=false,active,signature='',cached;
+  let owner=null,tier=4,total=false,manual={},facts,loading,failed=false,active,signature='',cached,wake;
   const num=v=>v>0&&v<.01?'<0.01':String(Math.round(v*100)/100);
   const button=(action,value,label,on)=>`<button type="button" data-geo-${action}="${value}" aria-pressed="${on}">${label}</button>`;
   const style=`<style>
@@ -970,16 +970,23 @@ function geodeView867(){
     const rows=p.rows.slice().sort((a,b)=>Number(b.type===focus)-Number(a.type===focus)||(a.hits[0]?.at??Infinity)-(b.hits[0]?.at??Infinity));
     const order=p.next.map((type,i)=>`<span data-geo-next="${i+1}" class="${type===focus?'focus':''}"><small>${i+1}</small><b>${names[type]}</b></span>`).join('');
     const count=rows.filter(r=>r.available).length;
-    const auto=p.sample?'按当前 '+p.sample+' 趟的起点、层数和耗时，折算每天约 '+num(p.pace)+' 趟。':'当前没有可用的新路线，可按平时一天拿到的数量试算。';
+    const auto=p.sample?'按'+(p.exhausted?'已派出的':'当前路线的')+p.sample+' 趟的起点、层数和耗时，折算每天约 '+num(p.pace)+' 趟。':'当前没有可用的新路线，可按平时一天拿到的数量试算。';
     const rate=p.daily?(p.manual?'自定':'预计')+'日均 '+num(p.daily)+' 个':'暂无日均产量';
+    const min=tier===4?150:100;
+    const threshold=p.sample&&!p.daily&&p.peak<min?'这批预计最深到 '+p.peak+' 层，'+name+'晶洞从第 '+min+' 层开始掉。':'';
+    const target=focus&&rows.find(r=>r.type===focus);
+    const note=!target?'':!target.available?target.name+'系不在至尊奖池里，换队也开不到。':
+      !target.hits.length?'':!target.hits[0].need?'库存够开到第 '+target.hits[0].at+' 个，能拿到'+target.name+'系宝石。':
+      '第 '+target.hits[0].at+' 个会开出'+target.name+'系。优先该属性也不能跳号。';
     const asOf=PCP.saveLabel435(s);
     return `<div class="lead"><b>接下来 10 个</b><small>已开 ${p.opened} 个 · 本池 ${count} 种</small></div>
       <div class="gg sequence">${order}</div>
       <div class="lead"><b>${name}晶洞</b><small>当前目标 · ${mode}</small></div>
-      <div class="gg figures"><span><small>未开库存</small><b>${p.stock}</b></span><span><small>在途及待领</small><b>${p.pending}</b></span><span><small>今天另可得</small><b>${p.planned?'≈ '+num(p.today):'待排队'}</b></span></div>
-      <div class="muted">换队和优先属性会影响能拿到几个晶洞，同档开洞顺序不变。${tier===3?'地区奖池变动后会重算。低档升出的传说宝石另计。':'传说和至尊分开计数。'}</div>
+      <div class="gg figures"><span><small>未开库存</small><b>${p.stock}</b></span><span><small>在途及待领</small><b>${p.pending}</b></span><span><small>今天另可得</small><b>${p.planned?'≈ '+num(p.today):p.exhausted?'0':'待排队'}</b></span></div>
+      <div class="muted">换队会影响产量，同档开洞顺序不变。${tier===3?'地区奖池变动后会重算。低档升出的传说宝石另计。':note||'传说和至尊分开计数。'}</div>
+      ${threshold?'<div class="foot">'+threshold+'</div>':''}
       <details data-geo-details><summary>${rate} · ${p.daily?'查看或调整天数估算':'填写日均产量'}</summary>
-        <div class="muted">${auto}${p.manual?' 已采用自定日均。':''}${p.planned?' 今天按剩余路线单算，日均从明天起算。':' 自定日均从今天按完整探险日算。'}${p.pending?' 已派出的按预计回队日计入，今天可领 '+p.returnToday+' 个。':''}${p.carry>0?' 新路线约有 '+num(p.carry)+' 个要跨日领取。':''} 地图和队伍会变，天数只作估算。</div>
+        <div class="muted">${auto}${p.manual?' 已采用自定日均。':''}${p.exhausted?' 今天已派满，日均从明天起算。':p.planned?' 今天按剩余路线单算，日均从明天起算。':' 自定日均从今天按完整探险日算。'}${p.pending?' 已派出的按预计回队日计入，今天可领 '+p.returnToday+' 个。':''}${p.carry>0?' 新路线约有 '+num(p.carry)+' 个要跨日领取。':''} 地图和队伍会变，天数只作估算。</div>
         <div class="rate"><label>日均 <input data-geo-rate aria-label="日均${name}晶洞" type="number" inputmode="decimal" min="0.01" max="10000" step="any" value="${manual[tier]??''}" placeholder="自动"> 个</label><button type="button" data-geo-apply>试算</button><button type="button" data-geo-auto>自动</button></div>
       </details>
       <div class="lead"><b>18 属性培养表</b><small>按${name}宝石数量算</small></div>
@@ -1003,10 +1010,12 @@ function geodeView867(){
       u?.plateOpen,u?.plateRemaining252,u?.megaReady,s.story?.unlocked,s.story?.badges,s.travelTo,
       s.ugGoal,s.ugGem745,s.ugStart,day,delay,result?.goal,result?.over,result?.budgetLimited,
       result?.fixedPlan252!=null,result?.search?.reset?.at,result?.gem745?.type,
-      result?.route?.map(r=>[r.bay,r.team,r.start,r.floor,r.seconds,r.direct,r.mega,r.value])]);
+      result?.route?.map(r=>[r.bay,r.team?.length,r.start,r.floor,r.seconds,r.direct,r.mega,r.value,r.current535&&r.fixed252?.loot?.geo])]);
     if(key!==signature||!cached||now>=cached.until){
       const plan=PCP.geodePlan867(s,facts,tier,result,{now,delay,daily:manual[tier]});
       signature=key;cached={plan,until:plan.nextAt||Infinity};force=true;
+      clearTimeout(wake);
+      if(Number.isFinite(cached.until)&&cached.until>now)wake=setTimeout(()=>draw(),cached.until-now+5);
     }
     if(!force&&host._geoPainted===cached&&host._geoTotal===total){
       const label=host.querySelector('[data-geo-time]'),stamp=PCP.saveLabel435(s);
@@ -1046,7 +1055,8 @@ function geodeView867(){
     if(host.onclick!==click)host.onclick=click;
     read();draw();
   }
-  return {mount,close(){active=null},refresh:()=>draw()};
+  return {mount,close(){clearTimeout(wake);active=null;cached=null},
+    update(s){if(active&&owner===PCP.ugOwner(s)){active.s=s;draw()}}};
 }
 G.PCInvestView={geodeTabs867,geodeView867,listenGoals645,eventGoals642,towerGoals642,readGoals642,warmGoals642,track150,controller,request,items,paint,towerKey577,selected635,switchAdvice635};
 })(globalThis);
