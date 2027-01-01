@@ -174,6 +174,38 @@ async function run(browser){
       console.log('PASS',engine,width,height,mode,'worker, today, 30/36, training, collection');
     }
   }
+  await open();
+  const demand=page.locator('[data-ug-demand]');
+  if(await demand.getAttribute('aria-expanded')==='true')await demand.click();
+  await page.locator('[data-ug-demand][aria-expanded=false]').waitFor();
+  // Isolate the lazy list from dispatch results. The two trios exchange
+  // positions when one loses a rank, with the same ownership count.
+  const finalSelector='[data-ug-team]';
+  const ordered=await page.locator(finalSelector).evaluateAll(ns=>ns.map(n=>n.dataset.ugTeam));
+  const six=ordered.slice(0,2).flatMap(b=>eg.ug[b].map(([i])=>i));
+  const update=async (incomplete,source,mark)=>{
+    await page.evaluate(({six,original,incomplete,source,mark})=>{
+      const s=structuredClone(original),eg=PCP_APP.data().endgame565;
+      s.mons=six.map((i,j)=>{
+        const [up,h]=eg.tastes[i];
+        return {i,u:'u'+i,l:100,r:j===incomplete?4:5,w:'box',s:true,taste:{up:{[up]:25},h}};
+      });
+      s.readAt=Date.now();s._sig='snap'+mark;s._calcSig='rank'+incomplete;
+      PCP_APP.setSnap(s,source);
+    },{six,original,incomplete,source,mark});
+    const top=ordered[incomplete===0?1:0];
+    await page.waitForFunction(top=>document.querySelector('[data-fold="ug-pool301"]>summary')?.textContent.includes('6/30')&&
+      document.querySelector('[data-ug-team]')?.dataset.ugTeam===top,top);
+    assert.match(await page.locator('[data-fold="ug-pool301"]>summary').innerText(),/6\/30/);
+    assert.match(await page.locator(finalSelector).nth(1).innerText(),/4→5阶/);
+  };
+  await update(3,'manual',1);
+  await update(0,'manual',2);
+  await update(3,'live572',3);
+  await page.locator(finalSelector).first().evaluate(n=>window.stable874=n);
+  await update(3,'live572',4);
+  assert(await page.evaluate(()=>window.stable874===document.querySelector('[data-ug-team]')));
+  console.log('PASS',engine,'rank change with identical ownership, manual and live, stable repeat');
   assert.deepEqual(errors,[]);
   await page.close();
 }

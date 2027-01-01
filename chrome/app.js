@@ -11750,6 +11750,18 @@ function refreshUg503(host,s){
   keepImages503(host,t.content);
   host.replaceChildren(t.content);host._ugHTML=html;
 }
+// The outside count can stay at 6/30 while a promotion changes which
+// trio comes first. Live updates can also bypass the page renderer entirely.
+function refreshUgProgress874(s,summary=false){
+  const list=document.querySelector('[data-fold="ug-pool301"]');
+  if(!list)return;
+  if(summary){
+    const t=document.createElement('template');t.innerHTML=ugList301();
+    const old=list.querySelector('summary'),next=t.content.querySelector('summary');
+    if(old&&next&&!old.isEqualNode(next))old.replaceWith(next);
+  }
+  if(list.open&&ugRanks302?.snap!==s)refreshUg503(list.querySelector('[data-ug302]'),s);
+}
 // Loading a fallback only changes the displayed sprite. Compare its exact
 // original request, including form and shiny path. Keep all real edits.
 function samePanelNode638(a,b){
@@ -12263,6 +12275,7 @@ function render(){
       if(TAB==='breed'&&parkGuide860)PCP.penFun860.mount(main.querySelector('#park-guide860'),SNAP,D.species.sp,sprImg,esc);
       if(TAB==='wild'&&main.querySelector('[data-snipe-slot]')){syncSnipeLog();refreshSnipeBook()}
       if(TAB==='ug'&&ugGeodes867)showGeodes867();
+      else if((TAB==='ug'||TAB==='lv'&&trainingView==='plan')&&ugRanks302&&ugRanks302.snap!==SNAP)refreshUgProgress874(SNAP);
       if(TAB==='casino')refreshCasino2111();
       if(TAB==='megashiny630')mountMega630(document.getElementById('megashiny630-root'));
       if(TAB==='bosscalc'&&window.PCBossCalc584){const bcEl=document.getElementById('bc584-root');if(bcEl)window.PCBossCalc584.bindEvents(bcEl,bossCalcCtx584())}
@@ -12560,7 +12573,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     clearDeferred572();SNAPSIG=sig;SNAP=s;
     if(ugGeodes867){
       if(calcChanged)showGeodes867();else geodePane867?.update(s);
-    }
+    }else if(calcChanged)refreshUgProgress874(s,true);
     updateRouteNotice739(s,calcChanged);
     refreshStamp435(s);return;
   }
