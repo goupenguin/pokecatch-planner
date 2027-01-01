@@ -1,5 +1,5 @@
 'use strict';
-// Replay the bundled timetable, never a player's live save. Only the test
+// Replay the historical timetable, never a player's live save. Only the test
 // clock and inventory vary. Count reads of parsed end times and stone names.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process'),root=process.env.CHROME515||'chrome';
@@ -7,7 +7,7 @@ const file='reminders.js',min=60000,hour=60*min;
 const before=execFileSync('git',['show','c4f6f063:chrome/'+file],{encoding:'utf8',windowsHide:true});
 const after=fs.readFileSync(root+'/'+file,'utf8');
 const load=src=>{const ctx={Intl};vm.runInNewContext(src,ctx);return ctx.PCR};
-const mega=JSON.parse(fs.readFileSync(root+'/data/mega.json','utf8'));
+const mega=require('./legacy-weather.cjs')('mega');
 const at=t=>Date.parse(t.replace(' ','T')+':00+08:00');
 const old=load(before),live=load(after),cfg={on:{mega:true,world:true},leadMin:10};
 const inv=(id=1)=>({seed:{id,since:1},mega:{g:{},s:{}}});

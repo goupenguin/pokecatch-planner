@@ -34,8 +34,8 @@ function carryParty639(prev,next,changed){
   rosters441.set(next,{...prior,members});
 }
 
-let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loadedData ||= Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.ok===false?null:r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp,xp};
-  if(!live||!wild||!sp||!wx||!xp){loadedData=null;retryDataAt=Date.now()+15000}
+let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loadedData ||= Promise.all(['live','wild','species','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.ok===false?null:r.json()).catch(()=>null))).then(([live,wild,sp,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;XPD=xp;candyData={live,species:sp,xp};
+  if(!live||!wild||!sp||!xp){loadedData=null;retryDataAt=Date.now()+15000}
   wildReady=false;lvKey=null;
 });
   function phaseNow(unlocked){return PCP.wildPhaseAt(Date.now(),unlocked)}
@@ -61,7 +61,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
   }
   let wildUpMemo583=null;
   function wildPredict(S0,done,needUp=true){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const skyState=PCP.wildRoamSlim?PCP.wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side):S.roam,pattern=PCP.patternZone508?.(S);
-    const weatherNow=(ci,nm)=>PCP.wildSky(ci,nm,false,Date.now(),skyState,self.__pcpWX);const tr=S.trainer;if(!tr)return null;
+    const weatherNow=(ci,nm)=>PCP.wildSky(ci,nm,false,Date.now(),skyState);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
     let buffSig583='';
     if(PCP.setWildBuff){

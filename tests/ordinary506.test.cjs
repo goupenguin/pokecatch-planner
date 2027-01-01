@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),test=require('node:test');
 global.self=global;require('../chrome/core.js');
-const P=PCP,W=require('../chrome/data/wild.json'),SP=require('../chrome/data/species.json'),wx=require('../chrome/data/wx.json'),cap=require('../chrome/data/capture.json');
+const P=PCP,W=require('../chrome/data/wild.json'),SP=require('../chrome/data/species.json'),wx=null,cap=require('../chrome/data/capture.json');
 const now=Date.parse('2026-12-25T04:00:00Z');
 function seed(n=32000,opts={}){
  return {trainer:{id:'test-506',since:9},wildN:n,mons:[],dex:{},stats:{throws:40,caught:20},

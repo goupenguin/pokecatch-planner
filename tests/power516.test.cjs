@@ -20,7 +20,7 @@ function loadEnv(){
   const W=JSON.parse(fs.readFileSync(path.join(CHROME,'data/wild.json'),'utf8'));
   const SP=JSON.parse(fs.readFileSync(path.join(CHROME,'data/species.json'),'utf8'));
   const CAP=JSON.parse(fs.readFileSync(path.join(CHROME,'data/capture.json'),'utf8'));
-  const WX=JSON.parse(fs.readFileSync(path.join(CHROME,'data/wx.json'),'utf8'));
+  const WX=null;
 
   // 1. save-worker calcSig invariance across battle/money/xp/casino ticks + pcpLvPace deduplication
   const replies=[];

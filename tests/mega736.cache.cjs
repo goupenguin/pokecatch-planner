@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 global.self=global.window=global;
 for(const f of ['combat-core569','engine-data570','turn-order','core','calc','compute'])require('../chrome/'+f+'.js');
-const data=Object.fromEntries('dex species moves bloc wbstats evo boss xp live ug wild wx taste meta story route rewards whole403 shortlist403 endgame565 special'
+const data=Object.fromEntries('dex species moves bloc wbstats evo boss xp live ug wild taste meta story route rewards whole403 shortlist403 endgame565 special'
   .split(' ').map(k=>[k,require('../chrome/data/'+k+'.json')]));
 data.live.routes105=data.route;
 const C=PCC,J=PCJ;

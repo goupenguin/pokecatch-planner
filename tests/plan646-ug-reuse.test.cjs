@@ -4,7 +4,7 @@ global.self=global.window=global;
 for(const f of ['combat-core569','engine-data570','turn-order','core','calc','compute'])require('../chrome/'+f+'.js');
 // Same 480-member workload as vx600, with the current 12-theme engine.
 const gameData = Object.fromEntries(
-  'dex species moves bloc wbstats evo boss xp live ug wild wx taste meta story route rewards whole403 shortlist403 endgame565 special'
+  'dex species moves bloc wbstats evo boss xp live ug wild taste meta story route rewards whole403 shortlist403 endgame565 special'
     .split(' ').map(k => [k, require('../chrome/data/'+k+'.json')]));
 const now=Date.parse('2026-12-27T02:00:00Z'),day=PCP.ugDate(now);
 let clock=now;

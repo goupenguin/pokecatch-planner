@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.104",
-  "description": "首领按实际投球数预报捕获，垫球接近目标时提醒。换队可随时接管，商店逐件选择出售并保护经验糖。合并同队胜率试算，修复多页缓存互相覆盖。",
+  "version": "6.5.105",
+  "description": "超级石按实时天气和团战时段预报。未选好友有变化时，重新比较地下队伍。保护云端弹窗，暂停或失去控制权时停止写入共享快照。私有同步隐藏借宠标识和队名。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

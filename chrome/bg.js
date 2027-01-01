@@ -46,8 +46,21 @@ const pauseAtBoot=BG_REV;const BG_READY=P('pcpPaused').then(o=>{if(BG_REV===paus
 async function bgActive(){await BG_READY;return !BG_PAUSED}
 
 
-let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));const m=await r.json();let sp=null;try{const r2=await fetch(B.runtime.getURL('data/species.json'));const j=await r2.json();sp={sp:Object.fromEntries(Object.entries(j.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}}catch(e){bgSwallow588('data.species',e)}MEGA={mega:m,species:sp}}catch(e){bgSwallow588('data.mega',e);MEGA=null}return MEGA}
-// 0.2.9.6：快照和提醒设置读一次放内存，之后只靠变化通知更新（以前每分钟都从存储里整包取一次）
+let MEGA=null;
+async function megaData(){
+  if(MEGA)return MEGA;
+  const json=async name=>{
+    try{return await (await fetch(B.runtime.getURL('data/'+name+'.json'))).json()}
+    catch(e){bgSwallow588('data.'+name,e);return null}
+  };
+  const [mega,route,species]=await Promise.all(['mega','route','species'].map(json));
+  if(!mega)return null;
+  const sp=species&&Object.fromEntries(Object.entries(species.sp||{}).map(([k,v])=>[k,{n:v?.n}]));
+  const data={mega,route,species:sp?{sp}:null};
+  if(route)MEGA=data;
+  return data;
+}
+// Read the initial snapshot once. Storage events own subsequent updates.
 const BMEM={},remKeys705=['pcpSnap','pcpRem'];
 let remBoot705,remData705;
 try{B.storage.onChanged.addListener((c,a)=>{
@@ -78,7 +91,7 @@ async function reschedule(){
 async function scheduleAlarms588(){if(!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
   // Only inputs used by PCR.events affect an alarm. A battle or an
   // underground dispatch never changes a timer by itself.
-  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs,true),!!data?.mega,Math.floor(now/3600000)]);
+  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs,true),!!data?.mega,!!data?.route,Math.floor(now/3600000)]);
   if(dep===RDEP&&RSIG!==null)return;
   const revision=++remRevision884,stale=()=>BG_PAUSED||rev!==BG_REV||revision!==remRevision884;
   const access=prefs.notify?await notifyAccess884():'off';

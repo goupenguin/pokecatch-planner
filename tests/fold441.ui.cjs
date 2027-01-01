@@ -96,12 +96,16 @@ async function run(browser,width,height){
   await show('all','mega');
   const stones='[data-fold=done441-stones]';
   assert.equal(await q(stones).evaluate(e=>e.open),false);
-  assert.equal(await q(stones+' [data-st]').count(),42);
+  assert.equal(await q(stones+' [data-st]').count(),0,'completed collection should not build hidden cards');
   assert.equal(await q('.mq-card').isVisible(),false);
   await check('mega',stones);
   await tap(stones+'>summary');
+  const cards=q(stones+' .mgrid>.stc[data-st]');
+  await cards.nth(41).waitFor({timeout:3000});
+  assert.equal(await cards.count(),42);
+  assert.equal(new Set(await cards.evaluateAll(els=>els.map(e=>e.dataset.st))).size,42);
   assert(await q('.mq-card').isVisible());
-  await q(stones+' [data-st]').first()[width<1000?'tap':'click']();
+  await cards.first()[width<1000?'tap':'click']();
   await q('.mdet').waitFor();
   assert.equal(await q('#main .mdet').count(),1);
   await show('partial','mega');

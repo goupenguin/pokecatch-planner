@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 // VX600 predates the switch to twelve themes. Never run its six-theme
 // enumerator with a newer catalog: four bays would expand to 12P8 states.
 const refs = ['702fcea42b1778c63c118d67f7ed11e5d08b1d94','364f32479cfa2c35f6eb2d1886e8cd34e21c8cbe'];
-const catalog = 'dex species moves bloc wbstats evo boss xp live ug wild wx taste meta story route rewards whole403 shortlist403 endgame565 special'.split(' ');
+const catalog = 'dex species moves bloc wbstats evo boss xp live ug wild taste meta story route rewards whole403 shortlist403 endgame565 special'.split(' ');
 const read = (ref,file) => ref
   ? execFileSync('git',['show',ref+':chrome/'+file],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024,windowsHide:true})
   : fs.readFileSync(path.join(root,'chrome',file),'utf8');

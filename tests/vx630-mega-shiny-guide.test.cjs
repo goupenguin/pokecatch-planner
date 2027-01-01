@@ -4,7 +4,7 @@ const root=path.join(__dirname,'../chrome');
 const files=['combat-core569.js','core.js','calc.js','mega-shiny-guide630.js'];
 global.window=global;global.self=global;
 for(const f of files)require(path.join(root,f));
-const D=Object.fromEntries('meta species boss bloc moves guides live mega ug xp taste wx'.split(' ').map(k=>[k,require(path.join(root,'data',k+'.json'))]));
+const D=Object.fromEntries('meta species boss bloc moves guides live mega ug xp taste'.split(' ').map(k=>[k,require(path.join(root,'data',k+'.json'))]));
 const C=global.PCC,G=global.PCMegaShinyGuide630;
 C.setData(D);
 function save(l,r,late=false){
