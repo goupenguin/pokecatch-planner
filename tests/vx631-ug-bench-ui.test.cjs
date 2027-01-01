@@ -32,7 +32,7 @@ async function check(browser,width,height){
     :r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'}));
   await page.goto('https://planner.test/');
   await page.addStyleTag({path:file('style.css')});
-  for(const f of ['planner-store569','vx570-ui','endgame-view565'])await page.addScriptTag({path:file(f+'.js')});
+  for(const f of ['core','planner-store569','vx570-ui','endgame-view565'])await page.addScriptTag({path:file(f+'.js')});
   await page.evaluate(({D,SNAP})=>Object.assign(window,{D,SNAP}),{D:{species,endgame565:eg},SNAP:snap});
   // Exercise the real underground section, toggle listener and jump handler with simulated floor results.
   await page.addScriptTag({content:`(()=>{
@@ -82,11 +82,11 @@ async function check(browser,width,height){
       wave:n.querySelector('.eg631-sub').innerText
     })));
     rows.forEach((r,j)=>{
-      assert(r.title.includes('约 '+(286-j)+' 层 · 1/3 已毕业'));
+      assert(r.title.includes('约 '+(286.4-j).toFixed(1)+' 层 · 1/3 已毕业'));
       assert.deepEqual(r.waves,[3,3]);assert.deepEqual(r.bench,bench.map(x=>x.join(':')));
       assert(r.badges>=2);
       for(const token of ['普','✨','MEGA','✅','🟡','⬜','·'])assert(r.text.includes(token)&&r.wave.includes(token),token);
-      assert.match(r.wave,/约 251 层/);assert.match(r.wave,/约 222 层/);
+      assert.match(r.wave,/约 250\.6 层/);assert.match(r.wave,/约 222\.0 层/);
       assert.doesNotMatch(r.text,/undefined|待确认/);
     });
     for(const q of ['[data-endgame-today565]','.roi570','.roi570[data-endgame-today565] details[data-pri600]'])assert.equal(await hub.locator(q).count(),1);

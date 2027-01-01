@@ -2,13 +2,13 @@
    Zero runtime search: reads precomputed chrome/data/endgame565.json and diffs against SNAP. */
 (function(G){
 'use strict';
-const TASTE_FULL=25-1e-6,TASTE_FED=9.5;
+const TASTE_FULL=25-1e-6;
 const T_ZH={atk:'红·辣(物攻)',spa:'蓝·涩(特攻)',def:'黄·酸(防御)',spd:'绿·苦(特防)',spe:'粉·甜(速度)'};
 const T_SHORT={atk:'红·辣',spa:'蓝·涩',def:'黄·酸',spd:'绿·苦',spe:'粉·甜'};
 const T_STAT={atk:'物攻',spa:'特攻',def:'防御',spd:'特防',spe:'速度'};
 const T_ITEM={atk:'taste-spicy',spa:'taste-dry',def:'taste-sour',spd:'taste-bitter',spe:'taste-sweet'};
 const TYPE_ZH={normal:'一般',fire:'火',water:'水',electric:'电',grass:'草',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
-const BIOME_ZH={flooded:'水草电',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'矿道',lush:'繁茂',industrial:'工业',frozen:'冰封',ossuary:'骸骨',hideout:'巢穴',meteor:'陨石'};
+const BIOME_ZH=G.PCP_NAMES.biome;
 const space='box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal;';
 const soft='color:#b5c6da;font-size:12px;line-height:1.42';
 
@@ -16,7 +16,14 @@ let subView='today'; // today | todo | all | missing | teams
 let teamKind='candy'; // candy | bloc | ug
 const scopeKey='pcp-eg-scope610';
 let scope610='open';
-try{if(G.localStorage?.getItem(scopeKey)==='allMega')scope610='allMega'}catch{/* session only */}
+try{
+  const saved=G.localStorage?.getItem(scopeKey);
+  if(saved==='allMega'||!saved&&G.localStorage?.getItem('pcp-ug-mode')==='all')scope610='allMega';
+}catch{/* session only */}
+function setScope(scope){
+  scope610=scope==='allMega'?'allMega':'open';
+  try{G.localStorage?.setItem(scopeKey,scope610)}catch{/* session only */}
+}
 const glass='background:linear-gradient(135deg,#1c2238,#161b2e);border:1px solid rgba(138,166,255,.22);';
 
 function ensureStyle566(){
@@ -49,15 +56,7 @@ function btn(parent,text,active,onClick){
   b.type='button';b.setAttribute('aria-pressed',String(!!active));b.onclick=onClick;return b;
 }
 function bestOwnedMap(snap){
-  const map=new Map();
-  for(const m of snap?.mons||[]){
-    if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
-    const k=m.i+':'+Number(!!m.s);
-    const v=(m.l||0)+101*(m.r||0)+Math.max(0,...Object.values(m.taste?.up||{}).map(Number))/30;
-    const prev=map.get(k);
-    if(!prev||v>prev.v)map.set(k,{v,m});
-  }
-  return map;
+  return G.PCP.trainingIndex874(snap);
 }
 function analyzeMon(entry,ownedMap,snap,C,D){
   const [i,s,plus,baseMinus,candy,bloc,ug,raid]=entry;
@@ -66,14 +65,10 @@ function analyzeMon(entry,ownedMap,snap,C,D){
   const total=candy.length+bloc.length+ug.length;
   const where=D.whole403?.mons?.[i]?.where||'';
   if(!m)return {key,i,s,plus,minus,candy,bloc,ug,raid,total,where,m:null,status:'missing',deficit:'未拥有',needTaste:25,rainbow:0};
+  if(m.pickType735)return {key,i,s,plus,minus,candy,bloc,ug,raid,total,where,m,status:'todo',deficit:'先选属性',rainbow:0,fill:0};
   const l=+m.l||0,r=+m.r||0,up=m.taste?.up||{};
-  const curTaste=+up[plus]||0;
-  let other=null;
-  for(const [k,raw] of Object.entries(up)){
-    if(k===plus)continue;
-    const v=+raw||0;
-    if(v>TASTE_FED&&(!other||v>other.v))other={k,v,full:v>=TASTE_FULL};
-  }
+  const curTaste=m.taste?.h===plus?0:+up[plus]||0;
+  const other=G.PCP.trainingOther874(m,plus);
   const done=l>=100&&r>=5&&(curTaste>=TASTE_FULL||!!other?.full);
   if(done){
     const keptOther=curTaste<TASTE_FULL&&other?.full;
@@ -93,7 +88,7 @@ function analyzeMon(entry,ownedMap,snap,C,D){
     const blk=T_SHORT[plus]+(fill>0?'×'+fill:'方块');
     parts.push(rainbow>0?'彩虹×'+rainbow+'+'+blk:blk);
   }else if(curTaste<TASTE_FULL&&other&&!other.full){
-    parts.push('补满'+(T_SHORT[other.k]||other.k)+'或重洗'+T_SHORT[plus]);
+    parts.push('继续补满'+(T_SHORT[other.k]||other.k));
   }
   const cur=l>=100&&r>=5?'已满级满阶':l+'级'+r+'阶';
   let deficit=cur+' · '+parts.map(p=>p==='经验糖'?'练到 100 级':p==='升5阶'?'升到 5 阶':p).join('、');
@@ -118,12 +113,12 @@ function summarize(snap,D,C,opts={}){
   const p8=snap?.program8?.day===today?snap.program8:null;
   const todayCandy=opts.todayCandy||p8?.candy||snap?.candy?.run?.type||(snap?.candy?.last?.day===today?snap.candy.last.type:null)||null;
   const todayBloc=+(opts.todayBloc||p8?.bloc?.boss||(snap?.bloc?.last?.day===today?snap.bloc.last.boss:0)||0)||null;
-  const cKey=today+'|'+(todayCandy||'')+'|'+(todayBloc||0);
+  const cKey=today+'|'+(todayCandy||'')+'|'+(todayBloc||0)+'|'+G.PCP.ugOwner(snap);
+  const ownedMap=bestOwnedMap(snap);
   if(snap&&typeof snap==='object'){
     const hit=summaryCache570.get(snap)?.[scope];
-    if(hit&&hit.key===cKey&&hit.eg===eg)return hit.val;
+    if(hit&&hit.key===cKey&&hit.eg===eg&&hit.val.ownedMap===ownedMap)return hit.val;
   }
-  const ownedMap=bestOwnedMap(snap);
   const items=eg.cores.map(entry=>{
     const row=analyzeMon(entry,ownedMap,snap,C,D);
     const todayHit=[];
@@ -137,7 +132,7 @@ function summarize(snap,D,C,opts={}){
   const todo=items.filter(x=>x.status==='todo').sort((a,b)=>(b.todayHit.length?1:0)-(a.todayHit.length?1:0)||b.total-a.total||b.candy.length-a.candy.length);
   const missing=items.filter(x=>x.status==='missing');
   const todayFocus=todo.filter(x=>x.todayHit.length>0).slice(0,3);
-  const val={eg,scope,ownedMap,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc};
+  const val={eg,scope,snap,ownedMap,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc};
   if(snap&&typeof snap==='object'){
     const cache=summaryCache570.get(snap)||{};
     cache[scope]={key:cKey,eg,val};
@@ -172,7 +167,7 @@ function exclusiveUg(eg){
   const teams=Object.values(eg?.ug||{});
   return teams.length===12&&teams.every(t=>t.length===3)&&new Set(teams.flat().map(([i,s])=>i+':'+s)).size===36;
 }
-function ugFloor(n){return Number.isFinite(n)?'约 '+Math.round(n)+' 层 · ':''}
+function ugFloor(n){return Number.isFinite(n)?'约 '+n.toFixed(1)+' 层 · ':''}
 function ugMember(data,snap,D,[i,s]){
   const key=i+':'+s;
   if(!data.byKey.has(key)){
@@ -197,25 +192,10 @@ function ugFold(parent,key,title,fill){
 // These are fixed, disjoint graduate trios. Leave today's live picker and
 // its individual reservations, friend bonus and start-floor goals untouched.
 function ugPool663(data){
-  const eg=data?.eg,t=eg?.ugTrips;
-  if(!t||!exclusiveUg(eg)||eg.ugTripKey!==JSON.stringify(eg.ug))return null;
-  const keys=Object.keys(eg.ug),teams=keys.map(b=>eg.ug[b]);
-  if(keys.some((b,j)=>!Array.isArray(t[b])||t[b].length!==12||
-    !t[b].every(x=>Number.isInteger(x)&&x>0&&x<=32000)||
-    Math.round(t[b][j]*10/32)/10!==eg.ugFloors?.[b]))return null;
-  const groups=teams.map((pairs,j)=>{
-    const members=pairs.map(p=>data.byKey.get(p.join(':')));
-    if(members.some(m=>!m))return null;
-    const missing=members.filter(m=>m.status==='missing').length;
-    const todo=members.filter(m=>m.status==='todo').length;
-    const sum=keys.reduce((n,b)=>n+t[b][j],0);
-    return {j,members,missing,todo,sum};
-  });
-  if(groups.includes(null))return null;
-  // The smaller lists are prefixes. An upgrade never asks the player to
-  // replace a trio they just finished. Avoid extra catches first.
-  const order=groups.slice().sort((a,b)=>a.missing-b.missing||a.todo-b.todo||b.sum-a.sum||a.j-b.j).map(g=>g.j);
-  return {keys,groups,order,t};
+  const plan=G.PCP.ugStudy874(data?.snap,data?.eg);
+  if(!plan)return null;
+  const groups=plan.groups.map(g=>({...g,members:plan.eg.ug[plan.keys[g.j]].map(p=>data.byKey.get(p.join(':')))}));
+  return groups.some(g=>g.members.some(m=>!m))?null:{...plan,groups};
 }
 // Rectangular Hungarian assignment. Rows are individual occurrences, even
 // when several have the same biome. Maximise the unrounded sum of floors.
@@ -234,7 +214,7 @@ function ugAssign663(plan,route,size){
       const row=p[j],scores=t[route[row-1]];
       let delta=1e9,next=0;
       for(let k=1;k<=m;k++)if(!used[k]){
-        const cost=32000-scores[order[k-1]]-u[row]-v[k];
+        const cost=-scores[order[k-1]]-u[row]-v[k];
         if(cost<min[k]){min[k]=cost;way[k]=j}
         if(min[k]<delta){delta=min[k];next=k}
       }
@@ -267,7 +247,7 @@ function ugShown663(snap,keys){
 }
 let rehearsal663;
 function ugTraining663(parent,data,snap,D,nm,plan,grid){
-  const {groups,keys,order,t}=plan;
+  const {groups,keys,order,t,samples}=plan;
   const owner=G.PCP?.ugOwner?.(snap)||snap,day=G.PCP?.ugDate?.();
   if(!rehearsal663||rehearsal663.owner!==owner||rehearsal663.day!==day)
     rehearsal663={owner,day,size:10,manual:null};
@@ -298,7 +278,7 @@ function ugTraining663(parent,data,snap,D,nm,plan,grid){
         const row=el(list);
         row.dataset.group663=String(j);
         const caption='第 '+(i+1)+' 队'+(i<10?'':i===10?' · 补到 33 只':' · 补到 36 只');
-        el(row,caption+' · '+(BIOME_ZH[keys[j]]||keys[j])+'队 · 已毕业 '+(3-group.missing-group.todo)+'/3','','strong');
+        el(row,caption+' · '+(BIOME_ZH[keys[j]]||keys[j])+'队 · '+ugFloor(data.eg.ugFloors[keys[j]])+'已毕业 '+(3-group.missing-group.todo)+'/3','','strong');
         grid(row,data.eg.ug[keys[j]],'wave');
       }
     };
@@ -306,7 +286,7 @@ function ugTraining663(parent,data,snap,D,nm,plan,grid){
   });
   ugFold(box,'route663','地图重复了？点地图，试排十趟',d=>{
     const label=b=>BIOME_ZH[b]||b;
-    el(d,'一张图可以点多次。每次都把选好的地图一起算，在这批固定队伍里找出总层数最高的排法。',soft);
+    el(d,'一张图可以点多次。每次都把选好的地图一起算，按选中的队伍找出总层数最高的排法。',soft);
     const selection=el(d),picks=el(d),controls=el(d);
     selection.dataset.route663='1';
     picks.className='eg663-maps';controls.className='eg663-picks';
@@ -330,7 +310,7 @@ function ugTraining663(parent,data,snap,D,nm,plan,grid){
     reset.disabled=!shown.length;
     const summary=el(d);
     summary.dataset.total663='1';summary.setAttribute('aria-live','polite');
-    el(d,'按毕业后从 1 层出发估算，每队每图模拟 32 次。只试排自有队，不计借宠和掉落。今天能派谁、还剩几次，请看地下页。',soft);
+    el(d,'按毕业后从 1 层出发估算，每队每图模拟 '+samples+' 次。只试排自有队，不计借宠和掉落。今天能派谁、还剩几次，请看地下页。',soft);
     const results=el(d);
     results.className='eg663-results';
     paintRoute=()=>{
@@ -346,15 +326,15 @@ function ugTraining663(parent,data,snap,D,nm,plan,grid){
       });
       const {assignment,sum}=rows[state.size-10];
       const gain=i=>{
-        const delta=(rows[i].sum-rows[i-1].sum)/32;
+        const delta=(rows[i].sum-rows[i-1].sum)/samples;
         return '补到 '+(i+10)*3+' 只'+(!delta?'，这组图没有提升':delta<.1?'，多不到 0.1 层':'，合计多约 '+delta.toFixed(1)+' 层');
       };
-      summary.textContent=n?state.size*3+' 只 · '+n+' 趟共约 '+(sum/32).toFixed(1)+' 层。'+(state.size<12?gain(state.size-9)+'。':''):'';
+      summary.textContent=n?state.size*3+' 只 · '+n+' 趟共约 '+(sum/samples).toFixed(1)+' 层。'+(state.size<12?gain(state.size-9)+'。':''):'';
       const away=new Set((snap?.under?.slots||[]).flatMap(s=>s?.mons||[]).map(String));
       for(const [i,j] of assignment.entries()){
         const b=list[i],row=el(results);
         row.dataset.trip663=String(j);
-        el(row,(i+1)+'. '+label(b)+' · 用第 '+(order.indexOf(j)+1)+' 队 · 约 '+(t[b][j]/32).toFixed(1)+' 层','','strong');
+        el(row,(i+1)+'. '+label(b)+' · 用第 '+(order.indexOf(j)+1)+' 队 · 约 '+(t[b][j]/samples).toFixed(1)+' 层','','strong');
         for(const m of groups[j].members){
           const line=el(row);line.dataset.pick663=m.key;
           chip(line,m.i,m.s,nm,27);
@@ -413,14 +393,14 @@ function ugRoster(parent,data,snap,D,nm,b,starter=false){
     return;
   }
   if(starter){
-    el(parent,'首发 3 只 · '+ugFloor(eg.ugFloors?.[b])+'按已开放的宝可梦配队');
+    el(parent,'首发 3 只 · '+ugFloor(eg.ugFloors?.[b])+(data.scope==='allMega'?'含全传说 Mega':'按已开放的宝可梦配队'));
     grid(parent,eg.ug[b],'wave');
   }
   const waves=eg.ugWaves?.[b]?.slice(1,3),bench=eg.ugBench?.[b]?.slice(0,15);
   if(waves?.length)ugFold(parent,b+'-waves','🔄 同区连出替补队（第 2 队 / 第 3 队）',d=>{
     el(d,'替补可能在别区当主力，派出前先看谁还空着。',soft);
     waves.forEach(({team,floor},i)=>{
-      el(d,'第 '+(i+2)+' 队'+(Number.isFinite(floor)?' · 约 '+Math.round(floor)+' 层':''));
+      el(d,'第 '+(i+2)+' 队'+(Number.isFinite(floor)?' · 约 '+floor.toFixed(1)+' 层':''));
       grid(d,team,'wave');
     });
   });
@@ -430,7 +410,7 @@ function ugRoster(parent,data,snap,D,nm,b,starter=false){
   });
 }
 function mountUg(parent,snap,D,nm,b){
-  const data=summarize(snap,D,G.PCC);
+  const data=summarize(snap,D,G.PCC,{scope:scope610});
   if(!data?.eg.ug?.[b])return;
   ugRoster(parent,data,snap,D,nm,b,true);
 }
@@ -646,8 +626,7 @@ function render(box,snap,D,api={}){
   scopes.className='eg610-scope';
   for(const [scope,label] of [['open','已开放终极'],['allMega','含全传说 Mega']]){
     const button=btn(scopes,label,data.scope===scope,()=>{
-      scope610=scope;
-      try{G.localStorage?.setItem(scopeKey,scope)}catch{/* session only */}
+      setScope(scope);
       render(box,snap,D,api);
     });
     button.dataset.egScope610=scope;
@@ -863,6 +842,6 @@ function render(box,snap,D,api={}){
   }
 }
 
-G.PCEndgameView565={ugPool663,ugAssign663,ugShown663,bestOwnedMap,summarize,render,measured642,activeScope:()=>scope610,exclusiveUg,mountUg,openFromPlanner:null,
-  openUg(){scope610='open';subView='teams';teamKind='ug';this.openFromPlanner?.()}};
+G.PCEndgameView565={ugPool663,ugAssign663,ugShown663,bestOwnedMap,summarize,render,measured642,activeScope:()=>scope610,setScope,exclusiveUg,mountUg,openFromPlanner:null,
+  openUg(){subView='teams';teamKind='ug';this.openFromPlanner?.()}};
 })(globalThis);

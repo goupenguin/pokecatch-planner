@@ -48,7 +48,7 @@ const late=()=>((cancelFn&&cancelFn())?(partial176=true):false)||expired||(DL>0&
   (!!deadline&&(checks&31)===0&&(expired=Date.now()>=deadline));J.setLate=()=>{C().late=late};J.setCancel=fn=>{cancelFn=typeof fn==='function'?fn:null};const budget=ms=>{checks=0;DL=ms*20};
 const BIOME=PCP_NAMES.biome;
 J.stat={passRun:0,passHit:0,eliteSkip:0};const passMemo=new Map();let passSource;
-J.setData=d=>{if(D===d)return;D=d;route176=null;day211=frame211=null;memoChars211=0;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
+J.setData=d=>{if(D===d)return;D=d;route176=null;day211=frame211=null;memoChars211=0;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();trainingResults874.clear();C().setData(d);C().late=late};
 const hash=PCP.inputHash;
 J.usesUgRoster=job=>job.k==='ugPicker'||job.k==='ug'||job.k==='ugday'||(job.k==='lv'&&job.goal?.startsWith('ug:'));
 const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.sb!=null?':'+m.sb:'')+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
@@ -173,7 +173,10 @@ J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push
   out.push(...current,{k:'lv',goal:'ug:all'});
   // 理论最强队（和存档无关，每个版本只算一次，排在最后慢慢算）
   const ids=(guides&&guides._theo)||null;const theo=[];
-  if(ids&&ids.length){theo.push({k:'theo',scope:'ug',ids});for(const j of boss)theo.push({k:'theo',scope:'boss',bid:j.bid,size:j.size,rule:j.rule,elite:j.elite||0,ids})}
+  if(ids&&ids.length){
+    if(!J.ugStudy874(snap,'obtainable'))theo.push({k:'theo',scope:'ug',ids});
+    for(const j of boss)theo.push({k:'theo',scope:'boss',bid:j.bid,size:j.size,rule:j.rule,elite:j.elite||0,ids})
+  }
   return out.concat(boss,theo)};
 // ---- 指纹（只算很便宜的东西）----
 // 正在忙的宝可梦（游戏源码：在培育屋 S.pension.mons[].mon，或正在地下通道 S.under.slots[].mons；游戏里这两种都不能编进队伍）
@@ -235,13 +238,22 @@ function snapAllHash(snap,c){
   if(c.allHash==null)c.allHash=hash((snap.mons||[]).map(m=>mk(m)+JSON.stringify([m.b,m._o])).sort().join(';'));
   return c.allHash;
 }
-function snapNonPenHash(snap,c){
-  if(c.nonPenHash==null){
-    const arr=[];
-    for(const m of snap.mons||[]){if((m.w||'box')==='pension')continue;arr.push(m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):''))}
-    arr.sort();c.nonPenHash=hash(arr.join(';'));
+// The training comparison is independent of live dispatch reservations.
+// Use one ordered input per index. Replacing a UID, move, friendship bonus
+// or form invalidates it, while money, timestamps and in-level XP do not.
+const trainingFrames874=new WeakMap(),trainingResults874=new Map();
+function trainingMember874(m){
+  return m&&[m.u,m.i,m.l,m.r,!!m.s,m.w,m.c,m.o,m.taste,m.b,m._o,m.sb,m.statMult,
+    !!m.pickType735,!!m.borrowed,!!m.lent,m.link89,m.god736];
+}
+function trainingFrame874(snap){
+  const index=PCP.trainingIndex874(snap);
+  let frame=trainingFrames874.get(index);
+  if(!frame){
+    frame=JSON.stringify((snap.mons||[]).map(trainingMember874));
+    trainingFrames874.set(index,frame);
   }
-  return c.nonPenHash;
+  return frame;
 }
 function snapBoxHash(snap,c){
   if(c.boxHash==null){
@@ -311,7 +323,9 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     const mode=job.mode||'obtainable';
     const oh=mode==='all'?'all':obtainableIds(job.ids).hash;
     const extra=Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0));
-    return 'ugult-v5|'+mode+'|'+hash(SH.ugLimit+'|'+ver+'|'+ugTrainingKey736(snap)+c.shK+'|'+snapNonPenHash(snap,c)+'|'+(snap.mons||[]).filter(m=>m.w==='pension'&&m.s).map(mk).join(';')+'|'+extra+'|'+oh);
+    const study=J.ugStudy874(snap,mode);
+    const selected=study?study.order.join(',')+'|'+study.eg.ugTripKey+'|'+study.samples+'|'+study.keys.map(b=>study.zone[b].floor).join(','):'legacy';
+    return 'ugult-v7|'+mode+'|'+hash([SH.ugLimit,ver,ugTrainingKey736(snap),c.shK,trainingFrame874(snap),extra,oh,selected].join('|'));
   }
   if(job.k==='story'){
     const t=job.target||{};
@@ -344,7 +358,18 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
 J.tagOf=job=>job.k==='ugult'?'ugult|'+(job.mode||'obtainable'):job.k==='story'?'story|'+(job.tid||(job.target&&(job.target.key||((job.target.ch!=null?job.target.ch+':':'')+(job.target.leader||''))))||'cur'):job.k==='bossUps'?'bossUps|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='bossAlt'?'bossAlt|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='theo'?'theo|'+job.scope+(job.scope==='boss'?'|'+job.bid+'|'+job.size+(job.elite?'|e':''):''):job.k==='ug'?'ug|'+job.b:job.k==='cur'?'cur|'+job.theme+'|'+job.uids.length:job.k==='bossCur'?'bossCur|'+job.bid:job.k==='boss'?'boss|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='ugday'?'ugday':'lv|'+job.goal;
 // ---- 真正的计算 ----
 const memo=new Map();
-function ugBestMemo(b,roster,SH,key){if(key&&memo.has(key))return memo.get(key);const r=C().ugBest(b,roster.pool(b),SH,1);if(key){if(memo.size>12)memo.clear();memo.set(key,r)}return r}
+const ugWork874=new WeakMap();
+function ugBestMemo(b,roster,SH,key,snap){
+  if(key&&memo.has(key))return memo.get(key);
+  let workspace=ugWork874.get(roster);
+  if(!workspace)ugWork874.set(roster,workspace=new WeakMap());
+  const r=trainingBest874(b,roster.pool(b),SH,trainingContext874(snap,SH),workspace);
+  if(key&&!expired&&!partial176){
+    if(memo.size>=24)memo.delete(memo.keys().next().value);
+    memo.set(key,r);
+  }
+  return r;
+}
 function upgrades(b,team,all,SH){const Cc=C(),R=Cc.BOSSRULE.ug;const dep=t=>Cc.ugDepth(b,t,SH,1,48,5);const base=dep(team),out=[];
   const push=(kind,m,t,d,x)=>{if(d>0.3)out.push({kind,gu:m.u,i:m.i,t,d,...x})};
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
@@ -370,7 +395,7 @@ function levelCands(goal,snap,SH,roster){
   const note=(p,mode,v)=>{meta.tried++;if(!meta.best||v>meta.best.v)meta.best={u:p.u,i:p.i,mode,v}};
   if(goal.startsWith('ug:')){const bs=goal==='ug:all'?Cc.ugBiomes():[goal.slice(3)];const R=Cc.BOSSRULE.ug;
     const dep=Cc.ugDepthFast||Cc.ugDepth;
-    const ctx=bs.map(b=>{const best=ugBestMemo(b,roster,SH,J.keyOf({k:'ug',b},snap,SH,J._ver,roster));return best&&{b,team:best.team,base:dep(b,best.team,SH,1,80,5)}}).filter(Boolean);
+    const ctx=bs.map(b=>{const best=ugBestMemo(b,roster,SH,J.keyOf({k:'ug',b},snap,SH,J._ver,roster),snap);return best&&{b,team:best.team,base:dep(b,best.team,SH,1,80,5)}}).filter(Boolean);
     meta.zones=ctx.map(c=>({b:c.b,floor:c.base}));
     let checked=0;
     for(const p of low){
@@ -572,6 +597,9 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
     const alts=[...seen.values()].sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt)||(b.p-a.p)).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),win:x.win,dealt:x.dealt}));
     return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt}:null,alts}}
   if(job.scope==='ug'){
+    const current=J.ugStudy874({client640:Cc.is640?.()},job.mode);
+    if(current)return {zone:current.zone,alts:current.eg.ugAlts,precomp:true,
+      total:Object.values(current.zone).reduce((sum,z)=>sum+z.floor,0)};
     const bs=Cc.ugBiomes(),ub={},all=J.theoMons(allIds);
     // ugPool synthesizes missing grids for 0.6.35. Score once across all
     // themes before choosing a single form per legendary in each scope.
@@ -2484,9 +2512,9 @@ function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ve
 // P-02: 与存档无关的理论部分（分区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
 function ugUltEngOn(){const Cc=C(),bs=Cc.ugBiomes();return !!(bs.length&&Cc.canEngUg&&Cc.canEngUg(bs[0],[{i:644,l:100,r:5,s:true}]))}
 function ugTrainingKey736(snap){
-  if(!snap.client640)return '';
   const u=snap.under;
-  return JSON.stringify([PCP.ugRuleStamp736(snap),u?.plateOpen,u?.plateRemaining252===0])+'|';
+  return JSON.stringify([PCP.ugOwner(snap),!!snap.client640,!!snap.client641,!!u?.rules640,
+    PCP.ugRuleStamp736(snap),u?.megaReady,u?.plateOpen,u?.plateRemaining252===0])+'|';
 }
 function ugUltSig(mode,poolIds,modern=C().is640?.()){
   const bs=C().ugBiomes();
@@ -2571,45 +2599,23 @@ function ugUltTheory(mode,poolIds,noPrecomp,modern=C().is640?.()){
   ugUltTheoMemo.set(memoKey,th);
   return th;
 }
-function ugTop2BySp(mons,SH){
-  const Cc=C(),by=new Map();
-  for(let i=0;i<mons.length;i++){
-    const m=mons[i],s=Cc.statMult(m,SH,m._o||{});
-    let g=by.get(m.i);
-    if(!g){by.set(m.i,{m1:m,s1:s,m2:null,s2:-1});continue}
-    if(s>g.s1){g.m2=g.m1;g.s2=g.s1;g.m1=m;g.s1=s}
-    else if(s>g.s2){g.m2=m;g.s2=s}
-  }
-  const out=[];
-  for(const g of by.values()){out.push(g.m1);if(g.m2)out.push(g.m2)}
-  return out;
+function trainingContext874(snap,sh){
+  return ugTrainingKey736(snap)+shKey(sh)+'|'+sh.ugLimit+'|'+(sh.night?1:0)+'|'+Number(!!C().compat);
 }
-function ugBestSeed5(b,availMons,SH,shK){
-  const Cc=C(),R=Cc.BOSSRULE.ug;
-  const pool=Cc.ugPool(b,availMons,SH,18);
+// Same shortlist, Mega swap and battle verification as the live page.
+// Pass an already prepared pool so the twelve maps share their input scan.
+function trainingBest874(b,mons,sh,shK,workspace){
+  const c=C(),pool=c.ugPool(b,mons,sh,22,null,workspace);
   if(pool.length<3)return null;
-  const ck=b+'|'+shK+'|'+pool.map(m=>mk(m)+JSON.stringify(m.b)).join(';');
-  const hit=ugCurMemo.get(ck);
-  if(hit)return hit;
-  let team=[];for(const p of pool){if(team.length<3&&Cc.canAdd(team,p,R))team.push(p)}
-  if(team.length<3)return null;
-  const fastDep=Cc.ugDepthFast||Cc.ugDepth;
-  let bv=fastDep(b,team,SH,1,80,5),lastImp=-1,sinceImp=0,step=0;
-  while(sinceImp<3&&step<12){
-    const s=step%3;step++;
-    if(s===lastImp&&sinceImp===2)break;
-    let impHere=false;
-    for(let pi=0;pi<pool.length;pi++){
-      const p=pool[pi];if(team[0].u===p.u||team[1].u===p.u||team[2].u===p.u)continue;
-      const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;
-      const v=fastDep(b,t,SH,1,80,5);if(v>bv+1e-9){team=t;bv=v;impHere=true}
-    }
-    if(impHere){lastImp=s;sinceImp=0}else sinceImp++;
+  const key=JSON.stringify([b,shK,pool.map(trainingMember874)]);
+  const cached=ugCurMemo.get(key);
+  if(cached)return {team:cached.slots.map(i=>pool[i]),floor:cached.floor,pool};
+  const result=c.ugBest(b,mons,sh,1,pool);
+  if(result&&!expired&&!partial176){
+    if(ugCurMemo.size>=48)ugCurMemo.delete(ugCurMemo.keys().next().value);
+    ugCurMemo.set(key,{slots:result.team.map(m=>pool.indexOf(m)),floor:result.floor});
   }
-  const res={team,floor:Cc.ugDepth(b,team,SH,1,48,5)};
-  if(ugCurMemo.size>48)ugCurMemo.clear();
-  ugCurMemo.set(ck,res);
-  return res;
+  return result;
 }
 J.ultimateIds=(mode,ids,modern=C().is640?.())=>{
   const pool=mode==='all'?Object.keys(D.species.sp).map(Number):obtainableIds(ids).ids;
@@ -2619,20 +2625,15 @@ J.ultimateIds=(mode,ids,modern=C().is640?.())=>{
 };
 // Each exact form needs one shiny individual. Prefer rank, then level,
 // since ranking up resets levels. Keep current strength estimates separate.
-J.undergroundTargets=(mons,SH)=>{
+J.ugStudy874=(snap,mode)=>{
+  if(!snap?.client640&&!snap?.under?.rules640)return null;
+  const root=D?.endgame565;
+  return PCP.ugStudy874(snap,mode==='all'?root?.allMega:root);
+};
+J.undergroundTargets=(mons,SH,snap)=>{
   const targets=new Map();
-  const progress=m=>(m.s?10000:0)+(m.r||0)*101+(m.l||1);
-  for(const m of mons){
-    const prev=targets.get(m.i);
-    if(prev){
-      const delta=progress(m)-progress(prev);
-      if(delta<0)continue;
-      if(!delta){
-        if((m.w==='box')!==(prev.w==='box')){if(prev.w==='box')continue}
-        else if(C().statMult(m,SH)<=C().statMult(prev,SH))continue;
-      }
-    }
-    targets.set(m.i,m);
+  for(const {m} of PCP.trainingIndex874(snap?.mons===mons?snap:{mons}).values()){
+    if(m.s||!targets.has(m.i))targets.set(m.i,m);
   }
   return targets;
 };
@@ -2664,30 +2665,33 @@ J.compareMissing=spec=>{
   return result;
 };
 function ugUltimate(job,snap,ver){
-  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=ugTrainingKey736(snap)+shKey(SH)+'|'+SH.ugLimit+'|'+(SH.night?1:0);
+  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=trainingContext874(snap,SH);
   const loot=floor=>Cc.ugLootEV(floor,1,snap.under);
   const mode=job.mode==='all'?'all':'obtainable';
-  const poolIds=J.ultimateIds(mode,job.ids,!!snap.client640);
-  const th=ugUltTheory(mode,poolIds,!!job.noPrecomp,!!snap.client640);
-  const zone=th.zone,current={},steps=[];
-  const availMons=(snap.mons||[]).filter(m=>(m.w||'box')!=='pension');
-  const targets=J.undergroundTargets(snap.mons||[],SH);
-  const compactMons=ugTop2BySp(availMons,SH);
-  const bestBySp=new Map();
-  for(let i=0;i<compactMons.length;i++){
-    const m=compactMons[i],s=Cc.statMult(m,SH),prev=bestBySp.get(m.i);
-    if(!prev||s>prev.s)bestBySp.set(m.i,{m,s});
+  const study=J.ugStudy874(snap,mode);
+  // One answer per scope. Compare the entire battle input, never a short
+  // hash. Save ticks and changes to the player's money don't affect it.
+  const frame=study&&trainingFrame874(snap);
+  const settings=study&&JSON.stringify([ver,shK,snap.under?.extra,study.order,study.samples,study.keys.map(b=>study.zone[b].floor)]);
+  if(study&&!cancelFn?.()){
+    for(const hit of trainingResults874.values())if(hit.settings===settings&&hit.frame===frame&&hit.eg.ugTripKey===study.eg.ugTripKey){
+      const copy=structuredClone(hit.result);
+      copy.mode=mode;
+      return copy;
+    }
   }
-  const npSnap=memo.size?{...snap,mons:availMons}:null;
+  const th=study||ugUltTheory(mode,J.ultimateIds(mode,job.ids,!!snap.client640),!!job.noPrecomp,!!snap.client640);
+  const zone=th.zone,current={},steps=[];
+  const availMons=(snap.mons||[]).filter(m=>PCP.trainingOwn874(m)&&m.w!=='pension'&&!m.pickType735);
+  const targets=J.undergroundTargets(snap.mons||[],SH,snap);
+  const workspace=new Map();
   for(const b of bs){
     if(!zone[b])continue;
-    let cached=null;
-    if(npSnap){const ck=J.keyOf({k:'ug',b},npSnap,SH,ver);cached=memo.get(ck)}
-    const r=(cached&&cached.team&&cached.team.length===3)?cached:ugBestSeed5(b,compactMons,SH,shK);
+    const r=trainingBest874(b,availMons,SH,shK,workspace);
     if(!r||!r.team||r.team.length<3)continue;
     const baseTeam=r.team;
     const zIds=zone[b].ids;
-    const stepKey=JSON.stringify([b,shK,baseTeam.map(m=>[mk(m),m.b,m.taste]),zIds.map(id=>{const o=targets.get(id);return [id,o&&mk(o),o?.b,o?.taste]})]);
+    const stepKey=JSON.stringify([b,shK,baseTeam.map(trainingMember874),zIds.map(id=>[id,trainingMember874(targets.get(id))])]);
     const stepHit=ugStepMemo.get(stepKey);
     if(stepHit){
       current[b]=stepHit.cur;
@@ -2732,18 +2736,23 @@ function ugUltimate(job,snap,ver){
       const f=Cc.ugDepth(b,next,SH,1,80,5);
       if(f>floor+.01){bSteps.push({kind:'rank',id:m.i,b,before:floor,after:f,gain:loot(f).value-loot(floor).value,effort:5,ownShiny:!!m.s});floor=f;team=next}
     }
-    if(ugStepMemo.size>48)ugStepMemo.clear();
-    ugStepMemo.set(stepKey,{cur:curRec,steps:bSteps});
+    if(!expired&&!partial176){
+      if(ugStepMemo.size>=48)ugStepMemo.delete(ugStepMemo.keys().next().value);
+      ugStepMemo.set(stepKey,{cur:curRec,steps:bSteps});
+    }
     for(let si=0;si<bSteps.length;si++)steps.push(bSteps[si]);
   }
   const allocation=th.trips.map(p=>({b:p.b,floor:p.floor,ids:p.ids.slice(),loot:loot(p.floor)}));
   const route=allocation.map((trip,index)=>{
-    const team=trip.ids.map(id=>bestBySp.get(id)?.m);
-    const baseline=team.every(Boolean)?Cc.ugDepth(trip.b,team,SH,1,200,5):0;
+    const team=trip.ids.map(id=>targets.get(id));
+    const baseline=team.every(m=>m?.s&&!m.pickType735&&m.w!=='pension')?Cc.ugDepth(trip.b,team,SH,1,200,5):0;
     const gain=trip.loot.value-loot(baseline).value;
     return {index,baseline,gain};
   }).sort((left,right)=>right.gain-left.gain);
-  return {mode,zone,current,steps,allocation,route,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!th.precomp};
+  const result={mode,zone:study?Object.fromEntries(bs.map(b=>[b,{...zone[b],ids:zone[b].ids.slice()}])):zone,current,steps,allocation,route,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!study||!!th.precomp,ugSamples:study?.samples};
+  if(study&&!expired&&!partial176&&!cancelFn?.()&&typeof structuredClone==='function')
+    trainingResults874.set(mode,{frame,settings,eg:study.eg,result:structuredClone(result)});
+  return result;
 }
 J.ugUltTheory=ugUltTheory;J.ugUltSig=ugUltSig;
 // Worker jobs share the same immutable snapshot until a new generation.
@@ -3477,7 +3486,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
         try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,trial:a.trial,...(a.tempo647?{tempo647:a.tempo647}:{}),ups:a.ups||[],quick:!!a.quick}}catch(e){J.optionalFailures++}}}
     return r}const SH=sharedShiny(snap);
   if(job.k==='ugPicker'){budget(job.lend440?9000:5000);return picker161(job,snap,roster)}
-  if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
+  if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key,snap);if(!r)return {none:1};
     Cc.ugStage?.(.72,1,16);return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,roster.pool(job.b),SH)}}
   if(job.k==='cur'){if(!D.ug.biomes[job.theme])return {none:1};const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
     if(job.fixedOnly252){

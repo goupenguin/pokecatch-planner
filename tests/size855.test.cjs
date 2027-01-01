@@ -26,9 +26,14 @@ const sample=[
   '//! keep','//# sourceURL=panel.js'
 ].map(x=>x.replace('REGEX','/https?:\\/\\//').replace('TEMPLATE',String.fromCharCode(96)));
 for(const eol of ['\n','\r\n','\u2028','\u2029']){
-  const input=sample.join(eol),expected=sample.map(s=>s.includes('line to remove')?'':s).join(eol);
+  const input=sample.join(eol);
   const output=packedScripts([['fixture.js',input]]).get('fixture.js');
-  assert.equal(output,expected);
+  assert.deepEqual(signature(input,[]),signature(output,[]));
+  assert.deepEqual(output.split(eol).length,input.split(eol).length);
+  for(const piece of ['// project header','// literal','// inside block','// a notice starts here','// legal terms',
+    '// second line','// 说明继续','// @preserve keep','//@@PCP-AR-HELPERS-BEGIN','// END generated','//! keep','//# sourceURL=panel.js'])
+    assert(output.includes(piece),piece);
+  assert(!output.includes('line to remove')&&!output.includes('// inline'));
   assert.equal(vm.runInNewContext(output),undefined,'return line break');
 }
 assert.throws(()=>packedScripts([['bad.js','let = ;']]),SyntaxError);
@@ -49,19 +54,24 @@ for(const [name,text] of copies){
   const before=signature(raw,notes);
   assert.deepEqual(signature(text,[]),before,name+' tokens and syntax tree');
   new vm.Script(text,{filename:name});
-  const standalone=new Set(notes.filter(n=>n.type==='Line').map(n=>n.start));
-  const lines=raw.split(/(\r\n|[\n\r\u2028\u2029])/),after=text.split(/(\r\n|[\n\r\u2028\u2029])/);
-  assert.equal(lines.length,after.length,name+' line count');
-  let pos=0;
-  for(const [i,line] of lines.entries()){
-    if(line!==after[i]){
-      assert.equal(after[i],'',name+' changed nonempty line');
-      assert.match(line,/^[ \t]*\/\//);
-      assert.ok(standalone.has(pos+line.indexOf('//')),name+' changed a non-comment');
-      removed++;
-    }
-    pos+=line.length;
-  }
+  const comments=[];
+  parse(text,{ecmaVersion:2024,onComment:comments});
+  const lines=s=>s.match(/\r\n|[\n\r\u2028\u2029]/g);
+  assert.deepEqual(lines(text),lines(raw),name+' line endings');
+  const legal=c=>c.type==='Block'||/copyright|licen[cs]e|spdx|©|版权|授权|许可|著作权|all rights reserved|^\s*[@!#=]|\b(?:BEGIN|END)\b/i.test(c.value);
+  assert.deepEqual(comments.filter(legal).map(c=>c.value),notes.filter(legal).map(c=>c.value),name+' directives and legal notices');
+  // Every edit must be whitespace in a gap or removal of a line comment.
+  // Preserve token text and its physical line number independently of AST.
+  const layout=s=>{
+    const entries=[];let line=0,from=0;
+    parse(s,{ecmaVersion:2024,onToken(t){
+      line+=(lines(s.slice(from,t.start))||[]).length;
+      entries.push(line);from=t.start;
+    }});
+    return hash(JSON.stringify(entries));
+  };
+  assert.equal(layout(raw),layout(text),name+' per-token line mapping');
+  removed+=notes.length-comments.length;
   saved+=Buffer.byteLength(raw)-Buffer.byteLength(text);
 }
 assert.ok(saved>0);

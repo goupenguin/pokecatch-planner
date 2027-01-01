@@ -55,7 +55,7 @@ async function verify(browser,width,height){
   await size(30).click();
   await fold('route').click();
   await route.waitFor();
-  assert.match(await route.innerText(),/今日.*3\/10.*水草电.*水晶.*幽暗/);
+  assert.match(await route.innerText(),/今日.*3\/10.*水淹.*水晶.*幽暗/);
   await box.getByText('清空',{exact:true}).click();
   assert.equal(await loc('[data-pick663]').count(),0);
   const map=loc('[data-map663="flooded"]');
