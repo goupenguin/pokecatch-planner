@@ -558,32 +558,44 @@ function tradeStatus590(snap,data,now,state,notes){
   const expiry=ledger&&total(ledger.expired)?'到期退费待核对':'自然到期退费';
   const name=id=>data.sp[id]?.n||'#'+id;
   function order(o,i,shiny){
-    if(!o)return '';
+    if(!o)return null;
     const status=shiny&&ledger?.offers[i]?.status;
-    if(status&&status!=='active'&&status!=='expired')return '';
     const expired=status==='expired'||o.expires>0&&o.expires<=now;
     const from=(shiny?'异色':'普通')+name(o.id),to=o.want?name(o.want):'随机';
     const note=shiny&&notes?.[i];
     const paid=expired&&G.PCP?.tradePaidFee611?.(o);
     const fee=expired?(note?'手续费 · ':'已到期 · ')+(paid?'实付 '+paid+' ₽':'实付未知')+(note?'':' · 等游戏结算'):
       (!shiny||status==='active')&&G.PCP?.tradeCancelNote611?.(o);
-    let label='';
+    let label='',stateLabel='',dueAt=0;
     if(shiny&&!expired){
       const demand=G.PCP?.tradeDemand107?.(o.dem,o.at,now);
       label=({none:'无需求',low:'低需求',demand:'有需求'})[demand?.demand]||'未知需求';
+      const mins=Number.isFinite(o.tt)&&o.tt>0?o.tt:demand?.commitMin;
+      if(demand?.known&&Number.isFinite(o.at)&&mins>0)dueAt=o.at+mins*60000;
       if(demand?.known&&Number.isSafeInteger(o.at)&&o.at>0&&o.at<=now){
         const mins=o.tt??demand.commitMin;
         if(mins===30||mins===120)label=mins+' 分钟高需求承诺';
       }
     }
+    if(status==='completed')stateLabel='已结算';
+    else if(status==='cancelled')stateLabel='已撤单';
+    else if(status==='sending')stateLabel='发送中';
+    else if(expired||status==='expired')stateLabel='到期待核对';
+    else if(note?.late||note?.checkAt&&now>=note.checkAt||dueAt&&now>=dueAt)stateLabel='到点待核对';
+    else stateLabel='预计接单';
     const line=note?'<span data-trade-note759="'+i+'" class="'+(note.late?'warn':'sub')+'">'+esc(note.text)+'</span>':'';
-    return '<div data-trade-order><div><strong>'+esc(from+' → '+to)+'</strong>'+
+    return {key:(shiny?'shiny:':'normal:')+String(o.id),html:'<div data-trade-order data-trade-status="'+esc(stateLabel)+'"><div><strong>'+esc(from+' → '+to)+'</strong>'+
       (label&&(!note||o.npc409)?'<small>'+esc(label)+'</small>':'')+'</div>'+
-      line+(fee?'<small>'+esc(fee)+'</small>':'')+'</div>';
+      '<small class="trade-state590">'+esc(stateLabel)+'</small>'+line+(fee?'<small>'+esc(fee)+'</small>':'')+'</div>'};
   }
-  const shiny=t.offers.map((o,i)=>order(o,i,true)).join('');
-  const plain=t.normalOffers?.map((o,i)=>order(o,i,false)).join('')||'';
-  return '<div data-trade-status590><small>'+quota+' · '+expiry+'</small>'+shiny+plain+'</div>';
+  const grouped=new Map();
+  const add=(entry)=>{if(!entry)return;const group=grouped.get(entry.key)||[];group.push(entry);grouped.set(entry.key,group)};
+  t.offers.forEach((o,i)=>add(order(o,i,true)));
+  (t.normalOffers||[]).forEach((o,i)=>add(order(o,i,false)));
+  const body=[...grouped.values()].map(group=>'<div data-trade-group data-trade-count="'+group.length+'">'+
+    (group.length>1?'<div class="trade-group-head"><strong>'+esc((group[0].key.startsWith('shiny:')?'异色':'普通')+name(group[0].key.split(':')[1]))+' · '+group.length+' 笔挂单</strong></div>':'')+
+    group.map(x=>x.html).join('')+'</div>').join('');
+  return '<div data-trade-status590><small>'+quota+' · '+expiry+'</small>'+body+'</div>';
 }
 function tradeListingAdvisor(snap, D, sprite=()=>'',state=null,fold=(key,title,content)=>
   `<details data-fold="${key}"><summary>${title}</summary>${content()}</details>`,now=Date.now(),notes){

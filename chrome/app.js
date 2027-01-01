@@ -1032,7 +1032,9 @@ function ugStamp302(s,day){
   // member, slot and training cost is unchanged. Compare the inputs used by
   // ugBuild302 / ugCare302, not the object identity or elapsed battle time.
   const u=s.under,stock=s.items||{};
-  return JSON.stringify([PCP.ugOwner(s),!!s.client640,day,s.release106,s.program8,s.ugGoal,PCP.ugStart?.(s)||0,s.story?.unlocked,s.story?.badges,PCP.ugRuleStamp736(s),
+  // The expanded list also depends on the current obtainable/all-Mega scope.
+  // Include it here so switching scope cannot reuse the previous HTML.
+  return JSON.stringify([PCP.ugOwner(s),!!s.client640,ugMode874(s),day,s.release106,s.program8,s.ugGoal,PCP.ugStart?.(s)||0,s.story?.unlocked,s.story?.badges,PCP.ugRuleStamp736(s),
     s.travelTo,s.linkSide,s.bossNight,s.dexShiny,s.dexCaught,s.mega?.ready,s.elite,s.zoneTeam218,s.eventTeams,
     !!PCP.stoneCheck(null,'',s).block,s.candy?.run?.mons,u?.day,u?.used,u?.sent,u?.extra,u?.regionBlocked,
     u?.slots?.map(x=>[x.bay,x.theme,x.mons]),u?.next,u?.gems,u?.geodes,
@@ -8780,6 +8782,17 @@ function wildPanel(){
           <span class="ws-samples">${names||(left.length&&eta?'<small>'+timing+'</small>':'')}</span>
           <span class="ws-state">${label}</span></button>`;
       }).join('')+'</div>';
+    const bookingStrip=PCP.wildBookingStrip883?.(qItems,{n0,now,forecast,periodOf:it=>byUid.get(it.uid)})||[];
+    const bookingCards=bookingStrip.map(it=>{
+      const period=Number.isInteger(it.period)?'第 '+(it.period+1)+' 期':'预约';
+      const eta=it.unknown?'测速后显示':(etaFor(it.left)?.clock||'待同步');
+      const status=it.uid===activeLock?.uid?'当前执行':'已预约';
+      const target=wildName(it.formId||it.id);
+      const button=Number.isInteger(it.period)?'<button type="button" data-wperiod="'+it.period+'" aria-label="跳到'+esc(period)+' '+esc(target)+'">':'<span>';
+      const end=Number.isInteger(it.period)?'</button>':'</span>';
+      return button+'<b>'+esc(period)+'</b><strong>'+esc(target)+'</strong><small>'+esc(eta)+' · '+esc(status)+'</small>'+end;
+    }).join('');
+    periodHtml+='<div class="ws-bookings883" data-ws-bookings883><div class="ws-bookings-head"><b>未来 48 小时预约</b><small>'+(bookingStrip.some(x=>x.unknown)?'测速未完成的预约先保留':'按实测到达时间筛选')+'</small></div>'+ (bookingCards||'<span class="ws-bookings-empty">暂无实际预约</span>')+'</div>';
   }
   // Match the encounter number, never a regional ordinal.
   const rows=editing?wildOrder(shown.flatMap(reg=>{

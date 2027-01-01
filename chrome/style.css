@@ -2615,6 +2615,9 @@ html[data-fit] body #main[data-page=dex] .dex-filter699 button{grid-column:auto}
 #main .trade699 .tr679-evo{padding:7px;line-height:1.45}
 #main .trade699 [data-trade-status590]{margin:4px 0 9px;line-height:1.5;overflow-wrap:anywhere}
 #main .trade699 [data-trade-order]{padding:7px 9px;margin:5px 0;border:1px solid var(--line);border-radius:10px;background:#111e2e;font-variant-numeric:tabular-nums}
+#main .trade699 [data-trade-group]{margin:6px 0;padding:4px 6px;border:1px solid #30445f;border-radius:11px;background:#152338}
+#main .trade699 .trade-group-head{padding:2px 4px 3px;color:#c9e4ff;font-size:12px}
+#main .trade699 .trade-state590{display:inline-block;margin-top:3px;color:#8fe7c8}
 #main .trade699 [data-trade-order]>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px}
 #main .trade699 [data-trade-order] strong{font-size:14px;color:#e3f3ff}
 #main .trade699 [data-trade-order] small{display:block;font-size:12px;color:#b8cbde}
@@ -2703,6 +2706,16 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #wildcard [data-state=empty] .ws-state{color:#acb9cd;font-weight:500}
 #wildcard [data-state=booked] .ws-state,#wildcard [data-state=partial] .ws-state{color:#80ebc8}
 #wildcard .ws-period [data-state=booked]{border-color:#347468;background:#173238}
+#wildcard .ws-bookings883{grid-column:1/-1;margin-top:7px;padding:8px 9px;border:1px solid #35425b;border-radius:10px;background:#182337}
+#wildcard .ws-bookings-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+#wildcard .ws-bookings-head b{font-size:13px;color:#dcecff}
+#wildcard .ws-bookings-head small{font-size:11px;color:#9eb2cc}
+#wildcard .ws-bookings883>button,#wildcard .ws-bookings883>span:not(.ws-bookings-empty){display:inline-grid;grid-template-columns:auto 1fr;gap:1px 7px;min-width:150px;margin:2px 4px 2px 0;padding:5px 7px;text-align:left;color:#eaf4ff;border:1px solid #3a526d;border-radius:8px;background:#202e43;font:inherit}
+#wildcard .ws-bookings883>button:hover,#wildcard .ws-bookings883>button:focus-visible{border-color:#50c8ad;background:#214a4c}
+#wildcard .ws-bookings883>button b,#wildcard .ws-bookings883>span b{grid-row:1/3;color:#9fe7d3;font-size:11px}
+#wildcard .ws-bookings883>button strong,#wildcard .ws-bookings883>span strong{font-size:12px}
+#wildcard .ws-bookings883>button small,#wildcard .ws-bookings883>span small{font-size:11px;color:#b9cce0}
+#wildcard .ws-bookings-empty{display:block;color:#9eb2cc;font-size:12px;padding:3px 0}
 #wildcard .ws-compact button{justify-content:center;min-height:44px;padding:4px 1px}
 #wildcard :is(.ws-choice-head,.ws-booked,.ws-sort,.edit105){display:flex;align-items:center;justify-content:space-between;gap:7px;margin:4px 0;color:#e6efff;font-size:15px;line-height:1.45}
 #wildcard #wild-results .switch105{margin:4px 0 0}
