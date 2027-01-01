@@ -6,6 +6,7 @@
 |---|---|---|---|
 |UX862|闪光狙击 晚出发 手机 小浮窗 预览 用户脚本|chrome/app.js scripts/qa-scope848.cjs|tests/wild858.ui.cjs tests/wild842-script.ui.cjs tests/qa-scope848.test.cjs QA-UX862.md|
 |REL96|6.5.96 PENFUN860 UX861 饲育屋 彩蛋 头像框 生动的宝可梦 狙击 晚出发 搜索|chrome/pen-fun.js chrome/game.js chrome/app.js chrome/core.js chrome/save-worker.js scripts/qa-scope848.cjs|tests/pen-fun860-native.ui.cjs tests/pen-fun860-tap.ui.cjs tests/wild858.ui.cjs QA-REL96.md|
+|BOSS863|首领配队 quick/partial 误填、一键配对胜率不一致、BOSS 卡片同帧重绘合并|chrome/boss-calc584.js chrome/app.js|tests/boss863-pair.test.cjs tests/boss863-render.test.cjs QA-BOSS863.md|
 |PENFUN860|培育屋 饲育屋 公园 50 种 互动彩蛋 开心果 头像框 特效 生动的宝可梦 动画|chrome/pen-fun.js chrome/core.js chrome/game.js chrome/app.js chrome/save-worker.js|tests/pen-fun860.test.cjs tests/pen-fun860.ui.cjs tests/pen-fun860-native.ui.cjs tests/pen-fun860-tap.ui.cjs tests/pen-fun860.bench.cjs QA-PENFUN860.md|
 |UX861|闪光狙击 搜索 晚出发 数量 形态|chrome/app.js|tests/wild858.ui.cjs tests/period479.test.cjs QA-UX861.md|
 |REL95|6.5.95 交换 心愿 闪光狙击 晚出发 UX857 UX858 回归基准|chrome/game.js chrome/app.js scripts/qa-scope848.cjs|tests/npc718-native.ui.cjs tests/npc482.test.cjs tests/wild858.ui.cjs tests/qa-scope848.test.cjs QA-REL95.md|
