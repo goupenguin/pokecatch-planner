@@ -8038,9 +8038,9 @@ async function readSnipeSync(){
   try{
     const keys=['pcpSync','pcpPaused',key,lastKey];
     const o=globalThis.browser?await api.storage.local.get(keys):await new Promise(res=>api.storage.local.get(keys,res));
-    const c=o.pcpSync,paired=c?.on&&(c.token||c.relay),last=o[lastKey];
+    const c=o.pcpSync,paired=api.runtime.id!=='pcplanner-userscript'&&globalThis.PCP_SYNC_TARGETS?.linked(c)&&c.on!==false,last=o[lastKey];
     show(paired?`<label><input type="checkbox" data-trace-sync ${o[key]===true?'checked':''}> 随本账号存档同步最近 10 场狙击诊断</label>
-      <div>发往 ${c.relay?'已配对的同步端':'已配置的私有仓库'}，包含时间、章节、步数、野生序号、物种和自动操作状态。${o.pcpPaused?'插件已暂停。':o[key]!==true?'诊断只存在本机。':last?'上次发送成功 '+esc(dateCN(last))+' '+PCR.HM(last):'等待首次发送。'}</div>`:'诊断只存在本机。存档同步未开启，连点版本号 5 次可查看同步设置。');
+      <div>发往 ${c.relay?'已配对的同步端':'已配置的私有仓库'}，包含时间、章节、步数、野生序号、物种和自动操作状态。${o.pcpPaused?'插件已暂停。':o[key]!==true?'诊断只存在本机。':last?'上次发送成功 '+esc(dateCN(last))+' '+PCR.HM(last):'等待首次发送。'}</div>`:'诊断只存在本机。存档同步未开启，可在设置里查看存档同步。');
   }catch(e){report588('snipe.sync',e);show('无法读取同步状态。<button class="chip" data-retry-snipe>重试</button>')}
 }
 pcpAppBus588.on(document,'change',async e=>{

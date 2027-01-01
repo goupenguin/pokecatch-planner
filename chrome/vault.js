@@ -197,7 +197,7 @@ async function snapshot(raw,force=false){
   const {id,name,count,digest,save}=await inspect(raw,true);
   const gameAt=stamp(save.updatedAt);
   let ownerPair=null;
-  if(!enrollmentChecked.has(id)||Date.now()-enrollmentChecked.get(id)>=3600000){
+  if(PCDriveAuto.canEnroll&&(!enrollmentChecked.has(id)||Date.now()-enrollmentChecked.get(id)>=3600000)){
     enrollmentChecked.set(id,Date.now());
     const p=await transaction(id);
     if(!p?.privatePairSeen&&!p?.autoDrive)ownerPair=await PCDriveAuto.enroll(id,save).catch(()=>null);
@@ -345,7 +345,7 @@ function autoDriveBox(box,p){
   const current=currentRow(p),saved=gameTime(current);
   const receipt=cfg?.receipt,same=receipt&&receipt.digest===current?.digest;
   const invalid=current.invalidTime&&!saved;
-  el(area,'p',cfg?.enabled?'已启用 · '+(invalid?'存档时间异常，未上传':cfg.error||(!receipt?'等待首次校验':same?'最近校验通过':'有新存档待上传')):'未启用 · 开启后每30分钟自动备份。');
+  el(area,'p',cfg?.enabled?'已启用 · '+(invalid?'存档时间异常，未上传':cfg.error||(!receipt?'等待首次校验':same?'最近校验通过':'有新存档待上传')):'未启用。首次使用请手动填写自己的 Google 脚本部署网址和配对密钥。开启后每 30 分钟自动备份。');
   if(saved)el(area,'p','游戏存档　'+fmt(saved));
   else el(area,'p','本机记录　'+fmt(current.at));
   if(receipt)el(area,'p','云端校验　'+fmt(receipt.confirmed)+(same?' · 与本机一致':' · 上一份'));

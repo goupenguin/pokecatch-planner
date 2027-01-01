@@ -12,11 +12,12 @@ async function run(browser,width,height,relay){
   await page.addStyleTag({path:'chrome/style.css'});
   await page.evaluate(relay=>{
     window.PCR={norm:o=>o||{}};
-    const state=window.state664={pcpSync:relay?{relay:'a'.repeat(24),on:true,name:'山<b> & 海'}:{token:'b'.repeat(32),on:true,name:'小熊'},
+    const state=window.state664={pcpSync:relay?{relay:'a'.repeat(24),on:true,name:'山<b> & 海'}:{token:'github_pat_'+'b'.repeat(32),repo:'fixture/backup',repoId:234,on:true,name:'小熊'},
       pcpSyncState:{okAt:1000,errAt:2000,err:'relay 503 private-message'}};
     const listeners=[];window.requests=0;window.largeReads=0;
-    const runtime={id:'test',onMessage:{addListener(){}},getManifest:()=>({version:'6.5.14'}),
+    const runtime={id:'test',onMessage:{addListener(){}},getManifest:()=>({permissions:['https://fixture.test/pcp-sync/v1/*'],version:'6.5.14'}),
       sendMessage:async msg=>{
+        if(msg.pcp==='checkRepo884')return {status:'verified',repoId:234};
         if(msg.pcp!=='syncnow')return;
         requests++;
         if(!msg.receipt664)return;
@@ -33,8 +34,9 @@ async function run(browser,width,height,relay){
       }
     };
     window.signal664=st=>{const oldValue=state.pcpSyncState;state.pcpSyncState=st;for(const f of listeners)f({pcpSyncState:{oldValue,newValue:st}},'local')};
-    window.browser={runtime,storage:{local,onChanged:{addListener(f){listeners.push(f)}}}};
+    window.browser={runtime,permissions:{request:async()=>true},storage:{local,onChanged:{addListener(f){listeners.push(f)}}}};
   },relay);
+  await page.addScriptTag({path:'chrome/sync-targets.js'});
   await page.addScriptTag({path:'chrome/glue.js'});
   const msg=page.locator('#pairmsg'),now=page.locator('#pairnow'),badge=page.locator('#syncst');
   await now.waitFor();
