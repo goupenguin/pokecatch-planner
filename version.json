@@ -1,12 +1,11 @@
 {
-  "version": "6.5.100",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。普通狙击改词即撤下旧目标，停下自动查找，预约前核对地点和概率。闪光狙击等中文组词结束再查。相同预约不重复刷新，浮窗缩放角不再挡住预约按钮。",
-  "releaseNotes": "普通狙击改词即撤下旧目标，停下自动查找，预约前核对地点和概率。闪光狙击等中文组词结束再查。相同预约不重复刷新，浮窗缩放角不再挡住预约按钮。",
-  "sha256": "d3c6e9c10a3976b819b77e1094833cfdcc7839cba434460670fa959235161d10",
-  "firefoxSha256": "74118b6d388fe0ce296ffa46b4fd6ccde83a338ef2a5cde48ba61b32ecc8507a",
-  "userscriptSha256": "cb10b428c0441b9415ab99c0acefd94bad05e77047c3daf6fb83e732d0f3a1f1",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cd0b9da2bcfcc465da433664f282833a6ea164ec/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cd0b9da2bcfcc465da433664f282833a6ea164ec/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cd0b9da2bcfcc465da433664f282833a6ea164ec/pcplanner.user.js",
-  "revision": "cd0b9da2bcfcc465da433664f282833a6ea164ec"
+  "version": "6.5.101",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。团战页可直接试算阿尔宙斯。普通捕获能提前配队，当期三种属性揭晓后可比较精英 I 到 V 和异色捕获的胜率，点选任一档，带着原队调整。每球捕获率单列。",
+  "releaseNotes": "团战页可直接试算阿尔宙斯。普通捕获能提前配队，当期三种属性揭晓后可比较精英 I 到 V 和异色捕获的胜率，点选任一档，带着原队调整。每球捕获率单列。",
+  "sha256": "1c26869089d74eed54d07e1b7d0723b8ac4890631b597d3f604bdf061200fe1d",
+  "firefoxSha256": "297ca548b255587b0af23a857d13bd34a21745f4ea188817a201c9d4ff89f7d3",
+  "userscriptSha256": "1bcdf06a4ee659431a9cf669b69ccbb5a2003640efa786a3a4f185e905944e77",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
