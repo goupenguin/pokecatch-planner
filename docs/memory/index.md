@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FIX884-A|系统通知 提醒 权限 闹钟 暂停 升级 chrome/manifest.json manifests/firefox-classic.json|chrome/bg.js chrome/glue.js chrome/app.js|tests/fix884-notifications.test.cjs tests/fix884-settings.ui.cjs tests/rem705-calendar.test.cjs QA-FIX884.md|
 |REL101|6.5.101 30de83d0 4f359b4e ARC873 阿尔宙斯 个人团战 六档 带队 试算 下载 安卓|chrome/app.js chrome/boss-calc584.js chrome/calc.js chrome/raid417.js|tests/arc873.test.cjs tests/arc873.ui.cjs scripts/qa-release443.cjs QA-ARC873.md QA-REL101.md|
 |ARC873|阿尔宙斯 个人团战 普通捕获 精英 异色 六档 试算 好友借宠 胜率 chrome/style.css|chrome/app.js chrome/boss-calc584.js chrome/calc.js chrome/evtworker.js chrome/raid417.js|tests/arc873.test.cjs tests/arc873.ui.cjs tests/arc736-calculator.test.cjs tests/arc736.official.cjs QA-ARC873.md|
 |REL100|6.5.100 3df9e374 cd0b9da2 闪光狙击 普通预约 搜索 中文输入 重复同步 浮窗 缩放角 误约 安卓 chrome/style.css|chrome/app.js chrome/core.js chrome/hud-style.js scripts/qa-scope848.cjs|tests/ordinary506.ui.cjs tests/ordinary871.perf.cjs tests/wild771.ui.cjs tests/wild842-script.ui.cjs tests/perf850.ui.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/world736-picker.ui.cjs scripts/qa-release443.cjs QA-REL100.md|
