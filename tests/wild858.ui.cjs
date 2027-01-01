@@ -1,12 +1,25 @@
 'use strict';
+// Screens use the shipped planner, the existing offline trainer and a fixed Beijing clock.
 const assert=require('node:assert/strict'),path=require('node:path');
 const openWild=require('./wild690.ui.cjs');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const engine=process.env.ENGINE407||'chromium',shots=process.env.PCP_SHOTS;
+const start=Date.UTC(2026,11,31,15,30);
 async function check(browser,width,height,timed){
  const {page,fixture,tap,loc,errors}=await openWild(browser,width,height);
+ const count=()=>page.evaluate(()=>regions858);
+ const hour=i=>'[data-hour312="'+i+'"]',diff=k=>'[data-diff312="'+k+'"]';
+ const choose=async i=>{
+   await tap(hour(i));await loc(hour(i)+'[aria-pressed=true]').waitFor({state:'attached'});
+ };
+ const rows=()=>page.evaluate(()=>({
+   options:[...document.querySelectorAll('#wild-owned option')].map(el=>el.textContent),
+   page:document.querySelector('.wild-result-head')?.textContent,
+   rows:[...document.querySelectorAll('#wild-results .wild-row')].map(el=>[el.dataset.wid,el.dataset.hitPeriod,el.textContent])
+ }));
+ const shot=async label=>{if(shots)await page.screenshot({path:path.join(shots,engine+'-'+width+'-wait-'+label+'.png')})};
  try{
-  await page.clock.setFixedTime(Date.UTC(2026,11,31,15,30));
+  await page.clock.setFixedTime(start);
   await fixture('new');
   await page.evaluate(timed=>{
     if(!timed)PCP_APP.setSnap({...current690,wildPace:null},'manual');
@@ -15,31 +28,75 @@ async function check(browser,width,height,timed){
     PCP.predictWildRegions=function(...args){regions858++;return run.apply(this,args)};
   },timed);
   await tap('[data-t=wild]:visible');await loc('.ws-board').waitFor();
-  const read=()=>page.evaluate(()=>({
-    calls:regions858,now:Date.now(),hours:document.querySelector('.hours312')?.textContent,
-    hint:document.querySelector('.hint312')?.textContent,
-    tab:document.querySelector('[data-diff312][aria-pressed=true]')?.dataset.diff312,
-    actual:document.querySelector('.time312')?.innerText,
-    first:document.querySelector('.wild-grid .wild-row')?.textContent?.trim().replace(/\s+/g,' ').slice(0,160),
-    area:document.querySelector('#ws-filter')?.getBoundingClientRect().height,
-    shown:!!document.querySelector('.hours312')?.offsetHeight,
-    actions:document.querySelectorAll('.wild-grid [data-wq-add]').length
-  }));
-  await tap('[data-ws-toggle=ws-filter]');await loc('[data-hour312="1"]').waitFor();
-  console.log('BEFORE',timed,await read());
-  await tap('[data-hour312="1"]');await page.waitForTimeout(220);
-  console.log('AFTER',timed,await read());
-  if(shots)await page.screenshot({path:path.join(shots,engine+'-'+width+'-delay-'+timed+'.png')});
-  for(const diff of ['add','lost','all','all']){
-    if(!await loc('[data-diff312='+diff+']').isVisible())break;
-    await tap('[data-diff312='+diff+']');await page.waitForTimeout(130);
-    const c=await read();
-    console.log('FILTER',diff,c.tab,c.calls,c.actual,c.shown);
+  const first=await count();
+  await tap('[data-ws-toggle=ws-filter]');await choose(1);await loc(diff('all')).waitFor();
+  const ready=await count();
+  assert.equal(ready,first+1);
+  await shot(timed?'timed':'no-speed');
+  assert.equal(await loc('#ws-filter').isHidden(),true,'opening wait view should reveal the results');
+  assert.match(await loc(hour(1)).innerText(),/明天 00:30/);
+  const cell=loc('.time312');
+  assert.match(await cell.innerText(),timed?/明天\s*00:31/:/测速/);
+  if(!timed){
+    assert.doesNotMatch(await cell.innerText(),/00:30|预计/);
+    assert.doesNotMatch(await loc('.wild-grid .wild-row').textContent(),/预计\s*00:30/);
   }
+  const layout=await page.evaluate(()=>{
+    const b=document.querySelector('[data-diff312=add]'),r=b.getBoundingClientRect(),row=document.querySelector('.wild-grid .wild-row');
+    const label=row.querySelector('summary').getBoundingClientRect();
+    return {visible:b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),first:Math.round(innerHeight-label.top),
+      overflow:Math.max(document.documentElement.scrollWidth-innerWidth,row.scrollWidth-row.clientWidth)};
+  });
+  assert.ok(layout.visible&&layout.overflow<=1,JSON.stringify(layout));
+  if(height>=800)assert.ok(layout.first>=28,JSON.stringify(layout));
+  const all=await rows();
+  await page.evaluate(()=>{window.compare858=document.querySelector('[data-diff312=add]')});
+  for(const k of ['add','lost','all','all']){
+    await tap(diff(k));
+    assert.equal(await loc(diff(k)).getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#wild-results [data-wq-add],#wild-results [data-wq-del]').count(),0);
+    assert.equal(await count(),ready,'same departure should reuse the current preview');
+    assert.ok(await page.evaluate(()=>compare858===document.querySelector('[data-diff312=add]')));
+  }
+  assert.deepEqual(await rows(),all);
+  await choose(2);assert.equal(await count(),ready+1);
+  assert.match(await loc(hour(2)).innerText(),/明天 01:30/);
+  await choose(1);assert.deepEqual(await rows(),all);
+  await tap(diff('add'));
+  const added=await rows();assert.ok(added.rows.length);
+  await tap(diff('lost'));const lost=await rows();assert.ok(lost.rows.length);
+  await choose(2);await choose(1);
+  await tap(diff('lost'));assert.deepEqual(await rows(),lost);
+  await tap(diff('add'));assert.deepEqual(await rows(),added);
+  await tap(diff('all'));
+  const query=loc('#wild-search');
+  await query.fill('未知图腾');await loc('.wild-grid .wild-row').waitFor();
+  assert.match(await loc('.wild-grid .wild-row').innerText(),/未知图腾/);
+  await query.fill('');assert.deepEqual(await rows(),all);
+  await tap('.wild-result-head [data-wpage="1"]');
+  await page.waitForFunction(()=>document.querySelector('.wild-result-head')?.textContent.includes('2 /'));
+  await tap(diff('all'));assert.deepEqual(await rows(),all);
+  const beforeChange=await count();
+  await page.clock.setFixedTime(start+120000);
+  await tap(diff('add'));await page.waitForFunction(n=>regions858>n,beforeChange);assert.ok(await count()>beforeChange);
+  assert.match(await loc(hour(1)).innerText(),/明天 00:32/);
+  assert.doesNotMatch(await cell.innerText(),/\d\d:\d\d/,'stale pace must not show an ETA');
+  await tap(hour(0));await loc('.ws-board').waitFor();
+  assert.equal(await page.locator('[data-diff312]').count(),0);
+  assert.deepEqual(await page.evaluate(()=>[testStore.pcpWildLockQueue?.items?.length||0,saveWrites]),[0,0]);
+  await tap('[data-ws-toggle=ws-filter]');await choose(1);await loc(diff('all')).waitFor();
+  await fixture('other');await loc('.ws-board').waitFor();
+  assert.equal(await page.locator('[data-diff312]').count(),0);
   assert.deepEqual(errors,[]);
+  console.log('PASS wait',engine,width,timed,{first,ready,layout,visibleRows:all.rows.length});
  }finally{await page.close()}
 }
 (async()=>{
  const browser=await play[engine].launch({headless:true});
- try{for(const timed of [true,false])await check(browser,390,844,timed)}finally{await browser.close()}
+ try{
+   for(const [w,h] of [[390,844],[320,680],[820,1180],[1280,800]]){
+     await check(browser,w,h,true);
+     if(w===390)await check(browser,w,h,false);
+   }
+ }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
