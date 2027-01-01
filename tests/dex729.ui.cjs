@@ -64,11 +64,14 @@ async function run(browser,width,height){
     const row=await loc('[data-region729=sinnoh]').innerText();
     assert.match(row,/神奥\s+1\/107\s+2\/\d+\s+2\/\d+\s+2\/\d+/);
     await audit('regions',region);
-    await point(card+' [data-wid729="111"]');await wait('.ws-chosen');await wait('.wild-grid [data-wq-add]');
+    // The collection card remains available while browsing ordinary catches.
+    await point('[data-normal506=open]');await wait('#query506');
+    await point(card+' [data-wid729="111"]');await wait('#wild-search');await wait('.ws-chosen');await wait('.wild-grid [data-wq-add]');
     assert.equal(await loc('#wild-owned').inputValue(),'goal');
     assert.equal(await loc('#wild-search').inputValue(),'#111');
     assert.match(await loc('.wild-grid [data-wq-add]').getAttribute('aria-label'),/独角犀牛/);
-    await point(card+' [data-wfilt679=goal]');
+    await point('[data-normal506=open]');await wait('#query506');
+    await point(card+' [data-wfilt679=goal]');await wait('#wild-search');
     await page.waitForFunction(()=>document.querySelector('#wild-search').value==='');
     for(const id of [79,70]){
       await search(id);await wait('.ws-empty [data-wfilt=keep2]');

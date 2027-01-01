@@ -6546,7 +6546,7 @@ let wildMode='all',wildEdit=null,guide105=false;
 // View state only. The queue itself always belongs to the existing lock manager.
 const wildNav719={list:false,queue:false,sort:'smart',routes:false,fromQueue:false,clear:null};
 function defaultWild105(){
-  stopFind842();
+  stopFind842();stopOrdinary506();
   Object.assign(wildNav719,{list:false,queue:false,routes:false,fromQueue:false,clear:null});
   if(typeof wildView!=='undefined'&&wildView)wildView.more690=false;
   WREG='all';saveWildFilt('smart');WMAP='';WCH=null;WPERIOD=0;
@@ -8205,12 +8205,14 @@ let ordinary506=null;
 function stopOrdinary506(){
   clearTimeout(ordinary506?.timer);ordinary506?.worker?.terminate();ordinary506=null;
 }
-function ordinaryPanel506(owner){
+function ordinaryPanel506(owner,inline){
   if(ordinary506&&ordinary506.owner!==owner)stopOrdinary506();
   const v=ordinary506;
-  let h='<div id="ordinary506"><div class="wild-tabs"><button type="button" data-normal506="open" aria-expanded="'+!!v+'">'+(v?'收起普通狙击':'普通狙击 · 开图鉴 / 数量 +1')+'</button></div>';
-  if(!v)return h+'</div>';
-  h+='<div class="wild-tabs" role="group" aria-label="普通目标"><button data-normal506="new" aria-pressed="'+(v.mode==='new')+'">首次收录</button><button data-normal506="add" aria-pressed="'+(v.mode==='add')+'">数量 +1</button></div>'+
+  const label=inline?(v?'‹ 返回异色':'普通狙击'):(v?'收起普通狙击':'普通狙击 · 开图鉴 / 数量 +1');
+  const toggle='<button type="button" class="ws-toggle" data-normal506="open" aria-expanded="'+!!v+'">'+label+'</button>';
+  let h='<div id="ordinary506">'+(inline?'':'<div class="wild-tabs">'+toggle+'</div>');
+  if(!v)return h+(inline?toggle:'')+'</div>';
+  h+='<div class="wild-tabs" role="group" aria-label="普通目标">'+(inline?toggle:'')+'<button data-normal506="new" aria-pressed="'+(v.mode==='new')+'">首次收录</button><button data-normal506="add" aria-pressed="'+(v.mode==='add')+'">数量 +1</button></div>'+
     '<form id="search506" class="wild-tabs"><input id="query506" aria-label="普通目标" type="search" maxlength="40" enterkeyhint="search" placeholder="名字或编号，留空查全部" value="'+esc0(v.draft)+'"><button type="submit">查找</button></form>'+
     '<small class="sub">普通捕捉看单球概率。'+(v.mode==='add'?'转成经验糖不算新增。':'已有的选「数量 +1」。')+'异色、活动和原预约优先。</small>';
   if(v.pending||v.worker)return h+'<p class="ordinary-wait" role="status">'+(v.pending?'输入完成后自动查找':'正在核对地点和捕捉条件…')+'</p></div>';
@@ -8235,7 +8237,7 @@ function paintOrdinary506(){
   const host=document.getElementById('ordinary506');
   if(!host||TAB!=='wild')return;
   const t=document.createElement('template');
-  t.innerHTML=ordinaryPanel506(PCP.ugOwner(SNAP));
+  t.innerHTML=ordinaryPanel506(PCP.ugOwner(SNAP),host.parentElement.classList.contains('ws-tools'));
   const fresh=t.content.firstElementChild;
   if(!keepSearch850(host,fresh,host.querySelector('#query506')))host.replaceWith(fresh);
 }
@@ -8571,6 +8573,8 @@ function wildPanel(){
   const selecting=wildNav719.list&&!editing;
   h='<div id="hunt-periods" '+(huntByPeriod&&huntOpen?'':'hidden')+'>';
   if(editing)h+='<div class="edit105"><b>改选 · '+esc(wildName(editing.formId||editing.id))+' · 同一次遇怪</b><button data-wq-back>保留原预约</button></div>';
+  // Use the same ordinary search in the overview, without another toolbar row.
+  const ordinary=!editing&&!guide105,inline=ordinary&&!selecting&&huntByPeriod&&huntOpen;
   h+='<div class="ws-tools'+(editing?' editing':selecting?' choosing':'')+'">';
   // On the recommendation screen only the three chosen routes need labels,
   // rarity and family details. Build the sortable list on explicit request.
@@ -8817,8 +8821,9 @@ function wildPanel(){
   const results=!guide105&&(editing||huntByPeriod&&huntOpen)?wildResults(front):'';
   if(!boardOpen)h+=periodHtml;
   if(selecting)h+='<div class="ws-choice-head"><button type="button" data-ws-home data-ws-more aria-expanded="true" aria-label="返回总览">‹ 总览</button></div>';
-  h+=`<input type="search" id="wild-search" placeholder="${editing?'同次改选 · 名字、编号或地点':delay312?'在本期搜名字、编号或地点':(wildMode==='all'?'第 '+(WPERIOD+1)+' 期 · ':'')+'搜名字查最近可抓'}" aria-label="搜宝可梦、编号、地点" value="${esc0(wildQuery)}" autocomplete="off" maxlength="48">
+  h+=`<input type="search" id="wild-search" placeholder="${editing?'同次改选 · 名字、编号或地点':delay312?'在本期搜名字、编号或地点':inline?'搜异色名字或编号':(wildMode==='all'?'第 '+(WPERIOD+1)+' 期 · ':'')+'搜名字查最近可抓'}" aria-label="搜宝可梦、编号、地点" value="${esc0(wildQuery)}" autocomplete="off" maxlength="48">
     <button type="button" class="ws-toggle" data-ws-toggle="ws-filter" aria-controls="ws-filter" aria-expanded="${filterOpen}">筛选${activeFilters?' ·':''}</button>
+    ${inline?ordinaryPanel506(owner,true):''}
     </div>
     <div id="wild-nearest842" aria-live="polite">${findText842()}</div>
     <div id="ws-filter" class="ws-tray" ${filterOpen?'':'hidden'}>
@@ -8846,7 +8851,7 @@ function wildPanel(){
   <p>队列按野生序号自动切图，只替换野生序号相同的目标。游走、活动、传说区域和训练家战不消耗普通野生序号。</p></details></div>`;
   const book=!guide105&&!editing?bookSlot:'';
   const pickHtml=(boardOpen?'':modes)+h+book;
-  return queueHtml+'</div><div data-order="挑选目标">'+pickHtml+(editing||guide105?'':ordinaryPanel506(owner)+livingCard679)+'</div></section>';
+  return queueHtml+'</div><div data-order="挑选目标">'+pickHtml+(ordinary?(inline?'':ordinaryPanel506(owner,false))+livingCard679:'')+'</div></section>';
 }
 
 // Keep the existing controls and their event handlers. Closed sections have no
@@ -11144,7 +11149,7 @@ pcpAppBus588.document.addEventListener('click',e=>{
   if(tab&&wildView){wildView.species717=null;wildView.more690=false;if(!wildNav719.list&&wildSuggest690)WCATCH505=false}
   Object.assign(wildNav719,{list:!!tab,queue:false,fromQueue,clear:null});
   huntByPeriod=true;huntOpen=true;wildMode='all';wildEdit=go?.dataset.editUid||null;
-  if(go){WREG='all';wildQuery='';saveWildFilt('all');guide105=false;WCATCH505=true;delay312=0}
+  if(go){stopOrdinary506();WREG='all';wildQuery='';saveWildFilt('all');guide105=false;WCATCH505=true;delay312=0}
   WPERIOD=Math.max(0,Math.min(19,Number(go?.dataset.wqOpen??tab?.dataset.wperiod??tab?.dataset.wsMore)||0));
   wildPage=0;WLOCK_TOAST='';MSCROLL=false;render();
   requestAnimationFrame(()=>{
@@ -11461,23 +11466,15 @@ if(!window.__pcpTAHooked){window.__pcpTAHooked=1;pcpAppBus588.on(document,'click
     const selBtn=e.target.closest?.('[data-trsel679]');
     if(selBtn){e.preventDefault();ui.writeShinyGoal679(SNAP,{choice699:selBtn.dataset.trsel679});render();return}
     const wsBtn=e.target.closest?.('[data-wsearch679]');
-    if(wsBtn){
-      e.preventDefault();
-      wildQuery=wsBtn.dataset.wid729?'#'+wsBtn.dataset.wid729:wsBtn.dataset.wsearch679||'';wildPage=0;saveWildFilt('goal');WCATCH505=true;
-      const inp=document.getElementById('wild-search');if(inp)inp.value=wildQuery;
-      huntByPeriod=true;huntOpen=true;guide105=false;wildMode='all';
-      render();
-      requestAnimationFrame(()=>document.getElementById('wild-search')?.scrollIntoView({block:'nearest'}));
-      return;
-    }
     const wfBtn=e.target.closest?.('[data-wfilt679]');
-    if(wfBtn){
+    if(wsBtn||wfBtn){
       e.preventDefault();
-      saveWildFilt(wfBtn.dataset.wfilt679);wildQuery='';wildPage=0;WCATCH505=true;
-      const sel=document.getElementById('wild-owned');if(sel)sel.value=WFILT;
-      huntByPeriod=true;huntOpen=true;guide105=false;wildMode='all';
+      stopOrdinary506();
+      huntByPeriod=true;huntOpen=true;guide105=false;wildMode='all';WCATCH505=true;wildPage=0;
+      wildQuery=wsBtn?(wsBtn.dataset.wid729?'#'+wsBtn.dataset.wid729:wsBtn.dataset.wsearch679||''):'';
+      saveWildFilt(wsBtn?'goal':wfBtn.dataset.wfilt679);
       render();
-      requestAnimationFrame(()=>document.getElementById('wild-results')?.scrollIntoView({block:'start'}));
+      requestAnimationFrame(()=>document.getElementById(wsBtn?'wild-search':'wild-results')?.scrollIntoView({block:wsBtn?'nearest':'start'}));
     }
   });
   pcpAppBus588.on(document,'change',e=>{
@@ -11759,7 +11756,11 @@ function keepSearch850(old,fresh,input){
 }
 function paintPage503(main,html,sameContext){
   const active=document.activeElement;
-  const search=sameContext&&(TAB==='wild'&&['wild-search','query506'].includes(active?.id)||TAB==='dex'&&active?.id==='dex-find')?active:null;
+  // Tapping a booking moves focus to its button. Keep the search controls
+  // attached through the queue receipt, including the return-to-shiny button.
+  const search=!sameContext?null:TAB==='wild'?
+    (['wild-search','query506'].includes(active?.id)?active:ordinary506&&main.querySelector('#query506')):
+    TAB==='dex'&&active?.id==='dex-find'?active:null;
   if(!sameContext||!MAINHTML&&!search||!main.firstChild){
     main.innerHTML=html;
     for(const n of main.children)n._raw578=n.outerHTML;
@@ -12175,7 +12176,7 @@ function render(){
   if(TAB!=='box')leaveBoxSource699();
   if(TAB!=='bosscalc'||document.hidden)window.PCBossCalc584?.stopSizes667?.();
   if(SNAP&&(TAB==='home'||TAB==='lv'&&trainingView==='endgame'))window.PCInvestView?.warmGoals642?.(SNAP,refreshQueue642);
-  stopBlocAuto();if(TAB!=='wild')PCP.stopWild521?.();if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.ensureTiers(SNAP)}catch(e){report588('render.tiers',e)}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){report588('render.priority',e)}if(document.title!=="Poke'Catch 规划器")document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=!ck&&document.querySelector('header .brand');if(b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){report588('render.clock',e)}const same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'){WCATCH505=true;if(huntByPeriod)defaultWild105()}if(!same&&prevTab==='wild'){stopOrdinary506();defaultWild105()}LASTTAB=TAB;if(!same)pcpWakePage();if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').inert=false;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
+  stopBlocAuto();if(TAB!=='wild')PCP.stopWild521?.();if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.ensureTiers(SNAP)}catch(e){report588('render.tiers',e)}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){report588('render.priority',e)}if(document.title!=="Poke'Catch 规划器")document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=!ck&&document.querySelector('header .brand');if(b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){report588('render.clock',e)}const same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'){WCATCH505=true;if(huntByPeriod)defaultWild105()}if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!same)pcpWakePage();if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').inert=false;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same)readPoint727=null;
   if(pendingJump)applyTodo727(pendingJump);
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}

@@ -56,6 +56,23 @@ async function run(browser,width,height){
     fs.mkdirSync(shots,{recursive:true});
     await page.screenshot({path:path.join(shots,'ordinary-'+engine+'-'+width+'-'+label+'.png')});
   };
+  const first=page.locator('[data-normal506=open]');
+  assert.equal(await first.count(),1);
+  assert.equal(await calls(),0);
+  const entry=await first.evaluate(el=>{
+    const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+    const q=document.querySelector('#wild-search').getBoundingClientRect();
+    return {x,y,ok:el===document.elementFromPoint(x,y)&&r.bottom<=innerHeight&&q.right<=r.left&&q.top<=y&&q.bottom>=y};
+  });
+  assert(entry.ok,JSON.stringify(entry));
+  await shot('entry');
+  if(width<1000)await page.touchscreen.tap(entry.x,entry.y);else await page.mouse.click(entry.x,entry.y);
+  await page.locator('#query506').waitFor();
+  await page.locator('[data-normal506=book]:enabled').first().waitFor();
+  assert(!await page.locator('#wild-search').isVisible());
+  assert.equal(await page.evaluate(()=>scrollY),0,'first ordinary target needs no scrolling');
+  await first.click();
+  await page.locator('#wild-search').waitFor();
   await page.locator('[data-ws-toggle=ws-filter]').click();
   const enabled=page.locator('#ws-filter [data-wcatch505=hit]');
   assert.equal(await enabled.getAttribute('aria-pressed'),'true');
@@ -64,8 +81,10 @@ async function run(browser,width,height){
   await page.waitForFunction(()=>!PCP_APP.view506().only);
   assert(await page.locator('[data-catch505]').count()>0);
   await enabled.click();
-  const first=page.locator('[data-normal506=open]');
   await first.click();
+  await page.locator('#query506').waitFor();
+  assert(!await page.locator('#wild-search').isVisible());
+  assert(!await enabled.isVisible());
   const button=page.locator('[data-normal506=book]:enabled').first();
   await button.waitFor();
   // Locator.click() scrolls automatically. Require a direct hit on the
@@ -101,11 +120,15 @@ async function run(browser,width,height){
     },+target);
     assert.deepEqual(samples,[true,false,false,false],'only the same fallback may stay attached');
   }
+  const back=await first.elementHandle();
   await shot('open');await direct(true);
   await page.waitForFunction(()=>PCP_APP.view506().q.length===1);
   const q=(await state()).q;assert.equal(q[0][1],+target);assert.equal(q[0][2],'new');
   await page.locator('[data-wq-del]').first().click();
   await page.waitForFunction(()=>!PCP_APP.view506().q.length);
+  await page.locator('[data-wq-toast]').filter({hasText:'已取消'}).waitFor();
+  assert(await back.evaluate(n=>n.isConnected&&n===document.querySelector('[data-normal506=open]')),
+    'booking and cancellation must preserve the return control');
   await page.locator('[data-normal506=add]').click();
   await page.locator('[data-normal506=add][aria-pressed=true]').waitFor();await button.waitFor();
   await page.fill('#query506','皮卡丘');await page.locator('#search506 button').click();
