@@ -41,6 +41,39 @@ const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={
     return {blocked:unique(root).filter(i=>!trainingOpen874(i)),
       future:unique(root.allMega).filter(i=>!trainingOpen874(i)),calls};
   },
+  sharedBoss874(bid,rank,alternate,away=false){
+    const list=[248,473,461,464,471,131,409],ids=list.slice(0,6),second=list.slice(1);
+    const s=structuredClone(SNAP);
+    s.mons=list.map((i,j)=>({i,u:'same'+i,s:true,l:100,r:rank,w:'box',godAway736:away&&j===0}));
+    s.dexShiny=[];s.elite={};s.bossWeather={};
+    s._sig=s._calcSig=JSON.stringify([bid,rank,alternate,away]);
+    setSnap(s,'manual');
+    const first={ids,win:1,dealt:1},other={ids:second,win:.8,dealt:.95};
+    const tag='theo|boss|'+bid+'|6',prior=PCP_CACHE.getTag,win=C.bossWin;
+    const ref=win(bid,ids.map(ownBest),SH,1000);
+    const theory={...(alternate?other:first),ok:first,alts:[first,other],
+      bossStage:C.bossStage(tag,s),bossModel:C.bossModel677(s),battleStamp736:C.battleStamp736(s,bid)};
+    const calls=[];
+    try{
+      PCP_CACHE.getTag=k=>k===tag?{res:theory}:null;
+      C.bossWin=(id,team,sh,n,...rest)=>{
+        if(+id===bid&&n===600)calls.push(team.map(m=>m.i).join());
+        return win(id,team,sh,n,...rest);
+      };
+      const root=document.createElement('section');
+      root.innerHTML=theoBossSection({bid,size:6,rule:C.BOSSRULE.plain});
+      const box=root.querySelector('[data-alt874="boss"]'),closed=calls.length;
+      box.open=true;fillAlternatives874(box);
+      root.id='boss-shared874';
+      document.getElementById('boss-shared874')?.remove();
+      root.className='card';
+      document.querySelector('#main').prepend(root);
+      const row=box.querySelector('[data-team874="'+ids.join()+'"]');
+      const advice=root.querySelector('details + h4 + p');
+      return {closed,calls,value:row.textContent,expected:pcW(ref.win),actual:ref.trial?.n,
+        detail:advice?.textContent,other:second.join(),invalid:!!ref.invalid};
+    }finally{C.bossWin=win;PCP_CACHE.getTag=prior}
+  },
   setup874(){
     const eg=D.endgame565,day=PCP.ugDate(),trios=Object.values(eg.ug);
     const ids=trios[3].concat([trios[0][0],trios[7][1]]).map(p=>p[0]);
@@ -314,6 +347,7 @@ async function run(browser){
   await alternatives.locator('.t10-r small').nth(9).waitFor();
   assert.doesNotMatch(await alternatives.innerText(),/还没开放|未开放|未确认可得/);
   assert.equal(await alternatives.locator('.t10-r small').filter({hasText:'平均第'}).count(),10);
+  assert.equal(await alternatives.locator('.t10-r b').filter({hasText:'全闪光毕业队 · 平均第'}).count(),10);
   const floors=await page.evaluate(()=>window.depths874);
   assert.equal(floors.length,10);
   assert.deepEqual(await alternatives.locator('.t10-r small').allTextContents(),floors.map(f=>'你现在这几只，平均第 '+f+' 层'));
@@ -342,6 +376,30 @@ async function run(browser){
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   assert.deepEqual(await page.evaluate(()=>window.trials874),wins,'reopened list repeated trials');
   console.log('PASS',engine,'closed boss list 0 calls, open 10 x 600, reopen 0 extra');
+  for(const [bid,rank,alternate] of [[249,0,false],[144,0,true],[382,4,true],[249,5,false]]){
+    const q=await page.evaluate(args=>PCP_APP.sharedBoss874(...args),[bid,rank,alternate]);
+    assert.equal(q.actual,1000);
+    assert.equal(q.closed,0);
+    assert.equal(q.value,'你现在这几只，胜率 '+q.expected,'same team should use the training trial for '+bid);
+    assert.deepEqual(q.calls,[q.other],'only the other party needs a 600-battle trial');
+    assert(q.detail?.includes(q.value),q.detail);
+  }
+  for(const [width,height] of [[1280,800],[820,1180],[390,844],[320,740]]){
+    await page.setViewportSize({width,height});
+    const q=await page.evaluate(()=>PCP_APP.sharedBoss874(249,0,true));
+    const root=page.locator('#boss-shared874');
+    await root.waitFor();
+    assert.equal(await root.getByText(q.value,{exact:false}).count(),2);
+    assert.equal(await root.locator('.t10-r b').filter({hasText:'全闪光毕业队 · 胜率'}).count(),2);
+    await root.locator('[data-alt874]').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await geometry('shared-boss',width,'#boss-shared874, #boss-shared874 .t10-r, #boss-shared874 .sub');
+  }
+  const away=await page.evaluate(()=>PCP_APP.sharedBoss874(249,0,true,true));
+  assert(away.invalid);
+  assert.doesNotMatch(away.value,/胜率|0%/);
+  assert.match(away.value,/地下派遣|暂不可用/);
+  assert.equal(away.detail,away.value);
+  console.log('PASS',engine,'shared 1000-battle baseline, alternate team, rank changes, unavailable team');
   assert.deepEqual(errors,[]);
   await page.close();
 }

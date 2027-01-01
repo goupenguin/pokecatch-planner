@@ -26,6 +26,13 @@ for(const [scope,mode,tier] of [['open','obtainable',eg],['allMega','all',eg.all
   assert(roster.unique(mons.map(m=>m.u)),scope+' assigns the same daily departure twice');
   assert.equal(new Set(mons.map(m=>m.u)).size,36);
   for(const b of themes){
+    // Scalar calls use the first 64 engine samples. Verify the two
+    // requested budgets against a replay that actually returns each floor.
+    const actual=tier.ug[b].map(graduate),path=[];
+    C.ugDepth(b,actual,sh,1,120,5,path);
+    assert.equal(path.length,120);
+    const mean=path.slice(0,64).reduce((a,v)=>a+v,0)/64;
+    for(const n of [80,120])assert.equal(C.ugDepth(b,actual,sh,1,n,5),mean,scope+' current comparison '+b);
     const alternatives=tier.ugAlts[b];
     assert.equal(alternatives.length,10);
     const other=themes.filter(x=>x!==b).flatMap(x=>tier.ug[x].map(graduate));

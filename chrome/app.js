@@ -4731,21 +4731,26 @@ function altList(alts,res,kind,id){
   if(!alts||alts.length<2)return '';
   const member=kind==='ug'?targetMember874:ownBest;
   const rows=alts.map((a,n)=>({a,n,f:feas(a.ids,member)})).sort((x,y)=>(x.f.k===3)-(y.f.k===3)||x.n-y.n);
-  return `<details class="why top10" data-alt874="${kind}" data-match874="${esc(id)}"><summary>📋 前 10 套方案（点开看）</summary><ol class="t10">${rows.map(({a,f})=>`<li class="${f.k===3?'dim':''}"><div class="t10-m">${a.ids.map(i=>`<span class="t10-s tap" ${jumpOf(i,member(i)?'own':'catch')}>${sprImg(i,!!(member(i)&&member(i).s))}<small>${esc(nm(i))}</small></span>`).join('')}</div><div class="t10-r"><b>${res(a)}</b> · <span class="fz f${f.k}">${esc(f.txt)}</span>${f.k===1?`<small data-team874="${esc(a.ids.join(','))}"></small>`:''}</div></li>`).join('')}</ol></details>`}
-// Closed lists cost no simulations. Keep the original sample counts when
-// the user expands one. The displayed current party is independent of the
-// full-training result and today's dispatch reservations.
+  return `<details class="why top10" data-alt874="${kind}" data-match874="${esc(id)}"><summary>📋 前 10 套方案（点开看）</summary><ol class="t10">${rows.map(({a,f})=>`<li class="${f.k===3?'dim':''}"><div class="t10-m">${a.ids.map(i=>`<span class="t10-s tap" ${jumpOf(i,member(i)?'own':'catch')}>${sprImg(i,!!(member(i)&&member(i).s))}<small>${esc(nm(i))}</small></span>`).join('')}</div><div class="t10-r"><b>全闪光毕业队 · ${res(a)}</b> · <span class="fz f${f.k}">${esc(f.txt)}</span>${f.k===1?`<small data-team874="${esc(a.ids.join(','))}"></small>`:''}</div></li>`).join('')}</ol></details>`}
+// Scope and account are already isolated by theoryCache874. Preserve order
+// because a different order can change an encounter.
+function altKey874(kind,id,ids){return kind+'|'+id+'|'+ids}
+function bossTrialText874(result){
+  if(result.invalid)return result.reason==='missing-combat-data'?'对战资料不全，暂时无法试算':result.reason||'这队暂不可用';
+  return '你现在这几只，胜率 '+pcW(result.win);
+}
+// On expansion only run comparisons without a matching training result.
 function fillAlternatives874(d){
   const kind=d.dataset.alt874;
   if(!kind||!d.open||!SNAP)return;
   const id=d.dataset.match874,ug=kind==='ug',cache=theoryCache874();
   for(const cell of d.querySelectorAll('[data-team874]')){
-    const k=kind+'|'+id+'|'+cell.dataset.team874;
+    const k=altKey874(kind,id,cell.dataset.team874);
     if(!cache.has(k)){
       const team=cell.dataset.team874.split(',').map(Number).map(ug?targetMember874:ownBest);
       if(!team.every(Boolean)){cell.textContent='';continue}
-      const result=ug?'平均第 '+C.ugDepth(id,team,SH,1,80,5).toFixed(1)+' 层':'胜率 '+pcW(C.bossWin(+id,team,SH,600).win);
-      cache.set(k,'你现在这几只，'+result);
+      const result=ug?'你现在这几只，平均第 '+C.ugDepth(id,team,SH,1,80,5).toFixed(1)+' 层':bossTrialText874(C.bossWin(+id,team,SH,600));
+      cache.set(k,result);
     }
     if(cell.textContent!==cache.get(k))cell.textContent=cache.get(k);
   }
@@ -4754,15 +4759,17 @@ pcpAppBus588.on(document,'toggle',e=>{
   if(e.target?.dataset?.alt874&&e.target.isConnected)fillAlternatives874(e.target);
 },true);
 function trainingTrial100(id,team){
-  const key=memo94.key('theory103',[id,C.zoneInfo(id),SH.night,SH.weather?.[id],
-    team.map(m=>[m.i,m.u,m.l,m.r,m.s,m.taste,m.b,m._o,m.s?SH.bonus(m):0])]);
+  const actor=m=>[m.i,m.u,m.l,m.r,m.s,m.taste,m.b,m._o,m.s?SH.bonus(m):0,m.godAway736,m.god736,m.statMult,m.link89];
+  const faces=team.some(m=>PCP.isGod736(m.i))?SH.god736?.faces?.map(actor):null;
+  const key=memo94.key('theory103',[id,C.zoneInfo(id),C.bossModel677(SNAP),C.battleStamp736(SNAP,id),
+    SH.night,SH.weather?.[id],team.map(actor),faces]);
   const hit=memo94.get(key);if(hit)return hit;
   const result=C.bossWin(id,team,SH,1000);
   if(result.trial?.n===1000&&!result.invalid)memo94.put(key,{win:result.win,dealt:result.dealt});
   return result;
 }
 function theoBossSteps(b,T){const curT=T.ids.map(ownBest).filter(Boolean);const base=curT.length?trainingTrial100(b.bid,curT):{win:0,dealt:0};const st=[];
-  if(base.win<0.9995)for(const o of theoStepOpts(T.ids,true)){const nt=T.ids.map(i=>o.i===i?o.mk():ownBest(i)).filter(Boolean);const r=trainingTrial100(b.bid,nt);
+  if(!base.invalid&&base.win<0.9995)for(const o of theoStepOpts(T.ids,true)){const nt=T.ids.map(i=>o.i===i?o.mk():ownBest(i)).filter(Boolean);const r=trainingTrial100(b.bid,nt);
     const dw=r.win-base.win,dd=r.dealt-base.dealt;if(dw>=0.005||(base.win<0.02&&r.win<0.02&&dd>=0.02))st.push({...o,d:dw>=0.005?{w:dw}:{dd}})}
   st.sort((x,y)=>((y.d.w||0)-(x.d.w||0))||((y.d.dd||0)-(x.d.dd||0)));return {base,st}}
 function theoBossSection(b){if(!b||!b.size||b.size>6)return '';const T=theoBossPlan(b);
@@ -4780,10 +4787,15 @@ function theoBossSection(b){if(!b||!b.size||b.size>6)return '';const T=theoBossP
   const mk='steps|'+T.tag+'|'+TT.ids.join(','),cache=theoryCache874();
   if(!cache.has(mk))cache.set(mk,theoBossSteps(b,TT));
   const {base,st}=cache.get(mk);
+  // A complete matching row already has the 1,000-battle training result.
+  // Never project a partial party's win rate onto a six-member alternative.
+  const full=TT.ids.every(ownBest),current=bossTrialText874(base);
+  if(T.alts?.length&&full)cache.set(altKey874('boss',b.bid,TT.ids.join(',')),current);
   h+=`<h4>要到这一步，先练什么</h4>`;
-  if(base.win>=0.9995){return h+`<p class="sub">✅ 用你现在有的这几只排这队已经预计 ≥99.5%，不用为它专门去练。</p></section>`}
+  if(base.invalid)return h+'<p class="sub">'+esc(current)+'</p></section>';
+  if(base.win>=0.9995){return h+`<p class="sub">✅ ${esc(current)}。不用为它专门去练。</p></section>`}
   const unit=d=>d.w!=null?`胜率 <b>+${(d.w*100).toFixed(1)}%</b>`:`多打掉 <b>${(d.dd*100).toFixed(0)}%</b> 的血`;
-  h+=st.length?`<p class="sub">你现在拿得出来的这一版：胜率 ${pct(base.win)}。按每一步能多赢多少排（亮的是你已经有的，灰的是还没有的）：</p><ol class="up ups theo-steps">${st.slice(0,6).map(x=>stepLi(x,unit)).join('')}</ol>`:`<p class="sub">单做哪一步都不会让这队明显更好，要几步一起做。</p>`;
+  h+=st.length?`<p class="sub">${esc(current)}。按每一步能多赢多少排（亮的是你已经有的，灰的是还没有的）：</p><ol class="up ups theo-steps">${st.slice(0,6).map(x=>stepLi(x,unit)).join('')}</ol>`:`<p class="sub">${full?esc(current)+'。':''}单做哪一步都不会让这队明显更好，要几步一起做。</p>`;
   return h+`</section>`}
 // 地下：各区一起排，同一只不会出现在两个区
 const THEO_OPEN=new Set();
