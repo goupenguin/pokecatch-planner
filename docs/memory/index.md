@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL91|6.5.91 地下 派遣 取消 好友 撤回 联盟 毕业队 预约 游戏城 选测|chrome/ug-batch.js chrome/game.js chrome/compute.js chrome/calc.js chrome/app.js scripts/qa-scope848.cjs|tests/ug-batch848.test.cjs tests/league848.test.cjs tests/wild690.ui.cjs tests/qa-scope848.test.cjs QA-REL91.md|
 |TEAM846|配队 电系 糖果工厂 宝可方块 地下 终极培养 Mega 原始固拉多 规则缓存|chrome/cf.js chrome/bloc.js chrome/combat-core569.js chrome/graduation403.js chrome/endgame-view565.js chrome/evtworker.js chrome/bg.js|tests/team846-candy.test.cjs tests/team846-bloc.test.cjs tests/team846-live.test.cjs tests/vx631-ug-36-disjoint-bench.test.cjs QA-TEAM846.md|
 |UX849|闪光狙击 接着预约 自选 暂停 异色优先|chrome/app.js chrome/core.js|tests/wild849.ui.cjs QA-UX849.md|
 |SAFE848|UGFIX82 地下 参战名单 取消 派遣 好友撤回 迟到回执 联盟 每日团战 培养 规则 缓存 选测|chrome/ug-batch.js chrome/game.js chrome/compute.js chrome/calc.js chrome/grad-view403.js chrome/view140.js scripts/qa-scope848.cjs|tests/ug-batch848.test.cjs tests/ug-turbo566.ui.cjs tests/ug689-dispatch.ui.cjs tests/league848.test.cjs tests/opt640-view-cache.test.cjs tests/qa-scope848.test.cjs QA-SAFE848.md|
