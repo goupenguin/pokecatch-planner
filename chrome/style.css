@@ -2626,6 +2626,56 @@ html[data-fit] body #main[data-page=dex] .dex-filter699 button{grid-column:auto}
 html[data-fit] body #main[data-page] .battle699 button{
   min-width:0;min-height:var(--hit590,44px);padding:3px 1px;line-height:1.25;overflow-wrap:anywhere;white-space:normal
 }
+/* The capture planner shares the existing battle navigation. */
+#main .battle699:has([data-t=pad881]){grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.65fr) repeat(2,minmax(0,1fr))}
+#main .battle699:has([data-t=pad881]):has(:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.65fr) repeat(2,minmax(0,1fr))}
+#pad881{max-width:920px;margin-inline:auto;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#pad881 .card{display:block;padding:12px;margin:10px 0}
+#pad881 h2,#pad881 h3{margin:0;line-height:1.35;font-size:17px}
+#pad881 small,#pad881 .sub{font-size:12px;color:var(--muted);line-height:1.5}
+#pad881 .pad-bar{display:flex;gap:6px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#pad881 .pad-options,#pad881 .pad-tabs{margin:8px 0}
+#pad881 .pad-options button,#pad881 .pad-tabs button{flex:1;white-space:nowrap}
+#pad881 button.chip{min-width:0;min-height:40px;padding:5px 8px;line-height:1.35;color:var(--text);font-size:13px;cursor:pointer}
+#pad881 button[aria-pressed=true]{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--panel))}
+#pad881 progress{width:100%;height:6px;accent-color:var(--ok);display:block;margin:5px 0}
+#pad881 .pad-lead{border-block-start:1px solid var(--line);margin-top:10px;padding-top:9px;justify-content:flex-start}
+#pad881 .pad-lead>img{width:48px;height:48px;object-fit:contain}
+#pad881 .pad-lead strong{font-size:19px;color:var(--ok);margin-left:auto;text-align:right}
+#pad881 strong small,#pad881 summary small{display:block;font-weight:400}
+#pad881 .pad-warn{color:var(--miss)}
+#pad881 .pad-team{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(14%,105px),1fr));margin:8px 0;gap:4px;padding:0;list-style:none}
+#pad881 .pad-team li{display:grid;justify-items:center;align-content:start;background:var(--panel-2);padding:4px 1px;border-radius:8px;text-align:center;line-height:1.4}
+#pad881 .pad-team span{color:var(--muted);font-size:11px}
+#pad881 .pad-team b{font-size:12px}
+#pad881 .pad-team img,#pad881 summary img{width:34px;height:34px;object-fit:contain}
+#pad881 .pad-call{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;border-left:3px solid var(--shiny);background:var(--panel-2);padding:10px;border-radius:4px 9px 9px 4px}
+#pad881 .pad-call b{font-size:15px}
+#pad881 .pad-call span{color:var(--muted);font-size:13px}
+#pad881 .pad-table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:14px;line-height:1.5}
+#pad881 .pad-table :is(td,th){text-align:right;padding:9px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#pad881 .pad-table th:first-child{width:9%;text-align:center}
+#pad881 .pad-table thead th:is(:nth-child(2),:nth-child(3)){width:15%}
+#pad881 .pad-table thead th{color:var(--muted);font-weight:500}
+#pad881 .pad-table tbody tr:first-child{background:color-mix(in srgb,var(--ok) 10%,var(--panel));color:var(--ok);font-weight:700}
+#pad881 .pad-table .pad-detail td{text-align:left;color:var(--muted);font-size:12px;padding:4px 5px}
+#pad881 details{border-top:1px solid var(--line);padding:6px 0}
+#pad881 summary{min-height:40px;cursor:pointer;align-content:center}
+#pad881 details[data-entry] summary{display:grid;grid-template-columns:21px 34px 1fr auto;gap:5px;align-items:center}
+#pad881 summary b{text-align:right}
+#pad881 summary b small:after{content:"  ▾"}
+#pad881 details[open] summary b small:after{content:"  ▴"}
+#pad881 .pad-closed{display:flex;gap:5px;align-items:center;font-size:13px;margin-bottom:4px}
+@media(max-width:540px){
+  #pad881 .card{padding:9px}
+  #pad881 .pad-team{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #pad881 .pad-team li{grid-template-columns:28px 1fr;padding:4px 2px}
+  #pad881 .pad-team img{width:28px;height:32px;grid-row:span 2}
+  #pad881 .pad-team b{font-size:11px}
+  #pad881 .pad-table{font-size:12px}
+  #pad881 .pad-table :is(td,th){padding-inline:1px}
+  #pad881 button.chip{font-size:12px;padding-inline:3px;min-height:44px}
+}
 #main .boss-focus699>strong,#main .raid-title699{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
 #main .boss-focus699>strong small,#main .raid-title699 small{color:var(--muted);font-weight:400}
 #main #raid440 .boss-focus699{margin:0;padding:2px 0 5px}
