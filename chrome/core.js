@@ -6338,8 +6338,8 @@ const tradeFossils736=Object.freeze({
 function pushItemEconomy570(keyOrTag,snap){
   const raw=String(keyOrTag||'');
   const id=raw.startsWith('it:')?raw.slice(3):raw;
-  // Keep the shop price table intact but never budget the two protected candies as cash.
-  if(id==='exp-candy-s'||id==='exp-candy-m')return {sellMoney:0,coinEq:0,mustKeep:false,kind:'training'};
+  // Preserve official unit prices, but never budget training candy as cash.
+  if(id.startsWith('exp-candy-'))return {sellMoney:0,coinEq:0,mustKeep:false,kind:'training'};
   if(id==='mega:alakazite'||id==='mega'||id==='alakazite'){
     return {sellMoney:0,coinEq:999,mustKeep:true,kind:'mega-stone'};
   }

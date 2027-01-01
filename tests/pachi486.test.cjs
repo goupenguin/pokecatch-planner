@@ -53,7 +53,9 @@ test('a new chapter alone does not grant badges in an unopened region',()=>{
   assert.equal(PCP.casinoAnalyze(s,{tab:'pachi'}).pachi.maxStages,3);
 });
 test('paid totals, free receipts, session reset and mixed records',()=>{
-  const env={PCP,hourly217:()=>0,mode217:()=>'quick'};
+  const store=new Map();
+  const env={PCP,hourly217:()=>0,mode217:()=>'quick',saveObject:{trainer:{id:1,since:2}},
+    localStorage:{getItem:k=>store.has(k)?store.get(k):null}};
   vm.runInNewContext(cut('const evo224=', 'let advisor217;')+cut('  function rate217(s){','  function depth217(')+
     cut('  function sugar225(','  function batch166(')+cut('  function batches222(','  function pending224(')+
     cut('  function slotBucket558(', '  function select217(')+
@@ -61,9 +63,9 @@ test('paid totals, free receipts, session reset and mixed records',()=>{
   const p={picks:[{steps:1,mult:1}],cost:2500,out:20};
   const f=s=>env.forecast229(s,p,2500,true,true,false,250);
   const n={prizes:10700,mid:2,shiny:4,items:{'rare-candy':8},balls:250,paid:1250,mys:10};
-  const sess={pachi:{balls:250,paid:1250,money:20000,mid:1,items:{'rare-candy':4,'exp-candy-s':20,'exp-candy-m':10}}};
+  const sess={pachi:{balls:250,paid:1250,money:20000,mid:1,items:{'rare-candy':4,'exp-candy-s':20,'exp-candy-m':10,'exp-candy-xl':3,'exp-candy-big':2}}};
   const a=slim({n,sess,shotN:250}),mixed=slim({n,sess,shotN:251});
-  assert.equal(a.casino.ledger.sales,0);assert.equal(a.casino.ledger.candy,34);
+  assert.equal(a.casino.ledger.sales,0);assert.equal(a.casino.ledger.candy,39);
   assert.equal(env.rate217(a),80);assert.equal(env.rate217(mixed),250);
   assert.equal(f(a).observed,true);assert.equal(f(mixed).observed,false);assert.equal(f(a).observed,true);
   assert.equal(PCP.casinoAnalyze(mixed,{tab:'slots'}).slots.portfolio.net,null);
@@ -117,7 +119,7 @@ function machine(){
   const tab={classList:{contains:()=>false},click(){log.push('tab');cs.dataset.tab='pachi'}};
   const cs={dataset:{tab:'slots'},querySelector:q=>({'.cs-pachi':root,'.cs-ballsv':zero,'[data-cs-tab="pachi"]':tab}[q]),querySelectorAll:()=>on?[{getAttribute:()=>'true'}]:[]};
   const yes=()=>true;
-  const env={PCP,pilot7:p,saveSnapshot:s,saveObject:{bag166:bag},panelActive:false,travelling:false,sellable224:()=>false,
+  const env={PCP,pilot7:p,saveSnapshot:s,saveObject:{bag166:bag,trainer:s.seed},panelActive:false,travelling:false,sellable224:()=>false,autoRules886:()=>undefined,autoQty886:()=>0,
     pilotNote7:m=>err=m,pilotSave7:()=>{saved=structuredClone(p.cycle166);return true},
     document:{hasFocus:yes,querySelector:q=>{
       if(q==='#screen-casino.active')return where==='casino'?cs:null;

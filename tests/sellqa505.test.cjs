@@ -39,6 +39,7 @@ function loadCoreAndFarm() {
   vm.createContext(ctx);
   vm.runInContext(CORE_SRC, ctx, { filename: 'chrome/core.js' });
   vm.runInContext(readChrome('calc.js'), ctx, { filename: 'chrome/calc.js' });
+  vm.runInContext(readChrome('push425.js'), ctx, { filename: 'chrome/push425.js' });
   vm.runInContext(FARM_SRC, ctx, { filename: 'chrome/farm150.js' });
   return { PCP: ctx.PCP, PCFarm150: ctx.PCFarm150, store };
 }
@@ -48,7 +49,20 @@ const SELLABLE_BERRIES = [
   'bluk-berry', 'nanab-berry', 'lansat-berry', 'enigma-berry', 'rowap-berry', 'pomeg-berry'
 ];
 const PROTECTED_BERRIES = ['starf-berry', 'belue-berry', 'pinap-berry', 'golden-razz-berry'];
-const ALL_CANDIES = ['exp-candy-s', 'exp-candy-m', 'exp-candy-xl', 'exp-candy-big', 'rare-candy'];
+const ALL_CANDIES = ['exp-candy-s', 'exp-candy-m', 'exp-candy-xl', 'exp-candy-big', 'exp-candy-future', 'rare-candy'];
+const EXP_CANDIES = ['exp-candy-s', 'exp-candy-m', 'exp-candy-xl', 'exp-candy-big', 'exp-candy-future'];
+function makeShopStore(PCP, s, ruleObj) {
+  const map = new Map();
+  if (ruleObj !== undefined) map.set('pcp-shop760-' + PCP.ugOwner(s), JSON.stringify(ruleObj));
+  return {
+    map,
+    localStorage: {
+      getItem: k => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, String(v)),
+      removeItem: k => map.delete(k)
+    }
+  };
+}
 
 function makeRawSave(overrides = {}) {
   const base = {
@@ -171,10 +185,10 @@ test('chrome/game.js goods224/evo224/sellable224 retain EXP S/M and preserve ori
   assert.equal(sellable224('fire-stone', { mons: [{ i: '150' }] }), false, 'non-integer species id blocks evo sale');
 });
 
-test('chrome/game.js cycle166 auto-sell never sells EXP S/M and still sells unaffected net gains', () => {
+test('chrome/game.js cycle166 auto-sell enforces explicit v2 opt-in, respects keep/stock, and never sells any EXP candy', () => {
   const { PCP } = loadCoreAndFarm();
 
-  function buildCycle({ bag, stock, mons, money = 1000 }) {
+  function buildCycle({ bag, stock, mons, money = 1000, rules, trainer }) {
     const s = PCP.slim(makeRawSave({ money, items: { ...bag }, mons }));
     s.team = [s.mons[0].u];
     s.cur = null;
@@ -188,7 +202,8 @@ test('chrome/game.js cycle166 auto-sell never sells EXP S/M and still sells unaf
     let screen = 'adventure';
     let lastNote = '';
     const prices = {
-      'exp-candy-s': 300, 'exp-candy-m': 1800, 'berry-oran': 500, 'berry-sitrus': 1000,
+      'exp-candy-s': 300, 'exp-candy-m': 1800, 'exp-candy-xl': 12000, 'exp-candy-big': 24000,
+      'berry-oran': 500, 'berry-sitrus': 1000,
       'fire-stone': 25000, 'prism-scale': 125000, 'starf-berry': 10000
     };
     const shop = makeShopDom(bag, prices, (k, qty, unitPrice) => {
@@ -197,9 +212,11 @@ test('chrome/game.js cycle166 auto-sell never sells EXP S/M and still sells unaf
       s.money += qty * unitPrice;
     });
     const yes = () => true;
+    const ls = makeShopStore(PCP, s, rules);
     const env = {
       PCP, Event: class { constructor(t) { this.type = t; } },
-      pilot7: p, saveSnapshot: s, saveObject: { bag166: bag },
+      localStorage: ls.localStorage,
+      pilot7: p, saveSnapshot: s, saveObject: { bag166: bag, trainer: trainer || s.seed },
       panelActive: false, travelling: false,
       pilotNote7: m => { lastNote = m; },
       pilotSave7: () => true,
@@ -227,63 +244,113 @@ test('chrome/game.js cycle166 auto-sell never sells EXP S/M and still sells unaf
       { filename: 'chrome/game.js:cycle166' }
     );
     return {
-      s, p, a, bag, shop, soldLog, navLog,
+      s, p, a, bag, shop, soldLog, navLog, env, store: ls.map,
       get note() { return lastNote; },
       tick: now => env.cycle166(p, s, now)
     };
   }
 
-  // Case A: Only EXP S/M, protected berry, and needed fire-stone gained -> never enter shop or sell
+  // Case A: Default (no opt-in) or legacy/sell-all/zero-keep rules -> never enter shop or sell anything
   {
-    const stock = { coin: 0, 'exp-candy-s': 5, 'exp-candy-m': 2, 'starf-berry': 1, 'fire-stone': 1, 'berry-oran': 3 };
-    const bag = { coin: 0, 'exp-candy-s': 20, 'exp-candy-m': 10, 'starf-berry': 4, 'fire-stone': 3, 'berry-oran': 3 };
-    const h = buildCycle({ bag, stock, mons: [{ uid: 'e1', id: 133, level: 50, rank: 1 }] });
+    const stock = { coin: 0, 'berry-oran': 3, 'prism-scale': 1 };
+    const bag = { coin: 0, 'berry-oran': 8, 'prism-scale': 3, 'exp-candy-xl': 4, 'exp-candy-big': 2 };
+    const legacyList = [
+      undefined,
+      { berry: { on: true, keep: 1 } },
+      { all: true, items: { 'berry-oran': { on: true, keep: 1 } } },
+      { all: false, items: { 'berry-oran': { on: true, keep: 1 }, 'prism-scale': { on: true, keep: 0 } } },
+      { version: 2, all: true, items: { 'berry-oran': { on: true, keep: 1, clear: false } } },
+      { version: 2, items: { 'berry-oran': { on: true, keep: 0, clear: false }, 'prism-scale': { on: true, keep: 0, clear: true } } },
+      { version: 2, items: { 'berry-oran': { on: false, keep: 1, clear: true } } }
+    ];
+    for (const rules of legacyList) {
+      const h = buildCycle({ bag: { ...bag }, stock, mons: [{ uid: 'm1', id: 150, level: 100, rank: 5 }], rules });
+      h.tick(1000);
+      assert.deepEqual(h.navLog, [], 'unopted/legacy rules must not enter shop: ' + JSON.stringify(rules));
+      assert.deepEqual(h.soldLog, [], 'unopted/legacy rules must not sell: ' + JSON.stringify(rules));
+    }
+    // Wrong trainer owner also blocks auto-sell even with valid v2 rules
+    const hOwner = buildCycle({
+      bag: { ...bag }, stock, mons: [{ uid: 'm1', id: 150, level: 100, rank: 5 }],
+      rules: { version: 2, items: { 'berry-oran': { on: true, keep: 1, clear: true } } },
+      trainer: { id: 999999, since: 1 }
+    });
+    hOwner.tick(1000);
+    assert.deepEqual(hOwner.soldLog, [], 'mismatched saveObject.trainer must block cycle166');
+  }
+
+  // Case B: Only EXP candies (all sizes), protected berry, and needed fire-stone gained -> never enter shop even if injected into v2 rules
+  {
+    const stock = { coin: 0, 'exp-candy-s': 5, 'exp-candy-m': 2, 'exp-candy-xl': 1, 'exp-candy-big': 1, 'starf-berry': 1, 'fire-stone': 1, 'berry-oran': 3 };
+    const bag = { coin: 0, 'exp-candy-s': 20, 'exp-candy-m': 10, 'exp-candy-xl': 6, 'exp-candy-big': 5, 'starf-berry': 4, 'fire-stone': 3, 'berry-oran': 3 };
+    const rules = { version: 2, items: {
+      'exp-candy-s': { on: true, keep: 1, clear: true },
+      'exp-candy-m': { on: true, keep: 1, clear: true },
+      'exp-candy-xl': { on: true, keep: 1, clear: true },
+      'exp-candy-big': { on: true, keep: 1, clear: true },
+      'starf-berry': { on: true, keep: 1, clear: true },
+      'fire-stone': { on: true, keep: 1, clear: true },
+      'berry-oran': { on: true, keep: 1, clear: true }
+    }};
+    const h = buildCycle({ bag, stock, mons: [{ uid: 'e1', id: 133, level: 50, rank: 1 }], rules });
     h.tick(1000);
-    assert.deepEqual(h.navLog, [], 'must not navigate to shop when only EXP S/M or protected items gained');
+    assert.deepEqual(h.navLog, [], 'must not navigate to shop when only EXP candies or protected items gained');
     assert.deepEqual(h.soldLog, [], 'must not sell anything');
     assert.equal(h.a.sold, 0);
-    assert.equal(h.bag['exp-candy-s'], 20);
-    assert.equal(h.bag['exp-candy-m'], 10);
+    for (const k of ['exp-candy-s', 'exp-candy-m', 'exp-candy-xl', 'exp-candy-big']) assert.equal(h.bag[k], bag[k]);
     assert.equal(h.a.off, undefined, 'finishes cleanly without error');
   }
 
-  // Case B: Mixed gains -> sells only net gain of berry-oran & unused prism-scale, keeps EXP S/M & protected
+  // Case C: Explicit v2 opt-in -> sells only opted-in eligible gains above Math.max(keep, stock);
+  // verifies both keep > stock (berry-oran: stock 3, keep 5, bag 8 -> sells 3, leaves 5) and clear (prism-scale: stock 1, bag 3 -> sells 2, leaves baseline 1)
   {
     const stock = {
-      coin: 0, 'exp-candy-s': 5, 'exp-candy-m': 2, 'starf-berry': 1,
-      'fire-stone': 1, 'berry-oran': 3, 'prism-scale': 1
+      coin: 0, 'exp-candy-s': 5, 'exp-candy-m': 2, 'exp-candy-xl': 1, 'exp-candy-big': 1, 'starf-berry': 1,
+      'fire-stone': 1, 'berry-oran': 3, 'berry-sitrus': 1, 'prism-scale': 1
     };
     const bag = {
-      coin: 0, 'exp-candy-s': 20, 'exp-candy-m': 10, 'starf-berry': 4,
-      'fire-stone': 3, 'berry-oran': 8, 'prism-scale': 3
+      coin: 0, 'exp-candy-s': 20, 'exp-candy-m': 10, 'exp-candy-xl': 6, 'exp-candy-big': 5, 'starf-berry': 4,
+      'fire-stone': 3, 'berry-oran': 8, 'berry-sitrus': 6, 'prism-scale': 3
     };
-    const h = buildCycle({ bag, stock, mons: [{ uid: 'e1', id: 133, level: 50, rank: 1 }] });
-    // Tick 1: navigate to shop; Tick 2: click sell tab; Tick 3: sell berry-oran (5);
-    // Tick 4: confirm receipt & sell prism-scale (2); Tick 5: confirm receipt & move to slots
+    const rules = { version: 2, items: {
+      'exp-candy-xl': { on: true, keep: 1, clear: true },
+      'exp-candy-big': { on: true, keep: 1, clear: true },
+      'berry-oran': { on: true, keep: 5, clear: false },
+      'berry-sitrus': { on: false, keep: 1, clear: false },
+      'prism-scale': { on: true, keep: 2, clear: true }
+    }};
+    const h = buildCycle({ bag, stock, mons: [{ uid: 'e1', id: 133, level: 50, rank: 1 }], rules });
+    // Tick 1: navigate to shop; Tick 2: click sell tab; Tick 3: sell berry-oran (3 -> leaves 5);
+    // Tick 4: confirm receipt & sell prism-scale (2 -> leaves 1); Tick 5: confirm receipt & move to slots
     for (const t of [1000, 3000, 5000, 7000, 9000]) h.tick(t);
-    assert.deepEqual(h.soldLog, [['berry-oran', 5], ['prism-scale', 2]]);
-    assert.equal(h.a.sold, 7);
-    assert.equal(h.bag['berry-oran'], 3, 'keeps baseline berry-oran stock');
-    assert.equal(h.bag['prism-scale'], 1, 'keeps baseline prism-scale stock');
+    assert.deepEqual(h.soldLog, [['berry-oran', 3], ['prism-scale', 2]]);
+    assert.equal(h.a.off, undefined, 'receipt must accept keep > stock: ' + h.note);
+    assert.equal(h.a.sold, 5);
+    assert.equal(h.bag['berry-oran'], 5, 'respects keep=5 over baseline stock=3');
+    assert.equal(h.bag['berry-sitrus'], 6, 'unchecked berry-sitrus untouched');
+    assert.equal(h.bag['prism-scale'], 1, 'clear mode still keeps baseline prism-scale stock');
     assert.equal(h.bag['exp-candy-s'], 20, 'EXP Candy S completely untouched');
     assert.equal(h.bag['exp-candy-m'], 10, 'EXP Candy M completely untouched');
+    assert.equal(h.bag['exp-candy-xl'], 6, 'EXP Candy XL completely untouched');
+    assert.equal(h.bag['exp-candy-big'], 5, 'EXP Candy Big completely untouched');
     assert.equal(h.bag['starf-berry'], 4, 'starf-berry untouched');
     assert.equal(h.bag['fire-stone'], 3, 'fire-stone protected by Eevee');
     assert.equal(h.a.phase, 'slots');
   }
 });
 
-test('chrome/game.js one-click loop (credit224/qty224/pending224/finish224/shop224/again224) excludes EXP S/M', () => {
+test('chrome/game.js one-click loop (credit224/qty224/pending224/finish224/shop224/again224) enforces opt-in and excludes all EXP candies', () => {
   const { PCP } = loadCoreAndFarm();
 
-  function buildManualLoop({ bag, prizes, stock, money, reserve, mons }) {
+  function buildManualLoop({ bag, prizes, stock, money, reserve, mons, rules }) {
     const s = PCP.slim(makeRawSave({ money, items: { ...bag }, mons }));
     const soldLog = [];
     const navLog = [];
     let endedMsg = null;
     let screen = 'casino';
     const prices = {
-      'exp-candy-s': 300, 'exp-candy-m': 1800, 'berry-oran': 500, 'prism-scale': 125000, 'fire-stone': 25000
+      'exp-candy-s': 300, 'exp-candy-m': 1800, 'exp-candy-xl': 12000, 'exp-candy-big': 24000,
+      'berry-oran': 500, 'prism-scale': 125000, 'fire-stone': 25000
     };
     const shop = makeShopDom(bag, prices, (k, qty, unitPrice) => {
       soldLog.push([k, qty]);
@@ -296,12 +363,14 @@ test('chrome/game.js one-click loop (credit224/qty224/pending224/finish224/shop2
       totalTurns: 0, totalWon: 0, turns: 0, won: 0, balance: 0, speed: 0.001,
       reserve, stock: { ...stock }, bag: { ...stock }, log: {}, gains: {}, at: 0
     };
+    const ls = makeShopStore(PCP, s, rules);
     const env = {
       PCP,
       Event: class { constructor(t) { this.type = t; } },
+      localStorage: ls.localStorage,
       Date: { now: () => 5000 },
       saveSnapshot: s,
-      saveObject: { bag166: bag, prizes224: prizes },
+      saveObject: { bag166: bag, prizes224: prizes, trainer: s.seed },
       manual166: a,
       manualSafe166: () => true,
       mode217: () => 'quick',
@@ -336,54 +405,76 @@ test('chrome/game.js one-click loop (credit224/qty224/pending224/finish224/shop2
     return { s, a, bag, prizes, shop, env, soldLog, navLog, get endedMsg() { return endedMsg; } };
   }
 
-  // Case A: credit224 ignores EXP S/M, rare-candy, starf-berry; keeps berry-oran & prism-scale.
-  // Even if EXP S/M were manually injected into a.gains, qty224 and pending224 return 0 for them.
+  // Case A0: Without explicit v2 opt-in, one-click loop sells 0 and does not visit shop
   {
-    const stock = { 'exp-candy-s': 2, 'exp-candy-m': 1, 'berry-oran': 3, 'prism-scale': 0, 'starf-berry': 1, 'rare-candy': 0 };
-    const bag = { 'exp-candy-s': 14, 'exp-candy-m': 6, 'berry-oran': 7, 'prism-scale': 1, 'starf-berry': 3, 'rare-candy': 2 };
-    const prizes = { 'exp-candy-s': 12, 'exp-candy-m': 5, 'berry-oran': 4, 'prism-scale': 1, 'starf-berry': 2, 'rare-candy': 2 };
+    const stock = { 'berry-oran': 3, 'prism-scale': 0 };
+    const bag = { 'berry-oran': 7, 'prism-scale': 1 };
+    const prizes = { 'berry-oran': 4, 'prism-scale': 1 };
     const h = buildManualLoop({ bag, prizes, stock, money: 5000, reserve: 4000, mons: [{ uid: 'm1', id: 150, level: 100, rank: 5 }] });
+    h.env.credit224(h.a);
+    assert.equal(h.env.qty224(h.a, 'berry-oran', h.s), 0);
+    assert.equal(h.env.pending224(h.a), 0);
+    h.env.finish224(h.a, h.s);
+    assert.deepEqual(h.navLog, [], 'must not visit shop without explicit opt-in');
+    assert.deepEqual(h.soldLog, []);
+  }
+
+  // Case A: Explicit v2 opt-in -> credit224 ignores all EXP candies, rare-candy, starf-berry;
+  // qty224/pending224/shop224 respect keep & clear and reject injected EXP candies of all sizes.
+  {
+    const stock = { 'exp-candy-s': 2, 'exp-candy-m': 1, 'exp-candy-xl': 1, 'exp-candy-big': 1, 'berry-oran': 3, 'prism-scale': 0, 'starf-berry': 1, 'rare-candy': 0 };
+    const bag = { 'exp-candy-s': 14, 'exp-candy-m': 6, 'exp-candy-xl': 5, 'exp-candy-big': 4, 'berry-oran': 7, 'prism-scale': 1, 'starf-berry': 3, 'rare-candy': 2 };
+    const prizes = { 'exp-candy-s': 12, 'exp-candy-m': 5, 'exp-candy-xl': 4, 'exp-candy-big': 3, 'berry-oran': 4, 'prism-scale': 1, 'starf-berry': 2, 'rare-candy': 2 };
+    const rules = { version: 2, items: {
+      'exp-candy-s': { on: true, keep: 1, clear: true },
+      'exp-candy-m': { on: true, keep: 1, clear: true },
+      'exp-candy-xl': { on: true, keep: 1, clear: true },
+      'exp-candy-big': { on: true, keep: 1, clear: true },
+      'berry-oran': { on: true, keep: 4, clear: false },
+      'prism-scale': { on: true, keep: 1, clear: true }
+    }};
+    const h = buildManualLoop({ bag, prizes, stock, money: 5000, reserve: 4000, mons: [{ uid: 'm1', id: 150, level: 100, rank: 5 }], rules });
     h.env.credit224(h.a);
     assert.deepEqual(h.a.gains, { 'berry-oran': 4, 'prism-scale': 1 });
 
-    // Inject S/M into a.gains to verify defense-in-depth in qty224 & pending224
-    h.a.gains['exp-candy-s'] = 12;
-    h.a.gains['exp-candy-m'] = 5;
-    assert.equal(h.env.qty224(h.a, 'exp-candy-s', h.s), 0);
-    assert.equal(h.env.qty224(h.a, 'exp-candy-m', h.s), 0);
-    assert.equal(h.env.qty224(h.a, 'berry-oran', h.s), 4);
+    // Inject all EXP candies into a.gains to verify defense-in-depth in qty224 & pending224
+    for (const k of EXP_CANDIES) h.a.gains[k] = 10;
+    for (const k of EXP_CANDIES) assert.equal(h.env.qty224(h.a, k, h.s), 0);
+    assert.equal(h.env.qty224(h.a, 'berry-oran', h.s), 3, 'keep=4 on bag=7 sells 3, not 4');
     assert.equal(h.env.qty224(h.a, 'prism-scale', h.s), 1);
-    assert.equal(h.env.pending224(h.a), 4 * 500 + 1 * 125000);
+    assert.equal(h.env.pending224(h.a), 3 * 500 + 1 * 125000);
 
-    // Run finish224 + shop224: sells only berry-oran (4) and prism-scale (1)
+    // Run finish224 + shop224: sells only berry-oran (3) and prism-scale (1)
     h.env.finish224(h.a, h.s);
     assert.deepEqual(h.navLog, ['shop']);
     h.env.shop224(h.a, h.s, 5100); // opens sell tab
-    h.env.shop224(h.a, h.s, 5200); // sells berry-oran
-    h.env.shop224(h.a, h.s, 5300); // confirms berry-oran receipt & sells prism-scale
+    h.env.shop224(h.a, h.s, 5200); // sells berry-oran (3)
+    h.env.shop224(h.a, h.s, 5300); // confirms berry-oran receipt & sells prism-scale (1)
     h.env.shop224(h.a, h.s, 5400); // confirms prism-scale receipt & finishes to again224
-    assert.deepEqual(h.soldLog, [['berry-oran', 4], ['prism-scale', 1]]);
-    assert.equal(h.a.sold, 5);
-    assert.equal(h.a.proceeds, 127000);
+    assert.deepEqual(h.soldLog, [['berry-oran', 3], ['prism-scale', 1]]);
+    assert.equal(h.a.sold, 4);
+    assert.equal(h.a.proceeds, 126500);
     assert.equal(h.bag['exp-candy-s'], 14);
     assert.equal(h.bag['exp-candy-m'], 6);
-    assert.equal(h.bag['berry-oran'], 3);
+    assert.equal(h.bag['exp-candy-xl'], 5);
+    assert.equal(h.bag['exp-candy-big'], 4);
+    assert.equal(h.bag['berry-oran'], 4);
     assert.equal(h.bag['prism-scale'], 0);
   }
 
-  // Case B: Only EXP S/M gained (even if injected into gains) with cash-reserve < 2500
-  // -> must NOT visit shop and must NOT reinvest (old 300/1800 prices would have funded 24,000 ₽)
+  // Case B: Only EXP candies gained (even if injected into gains & v2 rules) with cash-reserve < 2500
+  // -> must NOT visit shop and must NOT reinvest
   {
-    const stock = { 'exp-candy-s': 0, 'exp-candy-m': 0 };
-    const bag = { 'exp-candy-s': 20, 'exp-candy-m': 10 };
-    const prizes = { 'exp-candy-s': 20, 'exp-candy-m': 10 };
-    const h = buildManualLoop({ bag, prizes, stock, money: 10000, reserve: 9000, mons: [{ uid: 'm1', id: 150, level: 100, rank: 5 }] });
+    const stock = { 'exp-candy-s': 0, 'exp-candy-m': 0, 'exp-candy-xl': 0, 'exp-candy-big': 0 };
+    const bag = { 'exp-candy-s': 20, 'exp-candy-m': 10, 'exp-candy-xl': 5, 'exp-candy-big': 5 };
+    const prizes = { 'exp-candy-s': 20, 'exp-candy-m': 10, 'exp-candy-xl': 5, 'exp-candy-big': 5 };
+    const rules = { version: 2, items: Object.fromEntries(EXP_CANDIES.map(k => [k, { on: true, keep: 1, clear: true }])) };
+    const h = buildManualLoop({ bag, prizes, stock, money: 10000, reserve: 9000, mons: [{ uid: 'm1', id: 150, level: 100, rank: 5 }], rules });
     h.env.credit224(h.a);
     assert.deepEqual(h.a.gains, {});
-    h.a.gains['exp-candy-s'] = 20;
-    h.a.gains['exp-candy-m'] = 10;
+    for (const k of EXP_CANDIES) h.a.gains[k] = 5;
     h.env.finish224(h.a, h.s);
-    assert.deepEqual(h.navLog, [], 'must not enter shop when only EXP S/M are present');
+    assert.deepEqual(h.navLog, [], 'must not enter shop when only EXP candies are present');
     assert.deepEqual(h.soldLog, []);
     assert.equal(h.a.sold, 0);
     assert.equal(h.a.proceeds, 0);
@@ -420,14 +511,25 @@ test('chrome/core.js + chrome/game.js proceeds/reinvestment valuation excludes E
   }
 
   const sBase = snapWithDrops({ 'rare-candy': 2 });
-  const sWithSM = snapWithDrops({ 'rare-candy': 2, 'exp-candy-s': 200, 'exp-candy-m': 100 });
-  const sWithSell = snapWithDrops({ 'rare-candy': 2, 'exp-candy-s': 200, 'exp-candy-m': 100, 'berry-oran': 10, 'fire-stone': 2 });
+  const sWithSM = snapWithDrops({ 'rare-candy': 2, 'exp-candy-s': 200, 'exp-candy-m': 100, 'exp-candy-xl': 30, 'exp-candy-big': 15 });
+  const sWithSell = snapWithDrops({ 'rare-candy': 2, 'exp-candy-s': 200, 'exp-candy-m': 100, 'exp-candy-xl': 30, 'exp-candy-big': 15, 'berry-oran': 10, 'fire-stone': 2 });
+
+  // Coin-pusher valuation must treat every EXP candy size as 0 cash/coinEq and never pull value-mode aim off center.
+  for (const k of EXP_CANDIES) {
+    assert.deepEqual({ ...PCP.pushItemEconomy570(k) }, { sellMoney: 0, coinEq: 0, mustKeep: false, kind: 'training' }, k);
+    assert.deepEqual({ ...PCP.pushItemEconomy570('it:' + k) }, { sellMoney: 0, coinEq: 0, mustKeep: false, kind: 'training' }, 'it:' + k);
+    const aim = PCP.pushAim474({ board474: { t: 20, items: [[48, 180, 'it:' + k, 0]] } }, null, 50, 50, 'value');
+    assert.equal(aim.target, 136, k + ' must stay center in value mode');
+    assert.equal(aim.unifiedCenter570, true, k + ' unifiedCenter570');
+  }
+  assert.equal(PCP.pushItemEconomy570('rare-candy').sellMoney, 5000);
+  assert.equal(PCP.pushItemEconomy570('it:fire-stone').sellMoney, 25000);
 
   assert.equal(sWithSM.casino.ledger.sales, 0);
-  assert.equal(sWithSM.casino.ledger.candy, 302);
+  assert.equal(sWithSM.casino.ledger.candy, 347);
   assert.equal(sWithSM.casino.ledger.unpriced, 0);
   assert.equal(sWithSell.casino.ledger.sales, 10 * 500 + 2 * 25000);
-  assert.equal(sWithSell.casino.ledger.candy, 302);
+  assert.equal(sWithSell.casino.ledger.candy, 347);
 
   for (const policy of ['optimal', '10']) {
     const rBase = PCP.casinoAnalyze(sBase, { tab: 'slots', policy });
@@ -445,8 +547,11 @@ test('chrome/core.js + chrome/game.js proceeds/reinvestment valuation excludes E
   }
 
   // 3. game.js eligibleSales486, rate217, select217, forecast229, slotDetails424
+  const lsVal = makeShopStore(PCP, sBase, undefined);
   const env = {
     PCP,
+    localStorage: lsVal.localStorage,
+    saveObject: { trainer: sBase.seed, bag166: {} },
     hourly217: () => 0,
     mode217: () => 'quick',
     preview105: 0,
@@ -466,25 +571,44 @@ test('chrome/core.js + chrome/game.js proceeds/reinvestment valuation excludes E
     { filename: 'chrome/game.js:valuation' }
   );
 
-  // Eevee blocks fire-stone; S/M and protected berries excluded; berry-oran/pomeg-berry/prism-scale included
+  // Eevee blocks fire-stone; all EXP candies and protected berries excluded; berry-oran/pomeg-berry/prism-scale require explicit opt-in
   const sEevee = snapWithDrops({
-    'exp-candy-s': 30, 'exp-candy-m': 15, 'rare-candy': 2,
+    'exp-candy-s': 30, 'exp-candy-m': 15, 'exp-candy-xl': 5, 'exp-candy-big': 3, 'rare-candy': 2,
     'starf-berry': 3, 'belue-berry': 2, 'pinap-berry': 4, 'golden-razz-berry': 2,
     'fire-stone': 1, 'berry-oran': 4, 'pomeg-berry': 2, 'prism-scale': 1
   }, [{ uid: 'e1', id: 133, level: 50, rank: 1 }], 50000);
   const sEeveeMoreSM = snapWithDrops({
-    'exp-candy-s': 930, 'exp-candy-m': 515, 'rare-candy': 2,
+    'exp-candy-s': 930, 'exp-candy-m': 515, 'exp-candy-xl': 85, 'exp-candy-big': 43, 'rare-candy': 2,
     'starf-berry': 3, 'belue-berry': 2, 'pinap-berry': 4, 'golden-razz-berry': 2,
     'fire-stone': 1, 'berry-oran': 4, 'pomeg-berry': 2, 'prism-scale': 1
   }, [{ uid: 'e1', id: 133, level: 50, rank: 1 }], 50000);
   const sNoEevee = snapWithDrops({
-    'exp-candy-s': 30, 'exp-candy-m': 15, 'rare-candy': 2,
+    'exp-candy-s': 30, 'exp-candy-m': 15, 'exp-candy-xl': 5, 'exp-candy-big': 3, 'rare-candy': 2,
     'fire-stone': 1, 'berry-oran': 4, 'pomeg-berry': 2, 'prism-scale': 1
   }, [{ uid: 'm1', id: 150, level: 100, rank: 5 }], 50000);
-  const sOnlySM50k = snapWithDrops({ 'rare-candy': 2, 'exp-candy-s': 200, 'exp-candy-m': 100 }, undefined, 50000);
+  const sOnlySM50k = snapWithDrops({ 'rare-candy': 2, 'exp-candy-s': 200, 'exp-candy-m': 100, 'exp-candy-xl': 20, 'exp-candy-big': 10 }, undefined, 50000);
 
+  // Without opt-in, eligibleSales486 must be 0
+  assert.equal(env.eligibleSales486(sEevee, sEevee.casino.ledger), 0);
+  assert.equal(env.rate217(sEevee), 50000 / 250);
+
+  // With explicit v2 opt-in (even when bag166 is already sold down to keep/0), historical drops value accurately and all EXP candies stay 0
+  const valKey = 'pcp-shop760-' + PCP.ugOwner(sEevee);
+  lsVal.localStorage.setItem(valKey, JSON.stringify({
+    version: 2,
+    items: {
+      'berry-oran': { on: true, keep: 2, clear: false },
+      'pomeg-berry': { on: true, keep: 1, clear: false },
+      'prism-scale': { on: true, keep: 1, clear: true },
+      'fire-stone': { on: true, keep: 1, clear: true },
+      'exp-candy-s': { on: true, keep: 1, clear: true },
+      'exp-candy-m': { on: true, keep: 1, clear: true },
+      'exp-candy-xl': { on: true, keep: 1, clear: true },
+      'exp-candy-big': { on: true, keep: 1, clear: true }
+    }
+  }));
   assert.equal(env.eligibleSales486(sEevee, sEevee.casino.ledger), 4 * 500 + 2 * 3000 + 1 * 125000);
-  assert.equal(env.eligibleSales486(sEeveeMoreSM, sEeveeMoreSM.casino.ledger), 133000, 'huge S/M counts add 0');
+  assert.equal(env.eligibleSales486(sEeveeMoreSM, sEeveeMoreSM.casino.ledger), 133000, 'huge EXP candy counts add 0');
   assert.equal(env.eligibleSales486(sNoEevee, sNoEevee.casino.ledger), 133000 + 25000, 'unused fire-stone counted');
 
   assert.equal(env.rate217(sEevee), (50000 + 133000) / 250);
@@ -499,14 +623,14 @@ test('chrome/core.js + chrome/game.js proceeds/reinvestment valuation excludes E
   assert.deepEqual(
     [fSM.rounds, fSM.tokens, fSM.cash, fSM.count],
     [fBase.rounds, fBase.tokens, fBase.cash, fBase.count],
-    'multi-round reinvestment forecast must not change when S/M drops increase'
+    'multi-round reinvestment forecast must not change when EXP candy drops increase'
   );
 
   // slotDetails424 passes eligibleSales486 into casinoAnalyze and displays retained candy count
   const target = { innerHTML: '', replaceChildren() {}, querySelectorAll(){return []} };
   env.slotDetails424(target, sEevee, planSM);
   assert.match(target.innerHTML, /可售道具估值 133,000 ₽/);
-  assert.match(target.innerHTML, /留糖 47 颗/);
+  assert.match(target.innerHTML, /留糖 55 颗/);
 });
 
 test('chrome/farm150.js meter/measure/rank retain EXP S/M as XP and exclude them from sale/reinvest proceeds', () => {
@@ -593,10 +717,10 @@ test('chrome/farm150.js results() per-1000-coin summary stays consistent with ra
   );
 });
 
-test('manual operation boundaries: protect only S/M, human takeover aborts auto-sell, receipt drift stops', () => {
-  // VX635 explicitly protects S/M in the shop. All other rows stay interactive.
+test('manual operation boundaries: protect all EXP candies, human takeover aborts auto-sell, receipt drift stops', () => {
+  // SHOP886 protects all XP candy sizes in the native shop. All other rows stay interactive.
   const shSellLines = GAME_SRC.split('\n').filter(l => l.includes('.sh-sell')&&!l.includes('const protectedRows635='));
-  assert.match(GAME_SRC,/const protectedRows635='#screen-shop \.sh-sell:is\(\[data-id="exp-candy-s"\],\[data-id="exp-candy-m"\]\)'/);
+  assert.match(GAME_SRC,/const protectedRows635='#screen-shop \.sh-sell\[data-id\^="exp-candy-"\]'/);
   assert.equal(shSellLines.length, 2, 'only cycle166 and shop224 query .sh-sell rows');
   for (const line of shSellLines) {
     assert(!/disabled\s*=|hidden\s*=|display\s*=|remove\(|preventDefault/.test(line));
@@ -713,9 +837,11 @@ test('manual operation boundaries: protect only S/M, human takeover aborts auto-
         gains: { 'berry-oran': 5, 'exp-candy-s': 8 },
         phase: 'shop', at: 1000
       };
+      const ls = makeShopStore(PCP, s, { version: 2, items: { 'berry-oran': { on: true, keep: 1, clear: true } } });
       const env = {
         PCP, Event: class { constructor(t) { this.type = t; } }, Date: { now: () => 2000 },
-        saveSnapshot: s, saveObject: { bag166: bag, prizes224: {} },
+        localStorage: ls.localStorage,
+        saveSnapshot: s, saveObject: { bag166: bag, prizes224: {}, trainer: s.seed },
         manual166: a, manualSafe166: () => safe,
         time222: () => '5秒', setTimeout: () => 0,
         end166: msg => { ended = msg; env.manual166 = null; },
@@ -780,8 +906,10 @@ test('manual operation boundaries: protect only S/M, human takeover aborts auto-
     let clicks = 0, note = '';
     const shop = makeShopDom(bag, { 'berry-oran': 500 }, () => { clicks++; });
     const yes = () => true;
+    const ls = makeShopStore(PCP, s, { version: 2, items: { 'berry-oran': { on: true, keep: 1, clear: true } } });
     const env = {
-      PCP, pilot7: p, saveSnapshot: s, saveObject: { bag166: bag },
+      PCP, pilot7: p, saveSnapshot: s, saveObject: { bag166: bag, trainer: s.seed },
+      localStorage: ls.localStorage,
       panelActive: false, travelling: false,
       pilotNote7: m => { note = m; }, pilotSave7: () => true,
       pilotReady7: yes, gap83: yes, wildDomGuard207: () => false, wildFresh: yes,
