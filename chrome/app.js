@@ -8235,9 +8235,10 @@ function waitWild311({hour=1,shot,onlyHits=false,baseRows,snap,W,R,n0,now,pace,p
 }
 // This panel runs only on demand. Closing it, changing trainers or leaving
 // the page discards the worker and the candidates without touching a queue.
-let ordinary506=null;
+let ordinary506=null,closed506=null;
 function stopOrdinary506(){
-  clearTimeout(ordinary506?.timer);ordinary506?.worker?.terminate();ordinary506=null;
+  clearTimeout(ordinary506?.timer);ordinary506?.worker?.terminate();
+  ordinary506=closed506=null;
 }
 function ordinaryPanel506(owner,inline){
   if(ordinary506&&ordinary506.owner!==owner)stopOrdinary506();
@@ -8275,13 +8276,22 @@ function paintOrdinary506(){
   const fresh=t.content.firstElementChild;
   if(!keepSearch850(host,fresh,host.querySelector('#query506')))host.replaceWith(fresh);
 }
+function showOrdinary506(reveal){
+  paintOrdinary506();
+  if(reveal===window.scrollY&&!document.hidden)revealWildChoice(
+    document.querySelector('#ordinary506 :is(.wild-row,.wild-none)'),document.querySelector('[data-normal506=open]'));
+}
 function searchOrdinary506(mode,raw,wait=0,changed=false){
-  const s=SNAP,owner=PCP.ugOwner(s),prev=ordinary506,now=Date.now();
+  const s=SNAP,owner=PCP.ugOwner(s),prev=ordinary506||closed506,now=Date.now();
   if(!owner||!D.wild||!D.species||TAB!=='wild'||wildEdit)return stopOrdinary506();
   const draft=String(raw||'').slice(0,40),query=draft.trim();
+  const reveal=ordinary506?.mode!==mode?window.scrollY:null;
   if(!changed&&prev?.owner===owner&&prev.mode===mode&&prev.query===query&&prev.queue===WQUEUE&&
-     now>=prev.started&&now<prev.until&&(prev.worker||prev.finished)&&sameWildInputs850(prev.snapshot,s)){
-    prev.snapshot=s;prev.draft=draft;return;
+     now>=prev.started&&now<prev.until&&(prev.worker||prev.finished)&&sameWildInputs850(prev.snapshot,s)&&
+     (!closed506||!PCP.manualHunt506(WQUEUE,s,now))){
+    prev.snapshot=s;prev.draft=draft;
+    if(closed506){ordinary506=prev;closed506=null;showOrdinary506(reveal)}
+    return;
   }
   stopOrdinary506();
   const v=ordinary506={owner,mode,query,draft,rows:[],changed};
@@ -8295,7 +8305,6 @@ function searchOrdinary506(mode,raw,wait=0,changed=false){
     if(!prev?.pending)paintOrdinary506();
     return;
   }
-  const reveal=!prev||prev.mode!==mode?window.scrollY:null;
   v.snapshot=s;v.queue=WQUEUE;v.started=now;v.until=wildSearchUntil(s,now);
   const done=result=>{
     if(v!==ordinary506)return;
@@ -8308,9 +8317,7 @@ function searchOrdinary506(mode,raw,wait=0,changed=false){
       v.rows=result?.rows||[];v.why=result?.why;v.timed=result?.timed;
       v.finished=Number.isInteger(result?.scanned);
     }
-    paintOrdinary506();
-    if(reveal===window.scrollY&&!document.hidden)revealWildChoice(
-      document.querySelector('#ordinary506 :is(.wild-row,.wild-none)'),document.querySelector('[data-normal506=open]'));
+    showOrdinary506(reveal);
   };
   try{
     if(PCP.manualHunt506(WQUEUE,s,now))return done({why:'已指定异色目标，完成后可再预约普通个体。'});
@@ -8337,7 +8344,11 @@ pcpAppBus588.on(document,'click',e=>{
   if(!el||TAB!=='wild'||!SNAP)return;
   const cmd=el.dataset.normal506,v=ordinary506;
   if(cmd==='open'){
-    if(v){stopOrdinary506();paintOrdinary506()}else searchOrdinary506('new','');
+    if(!v)return searchOrdinary506('new','');
+    stopOrdinary506();
+    // Only the completed default list can be reopened. Never retain a running job.
+    if(v.finished&&!v.changed&&v.mode==='new'&&!v.query&&v.rows.length)closed506=v;
+    paintOrdinary506();
     return;
   }
   if(!v||v.owner!==PCP.ugOwner(SNAP))return;
