@@ -3325,7 +3325,7 @@ function wildRescue516(s,W,species,capture,opt={}){
   const cfg=s.capture505||{on:s.huntCapture!==false,shiny:true};
   if(cfg.on===false)out.options.push({kind:'off',text:'游戏已关闭捕捉，先在冒险页开启捕捉开关。'});
   if(cfg.full===true)out.options.push({kind:'full',text:'PC 仓库已满，先腾出至少 1 个空位。'});
-  if(cfg.on===false||cfg.full===true)return out;
+  if(cfg.on===false||cfg.full===true||cfg.shiny===false||s.huntCapture===false)return out;
   const hasWildN=Number.isSafeInteger(s.wildN)&&s.wildN>=0;
   const pace=opt.pace!==undefined?opt.pace:s.wildPace;
   const baseForecast=opt.forecast||(hasWildN?wildForecast(R,s.wildN,W,s,pace,now):null);

@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {select,changes}=require('../scripts/qa-scope848.cjs');
 const all=select(null);
-assert.equal(all.groups.length,5);
+assert.equal(all.groups.length,6);
 for(const f of ['chrome/compute.js','chrome/core.js','chrome/game.js','chrome/worker.js','chrome/joint-loans.js','chrome/ug-batch.js']){
   const {units,browser}=select([f]);
   assert(units.includes('ug689-joint')&&units.includes('ug-batch848'),f);
@@ -14,6 +14,12 @@ for(const f of ['chrome/worker.js','chrome/raid417.js','chrome/calc.js','chrome/
 assert.deepEqual(select(['HANDOVER.md']).groups,[]);
 assert.deepEqual(select(['chrome/sync.js']).groups,['sync']);
 assert.deepEqual(select(['chrome/sync.js']).browser,[['plan664-sync',{}]]);
+for(const f of ['chrome/game.js','chrome/calc.js','chrome/core.js','chrome/farm150.js','chrome/save-worker.js','tests/feed714.ui.cjs','tests/candy514.ui.cjs']){
+  const {units,browser}=select([f]);
+  assert(units.includes('feed759')&&units.includes('feedcost554'),f);
+  assert.deepEqual(browser.filter(([n])=>n==='feed851').map(([,env])=>env.ENGINE407),['chromium','firefox'],f);
+}
+assert.deepEqual(select(['tests/feed851.ui.cjs']).groups,['feeding']);
 for(const f of ['chrome/data/endgame565.json','scripts/precompute-endgame565.cjs','chrome/bloc.js'])
   assert(select([f]).units.includes('team846-bloc'),f);
 for(const f of ['chrome/data/endgame565.json','chrome/app.js','chrome/style.css']){

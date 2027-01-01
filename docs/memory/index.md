@@ -1,11 +1,16 @@
 # 项目知识入口
 
-|REL92-FEED-SAFE|6.5.92 紧急修复 一键喂糖库存不足时禁用并在首颗糖前复核|chrome/game.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feedthumb551.ui.cjs QA-REL92.md|
-
 从仓库根运行 python scripts/knowledge.py 糖厂 配队。多词取交集，无命中先拆词或换别名。默认只返回少量片段，路径与行号用于核实原件。历史记录不代表当前状态。
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL93|6.5.93 搜索 预约 闪光狙击 首领减算 喂糖 常用入口|chrome/app.js chrome/core.js chrome/calc.js chrome/game.js|tests/perf850.ui.cjs tests/perf778-engine.test.cjs tests/feed851.ui.cjs tests/candy429.ui.cjs QA-REL93.md|
+|QA851|一键喂糖 经验差 黄线 橙线 红线 库存补回 工坊 停帧|chrome/game.js scripts/qa-scope848.cjs|tests/feed851.ui.cjs tests/qa-scope848.test.cjs QA-FEED851.md|
+|REL92-FEED-SAFE|6.5.92 紧急修复 一键喂糖库存不足时禁用并在首颗糖前复核|chrome/game.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feedthumb551.ui.cjs QA-REL92.md|
+|QA853|喂糖 神奇糖 预留 账号 库存|chrome/game.js|tests/candy429.ui.cjs QA-CANDY429.md|
+|UX852|常用功能 搜索 入口 手动练级 挂机清理|chrome/app.js|tests/slim699.ui.cjs tests/slim699-header.ui.cjs QA-UX852.md|
+|PERF850|闪光狙击 预约 搜索 失焦 图鉴 盒子 减算 背包 进度|chrome/app.js chrome/core.js|tests/perf850.ui.cjs tests/period479.test.cjs QA-PERF850.md|
+|PERF778|战斗 首领 团战 必杀招式 候选初筛 阿尔宙斯|chrome/calc.js|tests/perf778-engine.test.cjs QA-PERF778.md|
 |REL91|6.5.91 地下 派遣 取消 好友 撤回 联盟 毕业队 预约 游戏城 选测|chrome/ug-batch.js chrome/game.js chrome/compute.js chrome/calc.js chrome/app.js scripts/qa-scope848.cjs|tests/ug-batch848.test.cjs tests/league848.test.cjs tests/wild690.ui.cjs tests/qa-scope848.test.cjs QA-REL91.md|
 |TEAM846|配队 电系 糖果工厂 宝可方块 地下 终极培养 Mega 原始固拉多 规则缓存|chrome/cf.js chrome/bloc.js chrome/combat-core569.js chrome/graduation403.js chrome/endgame-view565.js chrome/evtworker.js chrome/bg.js|tests/team846-candy.test.cjs tests/team846-bloc.test.cjs tests/team846-live.test.cjs tests/vx631-ug-36-disjoint-bench.test.cjs QA-TEAM846.md|
 |UX849|闪光狙击 接着预约 自选 暂停 异色优先|chrome/app.js chrome/core.js|tests/wild849.ui.cjs QA-UX849.md|

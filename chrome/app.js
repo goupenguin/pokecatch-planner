@@ -432,6 +432,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.93','闪光狙击及时更新距离，狙击、图鉴和盒子刷新时保留搜索输入。喂糖先核对存档经验和库存，补够后可重新点按。首领配队减少重复计算。顶部直达常用功能。'],
   ['6.5.92','一键喂糖先核对当前红线、橙线或黄线能否用现有经验糖到达。库存不够时按钮直接禁用，首颗糖扣除前再检查，不再把整包资源吃光。'],
   ['6.5.91','地下派遣逐队核对，修复好友撤回、经验变化和跨版本计算。更新毕业配队，支持接着预约下一期闪光，修复游戏城按住时刷新。'],
   ['6.5.90','闲置 10 分钟自动计算，夜间提前准备方块、对战塔、地下和糖厂，关页重开可续算。首领栏显示预计多久抓到和剩余球数，收起也能看。交换页按挂单列出进度和手续费。地下按本批收益选队，同收益少借好友。'],
@@ -1441,7 +1442,6 @@ function training162(active,p,c,now){
     PCFarm150.preview162(SNAP,inputs,now,period)+'<button type="button" data-t="farm">比较地图收益，记录推币收入 ›</button>'+(active?'':'</details>')+'</div>';
   trainingView165={s:SNAP,stamp,html};return html;
 }
-function custom163(){return '<p class="sub">长期挂机、睡前值守、8 小时和 24 小时轮班已移除。这里保留手动练级、闪光预约、刷石排队和游戏城入口。</p><div class="chips-row"><button type="button" class="chip" data-t="farm">手动练级与收益</button><button type="button" class="chip" data-t="wild">闪光预约</button><button type="button" class="chip" data-t="mega">刷石排队</button><button type="button" class="chip" data-t="casino">游戏城</button></div>'}
 function dashboard7(day){
   const owner=owner7(),legacy=owner&&owner===hostKey7?host7:null;
   if(owner&&Date.now()-requested7>30000){requested7=Date.now();talk7('status')}
@@ -1891,11 +1891,6 @@ pcpAppBus588.on(document,'toggle',e=>{
     return;
   }
   if(node.dataset?.fold==='goals164'||node.dataset?.fold==='todo164'){fillDrawer488(node);return}
-  if(node.dataset?.fold==='v7-pilot'){
-    const holder=node.querySelector('[data-custom163]');
-    if(holder&&!holder.childElementCount)holder.innerHTML=custom163(config7());
-    return;
-  }
   if(node.childElementCount>1)return;
   if(node.closest?.('#pc-agenda')&&node.dataset.fold?.startsWith('more84-')){
     const build=homeStoneCache?.more?.get(node.dataset.fold);
@@ -6203,6 +6198,13 @@ function wildBadge(id,myth=false){
 }
 const WILD_PAGE_SIZE=12;
 let wildView=null,wildQuery='',wildPage=0;
+// The worker key covers roster, dex and trainer. Encounter and capture
+// settings may change independently, even when no monster changed level.
+function sameWildInputs850(a,s){
+  return a===s||!!(s?._calcSig&&a?._calcSig===s._calcSig&&a.wildN===s.wildN&&
+    a.huntCapture===s.huntCapture&&a.story?.unlocked===s.story?.unlocked&&PCP.ugOwner(a)===PCP.ugOwner(s)&&
+    ['capture505','rst','buffs','wildPace'].every(k=>a[k]===s[k]||JSON.stringify(a[k])===JSON.stringify(s[k])));
+}
 let nearest842=null;
 function stopFind842(){
   clearTimeout(nearest842?.timer);nearest842?.worker?.terminate();nearest842=null;
@@ -6217,8 +6219,10 @@ function findText842(){
   const now=Date.now(),first=v.result.rows?.[0];
   // A battle can advance while the player is reading the result. Recheck
   // just this encounter, never the entire horizon on a passive update.
-  if(first&&v.until>now&&(v.snapshot!==SNAP||v.queue!==WQUEUE)&&v.checked!==SNAP&&SNAP.wildN>=v.snapshot.wildN){
-    v.checked=SNAP;
+  if(v.snapshot!==SNAP&&sameWildInputs850(v.snapshot,SNAP))v.snapshot=SNAP;
+  if(first&&v.until>now&&(v.snapshot!==SNAP||v.queue!==WQUEUE)&&
+     (v.checked!==SNAP||v.checkedQueue!==WQUEUE)&&SNAP.wildN>=v.snapshot.wildN){
+    v.checked=SNAP;v.checkedQueue=WQUEUE;
     const live=PCP.wildFind842(SNAP,D.wild,D.species,D.wx,D.capture,D.evo,WQUEUE,{id:v.id,only:first,now});
     if(live.rows[0]){
       v.result=live;v.snapshot=SNAP;v.queue=WQUEUE;v.rechecked=true;
@@ -6274,7 +6278,9 @@ function searchWild842(id=0,extend=false,wait=0){
     const current=v.snapshot=SNAP;
     v.queue=WQUEUE;
     const now=Date.now();
-    v.until=Math.min(now+60000,...Object.values(current.buffs||{}).map(b=>b?.until).filter(t=>t>now));
+    const expires=[...Object.values(current.buffs||{}),...Object.values(current.roam?.at||{})].map(b=>b?.until);
+    if(current.wildPace)expires.push(current.wildPace.at+90001);
+    v.until=Math.min(now+60000,(Math.floor(now/3600000)+1)*3600000,...expires.filter(t=>t>now));
     const done=result=>{
       if(v!==nearest842)return;
       v.worker?.terminate();v.worker=null;
@@ -6828,6 +6834,7 @@ function wildRescueMarkup516(view,srcRows){
   const info=view.rescue516?.(srcRows,WFILT);
   if(!info)return '';
   const needTxt=Number.isFinite(info.minNeed)?(info.impossibleAt?'这次的单球捕获率要超过 '+(info.minNeed*100).toFixed(1)+'%，金果最高只有 90%。':'本期最低门槛 '+(info.minNeed*100).toFixed(1)+'%，单球捕获率要高于这个数。'):'';
+  if(view.stop)return needTxt?'<p class="sub" data-wrescue516>'+esc(needTxt)+'</p>':'';
   const fmtList=list=>(list||[]).map(x=>esc(x.name)+'（'+esc(x.label)+(x.count&&info.timed?' · 需 '+x.count+' 颗':'')+'）').join('、');
   const qw=info.queuedWarn;
   const qAlert=qw?`<p class="sub" data-wqueue-warn556 style="color:#fca5a5"><b>⚠️ 预约 #${qw.idx+1} 必逃</b> · ${esc(qw.name)}（#${qw.at} 门槛 ${(qw.need*100).toFixed(1)}% · 当前 ${capTxt(qw.odds)}，第 ${(qw.shakes??0)+1} 摇脱${qw.impossible?' · 超90%上限':''}） <button type="button" class="chip" data-wq-del="${esc(qw.uid)}">移出</button></p>`:'';
@@ -7029,7 +7036,7 @@ function wildResults(front){
   }
   if(!found.length&&!f&&wildView.onlyHits&&(view.stop||!q&&blocked690||rawList.some(r=>!r.shot?.ok&&matchesFilter(r)))){
     const why=view.stop||(q?'第 '+(period+1)+' 期没有能直接抓到的匹配目标。':blocked690?'这次用金果也抓不到。':'本期暂无符合条件且能抓到的目标。');
-    const rescue=!view.stop&&!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,rawList):'';
+    const rescue=!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,rawList):'';
     const jump=!view.stop&&!q&&!wildEdit&&wildMode==='all'?nextFree():'';
     return present(tabs+bookedHtml+'<div class="ws-empty"><b>'+why+(wildEdit?'原预约保留。':'')+'</b>'+
       (blocked690&&!q&&!view.stop?'<p>换天气也不会降低这次的捕获门槛。'+(view.unlocked>=83?'留在巨人洞窟继续练级，等下一次。':'留在当前地图继续练级。')+'</p>':'')+
@@ -7849,8 +7856,15 @@ function previewFor(s,now,pace,timed,shIdx){
   const stamp=[owner,shIdx?.sig||'',s.wildN,s.story?.unlocked,Math.floor(now/60000),new Date(now).getTimezoneOffset(),
     timed,pace?.at,pace?.ms,active(s.buffs),active(s.roam?.at),s.patternZone].join('|');
   const m=previewMemo;
-  if(m?.s===s&&m.stamp===stamp&&m.w===D.wild&&m.sp===D.species&&m.wx===D.wx&&m.evo===D.evo&&m.capture===D.capture)return m;
-  return previewMemo={s,stamp,w:D.wild,sp:D.species,wx:D.wx,evo:D.evo,capture:D.capture,byPeriod:new Map(),ordered:new WeakMap(),nextGap:new Map()};
+  if(m?.stamp===stamp&&m.w===D.wild&&m.sp===D.species&&m.wx===D.wx&&m.evo===D.evo&&m.capture===D.capture&&m.teams===D.endgame565){
+    const a=m.s;
+    if(sameWildInputs850(a,s)){
+      if(m.rescue516&&a.items!==s.items&&JSON.stringify(a.items)!==JSON.stringify(s.items))m.rescue516.clear();
+      m.s=s;
+      return m;
+    }
+  }
+  return previewMemo={s,stamp,owner,shIdx,w:D.wild,sp:D.species,wx:D.wx,evo:D.evo,capture:D.capture,teams:D.endgame565,byPeriod:new Map(),ordered:new WeakMap(),nextGap:new Map()};
 }
 let delay312=0,change312='all',owner312=null;
 function waitTabs312(view){
@@ -7993,8 +8007,9 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     return estimates.get(n);
   };
   const etaLabel=n=>etaFor(n)?.text||'测速中';
-  const shIdx=PCP.wildShinyIndex?PCP.wildShinyIndex(SNAP):null;
-  const ownC=new Set((SNAP.dexCaught||[]).map(Number));
+  const prior=SNAP._calcSig&&previewMemo?.s._calcSig===SNAP._calcSig&&
+    previewMemo.owner===PCP.ugOwner(SNAP)&&previewMemo.sp===D.species?previewMemo:null;
+  const shIdx=prior?.shIdx??PCP.wildShinyIndex?.(SNAP);
   const now=Date.now(),buff=PCP.wildShinyBuff(SNAP,now);
   const n0=SNAP.wildN;
   if(!Number.isSafeInteger(n0)||n0<0){
@@ -8013,8 +8028,9 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const wantRegs=new Set(WREG==='all'?openRegions.map(x=>x[0]):[WREG]);
   if(C&&C.reg)wantRegs.add(C.reg);
   const wxFn=(ci,nm,indoor,t=now)=>PCP.wildSky(ci,nm,indoor,t,SNAP.roam,D.wx);
-  const registered=PCP.wildRegistered(D.species,SNAP);
   const forecast=PCP.wildForecast(R,n0,W,SNAP,pace,now);
+  const memo=previewFor(SNAP,now,pace,forecast.timed,shIdx);
+  const registered=memo.registered=prior?.registered??PCP.wildRegistered(D.species,SNAP);
   const regRate=reg=>PCP.wildRate(W.shinyRate||1/2048,PCP.wildRegionDone(D.species.regions?.[reg],registered),buff);
   const viewQ=normQueueUi(WQUEUE,WLOCK),queueOwner=SNAP.seed.since+':'+SNAP.seed.id;
   const qItems=viewQ.items=viewQ.items.filter(it=>!it.seed||it.seed===queueOwner);
@@ -8025,7 +8041,6 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     else WPERIOD=0;
   }else wildEdit=null;
   const buffCache=new Map();
-  const memo=previewFor(SNAP,now,pace,forecast.timed,shIdx);
   const shot=memo.shot??=PCP.wildCatcher505(SNAP,W,D.species,D.capture,{R});
   // The game can still throw under its normal rules when shiny priority is off.
   // Sniping requires both switches, including when an older snapshot lacks huntCapture.
@@ -8422,7 +8437,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const rescue516=(srcRows,filt)=>{
     // Delayed comparisons are a different departure and target list.
     if(delay312||!owner||PCP.ugOwner(SNAP)!==owner)return null;
-    const key='r516|'+WPERIOD+'|'+WREG+'|'+filt+'|'+rewind+'|'+(shIdx?.sig||'');
+    const key='r516|'+WPERIOD+'|'+WREG+'|'+filt+'|'+rewind+'|'+(shIdx?.sig||'')+'|'+qItems.map(x=>x.uid).join(',');
     if(memo.rescue516?.has(key))return memo.rescue516.get(key);
     memo.rescue516??=new Map();
     const openRegIds=openRegions.map(([rg])=>rg);
@@ -8498,7 +8513,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   ${eggHints()}
   ${specialIndex()}${questProgress(SNAP)}
   <details id="shine-atlas" data-fold="shine-atlas"><summary>闪光难度表 · 全形态</summary><div class="atlas-body"></div></details>
-  <details data-fold="rotom-extra"><summary>洛托姆时段详情</summary>${rotomPreview(R,W,now)}${rotomWindows(chList,ph,wxFn,new Set([...ownC,...(SNAP.dexLost||[])]))}</details>
+  <details data-fold="rotom-extra"><summary>洛托姆时段详情</summary>${rotomPreview(R,W,now)}${rotomWindows(chList,ph,wxFn,new Set([...(SNAP.dexCaught||[]).map(Number),...(SNAP.dexLost||[])]))}</details>
   <details class="why" data-fold="wild-help"><summary>预测和锁定规则</summary>
   <p>期数按当前地区显示。各地剩余只数以列表为准，图鉴集齐后该地区闪光率翻倍。点名字看进章时机和进化概率。</p>
   <p>时间按北京时间显示。按最近遇怪速度预测昼夜、天气和轮换。换图、变速或续吃树果会改变预计时间。默认只看按野生序号和预计到达时的加成能抓到的目标。进化形态、时间和捕捉设置变化会影响结果。未测速时按当前条件估算，金果概率仅供比较。</p>
@@ -8746,7 +8761,7 @@ function ranksForView442(){
 }
 // ---------- 刷钱/糖 ----------
 function farm(){
-  return '<div class="farmLinks162"><button data-t="home" data-pilot-jump105>‹ 自动挂机</button><button data-t="giant">巨人洞窟车头 ›</button></div>'+PCFarm150.html(SNAP)
+  return '<div class="farmLinks162"><button data-t="home" data-pilot-jump105>‹ 常用功能</button><button data-t="giant">巨人洞窟车头 ›</button></div>'+PCFarm150.html(SNAP)
 }
 // 培育屋满级倒计时：家族糖果经验（源码 pensionTick + feedFamily/wo）
 // 经验按寄养成员计算。辅助位单独加成，旧版异色 ×10，0.6.40 异色 ×5。
@@ -9462,9 +9477,9 @@ function box(){
     const line=mvChip+(roles.length?roles.map(x=>`<span class="rchip ok">✔ ${esc(x)}</span>`).join(''):'<span class="rchip idle">未入选推荐队</span>')+lk.map(x=>`<span class="rchip need">⬆ ${esc(x)}</span>`).join('');
     return `<div class="bcard" data-name="${esc(nm(m.i))}">${monTag(m)}<strong class="box-score">${scoreLabel(scores.get(m.u))}</strong><div class="bline">${line}</div>${PCP.skills98.rows[m.i]?'<details style="grid-column:1/-1"><summary>技能方案</summary>'+stored94(m)+'</details>':''}<details data-box-care="${esc(m.u)}"><summary>培养详情</summary></details></div>`};
   return `<section class="card" data-order="我的宝可梦"><h3>我的宝可梦 · ${SNAP.mons.length}</h3>
-    <div class="boxctl"><label>筛选 <select id="boxf">${boxSource699?'<option value="source699" selected>进化前身 · '+(boxSource699.shiny?'异色':'普通')+esc(nm(boxSource699.id))+'</option>':''}<option value="all"${BOXF==='all'?' selected':''}>全部</option><option value="grow"${BOXF==='grow'?' selected':''}>还能变强的</option><option value="used"${BOXF==='used'?' selected':''}>被配队用到的</option><option value="idle"${BOXF==='idle'?' selected':''}>闲置的</option><option value="surplus679"${BOXF==='surplus679'?' selected':''}>多余重复闪</option></select></label>
+    <div class="boxctl"><input id="q" placeholder="搜索名字、编号或招式名"><label>筛选 <select id="boxf">${boxSource699?'<option value="source699" selected>进化前身 · '+(boxSource699.shiny?'异色':'普通')+esc(nm(boxSource699.id))+'</option>':''}<option value="all"${BOXF==='all'?' selected':''}>全部</option><option value="grow"${BOXF==='grow'?' selected':''}>还能变强的</option><option value="used"${BOXF==='used'?' selected':''}>被配队用到的</option><option value="idle"${BOXF==='idle'?' selected':''}>闲置的</option><option value="surplus679"${BOXF==='surplus679'?' selected':''}>多余重复闪</option></select></label>
     <label>排序 <select id="boxsort"><option value="base"${BOXSORT==='base'?' selected':''}>基础分</option><option value="training"${BOXSORT==='training'?' selected':''}>培养分</option><option value="fav"${BOXSORT==='fav'?' selected':''}>收藏优先</option><option value="level"${BOXSORT==='level'?' selected':''}>等级</option><option value="rank"${BOXSORT==='rank'?' selected':''}>等阶</option><option value="dex"${BOXSORT==='dex'?' selected':''}>图鉴编号</option><option value="family"${BOXSORT==='family'?' selected':''}>进化家族归拢</option><option value="recent"${BOXSORT==='recent'?' selected':''}>最近获得</option><option value="shiny"${BOXSORT==='shiny'?' selected':''}>异色</option><option value="name"${BOXSORT==='name'?' selected':''}>名字</option><option value="rarity"${BOXSORT==='rarity'?' selected':''}>稀有度</option></select></label>
-    <input id="q" placeholder="搜索名字、编号或招式名"></div>
+    </div>
     <div class="bgrid" id="boxg"></div><div id="box-pages" class="score-pages"></div></section>`}
 
 // ---------- 新捉到 / 新石头提示 ----------
@@ -9968,7 +9983,7 @@ const GROUPS=[
  ['farm','冒险',['farm','story']],
  ['rem','设置',['rem']]
 ];
-const TABLABEL={home:'总览',gain:'最近收获',rem:'设置',story:'主线通关',bosses:'传说首领',league:'联盟精英',box:'我的宝可梦',lv:'终极培养',dex:'图鉴',mega:'超级石',wild:'闪光狙击',breed:'饲育屋',trade:'交换',casino:'游戏城',ug:'地下派遣',raids:'首领与团战',candy:'糖果工厂',tower:'对战塔',bloc:'宝可方块',farm:'挂机与练级',giant:'巨人洞窟一拖五'};
+const TABLABEL={home:'总览',gain:'最近收获',rem:'设置',story:'主线通关',bosses:'传说首领',league:'联盟精英',box:'我的宝可梦',lv:'终极培养',dex:'图鉴',mega:'超级石',wild:'闪光狙击',breed:'饲育屋',trade:'交换',casino:'游戏城',ug:'地下派遣',raids:'首领与团战',candy:'糖果工厂',tower:'对战塔',bloc:'宝可方块',farm:'手动练级',giant:'巨人洞窟一拖五'};
 const group2111=k=>{
   if(k==='bosses'||k==='league'||k==='bosscalc'||k==='megashiny630')return GROUPS[0];
   if(k==='giant'||k==='gain'||k==='casino')return GROUPS[3];
@@ -10065,7 +10080,7 @@ function findTask218(training=false){
     ['挑战','宝可方块 · 培养与配队','bloc','十人队 方块队伍 先练谁 能量方块 宝可梦块'],['挑战','糖果工厂 · 培养与配队','candy','糖工 糖厂 先练谁'],['挑战','对战塔配队','tower','爬塔 24只'],['挑战','阿尔宙斯世界首领','bosses:target-493','世界boss 世界BOSS'],['挑战','首领配队和培养','bosses','传说 boss'],['挑战','BOSS 胜率计算器（自有+借宠调队）','bosscalc','胜率 计算器 借宠 试算 boss 队伍'],['挑战','传说超级闪光攻略','megashiny630','异色捕获 传说超级团体战'],['挑战','团体战配队','raids','团战'],['挑战','地下派遣与收益','ug','探险'],['挑战','主线通关','story','推图'],['挑战','联盟精英','league',''],
     ['饲育屋','闪光亲本补图鉴','breed','生蛋 异色 繁殖'],['饲育屋','孵蛋闪光预测','breed:eggs','孵化器 蛋序 生蛋 闪光蛋'],['饲育屋','多久能喂糖和满级','breed:eta','寄养 黄线'],
     ['收集','闪光狙击','wild','异色'],['收集','指定狙击与自动重置','wild:hunt','洛托姆 双问号'],['收集','狙击战报','wild:results','闪光记录'],['收集','刷超级石','mega','mega 巨石 刷石 mega石'],['收集','查图鉴缺口','dex',''],['活动','交换','trade','npc 心愿'],['活动','游戏城','casino','老虎机 弹珠机 推币机 复投'],['收集','我的盒子','box',''],
-    ['挂机','挂机与轮班','home:pilot','自动 空闲轮班'],['挂机','挂机地点和车头','farm','一拖五'],['挂机','最近收获','gain',''],['挂机','设置','rem','省电']];
+    ['挂机','常用功能','home:pilot','自动挂机 挂机与轮班 空闲轮班'],['挂机','手动练级与车头','farm','一拖五 挂机地点'],['挂机','最近收获','gain',''],['挂机','设置','rem','省电']];
   const tasks=source.map(([old,title,to,alias])=>{
     const group=group2111(to.split(':')[0])[1];
     const legacy={home:'冒险',farm:'冒险',gain:'冒险',rem:'冒险',story:'进度',bosses:'进度',league:'进度',box:'队伍',lv:'队伍',breed:'活动',trade:'活动',casino:'活动',ug:'活动',raids:'赛事',tower:'赛事',candy:'赛事',bloc:'赛事'};
@@ -10164,7 +10179,7 @@ const groupPaths767={
 function navHtml(subOnly=false){
   const group=group2111(TAB);
   const kalosDone=!!SNAP?.story?.badges?.includes('Maître Kalos');
-  const short={home:'总览',farm:'挂机练级',story:kalosDone?'主线(已通)':'主线',raids:'首领团战',box:'盒子',lv:'终极培养',ug:'地下',bloc:'宝可方块',candy:'糖果工厂'};
+  const short={home:'总览',farm:'手动练级',story:kalosDone?'主线(已通)':'主线',raids:'首领团战',box:'盒子',lv:'终极培养',ug:'地下',bloc:'宝可方块',candy:'糖果工厂'};
   const btn=(k,label,active,title,extra='')=>'<button type="button" data-t="'+k+'" aria-label="'+title+'" title="'+title+'" class="'+(active?'on':'')+'"'+(active?' aria-current="page"':'')+'>'+label+extra+'</button>';
   const isSubOn=k=>k===TAB||k==='raids'&&['bosses','league','bosscalc','megashiny630'].includes(TAB)||k==='farm'&&(TAB==='giant'||TAB==='gain'||TAB==='casino');
   const sub=group[2].map(k=>btn(k,short[k]||TABLABEL[k],isSubOn(k),TABLABEL[k])).join('');
@@ -11230,7 +11245,7 @@ function compact91(main){
   }
   if(TAB==='wild'){
     const q=one('[data-wq-panel]');
-    if(q&&q.parentElement)q.parentElement.prepend(q);
+    if(q&&q.parentElement?.firstElementChild!==q)q.parentElement.prepend(q);
   }
 }
 // Keep the actual card elements registered by arrangeCards. Replacing a
@@ -11329,8 +11344,40 @@ function keepImages503(host,fresh){
     if(old&&old.isEqualNode(img))img.replaceWith(old);
   }
 }
+// Refocusing a replacement input can dismiss the IME. Keep its ancestors
+// attached while updating their siblings. A changed layout uses normal paint.
+function keepSearch850(old,fresh,input){
+  if(!input||!old.contains(input))return false;
+  const next=fresh.querySelector('#'+input.id);
+  if(!next||next.placeholder!==input.placeholder||next.type!==input.type||
+     (input.id==='wild-search'&&next.value!==input.value))return false;
+  const pairs=[];
+  for(let a=input,b=next;a!==old||b!==fresh;a=a.parentElement,b=b.parentElement){
+    const p=a.parentElement,q=b.parentElement;
+    if(!p||!q||!p.cloneNode(false).isEqualNode(q.cloneNode(false)))return false;
+    pairs.push([a,b]);
+  }
+  for(const [a,b] of pairs){
+    for(const side of ['previousSibling','nextSibling']){
+      let prev=a[side],node=b[side];
+      while(prev||node){
+        const x=prev?.[side],y=node?.[side];
+        if(!node)prev.remove();
+        else if(!prev)a.parentNode[side==='previousSibling'?'prepend':'append'](node);
+        else if(!prev.isEqualNode(node)){
+          if(prev.nodeType===1&&node.nodeType===1)keepImages503(prev,node);
+          prev.replaceWith(node);
+        }
+        prev=x;node=y;
+      }
+    }
+  }
+  return true;
+}
 function paintPage503(main,html,sameContext){
-  if(!sameContext||!MAINHTML||!main.firstChild){
+  const active=document.activeElement;
+  const search=sameContext&&(TAB==='wild'&&active?.id==='wild-search'||TAB==='dex'&&active?.id==='dex-find')?active:null;
+  if(!sameContext||!MAINHTML&&!search||!main.firstChild){
     main.innerHTML=html;
     for(const n of main.children)n._raw578=n.outerHTML;
     return;
@@ -11370,7 +11417,8 @@ function paintPage503(main,html,sameContext){
     if(fresh===next&&retained)node=retained;
     else if(old&&!taken.has(old)){
       if(old.tagName==='DETAILS'&&fresh.tagName==='DETAILS'&&k&&fresh.dataset.fold!=='daily86')fresh.open=old.open;
-      if(k==='fold:checks520'||k==='fold:forecast558'||(raw578&&old._raw578===raw578)||old.isEqualNode(fresh)||
+      if(k==='fold:checks520'||k==='fold:forecast558'||(MAINHTML&&raw578&&old._raw578===raw578)||old.isEqualNode(fresh)||
+         (search&&old.nodeType===1&&fresh.nodeType===1&&keepSearch850(old,fresh,search))||
          (TAB==='trade'&&k==='ord:异色交换'&&patchTradeCard759(old,fresh))){
         node=old;
         if(k==='fold:forecast558'&&old.open)drawForecast558(old.querySelector('[data-forecast558]'));
@@ -11479,7 +11527,7 @@ function paintMain(html,same){
   if(raidActions)main.querySelector('#actions440')?.replaceWith(raidActions);
   if(TAB==='ug'||TAB==='rem'||TAB==='home')loadLocalSummary(main);
   if(TAB==='dex'){const input=main.querySelector('#dex-find');if(input)input.value=dexQuery}
-  if(TAB==='box'){fillBox();const q=main.querySelector('#q');if(q)q.parentElement.prepend(q)}
+  if(TAB==='box')fillBox();
   if(TAB==='lv'){
     const card=main.querySelector('#score-card'),egCard=main.querySelector('#endgame565-card');
     if(shown)fillSuggestions(main.querySelector('[data-fold="suggestions"] .lvlist'),shown);
@@ -11561,7 +11609,7 @@ function paintMain(html,same){
   foldStaticHelp();
   rtify(main);
   if(key600)rememberView600(main,html,key600);
-  if(search){
+  if(search&&document.activeElement!==search){
     const input=main.querySelector('#'+search.id);
     input?.focus({preventScroll:true});
     input?.setSelectionRange(...cursor);
@@ -12034,7 +12082,8 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     JSON.stringify(SNAP.pen734?.aid)!==JSON.stringify(s.pen734?.aid)||
     JSON.stringify(SNAP.eggs||[])!==JSON.stringify(s.eggs||[]));
   const idlePanel583=Date.now()-lastPanelInput583>=180000;
-  const throttle590=src==='live572'&&(HEAVY_PLAN_TABS572.has(TAB)||idlePanel583);
+  // Wild encounters and catch settings remain live while the player waits.
+  const throttle590=src==='live572'&&TAB!=='wild'&&(HEAVY_PLAN_TABS572.has(TAB)||idlePanel583);
   const stable590=SNAP&&!resolverChanged749&&!breedChanged749&&!document.hidden&&src!=='manual'&&!checklistChanged638&&(!calcChanged||throttle590)&&!fundamentalChange572(SNAP,s,TAB);
   if(stable590&&TAB==='ug'&&!fullRun){
     // No separate five-minute timer for ordinary growth. Preserve the new
