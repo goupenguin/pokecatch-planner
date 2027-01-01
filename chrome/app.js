@@ -4769,11 +4769,16 @@ function theoUgBody(b,z){JCTX='ug:'+b;const T=theoUgPlan();const zo=T&&T.ok&&T.o
   const roster=eg?.ugWaves?.[b]||eg?.ugBench?.[b]||window.PCEndgameView565?.exclusiveUg(eg);
   return (roster?'<div data-roster631></div>'+(T?.study?'':'<h4>分区模拟 · 按当前条件另算</h4>'):'')+(roster&&T?.study?'':theoCards(z.ids,3))+(zo?`<div class="okbest"><div class="p2-h">⭐ 可获得阵容：${fl(zo)}</div>${theoCards(zo.ids,3)}</div>`:'')
   +altList(T&&T.alts&&T.alts[b],fl,a=>{const t=a.ids.map(ownBest).filter(Boolean);return t.length===3?fl({floor:C.ugDepth(b,t,SH,1,80,5)}):''},'u'+b)+`<h4>要到这一步，先练什么</h4>`+(S.st.length?`<p class="sub">用你现有的队员，平均能到第 ${S.base.toFixed(0)} 层。按每一步多打的层数排（亮的是你已经有的，灰的是还没有的）：</p><ol class="up ups theo-steps">${S.st.slice(0,6).map(x=>stepLi(x,d=>`多打 <b>+${d.toFixed(0)}</b> 层`)).join('')}</ol>`:`<p class="sub">只换或只练一只，层数没明显变化。想看先抓谁、再练谁，去<a href="#" data-jump="lv" data-goal="ug:${b}">养成页「🌟 地下培养明细」→「怎么一步步变强」</a>看每一步能多打几层。</p>`)}
-pcpAppBus588.on(document,'toggle',e=>{
-  const d=e.target;
-  if(!d?.open||d.dataset?.fold!=='theory84')return;
+function refreshUgComparison874(d){
+  if(!d?.open)return;
   const body=d.querySelector('[data-ug-compare301]');
-  if(body)body.innerHTML=theoUgSection(cacheGet('ugday')?.res)||'<p>暂无分区模拟结果</p>';
+  if(!body)return;
+  const expanded=new Set([...body.querySelectorAll('[data-fold631][open]')].map(el=>el.dataset.fold631));
+  body.innerHTML=theoUgSection(cacheGet('ugday')?.res)||'<p>暂无分区模拟结果</p>';
+  if(expanded.size)for(const row of body.querySelectorAll('[data-theo-ug][open]'))row._expanded874=expanded;
+}
+pcpAppBus588.on(document,'toggle',e=>{
+  if(e.target?.dataset?.fold==='theory84')refreshUgComparison874(e.target);
 },true);
 function theoUgSection(dayRes){const T=theoUgPlan();if(!T||!T.zone)return '';
   let h=`<section class="card theo-sec"><h3>地下毕业配队 · ${C.ugBiomes().length} 个主题</h3><p class="sub">${T.study?(T.study.eg===D.endgame565?'当前可得':'含全传说 Mega')+' · 从第 1 层出发，每队每图 '+T.study.samples+' 趟。':'按能拿到的宝可梦都练满来算。'}各区不重复用同一只。${T.quick?'⏳ 还在找更好的。':''}</p>`;
@@ -4781,14 +4786,19 @@ function theoUgSection(dayRes){const T=theoUgPlan();if(!T||!T.zone)return '';
     h+='<div class="eg631-summary"><strong>⛏️ 36 只不撞车主力</strong><p>'+(D.endgame565.ugTrips?'先练 30 只，就能试排 10 趟。地图重复也不会把同一只派两次。':'12 个主题各有 3 只主力。')+''+(D.endgame565.ugWaves&&D.endgame565.ugBench?'同区连出时，点开看第 2、3 队和前 15 名替补。':'')+'</p><button type="button" data-jump="ug631">'+(D.endgame565.ugTrips?'看先练哪 30 只，试排十趟':'查看终极培养 → 地下通道')+'</button></div>';
   }
   for(const b of C.ugBiomes()){const z=T.zone[b];if(!z){h+=`<p>${esc(BIOME[b]||b)} · 暂时凑不齐三只</p>`;continue}const mine=dayRes&&dayRes.zoneExcl&&dayRes.zoneExcl[b];const open=THEO_OPEN.has(b);
-    h+=`<details class="theo-ug" data-theo-ug="${b}"${open?' open':''}><summary>${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> → 模拟平均到 <b>第 ${z.floor.toFixed(1)} 层</b>${mine?`（你现在第 ${(+mine.floor).toFixed(0)} 层）`:''}</summary><div class="theo-body">${open?theoUgBody(b,z):'<p class="sub">正在算……</p>'}</div></details>`}
+    h+=`<details class="theo-ug" data-theo-ug="${b}"${open?' open':''}><summary>${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> → 模拟平均到 <b>第 ${z.floor.toFixed(1)} 层</b>${mine?`（你现在第 ${(+mine.floor).toFixed(0)} 层）`:''}</summary><div class="theo-body"><p class="sub">正在算……</p></div></details>`}
   return h+`</section>`}
 pcpAppBus588.on(document,'toggle',e=>{const d=e.target;if(!d||!d.matches||!d.matches('details[data-theo-ug]'))return;const b=d.dataset.theoUg;
   if(!d.open){THEO_OPEN.delete(b);return}THEO_OPEN.add(b);const T=theoUgPlan();const z=T&&T.zone&&T.zone[b];if(!z)return;
-  setTimeout(()=>{const body=d.querySelector('.theo-body');if(!body||!d.open)return;
+  setTimeout(()=>{const body=d.querySelector('.theo-body');if(!body||!d.open||!d.isConnected)return;
     body.innerHTML=theoUgBody(b,z);
     const roster=body.querySelector('[data-roster631]');
-    if(roster)window.PCEndgameView565?.mountUg(roster,SNAP,D,nm,b);},0)},true);
+    if(roster)window.PCEndgameView565?.mountUg(roster,SNAP,D,nm,b);
+    if(d._expanded874){
+      for(const fold of body.querySelectorAll('[data-fold631]'))if(d._expanded874.has(fold.dataset.fold631))fold.open=true;
+      delete d._expanded874;
+    }
+  },0)},true);
 // 点「先练什么」或队伍里的卡片：跳到对应的页和位置（超级石 / 练级·升阶 / 传说首领 / 图鉴）
 pcpAppBus588.on(document,'click',e=>{const j=e.target.closest&&e.target.closest('[data-jump]');if(!j)return;e.preventDefault();e.stopPropagation();
   if(j.dataset.jump==='ug631')return window.PCEndgameView565.openUg();
@@ -5185,7 +5195,10 @@ pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest(
   // Keep the open daily list mounted. Its scope attribute makes the change
   // visible to the existing incremental renderer even with identical counts.
   if(TAB==='lv')scheduleVisible(true);
-  render()});
+  render();
+  // The lazy comparison's outer markup is identical across scopes.
+  if(TAB==='ug')refreshUgComparison874(document.querySelector('[data-fold="theory84"]'));
+});
 pcpAppBus588.on(document,'toggle',e=>{
   const node=e.target;
   if(!node.isConnected||!node.open||!node.dataset?.theory441||node.childElementCount!==1)return;
@@ -11787,6 +11800,18 @@ function refreshUg503(host,s){
   keepImages503(host,t.content);
   host.replaceChildren(t.content);host._ugHTML=html;
 }
+// The outside count can stay at 6/30 while a promotion changes which
+// trio comes first. Live updates can also bypass the page renderer entirely.
+function refreshUgProgress874(s,summary=false){
+  const list=document.querySelector('[data-fold="ug-pool301"]');
+  if(!list)return;
+  if(summary){
+    const t=document.createElement('template');t.innerHTML=ugList301();
+    const old=list.querySelector('summary'),next=t.content.querySelector('summary');
+    if(old&&next&&!old.isEqualNode(next))old.replaceWith(next);
+  }
+  if(list.open&&ugRanks302?.snap!==s)refreshUg503(list.querySelector('[data-ug302]'),s);
+}
 // Loading a fallback only changes the displayed sprite. Compare its exact
 // original request, including form and shiny path. Keep all real edits.
 function samePanelNode638(a,b){
@@ -12304,6 +12329,7 @@ function render(){
       if(TAB==='breed'&&parkGuide860)PCP.penFun860.mount(main.querySelector('#park-guide860'),SNAP,D.species.sp,sprImg,esc);
       if(TAB==='wild'&&main.querySelector('[data-snipe-slot]')){syncSnipeLog();refreshSnipeBook()}
       if(TAB==='ug'&&ugGeodes867)showGeodes867();
+      else if((TAB==='ug'||TAB==='lv'&&trainingView==='plan')&&ugRanks302&&ugRanks302.snap!==SNAP)refreshUgProgress874(SNAP);
       if(TAB==='casino')refreshCasino2111();
       if(TAB==='megashiny630')mountMega630(document.getElementById('megashiny630-root'));
       if(TAB==='bosscalc'&&window.PCBossCalc584){const bcEl=document.getElementById('bc584-root');if(bcEl)window.PCBossCalc584.bindEvents(bcEl,bossCalcCtx584())}
@@ -12601,7 +12627,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     clearDeferred572();SNAPSIG=sig;SNAP=s;
     if(ugGeodes867){
       if(calcChanged)showGeodes867();else geodePane867?.update(s);
-    }
+    }else if(calcChanged)refreshUgProgress874(s,true);
     updateRouteNotice739(s,calcChanged);
     refreshStamp435(s);return;
   }
