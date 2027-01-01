@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FIX884-D|巨人榜 巨人洞窟 异色单车头 缓存 续算 阿尔宙斯|chrome/giant.js chrome/giant-worker.js chrome/app.js|tests/fix884-giant.test.cjs tests/fix884-giant-parity.test.cjs tests/fix884-giant.ui.cjs tests/giant736.official.cjs QA-FIX884.md|
 |FIX884-C|同步 配对 私有仓库 GitHub Drive 快照 失效回执|chrome/glue.js chrome/sync.js chrome/sync-targets.js chrome/game.js chrome/drive-auto.js chrome/vault.js|tests/fix884-sync.test.cjs tests/fix884-sync.ui.cjs tests/sync700-queue.test.cjs tests/receipts485.test.cjs QA-FIX884.md|
 |PERF879|性能 内存 启动 缓存 导航 焦点 闪光攻略 布局 chrome/style.css|chrome/panel-data.js chrome/app.js chrome/calc.js chrome/worker.js chrome/mega-shiny-guide630.js|tests/planner879.bench.cjs tests/planner879-data.test.cjs tests/panel879-loading.test.cjs tests/nav879.ui.cjs tests/mega879.ui.cjs tests/mega879-packed.ui.cjs QA-PERF879.md|
 |PAD881|传说 BOSS 首领 垫层 垫球 球数 20期 命中 速度榜 异色 保底 捕获 耗时|chrome/app.js chrome/legend-pace.js chrome/compute.js chrome/worker.js chrome/core.js|tests/pad881.test.cjs tests/pad881.official.cjs tests/pad881.ui.cjs QA-PAD881.md|
