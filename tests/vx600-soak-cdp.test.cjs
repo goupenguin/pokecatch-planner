@@ -178,7 +178,19 @@ async function gameCycle(page,i) {
     window.raw600=JSON.stringify(fixture);
     return __pcpDiagnostics20().applied;
   },{i,time:start+i*step});
-  await page.clock.fastForward(step);
+  // A long sleep expires the action lease. Web Locks grants on the browser
+  // thread, and the page must run the new zero-delay confirmation before the
+  // watch may read. A clock frozen at the jump would suppress that task.
+  // Keep the same quarter hour and exactly one watch opportunity per cycle.
+  const settle=50;
+  await page.clock.fastForward(step-settle);
+  let left=settle;
+  while(left>0){
+    await page.clock.runFor(5);
+    left-=5;
+    if(await page.evaluate(previous=>__pcpDiagnostics20().requested>previous,previous))break;
+  }
+  if(left)await page.clock.fastForward(left);
   await page.evaluate(async previous=>{
     const done=()=>{
       const d=__pcpDiagnostics20();
@@ -186,7 +198,7 @@ async function gameCycle(page,i) {
     };
     if (!done()) {
       const d=__pcpDiagnostics20();
-      if (!d.busy) throw Error('save stalled '+JSON.stringify(d));
+      if (!d.busy) throw Error('save stalled '+JSON.stringify({cycle:cycles600.ticks+1,...d}));
       await new Promise(resolve=>{
         function ready(){if(done()){removeEventListener('pcp-save-ready',ready);resolve()}}
         addEventListener('pcp-save-ready',ready);

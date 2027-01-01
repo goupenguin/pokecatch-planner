@@ -710,6 +710,7 @@ const onVis=(fn,opts)=>{
 function actionOwner(env){
   const key='pcp.actions.1';
   let held=false,pending=false,release=null,away=false,next=0,failed=false,claim=null,storageOnly=false;
+  let retryAfterRelease=false;
   const eligible=()=>!away&&!env.hidden()&&!env.paused()&&!env.dead();
   function drop(){
     if(!held&&!claim)return;
@@ -727,10 +728,20 @@ function actionOwner(env){
   // Both paths use the same short lease. An isolated extension context can
   // have Web Locks while the userscript in another window only has storage.
   const current=(last,now)=>!!last?.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000;
+  function expire(last,now){
+    // Idle watches can be farther apart than the lease. Invalidate all old
+    // actions first. Compete once through the normal protocol, never renew
+    // a missing, corrupted or replaced grant on behalf of an old action.
+    drop();
+    if(!env.defer||!eligible()||last?.id!==env.id||!Number.isFinite(last.end)||last.end>now)return;
+    if(pending)retryAfterRelease=true;
+    else env.defer(tick);
+  }
   function reserve(now){
     const last=read(),fresh=current(last,now);
     // Losing a lease invalidates the running action even if no peer is left.
-    if((fresh&&last.id!==env.id)||(held&&!fresh))return false;
+    if(held&&!fresh){expire(last,now);return false}
+    if(fresh&&last.id!==env.id)return false;
     if(!fresh||last.end-now<6500){
       if(read()!==last||!eligible())return false;
       env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
@@ -747,7 +758,8 @@ function actionOwner(env){
       if(claim!==ticket)return;
       try{
         const last=read(),now=env.now();
-        if(!eligible()||last?.id!==env.id||!current(last,now))return drop();
+        if(!eligible()||last?.id!==env.id)return drop();
+        if(!current(last,now))return expire(last,now);
         claim=null;held=true;env.notify(true);
       }catch(_){failed=true;drop()}
     });
@@ -767,7 +779,11 @@ function actionOwner(env){
         env.locks.request(key,{ifAvailable:true},lock=>{
           if(!lock||!eligible()||!reserve(env.now()))return;
           return new Promise(done=>{release=done;confirm()});
-        }).catch(lockRejected).finally(()=>{pending=false;if(held)next=0});
+        }).catch(lockRejected).finally(()=>{
+          pending=false;
+          if(held)next=0;
+          if(retryAfterRelease){retryAfterRelease=false;tick()}
+        });
       }catch(_){pending=false;return lockRejected()}
       return held;
     }
@@ -1742,6 +1758,7 @@ let advisor217;
 let reason169=()=> '功能初始化中',manualSafe166=()=>false;
 let stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilotTeam7,idleTeam164,readQueue87=()=>[];
 let deferredWatch200=false;
+let watchWaitingForOwner=false;
 function runReady200(){
   const alreadyRan=deferredWatch200;deferredWatch200=false;
   if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||conflict103()||!tabOwner.tick()||!snapshot20())return;
@@ -1758,9 +1775,11 @@ function runReady200(){
   if(valid())mapActions?.idleTick?.();
 }
 function watchTick(){
+  watchWaitingForOwner=false;
   syncWatch();
   if(!watchPeriod||feedBusy576)return;
   if(!tabOwner.tick()){
+    watchWaitingForOwner=true;
     stopWildFastTimer();
     return;
   }
@@ -1832,6 +1851,7 @@ onGlobal588(window,'pcp-afk',syncWatch);
 // outstanding actions on lifecycle boundaries, leaving saved preferences intact.
 function boundary200(reason){
   deferredWatch200=false;
+  watchWaitingForOwner=false;
   control20.interrupt(reason);
   window.dispatchEvent(new CustomEvent('pcp-interrupt200'));
   tabOwner.tick();
@@ -1850,6 +1870,9 @@ onWin('pagehide',()=>boundary200('页面已离开'));
 onVis(()=>{if(document.hidden)boundary200('页面已隐藏')},{pre:true});
 onWin('pcp-owner',e=>{
   if(tabOwner.blocked&&AUTO.who)boundary200('控制权已转移');
+  // Catch up one missed observation after a confirmed grant. The watch
+  // rechecks page visibility, ownership, dialogs and the current save.
+  if(e.detail===true&&watchWaitingForOwner)watchTick();
   // Only a confirmed acquisition wakes the route. UI refresh events have no detail.
   if(e.detail===true&&saveSnapshot&&!saveBusy&&saveApplied===saveSequence)window.__pcpFlow108?.wake('owner');
 });
