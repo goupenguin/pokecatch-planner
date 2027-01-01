@@ -59,6 +59,7 @@
 |AWAY783|多标签 接管 断线 跨小时 存档冲突 夜间 推币机|chrome/game.js chrome/push425.js|tests/away783.test.cjs tests/away783.ui.cjs tests/resume498.test.cjs QA-AWAY783.md|
 |SIZE840 / SIZE765|安卓 安装包 无损 压缩 地下 首领 数据旧版兼容|scripts/deflate765.cjs scripts/classic-build.cjs chrome/calc.js|tests/size765.test.cjs tests/build-release755.test.cjs QA-SIZE765.md|
 |REL88 / UX839|关面板 立即点击 补发 触屏 键盘 产蛋位|chrome/game.js chrome/app.js|tests/nav444.ui.cjs tests/pen734.ui.cjs QA-REL88.md|
+|EGG880|刺刺耳皮丘 异色百变怪 产蛋位 辅助位 混养 双蛋 靛莓果 0.6.41|chrome/pichu.js chrome/core.js|tests/egg880.test.cjs tests/egg880.official.cjs tests/egg880.ui.cjs tests/egg880.perf.cjs QA-EGG880.md|
 |GAME836 / UX837|0.6.41 许愿 基拉祈 饲育屋 百变怪 双蛋 精英 阿尔宙斯 今日 设置|chrome/core.js chrome/pichu.js chrome/calc.js chrome/vx570-ui.js|tests/game836.official.cjs tests/mega736.cache.cjs tests/ux837.ui.cjs QA-GAME836.md|
 |UG762-E / UG838|地下 配队 暂留 已知洞窟 借宠 截止时间|chrome/compute.js chrome/game.js chrome/core.js|tests/ug762-depth.test.cjs tests/ug762-compare.cjs tests/ug-turbo566.ui.cjs QA-UG762-88.md|
 |REL87|PEN-UX834 ARC779 NIGHT775 REG770 闪光狙击 培育屋 夜间准备 世界首领|chrome/pichu.js chrome/grad-view403.js chrome/planner-store569.js|tests/night689.test.cjs tests/arc779-event-rules.test.cjs tests/arc779-event-rules.ui.cjs tests/pen734.ui.cjs tests/visible498.test.cjs QA-REL87.md|

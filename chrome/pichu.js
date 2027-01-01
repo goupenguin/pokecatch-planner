@@ -8,19 +8,30 @@ const serverTip422='闪光待孵化结算';
 function eggServerOn(s){return s?.eggServer===true}
 let cached=null;
 
-// With only Pikachu/Raichu as parents, the second egg inherits its sibling's
-// form. Only a contiguous run of possible twin rolls can affect a given serial.
-function second734(roll,start,k,rate){
+// Keep the official parent order. null is another family, false is a
+// non-shiny Pikachu/Raichu. Without a usable pair show a conditional plan.
+const pichuParent880=id=>id===25||id===26;
+function spikyLayers880(p){
+  if(!p.ditto||!p.verified||!p.ids.some(pichuParent880))return [];
+  return p.ids.map((id,i)=>pichuParent880(id)?p.colors[i]:null);
+}
+const eligible880=(roll,k,mixed)=>!mixed||mixed[Math.floor(roll('egg',k,1)*mixed.length)]!==null;
+// Spiky Pichu cannot have a twin. A different family at the same roll can.
+// Only a contiguous run of possible twin rolls can affect a given serial.
+function second734(roll,start,k,rate,mixed){
   let second=false;
-  while(rate&&k>start&&roll('two',--k,0)*100<rate&&roll('egg',k,2)>=.01)second=!second;
+  while(rate&&k>start&&roll('two',--k,0)*100<rate){
+    if(roll('egg',k,2)<.01&&eligible880(roll,k,mixed))break;
+    second=!second;
+  }
   return second;
 }
-function nextChance(seed,start,key,twin=0){
-  const tag=JSON.stringify([key,seed.since,seed.id,start,twin]);
+function nextChance(seed,start,key,twin=0,mixed){
+  const tag=JSON.stringify([key,seed.since,seed.id,start,twin,mixed]);
   if(cached&&cached.tag===tag)return cached.hit;
   const roll=PCP.mkRoll(key,seed.since,seed.id);
   let target=PCP.eggRoll105(key,seed,start);
-  while(target!=null&&second734(roll,start,target,twin)){
+  while(target!=null&&(!eligible880(roll,target,mixed)||second734(roll,start,target,twin,mixed))){
     target=PCP.eggRoll105(key,seed,target+1);
     if(target>=start+100000)target=null;
   }
@@ -72,7 +83,7 @@ function audit165(eggs,mons,seed,key,start){
   for(const m of mons)if(m.eggK165!=null)inspect(m.eggK165,m.i,m.eggParent165,'已孵');
   return message;
 }
-function plan(snap,key){
+function plan(snap,key,parentsView){
   const mons=snap.mons||[], eggs=snap.eggs||[];
   const ready=eggs.find(egg=>+egg.id===17201);
   if(ready){
@@ -85,15 +96,16 @@ function plan(snap,key){
     return {headline:'等待存档',hint:'等待游戏同步训练家信息或蛋序。'};
   }
   if(snap.johtoEgg183===false)return {headline:'城都尚未开放',hint:'开放城都后再看皮丘形态机会。'};
-  const hit=nextChance(seed,start,key,snap.pen734?.twin);
-  if(!hit)return {headline:'暂未找到机会',hint:'未来 10 万颗蛋中未找到符合条件的蛋序。'};
   const deposited=[],retained=[];
   for(const m of mons){
-    if(m.w==='pension')deposited.push(m);
+    if(!parentsView&&m.w==='pension')deposited.push(m);
     if(m.eggK165!=null)retained.push(m);
   }
-  const pair=pensionParents207(snap,deposited),ditto=pair.ditto>0;
-  const parents=pair.ids.filter(id=>id===25||id===26).length;
+  const pair=parentsView||pensionParents207(snap,deposited),ditto=pair.ditto>0;
+  const layers=spikyLayers880(pair),mixed=layers.includes(null)?layers:null;
+  const hit=nextChance(seed,start,key,snap.pen734?.twin,mixed);
+  if(!hit)return {headline:'暂未找到机会',hint:'未来 10 万颗蛋中未找到符合条件的蛋序。'};
+  const parents=pair.ids.filter(pichuParent880).length;
   const slots=Math.max(1,snap.incubators||1), reasons=[];
   if(snap.eggEstimated165)reasons.push('存档缺少总蛋序，暂按已孵和在槽数量推算');
   if(snap.eggWait165>0)reasons.push('待发奖励蛋 '+snap.eggWait165+' 颗，入槽会占用蛋序，发放后复核');
@@ -102,7 +114,7 @@ function plan(snap,key){
   if(!pair.verified)reasons.push('有亲本的产蛋资格待确认');
   if(pair.ids.includes(132))reasons.push('多只百变怪混放，第二只也可能产蛋');
   if(!parents)reasons.push('缺可产蛋的皮卡丘或雷丘');
-  else if(pair.ids.some(id=>![132,25,26].includes(id)))reasons.push('混养可能选中其他亲本，不能确认这一颗会出');
+  else if(mixed)reasons.push('混养已按寄放顺序计算，换亲本后重新核对');
   const progress=Number.isFinite(snap.eggProgress)?Math.max(0,Math.min(1,snap.eggProgress)):0;
   const duration=Math.round((hit.count-progress)*eggMs);
   const hatchMinutes=snap.pen734?.hatch||240;
@@ -263,13 +275,13 @@ function card(state){
     ${slot('warning')}<details><summary>皮丘说明</summary><div>${slot('base')}${slot('hint')}</div></details></div>`;
 }
 
-function planner(snap,key,breed){
-  const state=plan(snap,key), banner=card(state);
+function planner(snap,key,breed,parentsView){
+  const state=plan(snap,key,parentsView), banner=card(state);
   if(state.target==null)return banner;
   return banner.replace('</details></div>',`
     <p class="sub">孵蛋槽 ${state.used}/${state.slots} · 百变怪${state.ditto?'已寄放':'未寄放'} · 皮卡丘/雷丘 ${state.parents} 只</p>
     <p>累计序号从 1 开始，包含下一颗。任务奖励蛋入槽也会推进总序号。满槽时产蛋进度最多保留一颗，树果会改变时间。</p>
-    <details><summary>为什么可能没出</summary><p>游戏先选产蛋亲本，再判断皮丘的特殊形态。三只闪光雷丘也只判一次，闪光百变怪不叠加形态概率。卡片按蛋的入槽序号核对仍在槽的蛋及保留蛋序的皮丘，孵化顺序不影响判定。当前显示的是条件机会，无法保证混养结果。异色单独判定，联网时以实际孵化结算为准。预读有账号风险。</p></details></details></div>`);
+    <details><summary>为什么可能没出</summary><p>游戏每窝只选一只亲本。选中皮卡丘或雷丘才判定 1% 的刺刺耳形态。异色百变怪在辅助位只提高新蛋的闪光率。卡片按蛋的入槽序号核对仍在槽的蛋及保留蛋序的皮丘，孵化顺序不影响判定。联网时以实际孵化结算为准。预读有账号风险。</p></details></details></div>`);
 }
 
 function penRa(lv){return Math.floor(.8*Math.pow(Math.max(1,lv),2.4)+10)}
@@ -462,7 +474,7 @@ function guard305(read,key,dead,fresh){
     make('div',berry?'✨ 先喂靛莓果？':'⚠ 下一颗有机会出刺刺耳皮丘','color:#ffd16f;font-weight:800;font-size:17px').id='pcp-guard305-title';
     make('div','第 '+(s.eggLaid+1)+' 颗 · '+reason,'margin:9px 0');
     if(berry)make('div',berry.stock?'先给百变怪喂 1 颗靛莓果，再加速产蛋。还剩 '+berry.stock+' 颗。':'背包里没有靛莓果。可以先取消，补到果子后再加速。','color:#bfe9fe');
-    else make('div','只留一只百变怪，搭配皮卡丘或雷丘。'+(s.eggWait165?'待发奖励蛋也可能占用蛋序。':''),'color:#bfe9fe');
+    else make('div',(s.pen734?.mult>1?'保留辅助位的异色百变怪，产蛋亲本只留皮卡丘或雷丘。':'只留一只百变怪，搭配皮卡丘或雷丘。')+(s.eggWait165?'待发奖励蛋也可能占用蛋序。':''),'color:#bfe9fe');
     if(yes)make('b',berry?'确定不喂靛莓果，直接产蛋吗？':'确定要错过这次机会吗？','display:block;margin-top:10px');
     const button=(txt,cb,style)=>{
       const el=make('button',txt,'display:block;box-sizing:border-box;width:100%;min-height:46px;margin-top:10px;border-radius:10px;font:inherit;cursor:pointer;'+style);
@@ -483,11 +495,23 @@ function guard305(read,key,dead,fresh){
     }
     const s=read(),tag=next(s);
     if(dialog&&guardTag!==tag)close();
-    if(!tag||tag===noticed||dialog||!s.mons)return;
-    const p=pen(s);
-    if(!s.eggWait165&&(!risky(s,p)||!p.some(m=>+m.i===132&&(!s.pen734||m.penSupport))))return;
+    // A new roster can make an informational warning obsolete without
+    // advancing the serial. Never dismiss an action confirmation here.
+    if(!tag||!s.mons||dialog&&!dialog.hasAttribute('data-notice880')||!dialog&&tag===noticed)return;
+    const pair=pensionParents207(s);
+    if(!s.eggWait165){
+      const mixed=spikyLayers880(pair);
+      const picked=s.client641&&!eggServerOn(s)&&mixed.includes(null)&&
+        eligible880(PCP.mkRoll(key,s.seed.since,s.seed.id),s.eggLaid,mixed);
+      if(!pair.ditto||pair.verified&&pair.ids.every(pichuParent880)||picked){
+        if(dialog){close();noticed=''}
+        return;
+      }
+    }
+    if(dialog)return;
     noticed=tag;
     warn(s,'',s.eggWait165?'有奖励蛋在等空位。':'当前搭配可能让其他亲本占用这颗蛋。');
+    dialog.setAttribute('data-notice880','');
   }
   function risk(el,s){
     const p=pen(s);
@@ -667,7 +691,11 @@ function mount(getSnapshot,key,dead,fresh){
     }
     const more=eggs.querySelector('[data-rare303]');
     if(more){
-      const fill=()=>{if(more.childElementCount===1)more.insertAdjacentHTML('beforeend',card(plan(eggSnap,key))+spiky183(eggSnap,key))};
+      const fill=()=>{
+        if(more.childElementCount!==1)return;
+        const pair=nativeSlotMemo208?.snap===eggSnap?nativeSlotMemo208.parents:pensionParents207(eggSnap);
+        more.insertAdjacentHTML('beforeend',card(plan(eggSnap,key,pair))+spiky183(eggSnap,key,pair));
+      };
       more.ontoggle=()=>{if(more.open)fill()};
       if(moreOpen){fill();more.open=true}
     }
@@ -727,10 +755,10 @@ function marks303(seq){
 }
 function eggGrid173(seq,enabled,from,to,current){
   const key='table'+from+enabled;
-  const status=current.slice(from,to).map(x=>(x.twin?'t':'')+(x.result===null?'?'+(x.why||''):x.result?'1':'0')).join('|');
+  const status=current.slice(from,to).map(x=>(x.twin?'t':x.otherParent?'o':'')+(x.result===null?'?'+(x.why||''):x.result?'1':'0')).join('|');
   if(seq[key]?.status===status)return seq[key].html;
   const rows=seq.masks.slice(from,to).map((mask,j)=>{
-    const i=from+j,rare=enabled&&!current[i].twin&&marks303(seq)[i];
+    const i=from+j,rare=enabled&&!current[i].twin&&!current[i].otherParent&&marks303(seq)[i];
     const value=current[i].result;
     const forecast='<small style="display:block" data-current446="'+(value===null?'unknown':value?'shiny':'normal')+'">'+(current[i].twin?'同窝 · ':'')+(value===null?(current[i].why||'待核'):value?'预计闪':'预计普')+'</small>';
     const cells=[1,2,4,8].map(bit=>'<td'+(mask&bit?' style="background:#165145;color:#ffed9a;font-weight:bold"':'')+'>'+(mask&bit?'✨':'普')+'</td>').join('');
@@ -740,19 +768,18 @@ function eggGrid173(seq,enabled,from,to,current){
   seq[key]={status,html};return html;
 }
 // Cache only serials and rolls. Re-apply actual berry charges and parents on each render.
-let opportunities183,timelineMemo207;
-function parents183(s){
-  const p=pensionParents207(s);
-  return p.ditto&&p.verified&&p.ids.every(id=>id===25||id===26)?p.colors:[];
-}
-function timeline183(s,key,layers){
+let opportunities183;
+const timelineMemo207=[];
+function timeline183(s,key,layers,visibleOnly=false){
   if(eggServerOn(s))return null;
-  layers??=parents183(s);
+  layers??=spikyLayers880(pensionParents207(s));
   const start=s.eggLaid,seed=s.seed;
   if(!key||!seed||!Number.isSafeInteger(start)||start<0||start>Number.MAX_SAFE_INTEGER-100000)return null;
-  const automatic=automaticBelue741(s,s.pen734?.twin&&getSequence166(s,key)?.roll);
-  const memoKey=JSON.stringify([key,seed.since,seed.id,start,s.belue,automatic,s.eggProgress,layers,s.pen734?.mult,s.pen734?.twin]);
-  if(timelineMemo207?.key===memoKey)return timelineMemo207.result;
+  const mixed=layers.includes(null)?layers:null;
+  const automatic=automaticBelue741(s,s.pen734?.twin&&getSequence166(s,key)?.roll,layers.length?undefined:{ids:[25]});
+  const slot=layers.length?0:1;
+  const memoKey=JSON.stringify([key,seed.since,seed.id,start,s.belue,automatic,s.eggProgress,layers,s.pen734?.mult,s.pen734?.twin,visibleOnly]);
+  if(timelineMemo207[slot]?.key===memoKey)return timelineMemo207[slot].result;
   const tag=JSON.stringify([key,seed.since,seed.id]);
   let c=opportunities183;
   if(!c||c.tag!==tag||start<c.start||start>c.end){
@@ -761,45 +788,62 @@ function timeline183(s,key,layers){
   if(start>c.start){c.start=start;c.hits=c.hits.filter(x=>x.k>=start)}
   const forms=[],stars=[],fruit=[];
   const progress=Math.min(1,Math.max(0,Number(s.eggProgress)||0));
-  for(let i=0;stars.length<3||forms.length<3;i++){
+  // The UI lists the first three opportunities with or without a berry.
+  // The full forecast also supplies three hits under the actual berry schedule.
+  for(let i=0;(visibleOnly?fruit:stars).length<3||forms.length<3;i++){
     if(i===c.hits.length){
       while(c.end<start+100000){
         const k=c.end++;
         if(c.roll('egg',k,2)<.01){
-          c.hits.push({k,v:c.roll('egg',k,0),pick:c.roll('egg',k,1)});break;
+          c.hits.push({k,v:c.roll('egg',k,0)});break;
         }
       }
     }
     const hit=c.hits[i];if(!hit||hit.k>=start+100000)break;
-    const {k,v,pick}=hit,count=k-start+1;
-    if(second734(c.roll,start,k,s.pen734?.twin))continue;
-    const parent=layers.length?layers[Math.floor(pick*layers.length)]:true;
-    const rate=(parent?1/16:1/512)*(s.pen734?.mult||1),bx=count<=s.belue||autoCovers741(automatic,count);
+    const {k,v}=hit,count=k-start+1;
+    const parent=!layers.length?true:layers.length===1?layers[0]:layers[Math.floor((hit.pick??=c.roll('egg',k,1))*layers.length)];
+    if(parent===null||second734(c.roll,start,k,s.pen734?.twin,mixed))continue;
+    const base=parent?1/16:1/512,rate=base*(s.pen734?.mult||1);
+    const autoFruit=autoCovers741(automatic,count),bx=count<=s.belue||autoFruit;
     const natural=v<rate,boost=v<2*rate;
     const row={k,count,parent,bx,natural,shiny:bx?boost:natural,boost,ms:Math.round((count-progress)*eggMs)};
+    if(autoFruit)row.autoFruit=true;
+    if(boost&&v>=(natural?base:2*base))row.needsHelper=true;
     if(forms.length<3)forms.push(row);
     if(row.shiny&&stars.length<3)stars.push(row);
     if(row.boost&&fruit.length<3)fruit.push(row);
   }
-  const result={forms,stars,fruit,assumed:!layers.length};timelineMemo207={key:memoKey,result};return result;
+  const result={forms,stars,fruit,assumed:!layers.length};timelineMemo207[slot]={key:memoKey,result};return result;
 }
-function spiky183(s,key){
+function spiky183(s,key,pair){
   if(eggServerOn(s))return '';
   if(s.johtoEgg183===false)return '<div>刺刺耳皮丘 · 先开放城都，当前亲本产出皮卡丘。</div>';
-  const t=timeline183(s,key);if(!t)return '';
+  const layers=spikyLayers880(pair||pensionParents207(s)),mixed=layers.includes(null);
+  const t=timeline183(s,key,layers,true);if(!t)return '';
   const blocked=(s.eggs||[]).length>=(s.incubators||1);
   const render=(x,i,label,kind)=>'<div'+(kind?' data-spiky457="'+kind+'"':'')+' style="margin:3px 0">第 '+(i+1)+' 只 · #'+(x.k+1)+' · 还差 '+x.count+' 颗 · '+label+
     (s.pen734?.twin||s.pen734?.autoFruit?'<br><small>双蛋或自动用果会改变时间</small>':'<br><small>产蛋 '+durationText(x.ms)+' · 可孵 '+durationText(x.ms+(s.pen734?.hatch||240)*60000)+'</small>')+'</div>';
-  const form=(x,i)=>render(x,i,x.shiny?(x.bx?'✨ 闪光（已含果）':'✨ 闪光'):x.boost?'普通色，产前用靛莓果可闪':'普通色');
+  const form=(x,i)=>render(x,i,x.shiny?(x.autoFruit&&!x.natural?'✨ 等谢米喂果后可闪':x.bx?'✨ 闪光（已含果）':'✨ 闪光'):x.boost?'普通色，产前用靛莓果可闪':'普通色');
   // fruit 已按蛋序包含自然闪和果效闪，每颗只入列一次。
-  const opportunity=(x,i)=>x.natural?render(x,i,'✨ 自然闪','natural'):
-    x.shiny?render(x,i,'✨ 已生效的靛莓果加成才闪','active'):render(x,i,'需在产蛋前用靛莓果才可闪','needed');
+  const opportunity=(x,i)=>{
+    const need=x.needsHelper?'保留异色百变怪辅助，':'';
+    if(x.natural)return render(x,i,x.needsHelper?'✨ 辅助加成后闪，无需喂果':'✨ 自然闪','natural');
+    if(x.autoFruit)return render(x,i,need+'等谢米喂靛莓果后可闪','auto');
+    return x.shiny?render(x,i,'✨ '+need+'已生效的靛莓果加成才闪','active'):render(x,i,need+'产蛋前用靛莓果可闪','needed');
+  };
+  const x=s.pen734;
+  const helper=x?.mult>1?'异色百变怪辅助 · 新蛋闪光率 ×'+x.mult:
+    x?.lay?.shiny?'异色百变怪在产蛋位不加成，移到辅助位才生效':'';
+  const alternate=mixed?timeline183(s,key,[],true):null;
   return '<div style="border-top:1px solid #486078;margin-top:7px;padding-top:6px;line-height:1.5;overflow-wrap:anywhere"><b style="color:#ffe28a">刺刺耳皮丘 · 后续 3 次形态机会</b>'+
-    '<div>'+(t.assumed?'条件推演 · 仅放闪光雷丘或闪光皮卡丘和一只百变怪':'按当前寄放顺序和亲本闪色')+' · 计入已生效靛莓果</div>'+
+    (helper?'<div data-spiky880 style="color:#97f1da">'+helper+'。形态概率仍为 1%。</div>':'')+
+    '<div>'+(t.assumed?'条件推演 · 仅放闪光雷丘或闪光皮卡丘和一只百变怪':mixed?'按当前混养顺序，已排除其他亲本产的蛋':'按当前寄放顺序和亲本闪色')+' · 计入已生效靛莓果</div>'+
     (blocked?'<div>槽已满，腾位后重新计时。</div>':'')+
     (s.eggEstimated165||s.eggWait165?'<div>蛋序待核实，以下仅为假设。</div>':'')+
     t.forms.map(form).join('')+'<b style="color:#97f1da">✨ 接下来能闪的刺刺耳</b>'+
-    t.fruit.map(opportunity).join('')+(t.fruit.length<3?'<div>未来 10 万颗内只找到 '+t.fruit.length+' 次。</div>':'')+'</div>';
+    t.fruit.map(opportunity).join('')+(t.fruit.length<3?'<div>未来 10 万颗内只找到 '+t.fruit.length+' 次。</div>':'')+
+    (alternate?'<details data-alt880><summary>如果只留闪光皮卡丘或雷丘</summary>保留百变怪和当前辅助。'+alternate.forms.map(form).join('')+
+      '<b>换亲本后能闪的刺刺耳</b>'+alternate.fruit.map(opportunity).join('')+'</details>':'')+'</div>';
 }
 
 // 0.6.354 canLay, including NO_EGG families and legendary forms. Phione
@@ -905,6 +949,7 @@ function futureEggs207(s,seq,count=4,p=pensionParents207(s),useAuto=true){
     !p.verified?'亲本未定':!p.colors.length?'缺亲本':'';
   const known=!missing&&!s.eggEstimated165&&!s.eggWait165&&!s.lockOnly;
   const automatic=known&&useAuto&&automaticBelue741(s,seq.roll,p);
+  const mixed=known&&s.johtoEgg183!==false&&p.ids.some(pichuParent880)&&!p.ids.every(pichuParent880);
   let second=null;
   return seq.masks.slice(0,count).map((mask,i)=>{
     const autoFruit=autoCovers741(automatic,i+1);
@@ -912,9 +957,9 @@ function futureEggs207(s,seq,count=4,p=pensionParents207(s),useAuto=true){
     let result=null,parentIndex;
     const twin=second!==null;
     if(known){
-      // Only the three intermediate masks can distinguish parents, including
-      // whether a berry would change this egg. Keep the roll, never the pick.
-      if(!s.pen734?.twin&&(mask===0||mask===15))result=normal;
+      // Colour only needs a pick for intermediate masks. Mixed families
+      // also need it at possible special forms, even when colours agree.
+      if(!s.pen734?.twin&&(mask===0||mask===15)&&!(mixed&&marks303(seq)[i]))result=normal;
       else{
         const picks=seq.picks730??=[];
         parentIndex=second??(p.colors.length===1?0:Math.floor((picks[i]??=seq.roll('egg',seq.start+i,1))*p.colors.length));
@@ -924,7 +969,8 @@ function futureEggs207(s,seq,count=4,p=pensionParents207(s),useAuto=true){
       }
     }
     const why=result!==null?'':s.eggWait165?'奖励蛋排队':s.eggEstimated165||s.lockOnly?'等蛋序':missing||'亲本未定';
-    return {n:i+1,result,why,boost,normal,shiny,parentIndex,...(twin?{twin:true}:{}),...(autoFruit?{autoFruit:true}:{})};
+    const other=mixed&&parentIndex!=null&&!pichuParent880(p.ids[parentIndex]);
+    return {n:i+1,result,why,boost,normal,shiny,parentIndex,...(other?{otherParent:true}:{}),...(twin?{twin:true}:{}),...(autoFruit?{autoFruit:true}:{})};
   });
 }
 function parentHint518(why){
@@ -1007,7 +1053,11 @@ function eggAdvice300(s,key,view){
   const full=(s.eggs||[]).length>=(s.incubators||1);
   const hint=full&&next.result?' · 先腾出一个空位':'';
   if(next.result===null)return wait+(parentHint518(next.why)||'等待亲本同步')+(rare?' · '+warning:'');
-  if(rare)return label+hint+' · '+warning;
+  if(rare){
+    if(next.otherParent||!parents.ids.some(pichuParent880))return label+hint+' · 当前会选中其他亲本，换成皮卡丘或雷丘才有刺刺耳机会';
+    const feed=berryHelps767(next,seq.masks[0],parents)?' · 产蛋前用靛莓果可闪':'';
+    return label+hint+' · ⚠ 下一颗有机会出刺刺耳皮丘'+feed;
+  }
   if(rows[1]?.twin){
     const second=rows[1];
     const outcome=next.result&&second.result?'预计双闪':next.result?'第一颗预计闪光':second.result?'第二颗预计闪光':'两颗预计普通';
@@ -1200,17 +1250,18 @@ function eggTable166(s,key,native=false,nativeSlots=false,counts=spikyStatus527(
     return '<span style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:'+(next?'#155347':'#203553')+';border-radius:7px;padding:5px 6px">'+['普通亲本','普通亲本用果','闪光亲本','闪光亲本用果'][i]+' <b style="font-variant-numeric:tabular-nums;color:'+(n?'#ffe28a':'#a5b8ce')+'">'+(next?'下一颗':n?'第 '+(n-start)+' 颗':'24 颗内无')+'</b></span>';
   }).join('')+'</div>':'';
   const enabled=s.johtoEgg183!==false;
-  const hits=enabled?marks303(sequence166).map((v,i)=>v&&!current[i]?.twin):[];
+  const hits=enabled?marks303(seq).map((v,i)=>v&&!current[i]?.twin&&!current[i]?.otherParent):[];
   const later=hits.slice(8).indexOf(true);
   const rare=hits.includes(true)?'<div style="color:#ffdb61">黄圈为刺刺耳皮丘机会，需皮卡丘或雷丘产蛋</div>':'';
-  const next=enabled&&masks.length?nextChance(seed,start,key,s.pen734?.twin):null;
+  const layers=frame?spikyLayers880(frame.parents):[];
+  const next=enabled&&masks.length&&!hits.includes(true)?nextChance(seed,start,key,s.pen734?.twin,layers.includes(null)?layers:null):null;
   const sequence=masks.length?rare+eggGrid173(seq,enabled,0,8,current)+
     '<details data-egg-sequence data-fold="egg-list"><summary style="cursor:pointer;padding:9px 0;color:#8cdbff">第 9～24 颗'+(later<0?'':' · 第 '+(later+9)+' 颗有皮丘机会')+'</summary>'+
     (native?'':eggGrid173(seq,enabled,8,24,current))+'</details>':'';
   return head+(native?clutch767(frame):'')+helper+collection+eggWindow527(seq)+(native&&!nativeSlots?incubatorGrid207(s,seq,current):'')+
     laid+(missing?'<small>'+missing+'</small>':'')+
     sequence+
-    '<details data-rare303 data-fold="egg-rare"><summary>'+(hits.includes(true)?'皮丘倒计时与闪光':next?.count?'刺刺耳皮丘 · 第 '+next.count+' 颗有机会':'皮丘形态与闪光')+'</summary>'+(native?'':planner(s,key)+spiky183(s,key))+'</details>'+
+    '<details data-rare303 data-fold="egg-rare"><summary>'+(hits.includes(true)?'皮丘倒计时与闪光':next?.count?'刺刺耳皮丘 · 第 '+next.count+' 颗有机会':'皮丘形态与闪光')+'</summary>'+(native?'':planner(s,key,undefined,frame?.parents)+spiky183(s,key,frame?.parents))+'</details>'+
     '<details data-compare300 data-fold="egg-compare"><summary>对比亲本和用果</summary>＋表示用靛莓果，闪亲指闪光亲本。'+preview+future+'</details>'+
     '<details><summary>蛋序说明</summary>'+(s.pen734?'下列基础概率另乘当前辅助倍率 ×'+s.pen734.mult+'。双蛋分别判色，第二颗继承第一颗形态。':'')+'同一颗只判一次，四列用同一结果分别对照普通 1/512、普通用果 1/256、闪亲 1/16、闪亲用果 1/8。不能把四列相加。刺刺耳形态另判，联结期间按亲本来源侧核对，同侧同色重复转糖。奖励蛋也占序号。闪光预测仅单机/离线有效。天气形态以蛋槽记录为准，仓库满时可能已定。雌性形态需要蛋的唯一编号。彩粉蝶进化前就可能锁定地区，花纹还取决于个体和已收集的花纹。</details>'+(native?'':'</section>');
 }
