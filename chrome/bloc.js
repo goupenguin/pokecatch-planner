@@ -62,7 +62,38 @@ B.rivals846=(refs,ranked)=>{
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
 B.ITEM=K581?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
 const stages=new Map(),searches689=new Map(),boxes739=new Map();
+// Only the block calculator needs this table. Validate before publishing
+// any rows so a corrupt update cannot damage the previous working dataset.
+function expandBest(d){
+  if(!('bestRefs879' in d))return;
+  const fail=()=>{throw Error('方块招式表损坏')};
+  if(d.bestRefs879!==1||!d.best||!d.sp||!Array.isArray(d.tk)||!d.tk.length||!Array.isArray(d.moves))fail();
+  const ids=Object.keys(d.sp),best=Object.create(null);
+  if(ids.length!==Object.keys(d.best).length)fail();
+  for(const id of ids){
+    const row=d.best[id];
+    if(!Number.isSafeInteger(+id)||String(+id)!==id)fail();
+    if(!Array.isArray(row)||row.length!==d.tk.length)fail();
+    const out=best[id]=[];
+    for(const entry of row){
+      if(Number.isInteger(entry)){
+        if(entry<0||entry>=out.length||!Array.isArray(row[entry]))fail();
+        out.push(out[entry]);
+      }else{
+        if(!Array.isArray(entry)||!entry.length||entry.length%2)fail();
+        for(let i=0;i<entry.length;i+=2){
+          if(!Number.isSafeInteger(entry[i])||entry[i]<0||i&&entry[i]<=entry[i-2]||
+             !Number.isSafeInteger(entry[i+1])||!d.moves[entry[i+1]])fail();
+        }
+        out.push(entry);
+      }
+    }
+  }
+  d.best=best;
+  delete d.bestRefs879;
+}
 B.set=d=>{
+  expandBest(d);
   if(K581?.bloc736)d=K581.bloc736(d,modern736);
   boxes739.clear();searches689.clear();stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
   const spSet=new Set(d.cfg?.SPREAD||[]);
