@@ -92,15 +92,7 @@ const esc0=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const BJTXT=t=>String(t??'').replace(/巴黎时间的?周二全天/g,'北京时间周二 07:00 到周三 07:00').replace(/每周二巴黎时间/g,'每周北京时间周二 07:00').replace(/巴黎时间每周五 ?18:00/g,'北京时间每周六 01:00').replace(/按巴黎时间换日/g,'按北京时间 07:00 换日').replace(/巴黎时间/g,'北京时间（冬令时晚7小时）');
 const esc=x=>esc0(BJTXT(x));
 let D={},SNAP=null,SH=null,TAB='home';
-async function retryRead(load){
-  try{return await load()}catch(_){
-    await new Promise(resolve=>setTimeout(resolve,1200));
-    return load();
-  }
-}
-// Fetch optional display indexes with the rest, but decode each at most once,
-// on the first synchronous read or in an idle slot. Combat and Home never
-// need either index. Missing/invalid optional files still mean null.
+// Optional display indexes stay encoded until the first synchronous read.
 function lazyIndex590(key,text){
   function publish(value){
     Object.defineProperty(D,key,{value,writable:true,configurable:true,enumerable:true});
@@ -112,21 +104,8 @@ function lazyIndex590(key,text){
   }});
 }
 async function loadData(){
-  await window.PCP_DATA_PROBE;
-  const BASE=window.PCP_DATA_BASE||'data/';
-  const files=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story','obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565','event-rules569'];
-  const deferred=['atlas','special'];
-  const opt=new Set(['obtainable','legplaces','ug-ult',...deferred,'whole403','endgame565','event-rules569']);
-  const aliases={'ug-ult':'ugUlt','event-rules569':'eventRules569'};
-  const got=await Promise.all(files.map(n=>{
-    const read=async()=>{
-      const r=await fetch(BASE+n+'.json',{cache:'no-cache'});
-      if(!r.ok)throw new Error('HTTP '+r.status);
-      return deferred.includes(n)&&r.text?r.text():r.json();
-    };
-    return opt.has(n)?(n==='endgame565'?retryRead(read):read()).catch(()=>null):retryRead(read);
-  }));
-  files.forEach((n,i)=>{if(!deferred.includes(n))D[aliases[n]||n]=got[i]});
+  const {data,indexes}=await window.PCPPanelData.take();
+  Object.assign(D,data);
   C.validateCombat(D);
   const casino=D.mega?.stones?.find(stone=>stone.k==='alakazite');
   if(casino&&window.PCP?.casinoStone)casino.src=casino.srcS=[PCP.casinoStone];
@@ -134,8 +113,7 @@ async function loadData(){
   // PCJ shares this object and calls C.setData itself. Install getters after
   // the calculator's Object.assign so it doesn't force both parses.
   if(window.PCJ)PCJ.setData(D);else C.setData(D);
-  for(const key of deferred){
-    const raw=got[files.indexOf(key)];
+  for(const [key,raw] of Object.entries(indexes)){
     if(typeof raw==='string')lazyIndex590(key,raw);else D[key]=raw;
   }
   try{
@@ -143,17 +121,6 @@ async function loadData(){
     if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves);
     if(window.PCT&&D.bloc&&D.moves)PCT.set(D.bloc,D.moves,D.species,D.evo);
   }catch(e){report588('bloc.init',e)}
-  return deferred;
-}
-function warmIndexes590(keys){
-  if(!window.requestIdleCallback)return;
-  const queue=keys.slice();
-  function step(){
-    if(document.hidden||pcpAppBus588.paused)return;
-    void D[queue.shift()];
-    if(queue.length)window.requestIdleCallback(step);
-  }
-  window.requestIdleCallback(step);
 }
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 宝可方块首领：照游戏 BlocBoss.plan() 逐行算（bloc.js），10 只、150 秒，看打到第几档和打掉多少血；每天的随机种子不同，所以给 24 天的中位数
@@ -10535,7 +10502,7 @@ const GROUPS=[
 ];
 const TABLABEL={home:'总览',gain:'最近收获',rem:'设置',story:'主线通关',bosses:'传说首领',elite876:'精英收益',league:'联盟精英',box:'我的宝可梦',lv:'终极培养',dex:'图鉴',mega:'超级石',wild:'闪光狙击',breed:'饲育屋',trade:'交换',casino:'游戏城',ug:'地下派遣',raids:'首领与团战',candy:'糖果工厂',tower:'对战塔',bloc:'宝可方块',farm:'手动练级',giant:'巨人洞窟一拖五'};
 const group2111=k=>{
-  if(k==='bosses'||k==='league'||k==='bosscalc'||k==='elite876'||k==='megashiny630')return GROUPS[0];
+  if(k==='bosses'||k==='league'||k==='bosscalc'||k==='elite876'||k==='pad881'||k==='megashiny630')return GROUPS[0];
   if(k==='giant'||k==='gain'||k==='casino')return GROUPS[3];
   return GROUPS.find(g=>g[2].includes(k))||GROUPS[0];
 };
@@ -10579,6 +10546,7 @@ function mountMega630(el){
   const active=()=>el.isConnected&&TAB==='megashiny630'&&owner===(PCP.ugOwner(SNAP)||'');
   guide.render(el,SNAP,D,C,{
     selectedBid:MEGA_RAID_L.includes(+BOPEN)?Number(BOPEN):73831,
+    worker:()=>spawnWorker588('worker.js','mega-guide'),active,
     onSelect:bid=>{if(active())selectMega630(bid)},
     onOpenCalc:(bid,team)=>{
       if(!active()||!window.PCBossCalc584||!MEGA_RAID_L.includes(+bid))return;
@@ -10606,7 +10574,12 @@ pcpAppBus588.on(document,'visibilitychange',()=>{if(document.hidden)window.PCPad
 function bossCalcCtx584(){
   return {SNAP:raidSnap878(),checkArc878,C,D,SH,PCP,nm,sprImg,monBy,bossPlanFor,bossRule,sizeWorker667:()=>spawnWorker588('worker.js','boss-sizes')};
 }
-pcpAppBus588.on(document,'visibilitychange',()=>{if(document.hidden)window.PCBossCalc584?.stopSizes667?.()});
+pcpAppBus588.on(document,'visibilitychange',()=>{
+  if(document.hidden){
+    window.PCBossCalc584?.stopSizes667?.();
+    window.PCMegaShinyGuide630?.stop?.();
+  }else if(TAB==='megashiny630'&&SNAP)render();
+});
 function bossCalcPage584(){
   if(!window.PCBossCalc584)return '<section class="card"><h3>🧮 BOSS 胜率计算器</h3><p class="sub">正在打开计算器…</p></section>';
   return window.PCBossCalc584.renderPage(bossCalcCtx584());
@@ -10717,25 +10690,49 @@ function anchor218(main){
   };
 }
 
-let navState220='';
+// The navigation has five fixed groups. Keep at most one row per group.
+// There are no snapshot objects, listeners or account-specific labels here.
+const navRows220=new Map();
+let navState220='',navStory220=false;
+const subTab220=tab=>['bosses','league','bosscalc','megashiny630','elite876','pad881'].includes(tab)?'raids':
+  ['giant','gain','casino'].includes(tab)?'farm':tab;
+function selectNav220(row,selected){
+  for(const button of row.children){
+    const active=button.dataset.t===selected;
+    if(button.classList.contains('on')===active)continue;
+    button.classList.toggle('on',active);
+    if(active)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+}
 function refreshNav220(){
-  const tabs=$('#tabs'),key=TAB;
-  if(navState220===key&&tabs.firstElementChild){refreshMark220();return false}
-  const bar=tabs.querySelector('.main-tabs');
-  if(bar&&bar.childElementCount===GROUPS.length){
-    // The main buttons and tools never change labels. Only the group rail
-    // depends on the selected page and the current story unlocks.
-    const group=group2111(key);
-    for(const button of bar.children){
-      const active=button.dataset.t===group[0];
-      if(button.classList.toggle('on',active))button.setAttribute('aria-current','page');
-      else button.removeAttribute('aria-current');
+  const tabs=$('#tabs'),group=group2111(TAB);
+  const done=group[0]==='farm'&&!!SNAP?.story?.badges?.includes('Maître Kalos');
+  if(navState220===TAB&&navStory220===done&&tabs.firstElementChild){refreshMark220();return false}
+  let bar=tabs.firstElementChild;
+  if(!bar||!bar.classList.contains('main-tabs')||bar.childElementCount!==GROUPS.length){
+    navRows220.clear();
+    tabs.innerHTML=navHtml();
+    bar=tabs.firstElementChild;
+  }
+  selectNav220(bar,group[0]);
+  let row=bar.nextElementSibling;
+  if(row&&row.dataset.group86!==group[0]){row.remove();row=null}
+  if(group[2].length>1){
+    if(!row){
+      row=navRows220.get(group[0]);
+      if(row)tabs.appendChild(row);
+      else{bar.insertAdjacentHTML('afterend',navHtml(true));row=bar.nextElementSibling}
     }
-    tabs.querySelector('.subtabs')?.remove();
-    if(group[2].length>1)bar.insertAdjacentHTML('afterend',navHtml(true));
-  }else tabs.innerHTML=navHtml();
+    navRows220.set(group[0],row);
+    selectNav220(row,subTab220(TAB));
+    if(group[0]==='farm'){
+      const story=row.querySelector('[data-t=story]'),label=done?'主线(已通)':'主线';
+      if(story&&story.textContent!==label)story.textContent=label;
+    }
+  }
   refreshMark220();
-  navState220=key;
+  navState220=TAB;navStory220=done;
   return true;
 }
 function refreshMark220(){
@@ -10761,8 +10758,8 @@ function navHtml(subOnly=false){
   const kalosDone=!!SNAP?.story?.badges?.includes('Maître Kalos');
   const short={home:'总览',farm:'手动练级',story:kalosDone?'主线(已通)':'主线',raids:'首领团战',box:'盒子',lv:'终极培养',ug:'地下',bloc:'宝可方块',candy:'糖果工厂'};
   const btn=(k,label,active,title,extra='')=>'<button type="button" data-t="'+k+'" aria-label="'+title+'" title="'+title+'" class="'+(active?'on':'')+'"'+(active?' aria-current="page"':'')+'>'+label+extra+'</button>';
-  const isSubOn=k=>k===TAB||k==='raids'&&['bosses','league','bosscalc','megashiny630','elite876','pad881'].includes(TAB)||k==='farm'&&(TAB==='giant'||TAB==='gain'||TAB==='casino');
-  const sub=group[2].map(k=>btn(k,short[k]||TABLABEL[k],isSubOn(k),TABLABEL[k])).join('');
+  const activeSub=subTab220(TAB);
+  const sub=group[2].map(k=>btn(k,short[k]||TABLABEL[k],k===activeSub,TABLABEL[k])).join('');
   const rail=group[2].length>1?'<div class="subtabs" data-group86="'+group[0]+'" style="--nav-count699:'+group[2].length+'">'+sub+'</div>':'';
   if(subOnly)return rail;
   const icon=k=>'<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+groupPaths767[k]+'"/></svg>';
@@ -12430,6 +12427,7 @@ function render(){
   if(TAB!=='box')leaveBoxSource699();
   if(TAB!=='bosscalc'||document.hidden)window.PCBossCalc584?.stopSizes667?.();
   if(TAB!=='elite876'||document.hidden)window.PCElite876?.stop();
+  if(TAB!=='megashiny630'||document.hidden)window.PCMegaShinyGuide630?.stop?.();
   if(SNAP&&(TAB==='home'||TAB==='lv'&&trainingView==='endgame'))window.PCInvestView?.warmGoals642?.(SNAP,refreshQueue642);
   stopBlocAuto();if(TAB!=='wild')PCP.stopWild521?.();if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.ensureTiers(SNAP)}catch(e){report588('render.tiers',e)}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){report588('render.priority',e)}if(document.title!=="Poke'Catch 规划器")document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=!ck&&document.querySelector('header .brand');if(b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){report588('render.clock',e)}const same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'){WCATCH505=true;if(huntByPeriod)defaultWild105()}if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!same)pcpWakePage();if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').inert=false;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same)readPoint727=null;
@@ -12440,17 +12438,16 @@ function render(){
   const navChanged=refreshNav220();
   function alignRail600(){
     if(!navChanged||window.innerWidth>620)return;
-    // Only the mobile subtab rail scrolls. Its first button is already in
-    // view on initial load. Don't flush layout after writing both nav rows.
+    // Read geometry after the new page is mounted. A reused rail can be
+    // scrolled in either direction. Use CSS pixels even under panel zoom.
     const row=document.getElementById('tabs').querySelector('.subtabs');
-    const active=row?.querySelector('button.on');
-    if(active&&active!==row.firstElementChild){
-      const x=active.offsetLeft,w=active.offsetWidth,visible=row.clientWidth;
-      if(x+w>visible)row.scrollLeft=x-(visible-w)/2;
-    }
+    if(!row)return;
+    const active=row.querySelector('button.on');
+    if(!active)return;
+    if(active===row.firstElementChild){row.scrollLeft=0;return}
+    const x=active.offsetLeft-row.offsetLeft,w=active.offsetWidth,visible=row.clientWidth;
+    if(x<row.scrollLeft||x+w>visible+row.scrollLeft)row.scrollLeft=x-(visible-w)/2;
   }
-  // In Box, measure the rail with the new grid, not the previous page.
-  if(TAB!=='box')alignRail600();
   const seq=++renderSeq,renderTab=TAB,main=document.getElementById('main');
   if(!same){MAINHTML=null;if(!main.firstChild)main.innerHTML='<div class="busy">…</div>';main.inert=true}clearTimeout(renderTimer);
   // Coalesce simple page changes before the next frame. Keep the existing
@@ -12477,15 +12474,19 @@ function render(){
       else if((TAB==='ug'||TAB==='lv'&&trainingView==='plan')&&ugRanks302&&ugRanks302.snap!==SNAP)refreshUgProgress874(SNAP);
       if(TAB==='ug'&&ugDemand89&&!ugGeodes867)refreshUgComparison874(main.querySelector('[data-fold="theory84"][open]'));
       if(TAB==='casino')refreshCasino2111();
-      if(TAB==='megashiny630')mountMega630(document.getElementById('megashiny630-root'));
       if(TAB==='bosscalc'&&window.PCBossCalc584){const bcEl=document.getElementById('bc584-root');if(bcEl)window.PCBossCalc584.bindEvents(bcEl,bossCalcCtx584())}
     }
     if(TAB==='elite876')mountElite876(document.getElementById('elite876'));
     if(TAB==='pad881')mountPad881();
+    if(TAB==='megashiny630'){
+      const el=document.getElementById('megashiny630-root');
+      if(megaKeep630)el._guide630?.refresh(SNAP);
+      else mountMega630(el);
+    }
     if(TAB==='raids')refresh417();trainingPage140();
     if(TAB==='candy'&&SNAP.candy?.run)window.PCInvestView?.switchAdvice635?.(main,SNAP,TAB)
     }catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
-    if(TAB==='box')alignRail600();
+    alignRail600();
     const g=document.getElementById('goal');if(g&&!g.oninput)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};
     if(TAB==='dex'){
       const df=document.getElementById('dexf');if(df&&!df.oninput)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
@@ -12741,6 +12742,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
   const ownerChanged588=SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s);
   if(ownerChanged588){
+    window.PCMegaShinyGuide630?.reset?.(D);
     stopFind842();stopOrdinary506();wildQuery='';
     WLOCK_NOTICE=null;WLOCK_MSG='';WLOCK_TOAST='';
     try{localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.owner',e)}
@@ -13068,10 +13070,8 @@ function progressFrames(update){
   };
 }
 (async()=>{
-  let indexes;
   try{
-    // Local extension cache I/O is independent of the static JSON files.
-    [indexes]=await Promise.all([loadData(),window.PCP_CACHE?.ready()]);
+    await Promise.all([loadData(),window.PCP_CACHE?.ready()]);
   }catch(error){
     const view=$('#main'),retry=document.createElement('button');
     view.textContent='数据加载失败 · '+error.message+' ';
@@ -13128,7 +13128,6 @@ function progressFrames(update){
   }
   showVer();if(window.PCP_ONREADY)window.PCP_ONREADY();
   if(!document.hidden)window.PCP_REFRESH?.();
-  warmIndexes590(indexes);
   pcpAppBus588.on(document,'visibilitychange',()=>{if(!document.hidden)window.PCP_REFRESH?.()});if('Notification' in window&&Notification.permission==='default'&&!/Android/i.test(navigator.userAgent)){const b=$('#notif');if(b){b.hidden=false;b.onclick=()=>Notification.requestPermission().then(()=>b.hidden=true)}}})();
 pcpAppBus588.on(document,'click',e=>{const c=e.target.closest&&e.target.closest('[data-st-jump]');if(!c||e.target.closest('[data-travel]'))return;MSEL=c.dataset.stJump;TAB='mega';render();setTimeout(()=>{const d=document.querySelector('.mdet .route')||document.querySelector('.mdet');if(d){d.scrollIntoView({block:'start'});d.classList.add('jumpflash');setTimeout(()=>d.classList.remove('jumpflash'),4200)}},80)},true);
 
@@ -13241,7 +13240,7 @@ function factoryBest(selected,day){
     if(!factoryLoading){
       factoryLoading=true;
       const loadBest=()=>fetch('data/candy-best.json').then(response=>response.json());
-      retryRead(loadBest).then(data=>{factoryData=data})
+      window.PCPPanelData.retry(loadBest).then(data=>{factoryData=data})
         .catch(()=>{factoryFailed=true}).finally(()=>{factoryLoading=false;if(TAB==='candy')render()});
     }
     return '<section class="card">正在读取 18 属性最优队…</section>';
@@ -14141,7 +14140,8 @@ function stopJobs588(){
   for(const timer of Object.values(TWST.timers))clearTimeout(timer);
   TWST.timers={};TWST.tries={};TWST.err={};
   window.PCBossCalc584?.stopSizes667?.();
-  for(const stop of [stopSkill,stopReplay,end417,stopCompare108,stopOrdinary506,
+  window.PCMegaShinyGuide630?.stop?.();
+  for(const stop of [stopSkill,stopReplay,end417,stopCompare108,stopFind842,stopOrdinary506,
                      stop89,stop7,stop313,clear184,stopTowerTrial,blocDrop,()=>investView140?.stop()]){
     try{stop()}catch(e){report588('job.stop',e)}
   }

@@ -1,8 +1,7 @@
 /* 扩展里的规划器页面：从扩展存储拿快照；大小/面板宽度设置存在扩展存储里。 */
 (function(){
-const B=globalThis.browser||globalThis.chrome;const REMOTE=(window.PCP_REMOTE||'').replace(/\/?$/,'/');
+const B=globalThis.browser||globalThis.chrome;
 window.PCP_HOWTO='打开 Poke\'Catch 游戏页面，点右下角「规划」按钮，就会读取这台设备上的存档。';
-window.PCP_DATA_BASE='data/';
 const PCP_TK=new URLSearchParams(window.pcpQuery403||location.search).get('tk')||'';window.PCP_TK=PCP_TK;
 // A load event also fires for browser error pages. Only the bundled planner
 // can confirm that its UI has started, for this particular load of the frame.
@@ -155,8 +154,6 @@ try{B.storage.onChanged.addListener((c,a)=>{
   }
   applyPanel704(o,'pcpSnap' in o?++read704:0,'live572');
 })}catch(e){}
-if(REMOTE.length>1){const ctl=new AbortController();setTimeout(()=>ctl.abort(),3000);
-  window.PCP_DATA_PROBE=fetch(REMOTE+'meta.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>{if(r.ok)window.PCP_DATA_BASE=REMOTE}).catch(()=>{})}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#open-tab');if(!b)return;try{const p=B.tabs.create({url:B.runtime.getURL('planner.html')});if(p&&p.catch)p.catch(()=>{});window.PCP_PANEL_CMD('close')}catch(err){console.warn('Unable to open planner tab',err)}});
 document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('#minpanel');if(m&&window.parent!==window){e.preventDefault();window.PCP_PANEL_CMD('collapse');return}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;window.PCP_PANEL_CMD('close')});

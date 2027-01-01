@@ -99,6 +99,17 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     }catch(err){postMessage({t:'pad881',key:m.entry.key,error:err.message||'复核未完成'})}
     return;
   }
+  if(m.t==='megaGuide879'){
+    try{
+      if(!self.PCMegaShinyGuide630)importScripts((self.__PCP_BASE||'')+'mega-shiny-guide630.js');
+      const dir=m.base||((self.__PCP_BASE||'')+'data/');
+      const [,guides]=await Promise.all([ensure(dir,false,true),fetchJson(dir+'guides.json')]);
+      loadedData874.guides=guides;
+      const plan=PCMegaShinyGuide630.analyze(m.bid,m.snap,loadedData874,PCC,m.options);
+      postMessage({t:m.t,plan});
+    }catch(err){swallowWorker('mega.guide',err);postMessage({t:m.t,plan:null})}
+    return;
+  }
   if(m.t==='bossSizes667'){
     try{
       await ensure((self.__PCP_BASE||'')+'data/',false,true);

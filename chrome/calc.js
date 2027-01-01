@@ -66,22 +66,36 @@ function unpackTables748(d){
       if(c<35||c>126||c===92)fail();
       dig[i]=c-35-(c>92?1:0);
     }
-    const cand={};let exi=0;
+    // The modern battle engine usually needs none of the legacy rows.
+    // Validate every digit and escape before publishing. Only materialize the
+    // individual rows actually read. Enumeration, assignment and clones retain
+    // the same plain-object interface as raw hot-update JSON.
+    const extra=new Map();
+    for(let k=0;k<n;k++){
+      if(dig[k+3*n]!==90||dig[k+4*n]!==90)continue;
+      const v=p.ex[extra.size];
+      if(!Number.isSafeInteger(v)||v<8280||v>0xffffff)fail();
+      extra.set(k,v);
+    }
+    if(extra.size!==p.ex.length)fail();
+    const cand={};
     for(let i=0;i<p.ids.length;i++){
       const id=p.ids[i];
       if(typeof id!=='string'||!Number.isSafeInteger(+id)||+id<=0||String(+id)!==id||Object.hasOwn(cand,id))fail();
-      const row=cand[id]=new Array(width);
-      for(let j=0,k=i*width;j<width;j++,k++){
-        const u0=dig[k]+91*dig[k+n]+8281*dig[k+2*n];
-        let u1=dig[k+3*n]+91*dig[k+4*n];
-        if(u1===8280){
-          if(exi>=p.ex.length||!Number.isSafeInteger(p.ex[exi])||p.ex[exi]<8280||p.ex[exi]>0xffffff)fail();
-          u1=p.ex[exi++];
+      const publish=value=>{
+        Object.defineProperty(cand,id,{value,writable:true,enumerable:true,configurable:true});
+        return value;
+      };
+      Object.defineProperty(cand,id,{enumerable:true,configurable:true,set:publish,get(){
+        const row=new Array(width);
+        for(let j=0,k=i*width;j<width;j++,k++){
+          const u0=dig[k]+91*dig[k+n]+8281*dig[k+2*n];
+          const u1=dig[k+3*n]+91*dig[k+4*n];
+          row[j]=[u0/1e6,(u1===8280?extra.get(k):u1)/100];
         }
-        row[j]=[u0/1e6,u1/100];
-      }
+        return publish(row);
+      }});
     }
-    if(exi!==p.ex.length)fail();
     boss.cand=cand;
     return;
   }
@@ -3676,7 +3690,7 @@ const ENG_MAX_N=2000;
 // Each screening summary includes all pruning checkpoints. Reuse only
 // completed simulations with the same ordered squad and battle context.
 const screening=new WeakMap();
-const screenSizes212=[800,320,256,192,160,128,96,64,32,24];
+const screenSizes212=[800,320,256,240,192,160,128,96,64,32,24];
 const burstSpecs212=new WeakMap();
 function burstRow212(ally,cfg,mv,weight,phys){
   let cache=burstSpecs212.get(ally);
@@ -4860,12 +4874,12 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
   const floorNeed=hasFloor?floorWin*N-1e-9:0;
   const stepInitK1=Math.imul(K+1,0x6D2B79F5);
   for(let i=0;i<K;i++){const al=allies[i];if(!al.liveA736&&al.lMax[0]<0)al.lethal(false,0,bMaxHp+1);if(!al.liveB736&&al.lMax[9]<0)al.lethal(true,0,al.maxHp+1)}
-  let wins=state.wins,dealtSum=state.dealtSum,ran=state.ran,totalTurns=state.totalTurns,winSteps=state.winSteps,cursor=state.cursor,parts=state.parts,lossSteps=0;
+  let wins=state.wins,dealtSum=state.dealtSum,ran=state.ran,totalTurns=state.totalTurns,winSteps=state.winSteps,parts=state.parts,lossSteps=0;
   const faces=state.faces;
-  let t;
-  for(let run=ran;run<N;run++){
-    if(C.tick&&(run&63)===63)C.tick();
-    cursor=(((seed|0)^Math.imul(run+1,0x9e3779b1))>>>0)||1;
+  // Give each battle a local frame. The hot action loop can then stay
+  // compiled independently of checkpoint, pruning and reporting branches.
+  function battle(run,allies,bImm,burstPool){
+    let t,cursor=(((seed|0)^Math.imul(run+1,0x9e3779b1))>>>0)||1;
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
     let phase=0,limit=0,order;
     if(faces){
@@ -5111,6 +5125,13 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
     ran++;totalTurns+=turn;
     if(won){wins++;winSteps+=steps;dealtSum+=1}
     else {lossSteps+=steps;dealtSum+=(bMaxHp-bHp)/bMaxHp}
+    state.cursor=cursor;
+    return won;
+  }
+  for(let run=ran;run<N;run++){
+    if(C.tick&&(run&63)===63)C.tick();
+    const won=battle(run,allies,bImm,burstPool);
+    const cursor=state.cursor;
     if(checks&&(ran&15)===0)checks[ran>>4]=wins;
     if(subKey&&(ran&7)===0&&(ran===64||ran===96||ran===160||ran===192||ran===200||ran===320||ran===400||ran===800))saveSubCkpt571(subKey,ran,wins,dealtSum,totalTurns,winSteps);
     if(raidKey&&(ran===24||ran===32||ran===64||ran===128||ran===160||ran===320))parts=state.parts=saveRaidCkpt571(raidKey,parts,ran,ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);
@@ -5119,7 +5140,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
       if(ran>=16&&(ran&15)===0){const zEff=ran<32?zc+0.4:zc;if(wins/ran+zEff*Math.sqrt(floorVar/ran)<floorWin){if(raidKey)parts=state.parts=saveRaidCkpt571(raidKey,parts,'cut',ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);state.cut=true;return}}
     }
   }
-  state.wins=wins;state.dealtSum=dealtSum;state.ran=ran;state.totalTurns=totalTurns;state.winSteps=winSteps;state.cursor=cursor;state.lossSteps=lossSteps;
+  state.wins=wins;state.dealtSum=dealtSum;state.ran=ran;state.totalTurns=totalTurns;state.winSteps=winSteps;state.lossSteps=lossSteps;
 }
 // One slot occurs in many competing teams. Reuse its serialized combat key,
 // checking resolved values (including borrowed bonuses and move bans) on every use.
