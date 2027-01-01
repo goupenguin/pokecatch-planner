@@ -1447,9 +1447,11 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
     const runs=P.runs,t0=e0.tbl,t1=e1.tbl,t2=e2.tbl,sc0=e0.safeCp,sc1=e1.safeCp,sc2=e2.safeCp,co0=e0.cpOk,co1=e1.cpOk,co2=e2.cpOk;
     for(let r=rStart;r<n;r++){
       const run=runs[r];
-      let cp=sc0[r];if(cp<0)cp=ensureSafeCp(e0,r,run,nO,lq);
-      let cp1=sc1[r];if(cp1<0)cp1=ensureSafeCp(e1,r,run,nO,lq);if(cp1>cp)cp=cp1;
-      let cp2=sc2[r];if(cp2<0)cp2=ensureSafeCp(e2,r,run,nO,lq);if(cp2>cp)cp=cp2;
+      // A known solo prefix for ANY of these three is sufficient. A new
+      // substitute need not replay floors already covered by a team-mate.
+      // After that prefix use the same ordered per-camp and battle tests.
+      let cp=Math.max(sc0[r],sc1[r],sc2[r]);
+      if(cp<0)cp=ensureSafeCp(e0,r,run,nO,lq);
       const cpFi=run.cpFi,pid=run.pid,nCp=run.nCp;
       const ok0=co0[r]||(co0[r]=new Uint8Array(nCp)),ok1=co1[r]||(co1[r]=new Uint8Array(nCp)),ok2=co2[r]||(co2[r]=new Uint8Array(nCp));
       let cleared=run.length;

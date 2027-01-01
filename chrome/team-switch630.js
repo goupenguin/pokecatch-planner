@@ -689,7 +689,7 @@
       const {type,uid,to}=op;
       progress(op);
       if(op.preflight&&!ready(await locate(op.preflight),op.preflight))throw Error('找不到可上场的队员，请检查筛选、占用和组队限制');
-      const cell=type==='add'||type==='replace'?await locate(uid):slots()[before.indexOf(uid)];
+      let cell=type==='add'||type==='replace'?await locate(uid):slots()[before.indexOf(uid)];
       check();
       const different=row=>row.length!==size||row.some((uid,i)=>uid!==before[i]);
       const changed=()=>different(read());
@@ -716,7 +716,14 @@
       }
       if(!tapped){
         check();
-        if(!ready(cell,uid))continue;
+        // The drag-only grid may recycle every cell while probing a tap.
+        // Reacquire the same member, never advance to the next planned move.
+        if(!ready(cell,uid)){
+          if(!dragOnly||picker.querySelector('#evt-go')||changed())throw Error('队伍发生变化，请重新配队');
+          cell=type==='add'||type==='replace'?await locate(uid):slots()[before.indexOf(uid)];
+          check();
+          if(changed()||!ready(cell,uid))throw Error('队员状态已变化，请点继续换队');
+        }
         // EventTeam rebuilds the entire row and animates just the last
         // dropped member. Do not inspect every slot on each replacement.
         if(lastDrop>=0)settleSlotMotion([slots()[lastDrop]]);

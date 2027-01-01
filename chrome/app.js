@@ -1236,6 +1236,20 @@ function homeFlight(){
   </div>`;
 }
 let sampleAt7=0,host7=null,hostKey7='',requested7=0;
+let sharedSchedule216='';
+function shareSchedule216(owner,c){
+  const store=(globalThis.browser||globalThis.chrome)?.storage?.local;
+  if(!owner||!store)return;
+  const schedule=PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes);
+  const prefs={rotate:c.rotate!==false,flash:c.flash!==false,back:c.back!==false,
+    cap:Math.min(99,Math.max(0,Math.floor(Number(c.cap)||0))),mega:c.mega!==false,
+    objective:c.objective,mode:c.earnMode,lines:c.line!==false&&c.rotate!==false&&D.xp&&SNAP?currentCandy().lines:null};
+  const stamp=owner+JSON.stringify([schedule,prefs]);
+  if(stamp===sharedSchedule216)return;
+  sharedSchedule216=stamp;
+  const failed=()=>{if(sharedSchedule216===stamp)sharedSchedule216=''};
+  try{store.set({['pcp.schedule216.'+owner]:schedule,['pcp.settings454.'+owner]:prefs})?.catch(failed)}catch(_){failed()}
+}
 const config7=()=>{try{return JSON.parse(localStorage.getItem('pcp7-'+owner7()))||{}}catch{return {}}};
 function style7(){
   const d=document.documentElement;
@@ -1295,6 +1309,7 @@ pcpAppBus588.on(document,'change',e=>{
   }
   if(prefs.objective!=='auto'&&['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
   localStorage.setItem('pcp7-'+owner7(),JSON.stringify(prefs));
+  shareSchedule216(owner7(),prefs);
   if(k==='reserve')shareReserve429();
   if(['nightSlots301','slotIdle164','earnMode','reserve','both','objective','flash','mega','rotate','back','line','task0','task1','task2','task3','minutes'].includes(k))render();
 });
@@ -12541,7 +12556,10 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   }
   prevSnap558=SNAP&&PCP.ugOwner(SNAP)===PCP.ugOwner(s)?SNAP:null;
   window.PCB?.useClient736?.(s);window.PCF?.useClient736?.(s);
-  SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7())shareReserve429();roamRosterMemo223=null;SH=nextShiny;try{C.ensureTiers(s)}catch(e){report588('snap.tiers',e)};ugCache=null;BOSS_EXTRA_TRIED.clear();
+  SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7()){
+    shareReserve429();
+    if(window.parent!==window&&window.PCP_TK&&localStorage.getItem('pcp7-'+owner7()))shareSchedule216(owner7(),config7());
+  }roamRosterMemo223=null;SH=nextShiny;try{C.ensureTiers(s)}catch(e){report588('snap.tiers',e)};ugCache=null;BOSS_EXTRA_TRIED.clear();
   if(detail302&&!ownerChanged588){
     const member715=refreshMember715(detail302.querySelector('details'));
     if(!member715)detail302.close();
