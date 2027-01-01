@@ -69,7 +69,7 @@ for(const fixed of [false,true]){
   assert.equal(best(3).gain,0);
   assert.deepEqual([draws,trials],counts);
   assert.equal(run(s,null,true).best().gain,0,'an occupied member cannot transfer');
-  assert.equal(run(s,{mode:'only',groups:['other']}).best().borrow,0);
+  assert.equal(run(s,{mode:'only',groups:['other']}).best().borrow,1);
   recipient=101;
   // Depth ties can improve secondary loot. Make all three dimensions tie
   // here, including the random-sample and local reward comparisons.
@@ -78,7 +78,7 @@ for(const fixed of [false,true]){
     PCP.ugLendTotals689=(...args)=>({...totals(...args),value:1});
     assert.equal(run(s).best().borrow,0,'no loan for an exact tie');
   }finally{PCP.ugLendTotals689=totals}
-  assert.equal(run(s).best().borrow,1,'same depth, more secondary loot');
+  assert.equal(run(s).best().borrow,0,'same target depth saves the loan even with more side drops');
   recipient=105;donor=80;
   assert.equal(run(s).best().borrow,0,'a net loss is not a transfer');
   donor=99;

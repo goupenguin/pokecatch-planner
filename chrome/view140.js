@@ -45,7 +45,12 @@ function tradeLedgerView590(snap,data,now){
     },data,now);
   }catch{ return null }
 }
-G.PCTradeView590={ledger:tradeLedgerView590};
+// Old snapshots may have a day but no trustworthy debit counters. Zero is
+// meaningful only when all three tiers were read from the game.
+function quotaKnown(t){
+  return !!t?.day&&Array.isArray(t.used)&&[0,1,2].every(i=>Number.isSafeInteger(t.used[i])&&t.used[i]>=0);
+}
+G.PCTradeView590={ledger:tradeLedgerView590,quotaKnown};
 function items(pay,k=1){
   const parts=Object.entries(pay).filter(([,v])=>Math.abs(v*k)>.001).map(([id,v])=>(labels[id]||id)+' '+signed(v*k));
   if(pay.bp&&pay.stepBP&&Math.abs(pay.bp+pay.stepBP)>.01)return '合计 '+signed((pay.bp+pay.stepBP)*k)+' BP（'+parts.slice(0,2).join('、')+'）'+(parts.length>2?'、'+parts.slice(2).join('、'):'');

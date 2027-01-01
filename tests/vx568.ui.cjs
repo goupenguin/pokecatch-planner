@@ -173,7 +173,7 @@ function testUndergroundWiring() {
   assert.ok(gameSrc.includes('let ugUnified568=null;'), 'game.js defines ugUnified568');
   assert.ok(gameSrc.includes('✓ 已比较好友支援') && gameSrc.includes('自有队方案 · 自动配队时核对可借好友'), 'game.js displays unified friend-support badge');
   assert.ok(gameSrc.includes('dayReserved568'), 'game.js reserves other ugday bays in single-bay solver');
-  assert.ok(appSrc.includes('data-ug-support689') && appSrc.includes('本轮好友支援'), 'app.js aligns planner ugday friend-support card');
+  assert.ok(appSrc.includes('data-ug-support689') && appSrc.includes('本轮推荐队伍'), 'app.js aligns planner ugday friend-support card');
   console.log('PASS vx568-ug unified display & single-bay ugday reservation wiring');
 }
 

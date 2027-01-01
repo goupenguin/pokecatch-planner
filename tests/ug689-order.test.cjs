@@ -8,7 +8,7 @@ const permutations=a=>!a.length?[[]]:a.flatMap((v,i)=>permutations(a.filter((_,k
 const all=[0,1,2,3,4].map(n=>permutations(Array.from({length:n},(_,i)=>i)));
 let nTest=0,cases=0;
 const lex=(a,b)=>{for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>1e-9)return a[i]-b[i];return 0};
-function exhaustive(probes,used,bases,priority){
+function exhaustive(probes,used,bases){
   const n=bases.length;
   let winner=null;
   const owner=new Map(bases.flatMap((team,i)=>team.map(u=>[u,i])));
@@ -23,8 +23,8 @@ function exhaustive(probes,used,bases,priority){
       const schedulable=all[n].some(visit=>t.every((r,i)=>r.team.every(u=>!owner.has(u)||visit.indexOf(owner.get(u))<=visit.indexOf(i))));
       if(!schedulable)continue;
       const sum=f=>t.reduce((total,r)=>total+f(r),0);
-      const v=[sum(r=>+priority.includes(r.group)),sum(r=>r.gain),sum(r=>r.floors),sum(r=>r.loot),
-        -sum(r=>+!!r.group),-sum(r=>+!r.retained),-sum(r=>r.seconds)];
+      const v=[sum(r=>r.gain),-sum(r=>+!!r.group),sum(r=>r.floors),sum(r=>r.loot),
+        -sum(r=>+!r.retained),-sum(r=>r.seconds)];
       if(!winner||lex(v,winner.v)>0)winner={v,order};
     }
   }
@@ -51,11 +51,11 @@ for(let i=0;i<360;i++){
     return {turns689,choices:turns689[k]};
   });
   const base=JSON.stringify(probes);
-  const w=exhaustive(probes,used,bases,priority);
+  const w=exhaustive(probes,used,bases);
   const r=PCP.jointDepartures689(probes,used,{bases689:bases,priorityGroups:priority,open689:rand(n)});
   assert.equal(r.checked689,all[n].length);
   assert.deepEqual(r.dispatch689,w.order);
-  assert.equal(lex([r.priorityCount||0,r.gain,r.floors,r.loot,-r.borrow,-r.changed,-r.seconds],w.v),0);
+  assert.equal(lex([r.gain,-r.borrow,r.floors,r.loot,-r.changed,-r.seconds],w.v),0);
   assert.equal(JSON.stringify(probes),base);
   cases++;
 }

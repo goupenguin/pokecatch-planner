@@ -105,7 +105,7 @@ assert.deepEqual(single.calls,exhausted.calls);
 // Independent DFS. Always consume plates in departure order. Compare all
 // legal tuples in the actual screened pools, without any priority bounds.
 let examined=0;
-function exhaustive({probes,best},used={},priority=[]){
+function exhaustive({probes,best},used={}){
   const owner=new Map(bases.flatMap((team,i)=>team.map(u=>[u,i])));
   const order=[],picks=[],taken=new Set(),quota={...used};
   const left=probes[0].supply689;
@@ -121,8 +121,8 @@ function exhaustive({probes,best},used={},priority=[]){
   }
   function vector(rows){
     const sum=f=>rows.reduce((v,r)=>v+f(r),0);
-    return [sum(p=>+priority.includes(p.group)),sum(p=>get(p).value),sum(p=>get(p).floor),sum(p=>get(p).loot.value),
-      -sum(p=>+!!p.group),-sum(p=>+!p.retained),-sum(p=>get(p).seconds)];
+    return [sum(p=>get(p).value),-sum(p=>+!!p.group),sum(p=>get(p).floor),sum(p=>get(p).loot.value),
+      -sum(p=>+!p.retained),-sum(p=>get(p).seconds)];
   }
   const cmp=(a,b)=>a.map((v,i)=>v-b[i]).find(x=>Math.abs(x)>1e-9)||0;
   function visit(left){
@@ -161,21 +161,20 @@ for(const [left,goal,seq] of [[1,'money',0],[1,'plate',0],[1,'rare',2],[3,'money
   exhaustive(r);
   const refs=JSON.stringify(r.probes);
   const best=PCP.jointDepartures689(r.probes,used,{bases689:bases,priorityGroups:prefs.groups});
-  exhaustive({...r,best},used,prefs.groups);
+  exhaustive({...r,best},used);
   assert.equal(JSON.stringify(r.probes),refs,'quota runs may not alter prepared choices');
   if(goal==='money'&&left===1)assert.equal(get(r.best.picks[r.best.dispatch689[0]]).loot.plate,1);
 }
-exhaustive(solve(mk(1,'money'),used,prefs),used,prefs.groups);
+exhaustive(solve(mk(1,'money'),used,prefs),used);
 const only={mode:'only',groups:['absent']};
 const blocked=solve(mk(2,'money'),{},only);
-assert.equal(blocked.best.borrow,0);
-assert(blocked.best.picks.every(p=>!p.cmp));
+assert.deepEqual(blocked.best,solve(mk(2,'money')).best);
 const online={...mk(1),localUnder689:false,eggServer:true};
 for(const s of [online,{...mk(1),under:{...mk(1).under,seqKnown252:false}}]){
   const r=evalBay(s,0);
   assert(!r.departures689&&!r.supply689&&!planned(r).fixed252);
   const own=evalBay(s,0,{priorityFriends:only});
-  assert(own.compared514?.planned&&!own.borrow440&&!own.alternatives535);
+  assert.deepEqual(own,r);
 }
 const stale=structuredClone(single.results[0]);
 const reload=()=>PCP.loanTurns689({team:bases[0]},stale,local,[],null,mk(1),0,4);

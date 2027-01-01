@@ -32,6 +32,11 @@ async function worker(msg){
     assert.equal(replay.t,'evalDone',JSON.stringify(replay));
     assert.equal(replay.res.n,6);
     assert.deepEqual(await direct(msg,{}),replay.res,'direct background and Worker differ for '+bid);
+    const timed={...msg,mode:{...mode,clock845:true}};
+    const clock=await worker(timed);
+    assert.deepEqual(await direct(timed,{}),clock.res);
+    assert.equal(clock.res.win,replay.res.win,'timing does not change the trial sequence');
+    if(bid===249&&clock.res.win>0)assert.ok(clock.res.steps845>0);
     const local=sim.key('zone',s,bid,uids,mode);
     assert(local);assert.equal(sim.key('zone',wrong,bid,uids,mode),null);
     assert.equal(local,sim.key('zone',{...s,linkSide:'to'},bid,uids,mode));
