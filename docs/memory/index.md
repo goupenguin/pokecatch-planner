@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|NIGHT843|静默 预热 闲置 夜算 断点 重开 次日 糖厂 方块 对战塔 地下|chrome/idle416.js chrome/grad-view403.js chrome/game.js chrome/worker.js chrome/vx570-ui.js chrome/app.js|tests/idle416.test.cjs tests/idle707-rest.test.cjs tests/night689.test.cjs tests/silent843.ui.cjs tests/night689-script.ui.cjs tests/silent843-reload.cjs tests/night843-storage.ui.cjs QA-NIGHT843.md|
 |REL89|6.5.89 闪光狙击 预约 前身 多标签 安装包|chrome/app.js chrome/core.js chrome/game.js scripts/classic-build.cjs|tests/wild842-script.ui.cjs tests/hidden441.test.cjs QA-REL89.md|
 |WILD842|闪光狙击 呆火驼 前身 跨期搜索 巨人洞窟 抓不到 转糖 补回 形态 +1|chrome/app.js chrome/core.js chrome/game.js chrome/worker.js|tests/wild842.test.cjs tests/wild842.ui.cjs tests/wild842-script.ui.cjs tests/hunt441-return.test.cjs QA-WILD842.md|
 |UX841|闪光狙击 本期自选 选期 攻略 搜索 返回 预约 全自动|chrome/app.js|tests/wild835.ui.cjs tests/wild690.ui.cjs QA-UX841.md|
