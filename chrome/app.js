@@ -2801,7 +2801,7 @@ const LSTG={}; let LEGPL=null; function legPlaceOf(bid){if(!LEGPL&&D.legplaces)L
 function legStage(bid,tier){
   if(+bid===493&&SNAP?.client640){
     const w=SNAP.world736,b=C.worldBattle736(SNAP);
-    if(!w?.n||w.stale)return {n:0,lab:'本期待同步',tip:b.issue};
+    if(!w?.n||w.stale||w.first&&!PCP.worldCalendar866(w)?.valid)return {n:0,lab:'本期待同步',tip:b.issue};
     if(w.stage==='shield')return {n:0,lab:'第一面护盾',tip:'击破护盾后开放普通捕获'};
     if(w.stage!=='capture'||w.captureEnd<=Date.now())return {n:0,lab:'本期已结束',tip:b.issue};
     if(w.two&&w.ready)return {n:0,lab:'第二面护盾',tip:b.issue};
@@ -2919,8 +2919,8 @@ const WB_BAN=['自爆','大爆炸','食梦','地裂','断头钳','角钻','反�
 const WB_FIGHT=[68,297,534,214,448,475,620];
 let WBST=null,WBSTP=null,ARC=null;
 function wbStats(){if(WBST)return WBST;if(!WBSTP)WBSTP=fetch((window.PCP_DATA_BASE||'data/')+'wbstats.json').then(r=>r.json()).then(j=>{WBST=j;ARC=null;try{if(TAB==='bosses')render()}catch(e){report588('world.render',e)}}).catch(()=>{WBSTP=null});return null}
-function wbCalc(S,ST){
-  const sp=D.species.sp,result=C.worldShield736(S,ST,sp,D.bloc?.tc);
+function wbCalc(S,ST,preview=false){
+  const sp=D.species.sp,result=C.worldShield736(S,ST,sp,D.bloc?.tc,{preview});
   if(S.client640)return result;
   const {power}=result;
   const isT=(m,t)=>((sp[m.i]&&sp[m.i].t)||[]).includes(t);
@@ -2958,21 +2958,60 @@ function fixedBall736(){
   const hit=f.first===1?'下一球预计命中':f.first?'从下一球起，第 '+f.first+' 球预计命中':'接下来 '+f.limit+' 球暂未命中';
   return ' · '+hit+'。首领投球共用顺序，刷新不会重抽。';
 }
-function worldCard736(result,chips){
+function worldView866(now=Date.now()){
+  const w=SNAP.world736,ev=D.eventRules569?.upcomingEvents?.find(e=>e.id==='world-boss-arceus-rotating-2027');
+  const cal=PCP.worldCalendar866(w,ev,now);
+  const ended=w?.stage==='over'||w?.stage==='gone';
+  const current=!!w?.n&&!w.stale&&(!w.first||(cal?.pending?PCP.worldCalendar866(w,null,now):cal)?.valid);
+  const launch=cal?.pending&&(!w?.n||ended);
+  const preview=!!(launch||current&&ended);
+  const at=launch?cal.launch:preview?PCR.nextParis(5,18,0,now):0;
+  const n=launch?cal.n:preview?w.n+1:current?w.n:cal?.n;
+  const label=preview?PCR.bjWhen(at,now)+' 北京时间':!current?'本期待同步':legStage(493).lab;
+  return {preview,current,n,at,label};
+}
+function worldPanel866(w){
+  let html='';
+  if(w.shield?.hp>0){
+    const {hp,left,bars,barsLeft}=w.shield;
+    const pct=left/hp*100;
+    html+='<div class="arc-progress866"><b>全服护盾还剩 '+(pct>0&&pct<.1?'不足 0.1':pct.toFixed(1))+'%</b> · '+barsLeft+'/'+bars+' 段'+
+      '<progress aria-label="全服剩余护盾" value="'+left+'" max="'+hp+'"></progress>'+
+      '<small>'+left.toLocaleString('zh-CN')+' / '+hp.toLocaleString('zh-CN')+' 点 · 以游戏最近同步为准</small></div>';
+  }
+  if(w.stage==='shield')return html+'<p class="sub">破盾后可捕获 24 小时。全服第一人捕获后开启第二面护盾。</p>';
+  if(w.stage!=='capture')return html;
+  if(w.two&&w.type){
+    const strong=Object.entries(D.bloc?.tc||{}).filter(([,chart])=>chart[w.type]>1).map(([t])=>TYPEZ[t]).filter(Boolean);
+    if(strong.length)html+='<p>当前'+TYPEZ[w.type]+'属性 · '+strong.join('、')+'系成员伤害 ×1.5</p>';
+  }
+  const ids=PCP.worldTips866(w,D);
+  if(ids.length){
+    const group=(name,list)=>list.length?'<b>'+name+'</b><div class="arc-tips866">'+list.map(i=>
+      '<span class="mini">'+sprImg(i,0,'sm')+'<small>'+esc(nm(i))+'</small></span>').join('')+'</div>':'';
+    html+='<details data-fold="arcTips866-'+w.n+'"><summary>官方推荐 · 本期 '+ids.length+' 只</summary>'+
+      group('首发',ids.slice(0,6))+group('替补',ids.slice(6))+'<p class="sub">按官方名单列出，实际配队另看你能上场的成员。</p></details>';
+  }
+  return html+'<p class="sub">'+(w.second?'破盾成功，捕获已延长 24 小时。':'在首次捕获窗口结束前击破第二面护盾，可再延长 24 小时。')+
+    '解锁地下后，精英 I 至 IV 每档可任选 1 颗当期属性的至尊宝石。通过 V 可捕获异色，每期最多 1 只。</p>';
+}
+function worldCard736(result,chips,view){
   const w=SNAP.world736,g=SNAP.god736,b=C.worldBattle736(SNAP);
   const name=t=>TYPEZ[t]||'待揭晓',types=w?.live||w?.types;
-  const active=w?.n&&!w.stale,phase=!active?'本期待同步':w.stage==='shield'?'第一面护盾':
+  const active=view.current&&!view.preview,phase=view.preview?'第一面护盾预排':!active?'本期待同步':w.stage==='shield'?'第一面护盾':
     w.stage==='capture'?(w.two?'第二面护盾':w.second?'第二面护盾已破':'普通捕获'):'本期已结束';
-  let h='<div class="arc" id="arcdiag"><h4>阿尔宙斯 · '+(active?'第 '+w.n+' 期 · ':'')+phase+'</h4>';
+  let h='<div class="arc" id="arcdiag"><h4>阿尔宙斯 · '+(view.n?'第 '+view.n+' 期 · ':'')+phase+'</h4>';
+  if(view.preview)h+='<p><b>'+view.label+' 开放</b> · 用当前可用成员预排，不计追赶加成。开场后打开游戏世界首领页核对进度。</p><p class="sub">通关神奥联盟后可挑战。第二面护盾的三种属性尚未公布，揭晓后显示当期推荐。</p>';
+  if(active)h+=worldPanel866(w);
   h+='<p>普通形态 '+(g?.normal||0)+'/18 · 五阶形态 '+(g?.count||0)+'/18 · 我方阿尔宙斯战斗属性 +'+Math.round((g?.bonus||0)*100)+'%</p>';
-  if(types?.length)h+='<p>'+(w.live?'本场顺序 · '+types.map(name).join(' → ')+' · 当前第 '+(w.phase+1)+' 段':
+  if(active&&types?.length)h+='<p>'+(w.live?'本场顺序 · '+types.map(name).join(' → ')+' · 当前第 '+(w.phase+1)+' 段':
     '本期属性 · '+types.map(name).join('、')+(w.second?' · 试算覆盖六种出场顺序':''))+'</p>';
   if(active&&w.stage==='capture')h+='<p>捕获截止 '+new Date(w.captureEnd).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+'（北京时间）</p>';
-  if(active&&(w.stage==='shield'||w.two)){
+  if(view.preview||active&&(w.stage==='shield'||w.two)){
     if(result.issue)h+='<p>'+result.issue+'</p>';
     else{
       const runs=result.runs;
-      h+='<p>今天还可打 '+w.left+' 次 · 已排除本面出战成员'+(w.two?' · 当前'+name(w.type)+'属性，克制它的成员伤害 ×1.5':' · 追赶倍率 ×'+result.boost)+'</p>';
+      if(!view.preview)h+='<p>今天还可打 '+w.left+' 次 · 已排除本面出战成员'+(w.two?'':' · 追赶倍率 ×'+result.boost)+'</p>';
       if(!runs.length)h+='<p>没有可用队员。</p>';
       else{
         h+='<p>'+runs.length+' 队预计合计 <b>'+runs.reduce((a,x)=>a+x.dmg,0).toLocaleString()+'</b> 点伤害。按当前属性估算，每次有 ±10% 波动。</p>';
@@ -2984,11 +3023,14 @@ function worldCard736(result,chips){
       }
     }
   }
-  if(b.issue)h+='<p class="sub">'+b.issue+'</p>';
-  else if(b.chroma||!b.elite)h+='<p>'+(b.chroma?'异色':'普通')+'捕获 · 每胜一球，固定 1%，树果无效，无保底'+fixedBall736()+'</p>';
-  else h+='<p>精英 '+b.tier+' 档 · 每队最多一只传说或幻兽，通关五档后可挑战异色捕获战。</p>';
+  if(!view.preview&&!active)h+='<p class="sub">请先打开世界首领页同步本期进度。</p>';
+  if(active&&b.issue&&w.stage!=='shield')h+='<p class="sub">'+b.issue+'</p>';
+  else if(active&&!b.issue){
+    if(b.chroma||!b.elite)h+='<p>'+(b.chroma?'异色':'普通')+'捕获 · 每胜一球，固定 1%，树果无效，无保底'+fixedBall736()+'</p>';
+    else h+='<p>精英 '+b.tier+' 档 · 每队最多一只传说或幻兽，通关五档后可挑战异色捕获战。</p>';
+  }
   h+='<button type="button" class="chip" data-open-bosscalc584="493">试算阿尔宙斯战斗</button>';
-  if(!b.issue){
+  if(active&&!b.issue){
     const pick=picked94?.bid===493&&picked94.owner===PCP.ugOwner(SNAP)?picked94:null;
     const match=skillMatch742(493,pick);
     if(match.card)h+=match.body;
@@ -2998,10 +3040,11 @@ function worldCard736(result,chips){
 function arceusCard(){
   const ST=wbStats();
   if(!ST)return '<p class="sub">正在读取阿尔宙斯诊断数据…</p>';
-  if(!ARC||ARC.snap!==SNAP||ARC.tc!==D.bloc?.tc)ARC={snap:SNAP,tc:D.bloc?.tc,r:wbCalc(SNAP,ST)};
+  const view=SNAP.client640&&worldView866();
+  if(!ARC||ARC.snap!==SNAP||ARC.tc!==D.bloc?.tc||ARC.preview!==view.preview)ARC={snap:SNAP,tc:D.bloc?.tc,preview:view.preview,r:wbCalc(SNAP,ST,view.preview)};
   const R=ARC.r;
   const nm2=m=>esc(nm(m.i))+(m.s?'✨':'')+' '+m.l+'级'+(m.r||0)+'阶';const chips=list=>list.map(m=>'<span class="mini">'+sprImg(m.i,m.s,'sm')+'<small>'+nm2(m)+'</small></span>').join(' ');
-  if(SNAP.client640)return worldCard736(R,chips);
+  if(SNAP.client640)return worldCard736(R,chips,view);
   const r0=R.runs[0]||{dmg:0,dur:0,team:[]},day=R.runs.reduce((a,x)=>a+x.dmg,0);const money=+((SNAP&&SNAP.money)||0);const totalCandy=R.near.reduce((a,x)=>a+x.n,0);
   let h='<div class="arc" id="arcdiag"><p>点游戏里的「更换」自动填队。护盾战排除当天已出战成员。捕获战另选六只，按攻值和属性估排，不自动开战。</p><h4>🛡️ 第 1 阶段：全服一起打护盾</h4><p class="sub">每天 3 次、每次 6 只、同一天每只只能上 1 次。按游戏公式（每只取物攻、特攻里高的那项，异色 ×1.1，每升 1 阶 ×1.15；时长 = 60 秒 × √(总和 ÷ 1300)，限 20~80 秒）：</p>';
   h+='<p>最强 6 只单次约 <b>'+r0.dmg.toLocaleString()+'</b> 点伤害（'+r0.dur.toFixed(1)+' 秒），今天 3 次不重复 18 只合计约 <b>'+day.toLocaleString()+'</b> 点（不含当天的追赶加成）。</p><div class="arc-team">'+chips(r0.team.map(x=>x.m))+'</div>';
@@ -3233,7 +3276,9 @@ function prep304(daily='',choices=D.guides.megaRaids.map(x=>({bid:+x.foe,title:x
   </div>`:'';
   const rules=panelFold699('raidRules86','捕获规则、奖励与官方备选',()=>
     '<p>普通捕获 → 精英 I 至 V → 异色捕获。'+(SNAP.client640?'两个捕获阶段分开计数，每胜一球，基础 1%。连续 250 球未中，下一球起每球再加 0.1 个百分点。树果不加成。':'每胜一球，每球 1%。')+'第 3 档拿边框，其余精英档拿至尊宝石。</p>'+legend103(),'');
-  const shield='<button class="chip shield699" data-jump="bosses" data-bo="493">阿尔宙斯 · '+esc(PCR.bjWhen(at))+' 北京时间 · 查看护盾队 ›</button>';
+  const view=SNAP.client640&&worldView866();
+  const shield='<button class="chip shield699" data-jump="bosses" data-bo="493">阿尔宙斯 · '+
+    (view?.n?'第 '+view.n+' 期 · ':'')+esc(view?view.label:PCR.bjWhen(at)+' 北京时间')+' · '+(view?.preview?'预排护盾队':view?'查看进度和配队':'查看护盾队')+' ›</button>';
   return '<section class="card" id="raid440" data-order="今日团体战">'+
     (event?.ids||currentEvent||current||MEGA_RAID_L.includes(+BOPEN)?selector+daily:daily+selector)+rules+shelf94().replace('class="card"','')+shield+'</section>';
 }
@@ -4243,7 +4288,32 @@ pcpAppBus588.on(document,'click',e=>{
   const plan=btn.closest('[data-ug-support689]')?support689?.floorPlan:route?.res?.plan;
   PCP.ugFloors745.show(btn,ready?SNAP:null,plan,nm,esc);
 });
+let ugGeodes867=false,geodePane867;
+function showGeodes867(){
+  const host=document.querySelector('#main [data-pcp-geodes867]');
+  if(!host||!ugGeodes867||TAB!=='ug')return;
+  const roster=ugView(),plan=ugDemand89&&roster.current?cacheGet('ugday')?.res:null;
+  const display={};
+  if(plan)supportCard689(plan,roster,display);
+  geodePane867??=PCInvestView.geodeView867();
+  geodePane867.mount(host,SNAP,display.day||plan,async()=>{
+    const r=await fetch((window.PCP_DATA_BASE||'data/')+'rewards.json',{cache:'no-cache'});
+    if(!r.ok)throw Error('rewards');
+    return r.json();
+  },ugDelay());
+}
+pcpAppBus588.on(document,'click',e=>{
+  const btn=e.target.closest?.('#main [data-geo-page867]');
+  if(TAB!=='ug'||!btn||!btn.isConnected)return;
+  const open=btn.dataset.geoPage867==='1';
+  if(open===ugGeodes867)return;
+  ugGeodes867=open;
+  if(open)ugDemand89=true;else geodePane867?.close();
+  render();
+});
 function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
+  const tabs=PCInvestView.geodeTabs867(ugGeodes867);
+  if(ugGeodes867)return tabs+'<section data-pcp-geodes867></section>';
   const prog=window.PCP_CACHE?PCP_CACHE.progress():{running:false};
   ugCache={};for(const b of C.ugBiomes()){const result=cacheGet('ug|'+b)?.res;
     ugCache[b]={r100:result?.team?{team:result.team.map(monBy),floor:result.floor}:null}}
@@ -4432,7 +4502,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
     h+=`<details class="why"><summary>看详情</summary><p class="sub">层数按游戏真实战斗引擎逐回合模拟你存档里宝可梦的真实等级、阶数、异色、口味糖与禁用招式。规则：100 层起对手满级，每 50 层多 1 阶（最高 5 阶），350 层后每层再 +1% 能力；每 10 层守护者固定取高一档等阶且能力 ×2（战前有营地，战后无额外营地）；250～400 层逐层增加额外野生战；异常状态跨战保留至营地恢复。倒下层号 = 最高通过层 + 1，通过层数 = 最高通过层 - 起点 + 1。</p></details>`;
     h+='</details>'}
   if(ugDemand89)h+='<details data-fold="theory84" class="card"><summary>地下毕业配队 · '+C.ugBiomes().length+' 个主题，点开看各区能打到哪层</summary><div data-ug-compare301></div></details>';
-  return h}
+  return tabs+h}
 // 队伍下面最多一行培养建议：和队伍、层数出自同一次计算（今天地下全天计划），只在练他自己的宝可梦真的能多打时才写
 function trainLine(b,res){const d=res||((cacheGet('ugday')||{}).res);return trainOne(d&&d.train&&d.train[b])}
 function trainOne(t){if(!t||!(t.d>0.5))return '';const m=monBy(t.u);
@@ -10230,6 +10300,7 @@ function findTask218(training=false){
     bar.append(btn);
   }
   const source=[
+    ['培养','地下晶洞规划','ug:geodes','至尊 传说 宝石 属性 顺序 开洞 天数 预测'],
     ['培养','地下十队先练谁','ug:roster','晶洞 宝石 过渡 最终 闪光 彩虹'],['培养','对战塔先练谁','tower:train','爬塔'],['培养','练级与升阶顺序','lv','喂糖 潜力'],
     ['挑战','宝可方块 · 培养与配队','bloc','十人队 方块队伍 先练谁 能量方块 宝可梦块'],['挑战','糖果工厂 · 培养与配队','candy','糖工 糖厂 先练谁'],['挑战','对战塔配队','tower','爬塔 24只'],['挑战','阿尔宙斯世界首领','bosses:target-493','世界boss 世界BOSS'],['挑战','首领配队和培养','bosses','传说 boss'],['挑战','BOSS 胜率计算器（自有+借宠调队）','bosscalc','胜率 计算器 借宠 试算 boss 队伍'],['挑战','传说超级闪光攻略','megashiny630','异色捕获 传说超级团体战'],['挑战','团体战配队','raids','团战'],['挑战','地下派遣与收益','ug','探险'],['挑战','主线通关','story','推图'],['挑战','联盟精英','league',''],
     ['饲育屋','闪光亲本补图鉴','breed','生蛋 异色 繁殖'],['饲育屋','孵蛋闪光预测','breed:eggs','孵化器 蛋序 生蛋 闪光蛋'],['饲育屋','多久能喂糖和满级','breed:eta','寄养 黄线'],
@@ -11090,6 +11161,8 @@ function pcpJumpTo(to,paint=true){
   }
   lastJump=to;lastJumpAt=Date.now();PJUMP='';
   parkGuide860=page==='breed'&&key==='fun';
+  ugGeodes867=page==='ug'&&key==='geodes';
+  if(ugGeodes867)ugDemand89=true;else geodePane867?.close();
   if(page==='mega'){
     MSEL=D.mega?.stones?.find(s=>s.k===key)?.k||null;
     MSCROLL=!!MSEL;
@@ -11795,6 +11868,7 @@ function paintMain(html,same){
 }
 let ugDemand89=false,scope89='',changingScope674=false;
 function syncScope89(){
+  if(TAB!=='ug'&&ugGeodes867){ugGeodes867=false;geodePane867?.close()}
   if(TAB!=='ug')ugDemand89=false;else if(!scope89.startsWith('ug|'))ugDemand89=true;
   const next=TAB+'|'+(TAB==='ug'?(ugDemand89?'on:'+ugPreference+':'+ugStartPref602+':'+(ugPreference==='mega'?ugGem745:''):false):TAB==='raids'||TAB==='bosses'?BOPEN:'');
   if(next===scope89)return;
@@ -11996,6 +12070,7 @@ function render(){
       const page=(TAB==='box'?shelf94():'')+f();let tip='';try{if(!parkGuide860&&TAB!=='candy'&&TAB!=='bloc'){if(TAB!=='raids'&&TAB!=='bosscalc'&&TAB!=='megashiny630'&&!(TAB==='lv'&&trainingView==='endgame'))tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='home'&&homeParts212?.token!==painted212?.token&&main.querySelector('[data-fold="todo164"][open],[data-fold="goals164"][open]')||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP||TAB==='lv'&&trainingView==='endgame'&&$('#endgame565-card')?._snap!==SNAP||TAB==='box'&&$('#boxg')?._snap!==SNAP){if(preserve)restore=anchor218(main);paintMain(html,same)}
       if(TAB==='breed'&&parkGuide860)PCP.penFun860.mount(main.querySelector('#park-guide860'),SNAP,D.species.sp,sprImg,esc);
       if(TAB==='wild'&&main.querySelector('[data-snipe-slot]')){syncSnipeLog();refreshSnipeBook()}
+      if(TAB==='ug'&&ugGeodes867)showGeodes867();
       if(TAB==='casino')refreshCasino2111();
       if(TAB==='megashiny630')mountMega630(document.getElementById('megashiny630-root'));
       if(TAB==='bosscalc'&&window.PCBossCalc584){const bcEl=document.getElementById('bc584-root');if(bcEl)window.PCBossCalc584.bindEvents(bcEl,bossCalcCtx584())}
@@ -12261,7 +12336,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     try{localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.owner',e)}
   }
   // The game adds eggServer after the save worker computes both signatures.
-  const resolverChanged749=SNAP&&!!SNAP.eggServer!==!!s.eggServer;
+  const resolverChanged749=SNAP&&(!!SNAP.eggServer!==!!s.eggServer||SNAP.localUnder689!==s.localUnder689);
   const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&!ownerChanged588&&!resolverChanged749&&sig===SNAPSIG&&src!=='manual'){if(!SNAP.readAt||s.readAt>=SNAP.readAt){
     SNAP.readAt=s.readAt;SNAP.savedAt435=s.savedAt435;
     refreshStamp435(SNAP);
@@ -12289,6 +12364,9 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     if(!calcChanged)carryPanel638(SNAP,s);
     else{SH=C.shinyCtx(s);ugCache=null;LASTCSIG=csig}
     clearDeferred572();SNAPSIG=sig;SNAP=s;
+    if(ugGeodes867){
+      if(calcChanged)showGeodes867();else geodePane867?.update(s);
+    }
     updateRouteNotice739(s,calcChanged);
     refreshStamp435(s);return;
   }
@@ -12384,10 +12462,15 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(document.hidden){HIDDENDIRTY=true;return}
   if(!calcChanged&&(TAB==='box'&&!document.querySelector('[data-box-care][open]')||TAB==='giant'&&giantViewMode!=='box'))return;
   render()}
-let dashboardDay=PCP.ugDate();
+let dashboardDay=PCP.ugDate(),worldDay866=PCP.wbDay736(Date.now());
 pcpEvery(()=>{
   const day=PCP.ugDate();
-  if(day===dashboardDay)return;
+  const world=PCP.wbDay736(Date.now()),changed=worldDay866!==world;
+  worldDay866=world;
+  if(day===dashboardDay){
+    if(changed&&SNAP?.client640&&!document.hidden&&['bosses','raids','lv','home'].includes(TAB)){BLC=null;render()}
+    return;
+  }
   dashboardDay=day;ugCache=null;rosterView=null;dailyFold486=null;todoOrigin727=readPoint727=null;MAINHTML=null;
   if(SNAP)render();
 },60000);
@@ -13659,6 +13742,7 @@ function restoreApp588(){
   }
 }
 function destroyApp588(persisted=false){
+  geodePane867?.close();
   clearPanelCache600();
   window.removeEventListener('pageshow',restoreApp588);
   pcpAppBus588.stop(persisted);

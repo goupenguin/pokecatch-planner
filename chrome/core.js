@@ -396,9 +396,17 @@ function godState736(mons,rows,s){
 // The game's world event resets at 18:00 in Paris. Subtracting a fixed
 // number of hours from UTC would misclassify the two DST weekends.
 let wbClock736;
+const wbHours866=new Map();
 function wbDay736(at){
+  // The Paris 18:00 reset and all modern offset changes fall on whole
+  // UTC hours. Cache both "now" and the series anchor, not player state.
+  const hour=Math.floor(at/36e5);
+  if(wbHours866.has(hour))return wbHours866.get(hour);
   wbClock736??=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
-  return wDayParis(at)-Number(+wbClock736.format(at)<18);
+  const value=wDayParis(at)-Number(+wbClock736.format(at)<18);
+  if(wbHours866.size>=8)wbHours866.clear();
+  wbHours866.set(hour,value);
+  return value;
 }
 function worldState736(s,cache,now=Date.now(),normal=0){
   const wb=s.wb||{},f=wb.fight,b=s.adv?.battle?.enemies?.[0];
@@ -428,10 +436,51 @@ function worldState736(s,cache,now=Date.now(),normal=0){
   const fresh=active&&counter?.ed===n&&counter.day===day;
   const used=fresh?Object.keys(counter.used||{}).filter(u=>counter.used[u]):[];
   const boost=two?1:+edition?.boost?.[day]||1;
-  const stale=!edition||stage==='over'&&!second&&!(cache?.at>=captureEnd);
+  const stale=!edition||stage==='over'&&!second&&!(cache?.at>=captureEnd)||
+    stage==='gone'&&!(cache?.at>0&&cache.at<864e13&&wbDay736(cache.at)>=wbDay736(now)-day+3);
+  // Only the public counters for the current shield are needed. Its HP
+  // exceeds 32 bits. Do not retain contributor names or the source row.
+  const source=two?sec:edition,hp=source?.hp,bars=two&&types?types.length:4;
+  let shield,tips;
+  if(active&&!stale&&Number.isSafeInteger(hp)&&hp>0&&Number.isSafeInteger(source.dealt)&&source.dealt>=0){
+    const remaining=Math.max(0,hp-source.dealt);
+    shield={hp,left:remaining,bars,barsLeft:Math.ceil(remaining/(hp/bars))};
+  }
+  if(stage==='capture'&&!stale&&Array.isArray(sec?.types)&&sec.types.length===3&&sec.types.every(valid)&&Array.isArray(sec.tips))
+    tips=sec.tips.filter(id=>Number.isSafeInteger(id)&&id>0&&!isGod736(id)).slice(0,36);
   return {types,hpx,live,phase:live?Math.max(0,Math.min(2,b.ph|0)):0,type,
     n,day,first:first||0,second,two,stage,fallAt,captureEnd,used,boost,caught,ready,stale,
+    ...(shield?{shield}:{}),...(tips?.length?{tips}:{}),
     left:active&&!stale&&(!two||ready)?Math.max(0,3-(fresh?+counter.n||0:0)):0};
+}
+// The January rules started during an existing series. The weekly counter
+// stays anchored to the game's original first Friday, including DST changes.
+function worldCalendar866(w,ev,now=Date.now()){
+  const announced=Date.parse(ev?.effectiveAt),anchor=Date.parse(ev?.firstEditionAt);
+  const first=Number.isSafeInteger(w?.first)&&w.first>0&&w.first<864e13?w.first:anchor||announced;
+  if(!Number.isFinite(first)||!Number.isSafeInteger(now)||now<0||now>=864e13)return null;
+  const launch=Math.max(announced||first,first);
+  const at=Math.max(launch,now),d=wbDay736(at)-wbDay736(first),day=d%7,n=1+Math.floor(d/7);
+  const pending=now<launch;
+  const valid=!pending&&w?.n===n&&!w.stale&&
+    (!(w.stage==='shield'||w.two)||w.day===day)&&
+    (w.stage!=='shield'||day<3)&&(w.stage!=='capture'||w.captureEnd>now);
+  return {n,day,pending,valid,launch};
+}
+function worldTips866(w,D){
+  const types=w?.types;
+  if(w?.stage!=='capture'||w.stale||!Array.isArray(types)||types.length!==3||
+     new Set(types).size!==3||!types.every(t=>t==='normal'||PLATE_TYPES252.includes(t)))return [];
+  const usable=i=>Number.isSafeInteger(i)&&!isGod736(i)&&!!D?.species?.sp?.[i];
+  const given=Array.isArray(w.tips)?w.tips.filter(usable):[];
+  if(given.length>=6)return given.slice(0,12);
+  const rows=types.map(t=>D?.eventRules569?.worldTips?.[t]);
+  if(!rows.every(Array.isArray))return [];
+  // Same stable interleaving as WorldBoss.trioTips. Never use a specific
+  // fight's shuffled order in place of this week's published type order.
+  const candidates=new Set();
+  for(let i=0;i<12;i++)for(const row of rows)if(usable(row[i]))candidates.add(row[i]);
+  return [...candidates].slice(0,12);
 }
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
@@ -561,9 +610,15 @@ function slim(raw,meta,reuse174=null){
     const guest=s?.mons?.find(m=>m?.lent);
     const loan=guest&&guest.uid==='f:'+guest.lent.from+':'+guest.lent.u?
       {u:guest.uid,i:guest.id,l:guest.level,r:guest.rank||0,s:+!!guest.shiny,...cleanSb559(guest.shiny,guest.sb),taste:guest.taste||null}:null;
-    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},...(!client640?{}:Number.isSafeInteger(S.under.opened?.[4])&&S.under.opened[4]>=0?{opened4:S.under.opened[4]}:S.under.opened==null||Array.isArray(S.under.opened)&&S.under.opened.length<=4?{opened4:0}:{}),shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
+    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
   if(under){
     if(client640){
+      const opened=S.under.opened;
+      for(const t of [3,4]){
+        const n=opened==null||Array.isArray(opened)&&opened.length<=t?0:opened[t];
+        if(Number.isSafeInteger(n)&&n>=0)under['opened'+t]=n;
+      }
+      if(S.under.geodes==null)under.geodes=[0,0,0,0,0];
       under.rules640=true;
       under.lootMask640=ugGate640(S.travel?.to,S.adv?.unlocked);
     }
@@ -5416,7 +5471,7 @@ G.PCP.wxEpoch739=wxEpoch739;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
-Object.assign(G.PCP,{isGod736,worldState736,wbDay736,refreshGod736,godBonus736});
+Object.assign(G.PCP,{isGod736,worldState736,wbDay736,worldCalendar866,worldTips866,refreshGod736,godBonus736});
 
 Object.assign(G.PCP,{wildFind842,sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
@@ -6246,8 +6301,9 @@ G.PCP.flushForecast100=forecast100.flush;
 // 0.6.251 app.242da9ca97 · only store numeric outcomes, never save data.
 // Each tier advances independently. Keep the original roll for variable pools.
 const rolls174=G.PCP.rewardStats174={draws:0};
+const streamKey174=(s,tag)=>forecast100.key(s,'251.174:'+tag);
 function stream174(s,tag,start,n,make){
-  const key=forecast100.key(s,'251.174:'+tag);
+  const key=streamKey174(s,tag);
   let R;
   const roll=(...args)=>{rolls174.draws++;return (R??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id))(...args)};
   return forecast100.windowOf(key,start,n,i=>make(roll,i));
@@ -6391,9 +6447,113 @@ function gemNote745(s,result,nowCount){
     (Number.isSafeInteger(before)?'。本批预计 '+before+' 个'+(before>=gap?'，够开到目标。':before?'，还差 '+(gap-before)+' 个。':'。'):'。按开洞顺序计算。');
 }
 Object.assign(G.PCP,{gemKey745,gemTarget745,gemOptions745,gemNote745});
+function gemRegions174(s,d,{done,open}=regions174(s,d)){
+  return done.length?done:Object.keys(d.by).filter(k=>open.has(k)&&s.story.unlocked>=d.by[k].first);
+}
+const gemPool174=(d,regions,t)=>[...new Set(regions.flatMap(k=>d.by[k].gems[t]))];
+// Opening spends one position of the original tier, irrespective of the
+// expedition, the order of collections, or upgrades from a lower tier.
+// Keep only the numeric picks in the existing local cache. A new region can
+// change their interpretation without consuming a position.
+function geodeOrder867(s,t,start,pool){
+  const tag='geode'+t,hits=new Map(pool.map(k=>[k,[]])),next=[];
+  const prior=forecast100.get(streamKey174(s,tag+':252'));
+  let missing=hits.size,i=0;
+  for(let count=32;count<=2048;count*=2){
+    const rolls=stream174(s,tag+':picks867',start,count,(R,n)=>prior?.[1]?.[n-prior[0]]?.[1]??R(tag,n,9)*2**53);
+    for(;i<count;i++){
+      const type=pool[Math.floor(rolls[i]/2**53*pool.length)],list=hits.get(type);
+      if(i<10)next.push(type);
+      if(list.length<3&&list.push(i+1)===3)missing--;
+      if(!missing&&i>=9)return {hits,next};
+    }
+  }
+  return {hits,next};
+}
+function geodeSupply867(s,t,result,options){
+  const u=s.under,now=options.now??Date.now(),day=ugDate(now),delay=options.delay||0;
+  const stock=Math.max(0,+u.geodes?.[t]||0),returns=new Map(),routes=new Map();
+  const dayOf=end=>end<=now?1:1+(Date.parse(ugDate(end))-Date.parse(day))/86400000;
+  const add=(map,when,n)=>{if(Number.isFinite(when)&&n>0)map.set(when,(map.get(when)||0)+n)};
+  const slots=(u.slots||[]).filter(r=>r?.rc==null&&r.trip&&r.loot&&Number.isFinite(r.end)&&r.end>0);
+  const order=slots.slice().sort((a,b)=>a.end-b.end).map(r=>r.bay);
+  const pending=G.PCP.ugKnownSettlement252({...s,under:{...u,slots}},order);
+  for(const r of pending.rows)add(returns,dayOf(r.end),r.geo[t]);
+  const perDay=8+Math.min(2,u.extra||0),limit=Math.max(0,perDay-(u.sent||0));
+  const step=t===4?'mega':'direct';
+  // The native loan picker carries a classified loot receipt. Its public
+  // panel projection exposes only the two numbers, with no player fields.
+  const amount=r=>r?.current535?r.fixed252?.loot?.geo?.[t]??r[step]:r?.[step];
+  const valid=result?.goal===ugGoal(s)&&!result.over&&!result.budgetLimited&&
+    Array.isArray(result.route)&&result.route.length>0&&result.route.length<=limit&&
+    (!result.gem745||result.gem745.type===s.ugGem745)&&
+    result.route.every(r=>Number.isFinite(amount(r))&&amount(r)>=0&&Number.isFinite(r.floor)&&Number.isFinite(r.start));
+  const reset=valid&&ugReset479(result,u,now,delay);
+  let count=0,sum=0,duration=0,peak=0;
+  function sample(floor,start,seconds){
+    if(!Number.isFinite(floor)||!Number.isFinite(start)||!(seconds>0))return;
+    const ev=G.PCC?.ugLootEV?.(floor,start,u,true)?.['geode'+t];
+    if(Number.isFinite(ev)){
+      count++;sum+=ev;duration+=seconds+Math.min(60,Math.max(0,delay))*60;
+      peak=Math.max(peak,Math.ceil(floor));
+    }
+  }
+  if(reset)for(const [i,r] of result.route.entries()){
+    const dep=reset.departures[i];
+    if(dep.delay==null)continue;
+    if(dep.today)add(routes,dayOf(now+(dep.delay+r.seconds)*1000),amount(r));
+    // Future themes are unknown. Use ordinary floor rates, not a fortunate
+    // (or empty) fixed drop repeated over and over for every later day.
+    sample(r.floor,r.start,r.seconds);
+  }
+  const exhausted=u.day===day&&!limit;
+  if(exhausted)for(const r of slots)if(r.start>0)sample(r.trip.last,r.from,(r.end-r.start)/1000);
+  const pace=count&&duration?Math.min(perDay,(1+(u.extra||0))*86400*count/duration):0;
+  const manual=Number.isFinite(options.daily)&&options.daily>0&&options.daily<=10000;
+  const daily=manual?options.daily:count?sum/count*pace:0;
+  const today=routes.get(1)||0,first=manual&&!reset&&!exhausted?1:2;
+  const arrivals=[...new Set([...returns.keys(),...routes.keys()])].sort((a,b)=>a-b);
+  function estimate(at){
+    const need=Math.max(0,at-stock);
+    if(!need)return {at,need,day:0,source:'stock'};
+    let left=need;
+    const eta=()=>daily>0?first-1+Math.max(1,Math.ceil(left/daily-1e-10)):null;
+    for(const day of arrivals){
+      const earlier=eta();
+      if(earlier&&earlier<day)return {at,need,day:earlier,source:'daily'};
+      left-=returns.get(day)||0;
+      if(left<=1e-9)return {at,need,day,source:'return'};
+      left-=routes.get(day)||0;
+      if(left<=1e-9)return {at,need,day,source:'route'};
+      if(eta()&&eta()<=day)return {at,need,day,source:'daily'};
+    }
+    return {at,need,day:eta(),source:daily?'daily':'unknown'};
+  }
+  return {estimate,info:{stock,pending:pending.total.geo[t],returnToday:returns.get(1)||0,
+    today,carry:[...routes.values()].reduce((a,b)=>a+b,0)-today,daily,manual,pace,
+    planned:!!reset,exhausted,perDay,sample:count,peak,first,nextAt:reset?.nextAt??resetAt479(now,day)}};
+}
+G.PCP.geodePlan867=(s,d,t,result,options={})=>{
+  const fail=issue=>({tier:t,issue,next:[],rows:[]});
+  const u=s?.under,opened=u?.['opened'+t];
+  if(!s?.client640||s.localUnder689!==true||s.eggServer||s.lockOnly)
+    return fail('当前版本或服务器开洞顺序未核实，暂不预测。');
+  if(!u||![3,4].includes(t)||!counter174(opened)||!ugOwner(s)||
+    [s.seed.id,s.seed.since].some(v=>v==null||v==='')||!Array.isArray(u.geodes)||
+    (u.geodes[t]!=null&&!counter174(u.geodes[t])))
+    return fail('请打开地下通道，同步当前存档的晶洞库存和开洞次数。');
+  if(!d?.by||!d.top||t===3&&!Number.isFinite(s.story?.unlocked))return fail('等待地区进度和晶洞奖池。');
+  const keys=t===4?d.top:gemPool174(d,gemRegions174(s,d),t);
+  const pool=keys.map(k=>k.split(':')[0]);
+  if(!pool.length||pool.some(k=>!gemChoice745(k)))return fail('当前地区没有可核实的这档宝石。');
+  const {hits,next}=geodeOrder867(s,t,opened,pool),{estimate,info}=geodeSupply867(s,t,result,options);
+  const rows=CS_GEM_TYPES.map(type=>({type,name:CS_TYPE_ZH[type],available:hits.has(type),
+    stock:Math.max(0,+u.gems?.[type+':'+t]||0),hits:(hits.get(type)||[]).map(estimate)}));
+  return {tier:t,opened,next,rows,...info};
+};
 function rewardUnderground174(s,p,d){
-  const {done,open}=regions174(s,d),regions=done.length?done:Object.keys(d.by).filter(k=>open.has(k)&&s.story.unlocked>=d.by[k].first);
-  const pool=[0,1,2,3].map(t=>[...new Set(regions.flatMap(k=>d.by[k].gems[t]))]);
+  const info=regions174(s,d),{done}=info,regions=gemRegions174(s,d,info);
+  const pool=[0,1,2,3].map(t=>gemPool174(d,regions,t));
   pool.push(d.top);
   if(!s.client640)for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
   const bits=d.stones.map(k=>Number(!!s.mega?.g?.[k])+2*Number(!!s.mega?.s?.[k]));
@@ -8558,7 +8718,7 @@ P.dailyTiles=(s,now=Date.now())=>{
     if(ready||left||!known)add('ug','ug','⛏️','地下',ready?'领'+ready:known?left:'待核',ready||!known?0:max,
       '地下通道 · 可领 '+ready+' 队 · '+(known?'还可派 '+left+' 趟':'派遣次数待同步'));
   }
-  if(s.world736?.n&&!s.world736.stale&&badges.includes('Maître Sinnoh')){
+  if(s.world736?.n&&!s.world736.stale&&(!s.world736.first||worldCalendar866(s.world736,null,now)?.valid)&&badges.includes('Maître Sinnoh')){
     const w=s.world736;
     if(w.left)add('world','raids','🌐',w.two?'二盾':'护盾',w.left,3,'阿尔宙斯 · '+(w.two?'第二面护盾':'第一面护盾')+'今天还可打 '+w.left+' 次');
     if(w.stage==='capture'&&!w.caught&&!(w.ready&&(w.two||w.second))&&w.captureEnd>now)add('worldCatch','raids','🌐','捕获','开放',0,'阿尔宙斯 · 距捕获结束约 '+Math.ceil((w.captureEnd-now)/60000)+' 分钟');
