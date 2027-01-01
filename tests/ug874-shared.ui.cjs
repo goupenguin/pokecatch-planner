@@ -92,6 +92,29 @@ async function run(browser){
       await page.screenshot({path:path.join(shots,engine+'-'+name+'-'+width+'.png')});
     }
   }
+  // This extra, lazily rendered list lives on the same page as the ten
+  // teams. Leave its bench open during the change so stale data is visible.
+  await open();
+  const eg=require('../chrome/data/endgame565.json');
+  const b=Object.keys(eg.ug).find(k=>JSON.stringify(eg.ugBench[k])!==JSON.stringify(eg.allMega.ugBench[k]));
+  assert(b);
+  const comparison=page.locator('[data-fold="theory84"]');
+  const zone=comparison.locator('[data-theo-ug="'+b+'"]');
+  const bench=zone.locator('[data-fold631="'+b+'-bench"]');
+  for(const el of [comparison,zone,bench]){
+    await el.waitFor();
+    if(!await el.evaluate(e=>e.open))await el.locator('>summary').click();
+  }
+  for(const mode of ['obtainable','all','obtainable']){
+    const button=page.locator('[data-ug302] [data-ugmode="'+mode+'"]');
+    if(await button.getAttribute('aria-pressed')!=='true')await button.click();
+    await page.locator('[data-ug302] [data-ugmode="'+mode+'"][aria-pressed=true]').waitFor();
+    await bench.locator('[data-mon631]').nth(14).waitFor();
+    const data=mode==='all'?eg.allMega:eg;
+    assert((await comparison.locator('[data-ug-compare301] p').first().innerText()).includes(mode==='all'?'含全传说 Mega':'当前可得'));
+    assert.deepEqual(await bench.locator('[data-mon631]').evaluateAll(ns=>ns.map(n=>n.dataset.mon631)),data.ugBench[b].map(p=>p.join(':')));
+  }
+  console.log('PASS',engine,'open zone and 15 substitutes in both directions');
   for(const [width,height] of [[390,844],[820,1180],[1280,800],[320,740]]){
     await page.setViewportSize({width,height});
     for(const mode of ['obtainable','all']){
