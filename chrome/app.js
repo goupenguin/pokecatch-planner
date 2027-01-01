@@ -8501,6 +8501,30 @@ function wildPanel(){
     const index=list.findIndex(point=>point.at===it.at);
     if(index>=0){byUid.set(it.uid,index);periodCount=Math.max(periodCount,index+1)}
   }
+  // Keep the period row reachable while the queue is open or the detailed
+  // encounter panel is collapsed. The detailed board below may be hidden in
+  // those states, but the seven fixed entry points and the real 48-hour
+  // bookings must stay visible without opening another drawer.
+  const alwaysPeriodHtml883=()=>{
+    if(editing||!huntByPeriod||guide105)return '';
+    const count=Math.max(WPERIOD_COUNT,periodCount);
+    const bookings=PCP.wildBookingStrip883?.(qItems,{n0,now,forecast,periodOf:it=>byUid.get(it.uid)})||[];
+    const buttons=Array.from({length:count},(_,i)=>{
+      const active=WPERIOD===i, booked=qItems.some(it=>!it.normal506&&byUid.get(it.uid)===i);
+      return `<button type="button" data-wperiod="${i}" aria-label="第 ${i+1} 期" aria-pressed="${active}">${i+1}${booked?' ✓':''}</button>`;
+    }).join('');
+    const cards=bookings.map(it=>{
+      const period=Number.isInteger(it.period)?'第 '+(it.period+1)+' 期':'预约';
+      const eta=it.unknown?'测速后显示':(etaFor(it.left)?.clock||'待同步');
+      const target=wildName(it.formId||it.id);
+      const body='<b>'+esc(period)+'</b><strong>'+esc(target)+'</strong><small>'+esc(eta)+(it.uid===activeLock?.uid?' · 当前执行':' · 已预约')+'</small>';
+      return Number.isInteger(it.period)?'<button type="button" data-wperiod="'+it.period+'" aria-label="跳到'+esc(period)+' '+esc(target)+'">'+body+'</button>':'<span>'+body+'</span>';
+    }).join('');
+    return '<div class="ws-period ws-compact ws-period-always883" data-ws-period-always883>'+buttons+'</div>'+
+      '<div class="ws-bookings883 ws-bookings-always883" data-ws-bookings883><div class="ws-bookings-head"><b>未来 48 小时预约</b><small>'+
+      (bookings.some(x=>x.unknown)?'测速未完成的预约先保留':'按实测到达时间筛选')+
+      '</small></div>'+(cards||'<span class="ws-bookings-empty">暂无实际预约</span>')+'</div>';
+  };
   function periodButton(it){
     if(it.normal506)return '<small>普通 · '+(it.normal506==='add'?'数量 +1':'首次收录')+'</small>';
     const i=byUid.get(it.uid);
@@ -8641,7 +8665,7 @@ function wildPanel(){
     const last=wildView?.owner===owner?wildView:null;
     wildView={owner,snap690:SNAP,period:WPERIOD,reg:WREG,more690:last?.more690,species717:last?.species717};
     PCP.stopWild521?.();
-    return queueHtml+'</div></section>';
+    return queueHtml+alwaysPeriodHtml883()+'</div></section>';
   }
   const regs=predict(WPERIOD,[...wantRegs]);
   const shown=WREG==='all'?openRegions.map(([reg])=>reg):[WREG];
@@ -8938,7 +8962,8 @@ function wildPanel(){
   <p>队列按野生序号自动切图，只替换野生序号相同的目标。游走、活动、传说区域和训练家战不消耗普通野生序号。</p></details></div>`;
   const book=!guide105&&!editing?bookSlot:'';
   const pickHtml=(boardOpen?'':modes)+h+book;
-  return queueHtml+'</div><div data-order="挑选目标">'+pickHtml+(ordinary?(inline?'':ordinaryPanel506(owner,false))+livingCard679:'')+'</div></section>';
+  const closedPeriodHtml883=!huntOpen&&!editing&&!guide105?alwaysPeriodHtml883():'';
+  return queueHtml+'</div><div data-order="挑选目标">'+closedPeriodHtml883+pickHtml+(ordinary?(inline?'':ordinaryPanel506(owner,false))+livingCard679:'')+'</div></section>';
 }
 
 // Keep the existing controls and their event handlers. Closed sections have no

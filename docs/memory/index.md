@@ -4,7 +4,8 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
-|UX883|??????48???? ?1?7? ?????? ???? ????? ??? ????????|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/ux883-shiny-trade.test.cjs QA-UX883.md|
+|UX885|闪光狙击 常驻 1～7 期按钮 未来48小时预约 队列展开 面板收起|chrome/app.js chrome/core.js|tests/ux883-shiny-trade.test.cjs QA-UX885.md|
+|UX883|闪光狙击 未来48小时 预约 七期 交换状态 到点待核对 挂单分组|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/ux883-shiny-trade.test.cjs QA-UX883.md|
 
 |ARC878|阿尔宙斯 个人团战 当期属性 待同步 三属性 查本期属性 公开进度 跨期 异色捕获|chrome/raid417.js chrome/app.js chrome/calc.js chrome/boss-calc584.js|tests/arc873.test.cjs tests/arc873.ui.cjs QA-ARC878.md|
 |UG874|地下十队 最终版 全闪光 终极培养 30只 36只 收集 口味 重复主题 64趟 瘦身 SIZE855 precompute-endgame565.cjs|chrome/core.js chrome/compute.js chrome/app.js chrome/endgame-view565.js chrome/worker.js chrome/calc.js chrome/bg.js chrome/planner-store569.js scripts/classic-build.cjs|tests/ug874-shared.test.cjs tests/ug874-shared.ui.cjs tests/ug874-perf.cjs tests/plan663-ug-all.cjs tests/size855.test.cjs QA-UG874.md|
