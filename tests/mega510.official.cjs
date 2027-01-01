@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const OFFICIAL_PATH = path.join(ROOT,'dist',process.env.PCP_PUBLIC510 || 'public509-app.js');
+const OFFICIAL_PATH = process.env.PCP_PUBLIC_APP || path.join(ROOT,'dist',process.env.PCP_PUBLIC510 || 'public509-app.js');
 const plain = x => x && typeof x === 'object' ? JSON.parse(JSON.stringify(x)) : x;
 const loadSource = file => fs.readFileSync(path.join(ROOT,file),'utf8').replace(/\r\n/g,'\n');
 
@@ -50,7 +50,7 @@ const { PCP, PCC, PCR } = runtimeCtx;
 const live = JSON.parse(loadSource('chrome/data/live.json'));
 const megaJson = JSON.parse(loadSource('chrome/data/mega.json'));
 const routeJson = JSON.parse(loadSource('chrome/data/route.json'));
-const officialSrc = fs.readFileSync(OFFICIAL_PATH, 'utf8');
+const {loadOfficialBundle}=require('../scripts/audit-official569.cjs');
 
 const HOUR = 3600000;
 const DAY = Date.parse('2026-12-22T12:10:00+08:00');
@@ -65,67 +65,17 @@ function sliceBetween(src, start, end) {
 }
 
 function createOfficialWorld(trainer, initialMega) {
-  const idxSince = officialSrc.indexOf('y.trainer?.since');
-  assert(idxSince > 0, 'official fixedRoll seed binding');
-  const voStart = officialSrc.lastIndexOf('function ', idxSince);
-  const hashStart = officialSrc.lastIndexOf('const ', voStart);
-  const qnEnd = officialSrc.indexOf(';function ', idxSince);
-  const hashBlock = officialSrc.slice(hashStart, qnEnd);
-  const rollName = officialSrc.slice(idxSince).match(/,([\w$]+)=\([\w$]+,[\w$]+,[\w$]+=0\)=>/)?.[1];
-  assert(rollName, 'official fixedRoll function name');
-
-  const cfg = sliceBetween(officialSrc, 'MEGA_CHAPTER:{', '},STALL_ROUNDS:') + '}';
-  const wxName = officialSrc.match(/chance:\(([\w$]+),([\w$]+)\)=>([\w$]+)\(\1\+"\|"\+\2\)/)?.[3];
-  assert(wxName, 'official weather binding');
-  const wxHash = Array.from(
-    officialSrc.matchAll(/([\w$]+)=[\w$]+=>\{let [\w$]+=2166136261;[^{}]+?\/4294967296\}/g)
-  ).find(m => m[1] === wxName)?.[0];
-  assert(wxHash, 'official weather hash function');
-  const mcBind = sliceBetween(officialSrc, 'a.MegaChapters=function()', ',a.Sfx=');
-
-  const S = {
-    trainer: { ...trainer },
-    adv: { unlocked: 200 },
-    mega: initialMega !== undefined ? structuredClone(initialMega) : undefined
-  };
-  let curSlot = 0, curWeather = null;
-  const world = {
-    saves: 0,
-    setSlot(slot, weather = null) { curSlot = slot; curWeather = weather; },
-    a: {
-      Game: { S, regionDone: () => true, save: () => { world.saves++; }, fixedRoll: null },
-      Mega: {
-        open: () => true,
-        found(key, sh) {
-          const bag = (S.mega || {})[sh ? 's' : 'g'] || {};
-          const v = bag[key];
-          return Array.isArray(v) ? ((+v[0] || 0) + (+v[1] || 0) > 0) : (+v || 0) > 0;
-        },
-        give(key, sh, n = 1) {
-          const m = S.mega || (S.mega = { g: {}, s: {} });
-          const bag = sh ? (m.s || (m.s = {})) : (m.g || (m.g = {}));
-          const cur = Array.isArray(bag[key]) ? bag[key] : [0, 0];
-          bag[key] = [Math.max(0, Math.floor(+cur[0] || 0)) + n, Math.max(0, Math.floor(+cur[1] || 0))];
-          world.a.Game.save();
-          return true;
-        }
-      },
-      STORY: {
-        CHAPTERS: live.raids.map(r => ({
-          name: r.chapter, reg: r.reg, steps: r.at.map(nm => ({ kind: 'route', name: nm }))
-        }))
-      },
-      CONFIG: { MAX_LEVEL: 100 }
-    }
-  };
-  vm.runInNewContext(`a.CONFIG={${cfg},MAX_LEVEL:100};`, world, { timeout: 1000 });
-  vm.runInNewContext(`const y=a.Game.S;${hashBlock};a.Game.fixedRoll=${rollName};`, world, { timeout: 1000 });
-  vm.runInNewContext(
-    `const ${wxHash};a.WEATHER={chance:(k,t)=>${wxName}(k+"|"+t),slot:()=>curSlotFn(),current:()=>curWxFn(),endsAt:()=>(curSlotFn()+1)*3600000};${mcBind}`,
-    Object.assign(world, { curSlotFn: () => curSlot, curWxFn: () => curWeather }),
-    { timeout: 1000 }
-  );
-  return world;
+  const a=loadOfficialBundle(OFFICIAL_PATH).win;
+  const s=a.Game.reset();
+  s.trainer={...trainer};a.Adventure.ensure();s.adv.unlocked=200;
+  if(initialMega!==undefined)s.mega=structuredClone(initialMega);
+  a.Game.regionDone=a.Mega.open=()=>true;
+  a.Game.save=()=>{};
+  return {a,setSlot(slot,weather=null){
+    a.WEATHER.slot=()=>slot;
+    a.WEATHER.current=()=>weather;
+    a.WEATHER.endsAt=()=>(slot+1)*3600000;
+  }};
 }
 
 // Build patched helpers from chrome/game.js, chrome/farm-worker.js, chrome/app.js
@@ -136,7 +86,7 @@ const gameFx = new Function(
   'const sim94={key:()=>null,get:()=>null,put:()=>{}};' +
   sliceBetween(gameSrc, 'function dexMegaRows(', 'function installDexMega(') + '\n' +
   sliceBetween(gameSrc, '  function syncLeg201(', '  function legSimAsk(') + '\n' +
-  sliceBetween(gameSrc, '  function catchOdds305(', '  function legLines(') + '\n' +
+  sliceBetween(gameSrc, '  function legProfile658(', '  function legLines(') + '\n' +
   sliceBetween(gameSrc, '  function legLines(', '  function lines(') + '\n' +
   sliceBetween(gameSrc, '  function chapterLine441(', '  function clearBoss201(') + '\n' +
   'return {dexMegaRows,legCnt,legKey,settle92,encounter201,legNote,bossWindow445,legLines,chapterLine441,' +

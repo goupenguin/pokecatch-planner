@@ -134,10 +134,14 @@ function wildShinyEnemy(a){
 // nextWild initializes a missing counter at battle start. Wait for that
 // receipt instead of turning a partial save into encounter zero.
 function wildCounter(S){return Number.isSafeInteger(S.wildN)&&S.wildN>=0?S.wildN:null}
+function padRaidDay(a){
+  const e=a?.event;
+  return !a?.paused&&!a?.zone&&a?.battle?.raid&&e?.raid&&e.reg?e.date:null;
+}
 function wildProgress(S){
   const a=S.adv;if(!a)return null;
   const b=a.battle,raid=raidBattle207(a),wild=!!(b&&b.kind==='wild'&&!raid&&!a.zone&&!a.event&&!a.tower&&!a.league),shiny=wild?b.enemies?.find(e=>e?.shiny):null;
-  return {ch:+a.chapter||0,nodeName:a.nodes?.[+a.node||0]?.name||null,node:+a.node||0,nodes:(a.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!b,battleKind:b?.kind||null,battleWk:Number.isInteger(b?.wk)?b.wk:null,battleShiny:!!shiny,...(wild&&!shiny&&b.enemies?.length===1&&b.enemies[0]?.uid?{battleTag508:inputHash(String(b.enemies[0].uid))}:{}),battleEnemyId:(shiny||b?.enemies?.[0])?.id??null,wildBattle:wild,raidBattle:raid,...(wild&&Number.isFinite(b.rate)&&b.rate>=0?{wildRate:b.rate}:{}),...(wild&&a.capture?.on===false?{captureOff:true}:{}),...(a.tower?.kind==='candy'&&!a.event&&!a.zone&&!a.league?{towerKind:'candy'}:{}),why:a.event?'活动':a.zone?'传说区域':a.tower?'对战塔':a.league?'精英联盟':raid?'团体战':''};
+  return {ch:+a.chapter||0,nodeName:a.nodes?.[+a.node||0]?.name||null,node:+a.node||0,nodes:(a.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!b,battleKind:b?.kind||null,battleWk:Number.isInteger(b?.wk)?b.wk:null,battleShiny:!!shiny,...(wild&&!shiny&&b.enemies?.length===1&&b.enemies[0]?.uid?{battleTag508:inputHash(String(b.enemies[0].uid))}:{}),battleEnemyId:(shiny||b?.enemies?.[0])?.id??null,wildBattle:wild,raidBattle:raid,...(b?.raid&&padRaidDay(a)?{padDay:a.event.date}:{}),...(wild&&Number.isFinite(b.rate)&&b.rate>=0?{wildRate:b.rate}:{}),...(wild&&a.capture?.on===false?{captureOff:true}:{}),...(a.tower?.kind==='candy'&&!a.event&&!a.zone&&!a.league?{towerKind:'candy'}:{}),why:a.event?'活动':a.zone?'传说区域':a.tower?'对战塔':a.league?'精英联盟':raid?'团体战':''};
 }
 function questItems(S){return {'axew-fang':+S.items?.['axew-fang']||0,'zygarde-cell':(+S.items?.['zygarde-cell']||0)+(+S.link?.stash?.items?.['zygarde-cell']||0)}}
 function lockSnapshot(S,prior174){
@@ -6059,75 +6063,20 @@ function ugGemUsable559(type,tier,mons){
   return Array.isArray(mons)&&mons.some(m=>+(m?.i??m?.id)===49307);
 }
 const LEGEND_PITY559=Object.freeze({FROM:250,STEP:0.001});
-// Precompute per berry, never per roster. Conditional chance of k more misses
-// after t throws is survival[t+k] / survival[t]. Beyond the cap the chance
-// per throw is constant, so keep just a short tail (error below 1e-15).
-const curves658=new Map();
-const cap658=LEGEND_PITY559.FROM-1+Math.ceil((.6-3/255)/LEGEND_PITY559.STEP);
-function legendCurve658(m){
-  const cached=curves658.get(m);
-  if(cached)return cached;
-  const end=cap658+Math.ceil(Math.log(1e-15)/Math.log1p(-.6*m));
-  const survival=new Float64Array(end+1),mean=new Float64Array(cap658+1);
-  const q50=new Uint16Array(cap658+1),q90=new Uint16Array(cap658+1);
-  survival[0]=1;
-  for(let t=0;t<end;t++)survival[t+1]=survival[t]*(1-legendRate658(t,m));
-  let a=1,b=1;
-  for(let t=0;t<=cap658;t++){
-    while(survival[a]>(.5+1e-12)*survival[t])a++;
-    while(survival[b]>(.1+1e-12)*survival[t])b++;
-    q50[t]=a-t;q90[t]=b-t;
-  }
-  mean[cap658]=1/(.6*m);
-  for(let t=cap658-1;t>=0;t--)mean[t]=1+(1-legendRate658(t,m))*mean[t+1];
-  const curve={survival,mean,q50,q90};
-  if(curves658.size>=3)curves658.delete(curves658.keys().next().value);
-  curves658.set(m,curve);
-  return curve;
-}
+// The full snapshot always supplies a dictionary, including before the first throw.
+// Partial views without that dictionary cannot distinguish zero from unknown.
+G.PCP.legendThrows=function(s,id){
+  const tries=s?.legTries;
+  if(!tries||typeof tries!=='object'||Array.isArray(tries))return null;
+  if(!Object.hasOwn(tries,id))return 0;
+  const n=tries[id];
+  return Number.isSafeInteger(n)&&n>=0?n:null;
+};
 function legendPity658(t){return Math.max(0,t-LEGEND_PITY559.FROM+1)*LEGEND_PITY559.STEP}
 function legendRate658(t,m){return Math.min(1,Math.min(.6,3/255+legendPity658(t))*m)}
-// After n battles only the wins consume a ball. Average the chance of still
-// missing over Binomial(n,win), starting at its mode to avoid underflow.
-function stillMissing658(n,win,misses,start){
-  const mode=Math.floor((n+1)*win),lose=1-win;
-  let sum=1,miss=misses[start+mode]||0;
-  for(let k=mode,w=1;k>0;k--){
-    w*=k*lose/((n-k+1)*win);
-    if(w<1e-17)break;
-    sum+=w;miss+=w*(misses[start+k-1]||0);
-  }
-  for(let k=mode,w=1;k<n;k++){
-    w*=(n-k)*win/((k+1)*lose);
-    if(w<1e-17)break;
-    sum+=w;miss+=w*(misses[start+k+1]||0);
-  }
-  return miss/sum/misses[start];
-}
 // Normal and shiny forms have separate counters. Unlike ordinary legends,
 // these throws ignore berries and the rate can rise all the way to 100%.
 function megaRate640(t){return Math.min(1,.01+Math.max(0,t-249)*.001)}
-const megaCurves640=new Map();
-function megaCurve640(tries){
-  const start=Math.min(1239,Math.max(0,Math.floor(+tries||0)));
-  if(megaCurves640.has(start))return megaCurves640.get(start);
-  // Work relative to the current counter. The unconditional survival from
-  // zero is smaller than Number.MIN_VALUE near the last guaranteed throw.
-  const survival=[1];
-  let q50=0,q90=0,mean=0;
-  for(let i=0;survival[i]>1e-16;i++){
-    mean+=survival[i];
-    const left=survival[i]*(1-megaRate640(start+i));
-    survival.push(left);
-    if(!q50&&left<=.5)q50=i+1;
-    if(!q90&&left<=.1)q90=i+1;
-  }
-  const rate=megaRate640(start);
-  const result={survival,q50,q90,mean,rate};
-  if(megaCurves640.size>=16)megaCurves640.delete(megaCurves640.keys().next().value);
-  megaCurves640.set(start,result);
-  return result;
-}
 function megaCapture640(s,id,shiny=false){
   const e=s?.elite?.[id],c=shiny?e?.cx:e?.mc;
   const t=(shiny?s?.cxTries:s?.mcTries)?.[id]?.tries??c?.tries??(!shiny&&e?.mcTries);
@@ -6135,62 +6084,23 @@ function megaCapture640(s,id,shiny=false){
 }
 function megaOddsFromTries640(t,eligible=true,caught=false){
   const tries=Number.isFinite(+t)?Math.max(0,Math.floor(+t)):0;
-  const {rate,q50,q90,mean}=megaCurve640(eligible?tries:0);
-  return {tries,rate,q50,q90,mean:Math.round(mean),pity:Math.max(0,rate-.01),caught,eligible,mega:true};
-}
-function legendBattles658(tries,mult,win,mega=false){
-  if(!Number.isFinite(win)||win<=0||win>1||!Number.isFinite(tries)||tries<0||
-     !Number.isFinite(mult)||mult<1||mult>1.5)return null;
-  const raw=mega?0:Math.min(cap658,Math.floor(tries)),c=mega?megaCurve640(tries):legendCurve658(mult);
-  if(c.at===raw&&c.win===win)return c.result;
-  const rate=mega?c.rate:legendRate658(raw,mult);
-  function at(tail,min){
-    if(win===1)return min;
-    let lo=min,hi=Math.max(min,Math.ceil(Math.log(tail)/Math.log1p(-win*rate)));
-    if(!Number.isSafeInteger(hi))return null;
-    if(hi<=LEGEND_PITY559.FROM-(mega?tries:raw))return hi;
-    while(lo<hi){
-      const mid=lo+Math.floor((hi-lo)/2);
-      if(stillMissing658(mid,win,c.survival,raw)<=tail+1e-12)hi=mid;
-      else lo=mid+1;
-    }
-    return lo;
-  }
-  const q50=at(.5,mega?c.q50:c.q50[raw]),q90=at(.1,mega?c.q90:c.q90[raw]);
-  if(!q50||!q90)return null;
-  c.at=raw;c.win=win;
-  return c.result=Object.freeze({q50,q90,mean:Math.round((mega?c.mean:c.mean[raw])/win)});
+  const rate=megaRate640(eligible?tries:0);
+  return {tries,rate,pity:Math.max(0,rate-.01),caught,eligible,mega:true};
 }
 function legendCatch559(tries,mult=1,opts={}){
   const raw=Math.max(0,Math.floor(+tries||0)),m=Number.isFinite(+mult)&&+mult>0?+mult:1;
   const eligible=!(opts?.wb||opts?.shiny||opts?.mcap||opts?.elite||opts?.chroma||opts?.mega||opts?.roam);
   const pity=eligible?legendPity658(raw):0;
   const rate=eligible?legendRate658(raw,m):Math.min(.6*m,(opts?.mcap?15/255:3/255)*m);
-  if(!(rate>0)||rate>=1)return {tries:raw,eligible,pity,rate:Math.min(1,Math.max(0,rate)),q50:1,q90:1,mean:1};
-  if(!eligible){
-    const lg=Math.log(1-rate);
-    return {tries:raw,eligible:false,pity:0,rate,q50:Math.max(1,Math.ceil(Math.log(0.5)/lg)),q90:Math.max(1,Math.ceil(Math.log(0.1)/lg)),mean:Math.round(1/rate)};
-  }
-  if(m>=1&&m<=1.5){
-    const t=Math.min(raw,cap658),curve=legendCurve658(m);
-    return {tries:raw,eligible:true,pity,rate,q50:curve.q50[t],q90:curve.q90[t],mean:Math.round(curve.mean[t])};
-  }
-  // Keep custom modifiers outside the in-game range out of the shared tables.
-  let survive=1,q50=0,q90=0,mean=0;
-  for(let n=1;n<=4000&&survive>1e-12;n++){
-    mean+=survive;survive*=1-legendRate658(raw+n-1,m);
-    if(!q50&&survive<=.5+1e-12)q50=n;
-    if(!q90&&survive<=.1+1e-12)q90=n;
-  }
-  return {tries:raw,eligible:true,pity,rate,q50:q50||1,q90:q90||1,mean:Math.round(mean)};
+  return {tries:raw,eligible,pity,rate:Math.min(1,Math.max(0,rate))};
 }
-Object.assign(G.PCP,{GEM_SHARDS559,ugGemShards559,ugGemUsable559,LEGEND_PITY559,legendCatch559,legendBattles658,megaRate640,megaCapture640,megaOddsFromTries640});
+Object.assign(G.PCP,{GEM_SHARDS559,ugGemShards559,ugGemUsable559,LEGEND_PITY559,legendCatch559,megaRate640,megaCapture640,megaOddsFromTries640});
 // Since 0.6.40 the serial advances on either a hit or a miss. A route
 // battle can change the time of a throw without changing its four rolls.
 let bossMemo736;
 G.PCP.bossForecast736=function(s,{mode='legend',tries=0,mult=1,rate=.01,limit=2048}={}){
   if(!s?.client640)return null;
-  const seed=s.seed||s.trainer,n=s.bossN??0;
+  const seed=s.seed||s.trainer,n=s.bossN;
   if(!seed?.id||seed.since==null||!Number.isSafeInteger(n)||n<0||!Number.isSafeInteger(n+limit)||
      !Number.isSafeInteger(limit)||limit<1||limit>4096||!Number.isSafeInteger(tries)||tries<0||
      !['legend','mega','fixed'].includes(mode)||!(rate>0&&rate<=1)||![1,1.25,1.5].includes(mult))return null;
@@ -6215,6 +6125,27 @@ G.PCP.bossForecast736=function(s,{mode='legend',tries=0,mult=1,rate=.01,limit=20
   }
   const value=Object.freeze({first,base,shakes,limit,serial:n+1,rate:odds(tries,mult)});
   bossMemo736={key,value};return value;
+};
+// One forecast string for the live view and the planner. Every number
+// is relative to the next actual throw, not the next battle.
+G.PCP.ballHint736=function(f){
+  if(!f)return '投球序号待同步';
+  const hit=n=>n===1?'下一球':n?'第 '+n+' 球':f.limit+' 球内未中';
+  if(f.first!==f.base)return '果效持续时预计'+hit(f.first)+'，无果时'+hit(f.base);
+  return f.first?'预计'+hit(f.first)+'命中':hit(0);
+};
+// A daily raid can spend the same serial as a fixed 1% legendary target.
+// Its own capture can happen earlier, including via its separate pity counter.
+G.PCP.padCue=function(s,now=Date.now()){
+  const day=s?.rst?.padDay||padRaidDay(s?.adv);
+  if(!day||!s.client640||day!==ugDate(now))return null;
+  const f=G.PCP.bossForecast736(s,{mode:'fixed',limit:10});
+  if(!f?.first)return null;
+  const target=s.bossN+f.first;
+  const key='pad|'+ugOwner(s.seed?s:{seed:s.trainer})+'|'+target;
+  // Draw once per target, consistently across reloads, tabs and workers.
+  const threshold=5+parseInt(inputHash(key).slice(0,6),36)%6;
+  return f.first<=threshold?{key,balls:f.first}:null;
 };
 // Only two successive throws for this opponent give us a full interval.
 // Defeats and animation time are already inside that interval. Never apply

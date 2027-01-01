@@ -9,17 +9,19 @@ function build(source){
  const cut=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);assert(i>=0&&j>i,a);return source.slice(i,j)};
  let odds=0;
  const api={...PCP,chapterOdds441(...a){odds++;return PCP.chapterOdds441(...a)}};
- const clock={now:()=>at},code=cut('  let LEG={},legOwner201=', '  function legSimAsk(')+cut('  function catchOdds305(','  function legLines(')+cut('  let rules441=',"  for(const event of ['pcp-save-ready'");
+ const clock={now:()=>at},code=cut('  let LEG={},legOwner201=', '  function legSimAsk(')+cut(source.includes('  function legProfile658(')?'  function legProfile658(':'  function raidCapture441(','  function legLines(')+cut('  let rules441=',"  for(const event of ['pcp-save-ready'");
  const create=new Function('PCP','PCR','LIVE','Date',String.raw`
- const window={},localStorage={getItem(){},setItem(){}},node=()=>({style:{},dataset:{},remove(){this.isConnected=false},firstChild:{},lastChild:{setAttribute(){},removeAttribute(){}},insertBefore(){},isConnected:true});
+ const window={},localStorage={getItem(){},setItem(){}},node=()=>({style:{},dataset:{},remove(){this.isConnected=false},firstChild:{nextElementSibling:{}},lastChild:{setAttribute(){},removeAttribute(){}},insertBefore(){},isConnected:true});
  const line={prepend(el){el.parentNode=this},querySelector(){return {appendChild(){}}}};
  const navigator={onLine:true},document={querySelector:()=>line,createElement:node};
+ const MEM={},MEMSUB=[],qs588=()=>line,conflict103=()=>false,syncInFlight578=()=>false,tabOwner={blocked:false};
+ const Event=class {};
  let S,saveSnapshot={readAt:Date.now()},paused=false,hadZone201=false,boss201,mini201,tickBoss441;
  const parsedSave=()=>S,snapshot20=()=>saveSnapshot,show306=()=>{},drop306=()=>{};
- `+code+';return {run(s){S=s;bossLive201()},text(){return boss201?.firstChild.textContent}}');
+ `+code+';return {run(s){S=s;bossLive201()},text(){const head=boss201?.firstChild;return head?.nextElementSibling.textContent||head?.textContent}}');
  return ()=>{odds=0;return {...create(api,PCR,rules,clock),calls:()=>odds}};
 }
-const previous=build(cp.execFileSync('git',['show',(process.argv[2]||'cee36f1')+':chrome/game.js'],{encoding:'utf8',maxBuffer:4e6}));
+const previous=build(cp.execFileSync('git',['show',(process.argv[2]||'cee36f1')+':chrome/game.js'],{encoding:'utf8',maxBuffer:4e6,windowsHide:true}));
 const current=build(fs.readFileSync('chrome/game.js','utf8'));
 const sample=n=>({adv:{zone:{id:9000000+bid,mch:key,foe:bid},battle:{megaRaid:key,enemies:[{id:bid,hp:1,maxHp:10}]}},lastTick:at,trainer:{},stats:{battles:n},mega:{r:{[key]:n},dry:{[key]:{n:29,s:9}}}});
 const snapshots=Array.from({length:1000},(_,i)=>sample(i+1));
@@ -43,6 +45,7 @@ for(const k of ['cold','repeat','mixed','changed']){
      const row=run([previous,current][ix],k);pair[ix]=row;
      if(i>=4)samples[ix].push(row.ms);
    }
+   assert.match(pair[0].text,/超级团战.*剩余体力 10%/);
    assert.equal(pair[0].text,pair[1].text);
    assert.equal(pair[0].calls,1000);assert.equal(pair[1].calls,k==='repeat'?1:k==='mixed'?200:1000);
  }

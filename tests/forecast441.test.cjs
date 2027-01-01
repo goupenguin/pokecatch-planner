@@ -25,7 +25,7 @@ async function sample(s,lockOnly){
   assert.equal(view.raids?.pity?.[reg]?.n,148,'daily pity must reach the HUD in both modes');
   assert.equal(view.raids.pity.johto,undefined);
  }
- const fx=new Function('PCP','PCR',part(src,'  function legBuff(','  function legCnt(')+part(src,'  function catchOdds305(','  function legLines(')+'return {pity305,raidCapture441,roamCapture441,clockText441,catchOdds305}')(PCP,PCR);
+ const fx=new Function('PCP','PCR',part(src,'  function legBuff(','  function legCnt(')+part(src,'  function legProfile658(','  function legLines(')+'return {pity305,raidCapture441,roamCapture441,clockText441}')(PCP,PCR);
  assert.match(fx.raidCapture441(s,L.k),/第 149 球 1%.*最多再投 2 球保底/);
  s.buffs.capture={key:'golden-razz-berry',until:Date.now()+3600000};
  assert.match(fx.raidCapture441(s,L.k),/第 149 球 1\.5%/);
@@ -78,6 +78,6 @@ async function sample(s,lockOnly){
    assert.match(fx.clockText441(end,end,'换日'),/已换日/);
  }
  assert.match(fx.clockText441(Math.floor(now/36e5)*36e5+36e5,now,'换时段'),/14:00.*余 00时33分/);
- assert.match(fx.catchOdds305(.01),/50% 约 69 把 · 90% 约 230 把/);
+ assert.equal(PCP.ballHint736(null),'投球序号待同步');
  console.log('PASS #59 #77 daily and event pity, two save modes, master ball, weather slot, summer and winter reset, losses, color-specific and fixed drops');
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

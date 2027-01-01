@@ -65,8 +65,8 @@ require('./page407.cjs')(async(page,errors)=>{
    mock.legTries={150:33};mock.buffs={};write441();
  });
  const normal=await show('投球 33 次');
- assert.match(normal,/胜后每球 1\.18%.*50% 约 59 把.*90% 约 195 把/);
- assert.doesNotMatch(normal,/保底/);
+ assert.match(normal,/胜后每球 1\.18%.*投球序号待同步/);
+ assert.doesNotMatch(normal,/保底|50% 约|90% 约/);
  // HUD782 removes the legacy offline-capture controls. The live boss card
  // still exposes the visible counters, but it must not resurrect that button.
  assert.equal(await bar.getByText('只计时',{exact:true}).count(),0);
@@ -75,7 +75,7 @@ require('./page407.cjs')(async(page,errors)=>{
    mock.adv.zone={id:493,foe:493};mock.adv.battle={zone:493,enemies:[{id:493,hp:2,maxHp:50}]};
    mock.buffs={capture:{key:'golden-razz-berry',until:Date.now()+600000}};write441();
  });
- assert.match(await show('世界首领'),/胜后每球 1%.*50% 约 69 把/);
+ assert.match(await show('世界首领'),/胜后每球 1%.*投球序号待同步/);
  await page.evaluate(()=>{
    mock.adv.zone={id:150,foe:150,elite:2};mock.adv.battle={zone:150,elite:2,enemies:[{id:150}]};write441();
  });

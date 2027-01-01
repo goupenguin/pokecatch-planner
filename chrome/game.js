@@ -20609,11 +20609,6 @@ const now=Date.now();
     }catch{fin(null)}
     return null;
   }
-  function catchOdds305(p){
-    if(!(p>0&&p<=1))return '';
-    const q=x=>p===1?1:Math.ceil(Math.log1p(-x)/Math.log1p(-p));
-    return '50% 约 '+q(.5)+' 把 · 90% 约 '+q(.9)+' 把';
-  }
   function legProfile658(S,zid,foe,raw,elite,chroma,shiny,mcap){
     const wb=String(zid)==='493'||String(foe)==='493';
     const mega=Array.isArray(PCP.megaIds417)&&(PCP.megaIds417.includes(+zid)||PCP.megaIds417.includes(+foe));
@@ -20633,10 +20628,7 @@ const now=Date.now();
     return PCP.bossForecast736(S,{mode,tries,mult:cc.buff.mult,rate:cc.p});
   }
   function legHint736(S,cc,tries,f=legForecast782(S,cc,tries)){
-    if(!f)return '';
-    const hit=n=>n===1?'下一球':n?'第 '+n+' 球':f.limit+' 球内未中';
-    const effect=cc.odds?.eligible&&cc.buff.mult>1&&f.first!==f.base;
-    return (effect?'果效持续时预计'+hit(f.first)+'，无果时'+hit(f.base):'预计'+hit(f.first)+(f.first?'命中':''))+' · 其他首领投球也占序号';
+    return f?PCP.ballHint736(f)+' · 其他首领投球也占序号':'';
   }
   // One in-memory stream for the visible battle. Never persist a timestamp
   // across a reload or infer a new capture from a view change.
@@ -20672,15 +20664,6 @@ const now=Date.now();
     return {line:status+' · '+(pity?'距保底 '+balls+' 球':ball)+(tag?'（'+tag+'）':''),
       mini:short+' · '+(pity?'保底':expires?'无果':conditional?'有果':'')+balls+'球',
       note:[note,expires?'果效预计会先结束':conditional&&f.base?'无果需 '+f.base+' 球':'',pity?'可能提前抓到':'其他首领投球也占序号'].filter(Boolean).join(' · ')};
-  }
-  function legEstimate658(cc,wins,done,sim,audit){
-    const observed=done>=3,modeled=Number.isFinite(sim);
-    const wr=observed?(audit?.effRate??wins/done):(modeled?sim:1);
-    if(!(wr>0&&wr<=1))return null;
-    const tag=observed?(audit&&!audit.mismatch&&done<25&&modeled?'综合胜率':'按本队胜率'):(modeled?'按估胜':'假设全胜');
-    const b=cc.odds?.eligible?PCP.legendBattles658(cc.odds.tries,cc.buff.mult,wr,cc.odds.mega):null;
-    const odds=b?'50% 约 '+b.q50+' 把 · 90% 约 '+b.q90+' 把':catchOdds305(cc.p*wr);
-    return odds?{tag,odds,mean:b?b.mean:1/(wr*cc.p)}:null;
   }
   function pity305(S,limit,left=left441(S,limit)){
     return !left?'':left===1?'下一球保底':'最多再投 '+left+' 球保底';
@@ -20760,14 +20743,16 @@ const now=Date.now();
       const model=team?.length?legSimAsk(foe,team,{elite,chroma}):null;
       const eta=f&&eta845(S,legKey(zid,foe,elite,chroma)+':mc',S.bossN,c.v,f,model?.steps845,cc.buff.until,false,false);
       const hint=eta?[eta.line,eta.note].join(' · '):legHint736(S,cc,c.v,f);
-      return [{icon:'🎯',txt:'普通捕捉 · '+nm+' · '+(c.caught?'已捕获':'投球 '+c.v+' 次 · 胜后每球 '+pctL(cc.p)+(cc.pity>0?'（含保底）':'')+(hint?' · '+hint:''))}];
+      return [{icon:'🎯',txt:'普通捕捉 · '+nm+' · '+(c.caught?'已捕获':!c.known?'投球次数待同步':'投球 '+c.v+' 次 · 胜后每球 '+pctL(cc.p)+(cc.pity>0?'（含保底）':'')+' · '+(hint||'投球序号待同步'))}];
     }
     const kind=wb?'世界首领':elite&&!chroma?'精英 '+elite+' 档':'传说区域首领';
     if(elite&&!chroma){out.push({icon:'🎯',txt:kind+'：'+nm+'（精英战不抓宝可梦，只拿奖励）'});return out}
     if(chroma===1){out.push({icon:'🎯',txt:'异色战 · '+nm+' · 旧阶段记录，请以实际投球为准'});return out}
     if(chroma===2&&S?.cxTries?.[zid]?.caught)return [{icon:'🎯',txt:'异色捕捉 · '+nm+' · 已捕获'}];
     const h=LEG[legKey(zid,wb?'493':foe,elite,chroma)]||{};
-    const raw=chroma===2?Math.max(0,Math.floor(+(((S&&S.cxTries)||{})[zid]||{}).tries||0)):Math.max(0,Math.floor(+((S&&S.legTries)||{})[wb?493:foe]||0));
+    const counter=legCnt(S,{zid,foe:wb?'493':foe,c2:chroma===2});
+    if(!counter.known)return [{icon:'🎯',txt:kind+' · '+nm+' · 投球次数待同步'}];
+    const raw=counter.v;
     const cc=legProfile658(S,zid,foe,raw,elite,chroma,shiny,Z?.mcap);
     const forecast=legForecast782(S,cc,raw);
     const tries=Math.max(0,h.rolls||0);
@@ -20775,38 +20760,28 @@ const now=Date.now();
     const active=!!h.active;
     const wins=tracked?h.w92:tries;
     const done=tracked?h.n92:Math.max(wins,(h.attempts||0)-(active?1:0));
-    let l1=kind+'：'+nm+(shiny?' ✨异色':'（普通，不是异色）')+' · 打赢后每次 '+pctL(cc.p)+' 抓到';
+    let l1=kind+' · '+nm+(shiny?' ✨异色':'（普通）')+' · 胜后每球 '+pctL(cc.p);
     if(wb)l1+='（固定，莓果不影响）';else if(chroma===2)l1+=cc.odds?.mega?(cc.pity>0?'（含保底，树果不加成）':'（树果不加成）'):'（异色精英固定 1%）';else{if(cc.pity>0)l1+='（含保底 +'+Math.round(cc.pity*1000)/10+'%）';l1+=cc.buff.mult>1?'（'+cc.buff.name+' ×'+cc.buff.mult+' 生效中）':'（没开捕捉莓果：蔓莓果 ×1.25、金色蔓莓果 ×1.5）'}
     out.push({icon:'🎯',txt:l1});
     let model;try{const uids=legTeam658(S,zid);if(Array.isArray(uids)&&uids.length)model=legSimAsk(wb?493:foe,uids,{elite,chroma})}catch(err){swallow588('raid.sim',err)}
     const sim=model?.win??null;
     const audit575=typeof PCP.winAudit575==='function'?PCP.winAudit575(wins,done,sim):null;
     let l2=(tracked?'本队 · ':'按投球估算 · ')+record92(done,wins)+(done>=3&&audit575?' (95%区间 '+Math.round(audit575.ciLo*100)+'–'+Math.round(audit575.ciHi*100)+'%)':'')+(active?' · 进行中 1 场':'');
-    if(chroma===2)l2+=' · 本阶段投球 '+raw+' 次';
-    else l2+=' · 已投球 '+tries+' 次'+(raw&&raw!==tries?' · 本轮 '+raw+' 次':'');
+    l2+=(chroma===2?' · 本阶段已投 ':' · 本轮已投 ')+raw+' 球';
+    if(chroma!==2&&tries&&tries!==raw)l2+=' · 本机共记录 '+tries+' 球';
     if(sim!=null)l2+=' · 估胜 '+bossPct(sim);
     if(audit575?.mismatch)l2+=' · ⚠️ 实测显著低于估胜，建议重排/核对难度';
     out.push({icon:'📊',txt:l2});
     const cyc=h.cyc||[];const avg=cyc.length?cyc.reduce((a,x)=>a+x,0)/cyc.length/1000:null;
     let l3=avg?'一轮约 '+avg.toFixed(1)+' 秒 · 约 '+Math.round(3600/avg)+' 轮/小时':'一轮多久：打满两轮后显示';
     const hint=legHint736(S,cc,raw,forecast);
-    l3+=cc.odds?.eligible?' · 满 250 球未中后每球 +0.1% 保底':hint?' · 刷新不会重抽':' · 每次投球独立估算';
+    if(cc.odds?.eligible)l3+=' · 满 250 球未中后每球 +0.1% 保底';
     out.push({icon:'⏱️',txt:l3});
     if(hint){
       const prediction=eta845(S,legKey(zid,wb?'493':foe,elite,chroma),S.bossN,raw,forecast,model?.steps845,cc.buff.until,false,false);
       out.push({icon:'⌛',txt:prediction?[prediction.line,prediction.note].join(' · '):hint});return out;
     }
-    const estimate=legEstimate658(cc,wins,done,sim,audit575);
-    let l4='尚无胜场，先看配队';
-    if(estimate){
-      const exp=estimate.mean;
-      l4='从现在起 · '+estimate.tag+(cc.buff.mult>1?'（按当前莓果加成）':'')+' · '+estimate.odds+' · 平均 '+Math.round(exp)+' 把';
-      if(avg){
-        const minutes=exp*avg/60;
-        l4+=' · '+(minutes<1?'平均不到 1 分钟':'平均约 '+(minutes<60?Math.round(minutes)+' 分钟':(minutes/60).toFixed(1)+' 小时'));
-      }
-    }
-    out.push({icon:'⌛',txt:l4});
+    out.push({icon:'⌛',txt:'投球序号待同步'});
     }catch(e){out.push({icon:'🎯',txt:'传说首领统计暂时读不出来'})}
     return out}
   function lines(F,S){const onlyActive=arguments[2]===true,L=[];if(!F)return L;
@@ -22098,7 +22073,7 @@ const now=Date.now();
     const chroma=zone?.chroma,elite=zone?.elite;
     const kind=raid?'超级团战':b?.raid?'团体战':b?.roam?'游走':zone?.mcap?'普通捕捉':chroma===2?'异色捕捉':chroma===1?'异色首通':elite?'精英 '+elite:zone?.zid==='493'?'世界首领':'首领';
     const info=[inBattle?'战斗中':'等下一场'];
-    let label='',value=null,max=null,sim575=null,audit575=null,model845=null,eta=null;
+    let label='',value=null,max=null,sim575=null,audit575=null,model845=null,eta=null,pad=null;
     if(h?.group92&&!raid&&!b?.raid&&!b?.roam){
       const n=h.n92,w=h.w92;
       try{
@@ -22121,6 +22096,7 @@ const now=Date.now();
       else chapterLine441(info,raid,S,b,rules,rule);
     }else if(b?.raid){
       info.push(raidCapture441(S,rules?.k));
+      if(MEM.pcpRem?.on?.pad!==false)pad=PCP.padCue(S,now);
       const limit=rules?.k?.RAID_PITY,left=left441(S,limit),ev=a.event;
       if(left&&rules.k.RAID_CATCH>0){
         const n=limit-left;
@@ -22131,15 +22107,14 @@ const now=Date.now();
       info.push(roamCapture441(S,rules?.k));
     }else if(h&&!b?.roam&&(zone.mcap||chroma===2||!elite&&!chroma)){
       const c=legCnt(S,h);
-      info.push(c.caught?'已捕获':'投球 '+c.v+' 次');
-      if(!c.caught){
+      info.push(c.caught?'已捕获':c.known?'投球 '+c.v+' 次':'投球次数待同步');
+      if(!c.caught&&c.known){
         const cc=legProfile658(S,zone.zid,zone.foe,c.v,elite,chroma,!!zone.enemy?.shiny,zone.mcap);
         info.push('胜后每球 '+pctL(cc.p)+(cc.pity>0?'（含保底）':''));
-        const forecast=c.known&&legForecast782(S,cc,c.v);
+        const forecast=legForecast782(S,cc,c.v);
         const hint=legHint736(S,cc,c.v,forecast);
         if(forecast)eta=eta845(S,zone.key,S.bossN,c.v,forecast,model845?.steps845,cc.buff.until);
-        const estimate=!hint&&legEstimate658(cc,h.w92||0,h.n92||0,sim575,audit575);
-        info.push(eta?.note||hint||(estimate?estimate.tag+' · '+estimate.odds:'尚无胜场，先看配队'));
+        info.push(eta?.note||hint||'投球序号待同步');
       }
     }
     const hp=enemy?.hp,full=enemy?.maxHp??enemy?.maxHP??enemy?.hpMax;
@@ -22165,8 +22140,8 @@ const now=Date.now();
     if(!mini201.isConnected)line.querySelector('.pcp-mini-copy')?.appendChild(mini201);
     bossTime441(end,clockLabel,now);
     const bar=boss201.lastChild,head=boss201.firstChild,body=head.nextElementSibling;
-    const short=eta?.mini||name+' · '+(h?.n92?h.w92+'胜/'+h.n92+'场':progress||info[0]);
-    const line845=eta?.line||'';
+    const short=pad?'停垫 · 还差 '+pad.balls+' 球':eta?.mini||name+' · '+(h?.n92?h.w92+'胜/'+h.n92+'场':progress||info[0]);
+    const line845=pad?'可以停垫了 · 固定 1% 目标还差 '+pad.balls+' 球':eta?.line||'';
     if(head.textContent!==line845)head.textContent=line845;
     if(mini201.textContent!==short)mini201.textContent=short;
     if(body.textContent===title&&(!max||bar.value===value&&bar.max===max))return;
@@ -22176,6 +22151,7 @@ const now=Date.now();
     // The panel may be height-capped already. New capture controls still need clearance.
     if(mounted)window.dispatchEvent?.(new Event('pcp-panel140'));
   }
+  MEMSUB.push(c=>{if(c.pcpRem){draw445=null;bossLive201()}});
   for(const event of ['pcp-save-ready','pcp-lock-ready','online'])onWin(event,bossLive201);
   onWin('pcp-interrupt200',clearBoss201);
   onWin('pcp-owner',bossLive201);

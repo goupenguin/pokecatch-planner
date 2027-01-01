@@ -354,7 +354,7 @@ if (fs.existsSync(officialPath)) {
   assert.ok(Math.abs(c500.pity - 0.251) < 1e-12);
   assert.ok(Math.abs(c500.rate - (3 / 255 + 0.251) * 1.5) < 1e-12);
   assert.ok(Math.abs(cCap.rate - 0.9) < 1e-12, 'capped at 0.6 * 1.5 = 0.9');
-  assert.ok(c250.q50 < c0.q50 && c250.q90 < c0.q90 && c250.mean < c0.mean);
+  assert.ok(c250.rate > c0.rate && cCap.rate > c250.rate);
 
   // Disabled for WB, shiny, elite, chroma, mega
   for (const flag of ['wb', 'shiny', 'elite', 'chroma', 'mega']) {
