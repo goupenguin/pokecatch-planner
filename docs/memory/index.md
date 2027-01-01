@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|工程门禁|单发布窗口 草稿 ready 三端包 revision 文档卫生|scripts/project-preflight.cjs|tests/project-preflight.test.cjs docs/memory/parallel.md|
 |REL102|6.5.102 8c0dd131 1a6cc095 ELITE876 精英收益 劳动所得 地下十队 闪光预约 交换 饲育 通知 三端 下载|chrome/elite-earnings.js chrome/app.js chrome/core.js chrome/calc.js chrome/worker.js|tests/elite876.test.cjs tests/elite876.ui.cjs tests/elite876.official.cjs tests/ux885-periods.ui.cjs scripts/qa-release443.cjs QA-ELITE876.md QA-REL102.md|
 |FIX884-B|游戏加速 装饰 原生设置 性能模式 触屏 双击 重新注入 监听器|chrome/render-mode.js chrome/app.js chrome/game.js chrome/vx570-ui.js|tests/fix884-render.ui.cjs tests/fix884-decor.ui.cjs tests/vx579-game-fps.test.cjs tests/vx579-game-fps.ui.cjs tests/vx611-stale-replacement.test.cjs QA-FIX884.md|
 |UX884|NPC 交换 状态窗口 物种表未加载 部分数据 防崩|chrome/vx570-ui.js|tests/npc884-status-guard.test.cjs tests/vx570-overhaul.test.cjs QA-UX884.md|
