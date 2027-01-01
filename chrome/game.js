@@ -2401,7 +2401,7 @@ function profileSnapshot185(view){
   if(!calc||typeof calc.candyPlan!=='function'||typeof calc.candyToTarget!=='function')return;
   const RANKS={I:1,II:2,III:3,IV:4,V:5};
   const CANDY_MAP={'exp-candy-big':'big','exp-candy-xl':'xl','exp-candy-m':'m','exp-candy-s':'s','rare-candy':'rare'};
-  let active=null,dataPack=null,loading=null,rafId=0;
+  let active=null,dataPack=null,loading=null,refreshRequest=null;
   // The game owns the first dose, acceleration, inventory and release. Only
   // route a quick second touch through its regular hold path (see below).
   function stopHold(view,cancel=true){
@@ -2544,8 +2544,15 @@ function profileSnapshot185(view){
     }
   }
   function scheduleRefresh(){
-    if(rafId||!active||active.hold||active.job)return;
-    rafId=rawFrame588(()=>{rafId=0;refresh()});
+    if(refreshRequest||!active||active.hold||active.job)return;
+    const request=refreshRequest=new AbortController();
+    // Gecko can stop delivering frames on a visible modal. The same deadline
+    // that cancels a running feed is safe to use for a read-only repaint.
+    nextFeedFrame698(request.signal).then(()=>{
+      if(refreshRequest!==request)return;
+      refreshRequest=null;
+      refresh();
+    });
   }
   function parseLiveXp(txt){
     if(!txt||!txt.includes('/'))return null;
@@ -2639,7 +2646,7 @@ function profileSnapshot185(view){
   // A one-click plan must be able to reach its selected line before it is
   // allowed to spend even one candy. Partial XP progress is preserved by the
   // game, but burning a whole bag and stopping below the line is not safe.
-  function lineSafety554(view,snap,level,line,rank,xpOverride,rulesOverride){
+  function lineSafety554(view,snap,level,line,rank,xp,rulesOverride){
     if(!Number.isInteger(level)||!Number.isInteger(line)||level<1||line>100)
       return {ok:false,reason:'等待等级和经验同步'};
     const items=snap?.items||{},keep=reserve429.n;
@@ -2649,11 +2656,11 @@ function profileSnapshot185(view){
       return rare>0?{ok:true}:{ok:false,reason:'神奇糖不足或已预留'};
     }
     if(!rulesOverride&&view.rulesSnap!==snap){view.rulesSnap=snap;view.rules=calc.candyRules(snap,dataPack)}
-    const rules=rulesOverride||view.rules,xp=Number.isFinite(xpOverride)?{xp:xpOverride}:parseLiveXp(view.card.querySelector('.xpbar > span')?.textContent);
-    if(!xp||rules?.cap!==100)return {ok:false,reason:'等待等级和经验同步'};
+    const rules=rulesOverride||view.rules;
+    if(!Number.isSafeInteger(xp)||xp<0||rules?.cap!==100)return {ok:false,reason:'等待等级和经验同步'};
     const stock={big:Math.max(0,Math.floor(+items['exp-candy-big']||0)),xl:Math.max(0,Math.floor(+items['exp-candy-xl']||0)),
       m:Math.max(0,Math.floor(+items['exp-candy-m']||0)),s:Math.max(0,Math.floor(+items['exp-candy-s']||0))};
-    const plan=calc.candyToTarget({l:level,x:xp.xp,r:rank},line,rules,stock);
+    const plan=calc.candyToTarget({l:level,x:xp,r:rank},line,rules,stock);
     return plan?.enough?{ok:true}:{ok:false,reason:'经验糖不足 · 暂不喂糖'};
   }
   let reopen691=null;
@@ -2767,7 +2774,7 @@ function profileSnapshot185(view){
     const rawLv=Number(card.querySelector('.dc-facts .lvl')?.textContent.match(/\d+/)?.[0]);
     const xpSpan=card.querySelector('.xpbar > span')?.textContent||'';
     const hasRkBtn=!!card.querySelector('.rk-btn');
-    const xpMax576=/\S/.test(xpSpan)&&!parseLiveXp(xpSpan);
+    const barXp=parseLiveXp(xpSpan),xpMax576=/\S/.test(xpSpan)&&!barXp;
     // The animated label may still be dozens of levels behind the final
     // verified receipt. Manual feeding has no run503 completion callback.
     const level=hasRkBtn||view.reached100?100:rawLv;
@@ -2807,8 +2814,15 @@ function profileSnapshot185(view){
       });
       const id=Number(card.querySelector('.dc-hero img.art')?.getAttribute('src')?.match(/\/(\d+)\.(?:gif|png|webp)/)?.[1]);
       const uid=card.dataset.uid||careUid(card),shiny=!!card.querySelector('.dc-head .shiny-mk');
-      const matches=snap.mons.filter(m=>(!uid||String(m.u)===String(uid))&&m.i===id&&!!m.s===shiny&&m.r===rank);
-      view.member=matches.length===1?matches[0]:null;
+      let slot=-1;
+      for(let i=0;i<snap.mons.length;i++){
+        const m=snap.mons[i];
+        if((uid&&String(m.u)!==String(uid))||m.i!==id||!!m.s!==shiny||m.r!==rank)continue;
+        if(slot>=0){slot=-1;break}
+        slot=i;
+      }
+      view.memberSlot=slot;
+      view.member=snap.mons[slot]||null;
     }
     if(view.member?.pickType735&&snap?.god736?.faces&&view.owner===PCP.ugOwner(snap)){
       const member=snap.god736.faces.find(m=>m.u===view.member.u);
@@ -2830,7 +2844,25 @@ function profileSnapshot185(view){
     }
     const locked615=!view.ready615||!!view.job||!snap||view.owner!==PCP.ugOwner(snap)||view.owner!==reserve429.owner;
     if(box.disabled!==locked615)box.disabled=locked615;
-    const feedGuard=!full&&view.ready615&&view.owner&&snap&&dataPack&&view.member?lineSafety554(view,snap,level,line,rank):null;
+    let feedGuard=null,feedLevel=level;
+    if(!full&&view.ready615&&snap&&dataPack&&view.member&&view.owner===PCP.ugOwner(snap)){
+      // An open native card keeps its old XP during adventure battles. Reuse
+      // the verified slot and locate the same UID again only after a move.
+      const m=view.member;
+      if(snap.mons[view.memberSlot]?.u!==m.u&&snap.mons!==view.checkedBox){
+        view.memberSlot=snap.mons.findIndex(row=>row.u===m.u);
+      }
+      view.checkedBox=snap.mons;
+      const saved=snap.mons[view.memberSlot];
+      if(!saved||saved.u!==m.u||saved.i!==m.i||!!saved.s!==!!m.s||saved.r!==rank||m.r!==rank)
+        feedGuard={ok:false,reason:'宝可梦已变化'};
+      else if(!barXp||saved.l<level||saved.l===level&&saved.x<barXp.xp||saved.l>=100)
+        feedGuard={ok:false,reason:'等待等级和经验同步'};
+      else{
+        feedLevel=saved.l;
+        feedGuard=lineSafety554(view,snap,feedLevel,line,rank,saved.x);
+      }
+    }
     const reason=!view.ready615||!view.owner||!snap||!dataPack?'正在读取资料':!view.member?'无法唯一识别宝可梦':
       view.identity!==target440(card)||view.owner!==PCP.ugOwner(snap)||reserve429.owner!==view.owner?'账号或宝可梦已变更':
       card.querySelector('.dc-tag.away')?'外出中':!level?'等级未同步':cappedLow680?'已达当前徽章上限':full?
@@ -2842,14 +2874,14 @@ function profileSnapshot185(view){
     if(action.dataset.state!==btnState)action.dataset.state=btnState;
     const disabled=!view.job&&!!reason;
     if(action.disabled!==disabled)action.disabled=disabled;
-    const target=full?'100 级':(manual?'本次按黄线 '+line+' 级':head)+(line&&level>=line?' · 已达标':'');
-    const note=reason||(full?(rankBtn?'需游戏确认':'等待游戏显示升阶入口'):view.job?'喂糖中':feedNote554(view,snap,level,line));
+    const target=full?'100 级':(manual?'本次按黄线 '+line+' 级':head)+(line&&feedLevel>=line?' · 已达标':'');
+    const note=reason||(full?(rankBtn?'需游戏确认':'等待游戏显示升阶入口'):view.job?'喂糖中':feedNote554(view,snap,feedLevel,line));
     const info=target+' · '+(view.message||note);
     if(view.info.textContent!==info)view.info.textContent=info;
     if(view.rare.disabled!==!!view.job)view.rare.disabled=!!view.job;
     if(view.choice.hidden!==full)view.choice.hidden=full;
     if(action.title!==info)action.title=info;
-    if(!view.job)paintWs679(view,snap,level,rank,line,head,full,note,rankBtn);
+    if(!view.job)paintWs679(view,snap,feedLevel,rank,line,head,full,note,rankBtn);
   }
   function paintWs679(view,snap,level,rank,line,head,full,note,rankBtn){
     const ws=view.ws;
@@ -3185,7 +3217,9 @@ function profileSnapshot185(view){
         const barLv=xp.max===saveMax?l:domLv;
         domCur={l:barLv,x:xp.xp,r:m.r};
       }
-      cur=atLeast503(saveCur,domCur)?saveCur:domCur;
+      // A stale, higher XP label cannot authorize a dose. Wait for the save
+      // instead. A newer saved award is still valid when the label lags.
+      if(!atLeast503(saveCur,domCur))return;
     }
     const stock={},buttons={};
     for(const [id,k] of CANDY_ENTRIES576){
@@ -3524,7 +3558,7 @@ function profileSnapshot185(view){
     active?.card.querySelector('.dc-head')?.removeAttribute('data-pcp-green');
     active?.card.closest('.mon-modal')?.style.removeProperty('--pcp-feed-height');
     active?.candiesEl.style.removeProperty('grid-template-columns');
-    if(rafId){cancelFrame588(rafId);rafId=0}
+    refreshRequest?.abort();refreshRequest=null;
     cardObs.disconnect();
     active?.ws?.remove();
     active?.box.remove();

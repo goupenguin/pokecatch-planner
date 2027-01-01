@@ -49,17 +49,14 @@ async function probe(page,button,kind){
   if(kind==='5'&&process.env.PCP_SHOTS){
     await page.screenshot({path:process.env.PCP_SHOTS+'/feed759-card-'+process.env.ENGINE407+'-'+page.viewportSize().width+'.png'});
   }
-  console.log('DEBUG before tap',kind,await action.isDisabled(),await row.innerText());
   await action.tap();
-  await page.waitForTimeout(300);
-  console.log('DEBUG after tap',kind,await action.isDisabled(),await action.textContent(),await row.innerText(),await page.evaluate(()=>doses759));
   await page.waitForFunction(()=>doses759.length>0&&document.querySelector('[data-pcp=feed503]')?.textContent!=='取消喂糖',null,{timeout:12000});
   const result=await page.evaluate(()=>({level:real440.Game.getMon(2).level,rare:real440.Game.S.items['rare-candy'],doses:doses759,plans:window.plans}));
   const start=kind==='above'?line+2:line;
   const exp=kind==='above'||kind==='at'?[]:[[line-1,0,1]];
   assert.deepEqual(result.doses,exp.concat(Array.from({length:rare},(_,i)=>[start+i,1,0])));
   assert.equal(result.rare,40-rare);
-  assert.equal(result.level,kind==='short'?line-1:start+rare);
+  assert.equal(result.level,start+rare);
   assert.equal(result.plans,1);
   console.log('PASS FEED759',kind,'target',line,'final',result.level,'rare',rare);
 }
