@@ -547,16 +547,21 @@ function dexChannelHtml(id, D, snap, dexMode, routes){
 function tradeStatus590(snap,data,now,state,notes){
   const t=snap?.trade107;
   if(!Array.isArray(t?.offers)||!t.day&&!t.offers.length&&!t.normalOffers?.length)return '';
-  const ledger=G.PCTradeView590?.ledger(snap,data,now);
+  // The trade card can be refreshed while the species table is still loading.
+  // Keep the status panel readable in that short window instead of throwing
+  // from a partial `data` object and taking the whole planner page down.
+  const species=data?.sp&&typeof data.sp==='object'?data.sp:{};
+  const tradeView=G.PCTradeView590;
+  const ledger=tradeView?.ledger?.(snap,{...data,sp:species},now);
   const total=values=>values.reduce((sum,n)=>sum+n,0);
   const known=ledger&&ledger.offers.length===t.offers.length&&ledger.offers.every(o=>o.tier>=0);
   // The live planner has the game's pending counts. Expiry alone does not
   // remove an order from worldOuts or restore a free slot.
   const held=known&&t.day?total(state?.pending||ledger.active):'待核';
-  const used=ledger&&G.PCTradeView590.quotaKnown(t)?total(ledger.used):'待核';
+  const used=ledger&&tradeView?.quotaKnown?.(t)?total(ledger.used):'待核';
   const quota=ledger?'今日异色 · 暂占 '+held+' · 已扣 '+used:'异色挂单暂占 · 成交后才计入已扣';
   const expiry=ledger&&total(ledger.expired)?'到期退费待核对':'自然到期退费';
-  const name=id=>data.sp[id]?.n||'#'+id;
+  const name=id=>species[id]?.n||'#'+id;
   function order(o,i,shiny){
     if(!o)return '';
     const status=shiny&&ledger?.offers[i]?.status;
