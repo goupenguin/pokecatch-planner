@@ -114,6 +114,17 @@ async function run(browser,width){
       assert.equal(await panel.locator('[data-wish-scope]').getAttribute('data-wish-scope'),'wishes');
       assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
       assert.ok((await hit(jump)).visible);
+      const layout=await panel.evaluate(el=>{
+        const bar=el.querySelector('[data-market-paging]'),buttons=[...bar.querySelectorAll('button')];
+        const box=el.closest('[data-pcp=market72]').getBoundingClientRect();
+        const offer=el.querySelector('[data-npc-state]')?.getBoundingClientRect();
+        return {line:new Set(buttons.map(b=>b.offsetTop)).size,first:offer?Math.round(box.bottom-offer.top):null,
+          minHeight:Math.min(...buttons.map(b=>b.offsetHeight)),spill:bar.scrollWidth-bar.clientWidth};
+      });
+      console.log('NPC paging',width,JSON.stringify(layout));
+      assert.equal(layout.line,1,JSON.stringify(layout));
+      assert.ok(layout.spill<=1&&layout.minHeight>=32,JSON.stringify(layout));
+      if(layout.first!=null)assert.ok(layout.first>=24,JSON.stringify(layout));
       await shot('tomorrow');
       await jump.selectOption({index:15});
       await head.filter({hasText:'第 16/16 段'}).waitFor();

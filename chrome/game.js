@@ -23448,7 +23448,9 @@ const now=Date.now();
     @media(max-width:480px){
       #screen-trade :is(.pcp-npc-controls,[data-market-paging]){font-size:12px}
       #screen-trade [data-market-preview] button{padding-inline:4px}
-      #screen-trade [data-market-paging] button{padding-inline:4px!important}
+      #screen-trade [data-market-paging]{flex-wrap:nowrap;gap:2px}
+      #screen-trade [data-market-paging]>span{min-width:0;text-align:center;line-height:1.2;text-wrap:balance}
+      #screen-trade [data-market-paging] button{flex:none;min-width:32px;padding-inline:3px}
     }
     #screen-trade .ot-link-act[data-pcp-npc409]{height:auto;min-width:0}
     #screen-trade [data-pcp="npc409"]{color:var(--text-2,#aac1d0);font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums;text-align:inherit;text-wrap:balance;overflow-wrap:anywhere}
