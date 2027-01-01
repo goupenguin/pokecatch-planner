@@ -2676,6 +2676,10 @@ html[data-fit] body #main[data-page] .battle699 button{
 #main .arc873>div{display:flex;align-items:center;gap:8px;flex:1 1 185px;min-width:0;overflow-wrap:anywhere}
 #main .arc873>div>img{width:44px;height:44px;flex:none;object-fit:contain}
 #main .arc873 small{display:block;line-height:1.5;color:var(--muted);margin-top:3px}
+#main .arc873 [data-arc878-status]{flex-basis:100%}
+#main .arc873 [data-arc878-status]:empty,#main [data-bc878][hidden]{display:none}
+#main [data-bc878]{display:flex;align-items:center;flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+#main [data-bc878] button{min-height:var(--hit590,44px)}
 #main #raid440 :is(.arc873 button,[data-arc873-mode]){min-height:var(--hit590,44px);white-space:normal;max-width:100%}
 #main #raid440 .arc873 [data-open-bosscalc584],#main #raid440 [data-arc873-team]{background:#17483e;color:#c5ffef;border-color:#57bba3}
 .arc-progress866{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

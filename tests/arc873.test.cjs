@@ -72,3 +72,41 @@ const fake=structuredClone(borrowedRows);fake[0].roster[5].i=68;
 assert(!R.validRows(fake,borrowed,true,493));
 assert.equal(JSON.stringify(s),orig);
 console.log('PASS ARC873 six 4,000-battle replays, fresh editions, hidden/stale data, roster, borrowed slots and cache isolation');
+
+(async()=>{
+  const originalFetch=global.fetch,clock=Date.now;
+  let now=Date.parse('2027-01-02T04:31:00+08:00'),calls=0;
+  const first=Date.parse('2026-11-07T01:00:00+08:00'),reader=R.arc878;
+  const old=patch({n:8,first,stage:'over',stale:true,caught:true});
+  const previous=JSON.stringify(old);
+  const row=()=>({first,at:now,ed:{n:9,fallAt:now-60000,s2:{at:now-30000,fallAt:now-1000,
+    types:['fire','water','fairy'],hpx:[1.28,1.64,1.18,1.27],author:'omit-me'}}});
+  let response=row();
+  try{
+    Date.now=()=>now;
+    global.fetch=async(url,opt)=>{
+      calls++;assert(url.endsWith('/day/wb.json'));assert.equal(opt.credentials,'omit');
+      assert.equal(opt.referrerPolicy,'no-referrer');assert.equal(opt.body,undefined);
+      return new Response(JSON.stringify(response));
+    };
+    const attempt=reader.read();
+    assert.equal(reader.read(),attempt);await attempt;assert.equal(reader.read(),null);assert.equal(calls,1);
+    const view=reader.snapshot(old);
+    assert.equal(view.world736.n,9);assert(!view.world736.caught);
+    assert.equal(C.arcRaid873(view).issue,'');assert.equal(C.arcRaid873(view).stage,'normal');
+    assert(!JSON.stringify(view).includes('omit-me'));assert.equal(reader.snapshot(old),view);
+    assert.equal(reader.snapshot(s),s,'preserve complete local battle');
+    assert.equal(reader.snapshot({...old,client641:false}).world736.n,8);
+    assert.equal(JSON.stringify(old),previous);
+    now+=16*60000;assert.equal(reader.snapshot(old),old);
+    for(const change of [d=>d.ed.n=8,d=>d.at+=900000,d=>d.ed.s2.types[1]='fire',
+      d=>d.ed.s2.types[1]='unknown',d=>d.ed.s2.hpx[0]=0,d=>d.ed.s2.fallAt=d.at+1]){
+      now+=60000;response=row();change(response);await reader.read(true);
+      assert.match(reader.status(old),/未能读取/);assert.equal(reader.snapshot(old),old);
+    }
+    now+=60000;response=row();response.ed.s2.types[2]=null;response.ed.s2.fallAt=0;
+    await reader.read();assert.match(C.arcRaid873(reader.snapshot(old)).issue,/2\/3/);
+    assert.equal(reader.snapshot(old,now+7*864e5),old);
+    console.log('PASS ARC878 public file, expiry, partial reveal, deduplication, privacy and edition');
+  }finally{global.fetch=originalFetch;Date.now=clock}
+})().catch(e=>{console.error(e);process.exitCode=1});

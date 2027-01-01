@@ -5,6 +5,76 @@
 function swallow417(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
 const slot='pcpRaid417',MODEL='mega6-671.1',SAMPLES=4000;
 const pct=q=>q&&Number.isFinite(q.win)?(Math.round(q.win*10000)/100)+'%':'缺员';
+// Read only the game's public day file. Never copy the raw response, any
+// contributor fields, or the derived preview into the game or the saved team.
+function progress878(){
+  const url='https://qglircqqrtgdvxawisoz.supabase.co/storage/v1/object/public/day/wb.json';
+  let data,pending,last=-Infinity,failed=false,view=new WeakMap();
+  function fresh(d,now){
+    return d&&now-d.at>=-60000&&now-d.at<=900000&&
+      PCP.wbDay736(now)===PCP.wbDay736(d.at)&&d.ed.n===1+Math.floor((PCP.wbDay736(now)-PCP.wbDay736(d.first))/7);
+  }
+  function parse({first,at,ed},now){
+    const time=t=>Number.isSafeInteger(t)&&t>=first&&t<=at;
+    if(!Number.isSafeInteger(first)||first<=0||!time(at)||!Number.isSafeInteger(ed?.n)||ed.n<1||
+       !fresh({first,at,ed},now))throw Error('edition');
+    const q={n:ed.n,fallAt:ed.fallAt||0},s=ed.s2;
+    if(q.fallAt&&!time(q.fallAt))throw Error('ended');
+    if(s?.at){
+      if(!time(s.at)||!q.fallAt||s.at<q.fallAt||s.fallAt&&(!time(s.fallAt)||s.fallAt<s.at))throw Error('phase');
+      const types=s.types??[null,null,null],hpx=s.hpx;
+      if(!Array.isArray(types)||types.length!==3||types.some(t=>t!=null&&!Object.hasOwn(PCP.TYPE_ZH,t))||
+        new Set(types.filter(Boolean)).size!==types.filter(Boolean).length||
+        hpx!=null&&(!Array.isArray(hpx)||hpx.length<2||hpx.length>4||!hpx.every(x=>Number.isFinite(x)&&x>0)))throw Error('types');
+      q.s2={at:s.at,fallAt:s.fallAt||0,types:types.slice(),hpx:hpx?.slice()};
+    }
+    return {first,at,ed:q};
+  }
+  function read(force=false){
+    const now=Date.now();
+    if(pending)return pending;
+    if(now-last>=0&&now-last<(force?5000:60000)&&PCP.wbDay736(now)===PCP.wbDay736(last))return null;
+    last=now;failed=false;
+    pending=(async()=>{
+      const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),6500);
+      try{
+        const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:abort.signal});
+        if(!r.ok||Number(r.headers?.get('content-length'))>65536)throw Error('response');
+        const raw=await r.text();
+        if(raw.length>65536)throw Error('length');
+        const next=parse(JSON.parse(raw),Date.now());
+        if(data&&next.at<data.at)throw Error('older');
+        data=next;view=new WeakMap();
+      }catch{failed=true}
+      finally{clearTimeout(timer)}
+    })().finally(()=>{pending=null});
+    return pending;
+  }
+  function snapshot(s,now=Date.now()){
+    if(!s?.client641||!fresh(data,now))return s;
+    const old=s.world736,n=data.ed.n;
+    if(old?.n>n||old?.first&&old.first!==data.first||!PCC.arcRaid873(s,now).issue)return s;
+    const hit=view.get(s);
+    if(hit&&(!hit.world736.captureEnd||hit.world736.captureEnd>now))return hit;
+    const same=old?.n===n;
+    const w=PCP.worldState736({wb:{caught:same&&old.caught?n:0}},data,now,s.god736?.normal);
+    if(!w||w.stale||same&&!old.stale&&(old.stage==='over'||old.stage==='gone'||
+       (old.types?.filter(Boolean).length||0)>(w.types?.filter(Boolean).length||0)))return s;
+    const result={...s,world736:w};
+    view.set(s,result);
+    return result;
+  }
+  function status(s,now=Date.now()){
+    const w=s?.world736;
+    if(pending)return '正在查本期属性…';
+    if(failed)return '未能读取官方进度，可稍后重试。';
+    if(!fresh(data,now)||data.ed.n!==w?.n||data.first!==w.first)return '';
+    const t=new Date(data.at+28800000).toISOString().slice(11,16);
+    return '官方进度 · 第 '+w.n+' 期 · '+t+' 北京时间';
+  }
+  return {read,snapshot,status,get busy(){return !!pending}};
+}
+const arc878=progress878();
 function signature(s,id,day){
   if(!s?.mons?.length)return '';
   const zone=PCC.bossZone(+id),owner=PCP.ugOwner(s);
@@ -525,5 +595,5 @@ function raidMove530(before,wanted){
   const i=wanted.findIndex((uid,i)=>uid!==before[i]);
   return i<0?null:{uid:wanted[i],to:i};
 }
-G.PCMega417={raidMove530,friends472,signature,load,paint,price,costKey,validRows,daily,rank,training458,points};
+G.PCMega417={arc878,raidMove530,friends472,signature,load,paint,price,costKey,validRows,daily,rank,training458,points};
 })(globalThis);

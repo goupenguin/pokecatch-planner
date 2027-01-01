@@ -3813,11 +3813,20 @@ C.arcRaid873=(snap,now=Date.now())=>{
   const w=snap?.world736;
   let issue='';
   if(!snap?.client640)issue='请先同步新版游戏，再试算阿尔宙斯。';
+  else if(w?.first&&w.n&&G.PCP.worldCalendar866(w,null,now)?.n===w.n&&
+    (w.stage==='over'||w.stage==='gone'||w.stage==='capture'&&w.captureEnd<=now)){
+    const at=G.PCR?.nextParis?.(5,18,0,now);
+    issue='第 '+w.n+' 期已结束。'+(at?'第 '+(w.n+1)+' 期'+G.PCR.bjWhen(at,now)+'（北京时间）开始。':'等待新一期开放。');
+  }
   else if(w?.stale||w?.stage==='over'||w?.stage==='gone'||w?.stage==='calm'||
     w?.stage==='capture'&&w.captureEnd<=now||w?.first&&!G.PCP.worldCalendar866(w,null,now)?.valid)
     issue='本期团战属性待同步，暂不沿用上期胜率';
-  else if(snap.client641&&!validTypes736(w?.live)&&!validTypes736(w?.types))
-    issue='本期三种属性尚未全部揭晓，暂不估算精英和异色胜率';
+  else if(snap.client641&&!validTypes736(w?.live)&&!validTypes736(w?.types)){
+    const shown=w?.types?.filter(t=>worldTypes736.includes(t))||[];
+    issue=w?.stage==='shield'?'第一面护盾尚未击破。第二面护盾会逐步揭晓三种属性。':
+      (shown.length?'已揭晓 '+shown.length+'/3 · '+shown.map(t=>G.PCP.TYPE_ZH[t]).join('、')+'。':'')+
+      '本期三种属性尚未全部揭晓，暂不估算精英和异色胜率';
+  }
   else issue=C.worldIssue736(493,1,null,w||null);
   return {issue,stage:issue?'normal':worldProgress736(snap)};
 };

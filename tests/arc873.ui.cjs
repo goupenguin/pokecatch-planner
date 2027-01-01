@@ -151,6 +151,48 @@ async function exercise(browser,dir,script){
     await result.getByText('空闲队员不足六只').waitFor();
     assert.equal(await result.locator('[data-tier417]').count(),0);
     assert.equal(await loc('[data-arc873-team]').count(),0);
+    // The saved week is over. A public response may fill in combat data
+    // without a second game visit, without borrowing last week's capture.
+    await f.evaluate(()=>{
+      const fetch0=window.fetch,real=Date.now();
+      const first=real-56*864e5;
+      window.clock878=real-2*864e5;
+      Date.now=()=>clock878;
+      window.reads878=0;
+      window.fetch=async (u,opts)=>{
+        if(!String(u).endsWith('/day/wb.json'))return fetch0(u,opts);
+        if(opts.credentials!=='omit'||opts.referrerPolicy!=='no-referrer'||opts.body)throw Error('unsafe request');
+        reads878++;
+        const at=Date.now();
+        const ed=reads878===1?{n:8,fallAt:first+50*864e5}:
+          {n:9,fallAt:at-120000,s2:{at:at-60000,fallAt:reads878>=3?at-1000:0,
+            types:reads878===2?['fire',null,null]:['fire','water','fairy'],hpx:[1.28,1.64,1.18,1.27]}};
+        return new Response(JSON.stringify({first,at,ed}));
+      };
+      window.real878=real;
+      send873({n:8,first,stage:'over',stale:true,types:null,second:false,caught:true});
+    });
+    await card.getByText(/第 8 期已结束/).waitFor();
+    await card.locator('[data-arc878-read]').click();
+    await card.getByText(/官方进度/).waitFor();
+    assert.match(await card.innerText(),/第 9 期.*北京时间/);
+    await card.locator('[data-open-bosscalc584]').click();await selected('normal');
+    await loc('#bc584-mode').selectOption('chroma');
+    await loc('#bc584-res-host').getByText(/第 8 期已结束/).first().waitFor();
+    assert.equal(await f.evaluate(()=>reads878),1);
+    await f.evaluate(()=>{clock878=real878});
+    await loc('[data-bc878] [data-arc878-read]').click();
+    await loc('#bc584-res-host').getByText(/已揭晓 1\/3/).first().waitFor();
+    assert.equal(await loc('.bc584-win').count(),0);
+    await f.evaluate(()=>{clock878+=10000});
+    await loc('[data-bc878] [data-arc878-read]').click();await selected('chroma');
+    assert.match(await loc('#bc584-res-host').innerText(),/火、水、妖精/);
+    assert.equal(await f.evaluate(()=>reads878),3);
+    await jump();await field.waitFor();
+    await field.selectOption('73831');await card.locator('[data-arc873-six]').click();
+    await last.waitFor({timeout:24000});await last.click();
+    await loc('[data-arc873-team]').click();await selected('chroma');
+    assert.equal(await f.evaluate(()=>reads878),3);await jump();
     await send({},{client640:false,client641:false,world736:null});
     await card.waitFor({state:'detached'});
     assert.equal(await field.locator('option[value="493"]').count(),0);
