@@ -217,13 +217,13 @@ function makeSandbox(extra = {}) {
   console.log('PASS 5/10 vx570-ui.js & endgame-view565.js fixes verified');
 }
 
-// 6. WILD842 retired candy trips. A stale buddy UID must not revive them.
+// 6. P2 core.js wildDeadCandy561: detects slim string/number s.buddy UID
 {
   const ctx = makeSandbox();
   vm.runInContext(read('chrome/core.js'), ctx, { filename: 'core.js' });
-  assert.equal(ctx.PCP.wildDeadCandy561, undefined);
-  assert.doesNotMatch(read('chrome/app.js'), /wildDeadCandy561/);
-  console.log('PASS 6/10 WILD842 removed candy trips from the engine and planner');
+  const src = read('chrome/core.js');
+  assert.ok(src.includes("const rawBuddy578=s.buddy&&typeof s.buddy==='object'?s.buddy.uid:s.buddy;"), 'wildDeadCandy561 handles string/number slim s.buddy');
+  console.log('PASS 6/10 core.js wildDeadCandy561 handles slim s.buddy UID');
 }
 
 // 7. P2 diag569.js: sampler freezes endAt on stop()
@@ -271,7 +271,7 @@ function makeSandbox(extra = {}) {
   }
   const bg = read('chrome/bg.js');
   assert.ok(bg.includes("m.pcp==='test'&&B.notifications?.create"), 'bg.js guards B.notifications.create');
-  assert.doesNotMatch(bg, /away309|search310/, 'HUD782 removed the old away handlers on all three platforms');
+  assert.ok(bg.includes('if(script431){send(false);return}'), 'bg.js rejects away309/search310 in userscript');
   const tpl = read('scripts/classic-user.template.js');
   assert.ok(tpl.includes("sendMessage:(msg,cb)=>sendMessage(msg,cb,base+'planner.html')"), 'userscript frameApi sets planner.html sender url');
   const game = read('chrome/game.js');
