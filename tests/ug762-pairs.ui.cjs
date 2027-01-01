@@ -56,7 +56,7 @@ require('./page407.cjs')(async(page,errors)=>{
       assert.equal(r.mode,'max');assert.equal(r.plan.length,4);assert.equal(r.allKnown,12);
       assert.equal(new Set(r.plan.join(',').split(',')).size,12);
     }
-    assert(r.pairs>0&&r.count>0);
+    assert(r.pairs>0);assert.equal(r.count,undefined);
     const teams=page.locator('[data-ug-team]');
     const selection=()=>teams.evaluateAll(t=>t.map(el=>el.dataset.ugUids));
     assert.deepEqual(await selection(),r.plan);
@@ -75,6 +75,6 @@ require('./page407.cjs')(async(page,errors)=>{
     await toggle.click();
     assert.deepEqual(await selection(),r.plan);
     assert.equal(await page.evaluate(()=>testLog.clicks),0);assert.deepEqual(errors,[]);
-    console.log('PASS',width,r.model,r.pairs,r.count,'internal alternatives, one visible selection, no launch');
+    console.log('PASS',width,r.model,r.pairs,'pairs compared, one returned selection, no launch');
   }catch(e){console.error(await page.evaluate(()=>[testLog,document.querySelector('[data-ug-summary]')?.innerText]),errors);throw e}
 },{width,height,mini:width<1200,economy:false,prepare407}).catch(e=>{console.error(e);process.exitCode=1});
