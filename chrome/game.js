@@ -20759,14 +20759,17 @@ const now=Date.now();
     if(minutes<60)return '约'+minutes+'分钟';
     return '约'+Math.floor(minutes/60)+'小时'+(minutes%60?minutes%60+'分':'');
   }
-  function eta845(S,scope,serial,tries,f,steps,until,pity=false){
+  function eta845(S,scope,serial,tries,f,steps,until,pity=false,observe=true){
     const now=Date.now(),speed=+(S.adv?.speed??1),paused=!!S.adv?.paused;
     const reg=S.adv?.battle?.raid&&S.adv?.event?.reg;
     const members=reg?(S.eventTeams?.['raid:'+reg]||S.team):legTeam658(S,S.adv?.zone?.id);
     const key=JSON.stringify([S.trainer?.id,S.trainer?.since,scope,members,speed]);
-    if(!f||paused||!members?.length){pace845=null;return null}
-    pace845=PCP.throwPace845(pace845,{scope:key,serial,tries,now});
-    const result=PCP.catchTime845(f,{pace:pace845,now,steps,speed,until});
+    if(!f||paused||!members?.length){if(observe)pace845=null;return null}
+    // The secondary detail view may render an older snapshot. Only the
+    // visible battle card advances (or clears) the interval history.
+    if(observe)pace845=PCP.throwPace845(pace845,{scope:key,serial,tries,now});
+    const pace=pace845?.scope===key&&pace845.serial===serial&&pace845.tries===tries?pace845:null;
+    const result=PCP.catchTime845(f,{pace,now,steps,speed,until});
     if(!result)return null;
     const {ms,balls,expires,measured}=result;
     const ball=balls===1?'下一球':'还需 '+balls+' 球';
@@ -20862,7 +20865,11 @@ const now=Date.now();
     if(Z?.mcap){
       const c=legCnt(S,{mcap:true,zid});
       const cc=legProfile658(S,zid,foe,c.v,elite,chroma,false,true);
-      const hint=!c.caught&&legHint736(S,cc,c.v);
+      const f=!c.caught&&c.known&&legForecast782(S,cc,c.v);
+      const team=f&&legTeam658(S,zid);
+      const model=team?.length?legSimAsk(foe,team,{elite,chroma}):null;
+      const eta=f&&eta845(S,legKey(zid,foe,elite,chroma)+':mc',S.bossN,c.v,f,model?.steps845,cc.buff.until,false,false);
+      const hint=eta?[eta.line,eta.note].join(' · '):legHint736(S,cc,c.v,f);
       return [{icon:'🎯',txt:'普通捕捉 · '+nm+' · '+(c.caught?'已捕获':'投球 '+c.v+' 次 · 胜后每球 '+pctL(cc.p)+(cc.pity>0?'（含保底）':'')+(hint?' · '+hint:''))}];
     }
     const kind=wb?'世界首领':elite&&!chroma?'精英 '+elite+' 档':'传说区域首领';
@@ -20881,7 +20888,7 @@ const now=Date.now();
     let l1=kind+'：'+nm+(shiny?' ✨异色':'（普通，不是异色）')+' · 打赢后每次 '+pctL(cc.p)+' 抓到';
     if(wb)l1+='（固定，莓果不影响）';else if(chroma===2)l1+=cc.odds?.mega?(cc.pity>0?'（含保底，树果不加成）':'（树果不加成）'):'（异色精英固定 1%）';else{if(cc.pity>0)l1+='（含保底 +'+Math.round(cc.pity*1000)/10+'%）';l1+=cc.buff.mult>1?'（'+cc.buff.name+' ×'+cc.buff.mult+' 生效中）':'（没开捕捉莓果：蔓莓果 ×1.25、金色蔓莓果 ×1.5）'}
     out.push({icon:'🎯',txt:l1});
-    let model;try{const uids=legTeam658(S,zid);if(Array.isArray(uids)&&uids.length)model=legSimAsk(foe,uids,{elite,chroma})}catch(err){swallow588('raid.sim',err)}
+    let model;try{const uids=legTeam658(S,zid);if(Array.isArray(uids)&&uids.length)model=legSimAsk(wb?493:foe,uids,{elite,chroma})}catch(err){swallow588('raid.sim',err)}
     const sim=model?.win??null;
     const audit575=typeof PCP.winAudit575==='function'?PCP.winAudit575(wins,done,sim):null;
     let l2=(tracked?'本队 · ':'按投球估算 · ')+record92(done,wins)+(done>=3&&audit575?' (95%区间 '+Math.round(audit575.ciLo*100)+'–'+Math.round(audit575.ciHi*100)+'%)':'')+(active?' · 进行中 1 场':'');
@@ -20896,7 +20903,7 @@ const now=Date.now();
     l3+=cc.odds?.eligible?' · 满 250 球未中后每球 +0.1% 保底':hint?' · 刷新不会重抽':' · 每次投球独立估算';
     out.push({icon:'⏱️',txt:l3});
     if(hint){
-      const prediction=eta845(S,legKey(zid,wb?'493':foe,elite,chroma),S.bossN,raw,forecast,model?.steps845,cc.buff.until);
+      const prediction=eta845(S,legKey(zid,wb?'493':foe,elite,chroma),S.bossN,raw,forecast,model?.steps845,cc.buff.until,false,false);
       out.push({icon:'⌛',txt:prediction?[prediction.line,prediction.note].join(' · '):hint});return out;
     }
     const estimate=legEstimate658(cc,wins,done,sim,audit575);

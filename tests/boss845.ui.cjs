@@ -61,7 +61,31 @@ async function run(width,height){
     assert.equal(await page.evaluate(()=>calls845),1,'a speed change only rescales the steps');
     await page.evaluate(()=>{mock.road=[2,3,4,5,6,7];mock.eventTeams['zone:150']=mock.road;save845(3000)});
     await page.waitForFunction(()=>calls845===2);
-    await page.evaluate(()=>{mock.adv.zone.elite=2;mock.adv.battle.elite=2;save845()});await wait('精英 2');
+    if(width===390){
+      const projected=await page.evaluate(()=>{
+        // Find a real roll where the boosted and unboosted outcomes differ.
+        for(let k=0;k<250;k++){
+          const f=PCP.bossForecast736({...mock,bossN:k,client640:true},{tries:mock.legTries[150],mult:1.5});
+          if(f?.first&&f.base>f.first){
+            mock.bossN=k;mock.buffs.capture={key:'golden-razz-berry',until:now845+1000};
+            save845();return f;
+          }
+        }
+      });
+      assert.ok(projected);
+      await wait('果效预计会先结束');
+      assert.match(await head.innerText(),new RegExp('还需 '+projected.base+' 球（无果）'));
+      await page.evaluate(()=>{mock.buffs.capture.until=now845+86400000;save845()});
+      await wait('果效持续');
+      assert.ok((await head.innerText()).includes(projected.first===1?'下一球':'还需 '+projected.first+' 球'));
+      await page.evaluate(()=>{
+        mock.buffs={};mock.adv.zone.mcap=true;mock.elite[150]={mc:{tries:7,caught:false}};save845();
+      });
+      await wait('普通捕捉');await wait('投球 7 次');await fits(head);
+      await page.evaluate(()=>{mock.elite[150].mc.caught=true;save845()});await wait('已捕获');
+      assert.equal(await head.textContent(),'');
+    }
+    await page.evaluate(()=>{delete mock.adv.zone.mcap;mock.adv.zone.elite=2;mock.adv.battle.elite=2;save845()});await wait('精英 2');
     assert.equal(await head.textContent(),'');assert.doesNotMatch(await mini.textContent(),/球|分钟/);
     await page.evaluate(()=>{
       mock.adv.zone={id:150,foe:150,elite:5,chroma:2};mock.adv.battle={zone:150,elite:5,chroma:2,enemies:[{id:150,uid:'new',shiny:true}]};
@@ -75,13 +99,8 @@ async function run(width,height){
     });
     await wait('最多再投 3 球保底');
     await page.evaluate(()=>{mock.raids.pity.kanto.n++;save845(5000)});await wait('最多再投 2 球保底');
-    // Preserve the active tab's lease during 18 s of virtual combat.
-    for(let i=0;i<2;i++){
-      await page.evaluate(()=>{save845(6000);dispatchEvent(new Event('focus'))});
-      await page.waitForTimeout(250);
-    }
     await page.evaluate(()=>{mock.raids.pity.kanto.n++;save845(6000)});await wait('下一球保底');
-    assert.match(await head.innerText(),/约18秒后到保底.*1 球/);
+    assert.match(await head.innerText(),/约6秒后到保底.*1 球/);
     assert.doesNotMatch(await head.innerText(),/抓到/);
     await page.evaluate(()=>{delete mock.adv.event;delete mock.adv.battle;delete mock.adv.zone;save845()});
     await card.waitFor({state:'detached'});assert.equal(await mini.count(),0);
