@@ -201,6 +201,10 @@ async function exercise(browser,dir,script){
     assert.equal(await loc('.earn-team').count(),0);
     if(process.env.PCP_SWEEP_876){
       await f.evaluate(()=>send876({eventTeams:{'zone:144':[]},elite:{},league89:{tiers:{}},elite876:{got:{},items:[],forms:[],league:{}}}));
+      // Wait for the new progress to be painted. If started against an old
+      // loan, the in-flight queue is correctly stopped on replacement.
+      await f.waitForFunction(()=>document.querySelector('#elite876 [data-earned]')?.innerText.includes('已领 0')&&
+        !document.querySelector('#elite876 .earn-warn'));
       await field('query').fill('');await field('filter').selectOption('all');
       await field('samples').selectOption('400');
       const i=await jobs(),start=Date.now();
@@ -214,6 +218,12 @@ async function exercise(browser,dir,script){
       const persisted=await f.evaluate(()=>JSON.parse(localStorage.getItem('pcp-finished94')).some(([k,r])=>k.startsWith('earn')&&r.length===445));
       assert.equal(persisted,true);
       console.log('full queue',label,Date.now()-start,'ms',queue.length,'cached');
+      // Verify the local cache is readable after a fresh mount, with no
+      // dependency on the old page's in-memory result map.
+      await f.evaluate(()=>{PCElite876.reset();send876({eventTeams:{'zone:144':[]},elite:{},league89:{tiers:{}},elite876:{got:{},items:[],forms:[],league:{}}})});
+      await f.waitForFunction(()=>document.querySelector('.earn-progress')?.innerText.includes('已测 445 关'));
+      assert.ok(await act('preview').isDisabled());
+      assert.equal(await jobs(),i+445);
     }
     assert.deepEqual(errors,[]);assert.equal(await p.evaluate(()=>writes876),0);
     console.log('PASS ELITE876',label,'cold ms',cold,'Articuno 3',sample,'deep',deep,'jobs',await jobs());
