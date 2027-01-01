@@ -10053,8 +10053,20 @@ function summary442(s){
     }catch(_){return []}
   }else if(owner!==prev.owner)return [];
   const pu=new Set(prev.u),msg=[];
-  const nw=s.mons.filter(m=>!pu.has(m.u));
-  if(nw.length)msg.push('新捉到：'+nw.slice(0,8).map(m=>nm(m.i)+(m.s?'✨':'')).join('、')+(nw.length>8?` 等${nw.length}只`:''));
+  const groups=new Map();
+  let caught=0,omitted=false;
+  for(const m of s.mons)if(!pu.has(m.u)){
+    caught++;
+    const key=m.i+'|'+Number(!!m.s);
+    const row=groups.get(key);
+    if(row)row.count++;
+    else if(groups.size<8)groups.set(key,{label:nm(m.i)+(m.s?'✨':''),count:1});
+    else omitted=true;
+  }
+  if(caught){
+    const names=[...groups.values()].map(({label,count})=>count>1?label+' ×'+count:label);
+    msg.push('新捉到：'+names.join('、')+(omitted?' 等'+caught+'只':''));
+  }
   const ng=g.filter(k=>!prev.g.includes(k)),ns=sh.filter(k=>!prev.s.includes(k));
   const zh=k=>(D.mega.stones.find(x=>x.k===k)||{}).zh||k;
   if(ng.length)msg.push('新超级石：'+ng.map(zh).join('、'));if(ns.length)msg.push('新异色超级石：'+ns.map(zh).join('、'));
