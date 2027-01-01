@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.94",
-  "description": "闪光狙击直接显示已预约目标的剩余距离、预计时间和路段。修复长时间闲置后漏读进度、快速切回页面时等待过久的问题。缩小三端安装包。",
+  "version": "6.5.95",
+  "description": "闪光狙击可对比晚出发会新增或错过哪些目标。跨日标明日期，未测速不猜到达时间。NPC 预报可直接选未来 48 小时内的时段，失败时收起旧报价，保留筛选。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

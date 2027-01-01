@@ -25,6 +25,14 @@ for(const name of all.units){
 }
 assert.deepEqual(select(['docs/guide.md','QA-EXAMPLE.md','chrome/icon-48.png']).groups,[]);
 assert.deepEqual(select(['chrome/trade428.js']).groups,['trade']);
+for(const file of ['chrome/game.js','chrome/market221.js','tests/npc482.test.cjs','tests/npc718-native.ui.cjs']){
+  const plan=select([file]);
+  assert(plan.units.includes('npc482')&&plan.units.includes('npc718'),file);
+  assert.deepEqual(plan.browser.filter(([n])=>n==='npc718-native').map(([,env])=>env.ENGINE407),['chromium','firefox'],file);
+}
+for(const file of ['chrome/app.js','tests/wild858.ui.cjs']){
+  assert.deepEqual(select([file]).browser.filter(([n])=>n==='wild858').map(([,env])=>env.ENGINE407),['chromium','firefox'],file);
+}
 for(const f of ['chrome/compute.js','chrome/core.js','chrome/game.js','chrome/worker.js','chrome/joint-loans.js','chrome/ug-batch.js']){
   const {units,browser}=select([f]);
   assert(units.includes('ug689-joint')&&units.includes('ug-batch848'),f);

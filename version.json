@@ -1,12 +1,11 @@
 {
-  "version": "6.5.94",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击直接显示已预约目标的剩余距离、预计时间和路段。修复长时间闲置后漏读进度、快速切回页面时等待过久的问题。缩小三端安装包。",
-  "releaseNotes": "闪光狙击直接显示已预约目标的剩余距离、预计时间和路段。修复长时间闲置后漏读进度、快速切回页面时等待过久的问题。缩小三端安装包。",
-  "sha256": "8c41db99c92d2b6755bd00bef2fbc3ae6eb83e5be6a877369e98d8cd3622954d",
-  "firefoxSha256": "57e43a12a12ae025eb2372a64d287f06469a7fbdd09795ddf8485c71cb6acb8c",
-  "userscriptSha256": "f8e3ac2fbd777bb2ac27381ba9517d2c24747277f642de3094bf3dec960f0058",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a266144205769c833610e3b30221a0a2c44549c9/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a266144205769c833610e3b30221a0a2c44549c9/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a266144205769c833610e3b30221a0a2c44549c9/pcplanner.user.js",
-  "revision": "a266144205769c833610e3b30221a0a2c44549c9"
+  "version": "6.5.95",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击可对比晚出发会新增或错过哪些目标。跨日标明日期，未测速不猜到达时间。NPC 预报可直接选未来 48 小时内的时段，失败时收起旧报价，保留筛选。",
+  "releaseNotes": "闪光狙击可对比晚出发会新增或错过哪些目标。跨日标明日期，未测速不猜到达时间。NPC 预报可直接选未来 48 小时内的时段，失败时收起旧报价，保留筛选。",
+  "sha256": "89a8127c33aa43c99873280d9039097638988f1a0cb8acec5195d18c6433253a",
+  "firefoxSha256": "6235a22b474ffe41e5d53b6c3fdcdb63a3b12a2957bc5d22fc6f344e6af52e2d",
+  "userscriptSha256": "8d97b4f7950a8a9949cdb08b4bc439dd73081d0e95f06e4ff6f44c293adb5d26",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

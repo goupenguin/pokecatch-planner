@@ -42,7 +42,7 @@ const groups=[
    browser:bothEngines('owner441','away783','hold847'),
    serial:[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']]},
   {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker|wild-panel|wild-options|mega-shiny-guide630)\.js$|^tests\/(?:wild|hunt)/,
-   units:['wild842','wild690','wild521'],browser:bothEngines('wild690','wild849')},
+   units:['wild842','wild690','wild521'],browser:bothEngines('wild690','wild849','wild858')},
   {name:'feeding',files:/^chrome\/(?:game|calc|core|farm150|farm-worker|save-worker)\.js$|^tests\/(?:feed|candy|lines441|doses)/,
    units:['feed759','feedcost554'],
    browser:bothEngines('feed851')},
@@ -50,8 +50,8 @@ const groups=[
    units:['sync700-queue','plan664-sync','receipts485'],browser:[['plan664-sync',{}]]},
   {name:'overnight',files:/^chrome\/(?:idle416|game|core|glue|worker|evtworker|compute|calc|app|bloc|cf|candy-engine|candy-worker|planner-store569|cache)\.js$|^tests\/night689/,
    units:['night689','night689-read','night689-route','night689-transport','night689-candy','idle744']},
-  {name:'trade',files:/^chrome\/(?:game|core|trade428|market221)\.js$|^tests\/trade/,
-   units:['trade688']}
+  {name:'trade',files:/^chrome\/(?:game|core|trade428|market221)\.js$|^tests\/(?:trade|npc)/,
+   units:['trade688','npc482','npc718'],browser:bothEngines('npc718-native')}
 ];
 const shared=/^(?:chrome\/(?:data\/|manifest\.json|style\.css|game-control\.js$)|manifests\/firefox-classic\.json|scripts\/(?:classic-build|classic-user|qa-|build\.cjs)|tests\/(?:qa-scope|client673))/;
 // The group list is an optimization. Unclassified runtime code must not
@@ -82,7 +82,7 @@ function browser(plan){
       delete env[k];
     Object.assign(env,opts);
     if(name==='owner441'){delete env.BEFORE441;env.NETWORK723='1'}
-    if(name.startsWith('ug')||name.startsWith('feed')){
+    if(name.startsWith('ug')||name.startsWith('feed')||name.startsWith('npc')){
       env.PCP_CLIENT??='0640';
       if(!fs.existsSync(path.join(env.PCP_DIST633||path.join(root,'dist'),'public-'+env.PCP_CLIENT+'-app.js')))
         throw Error('Missing pinned public client for '+name+'. Set PCP_DIST633 and PCP_CLIENT.');
