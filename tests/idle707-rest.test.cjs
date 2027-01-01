@@ -28,7 +28,7 @@ function make(start,night=false){
     Object.assign(ctx,{CompressionStream,DecompressionStream,PCF:{TYPES:['fire']},readToday689(){},
       smooth74:{limited:()=>false,noPrecompute:()=>ctx.safe},loadDataOnce:async()=>({bosses:{}})});
     Object.assign(ctx.PCGraduateView,{
-      nightItem689:s=>({key:'next'+s.seed.id+(s.mons[0].l===30?'':'.'+s.mons[0].l),jobs:{bloc:true},reset:ctx.PCP.resetAt479(t)}),
+      nightItem689:(s,now,boxes,kind)=>kind==='candy'?null:({key:'next'+s.seed.id+(s.mons[0].l===30?'':'.'+s.mons[0].l),jobs:{bloc:true},reset:ctx.PCP.resetAt479(t)}),
       warmNight689:(item,{valid,signal})=>{
         assert.ok(valid());runs.push(item.key);
         if(!ctx.hold)return true;
@@ -60,6 +60,39 @@ async function complete(q){
   assert.deepEqual(q.runs,['bloc1','candy1']);assert.equal(q.writes.at(-1),'idle');assert.equal(q.pending.size,1);
 }
 (async()=>{
+  if(!base){
+    const s=make('2026-12-30T12:00:00');
+    const {ctx}=s,save=()=>s.events['pcp-save-ready']({type:'pcp-save-ready'});
+    ctx.saveCalcSig='stable';
+    ctx.PCInvestView.request=(kind,s)=>({kind,id:s.seed.id+(kind==='candy'&&s.mons[0].l!==30?'.'+s.mons[0].l:'')});
+    await complete(s);
+    const start=s.wakes();
+    for(let i=0;i<90;i++){
+      ctx.saveSnapshot={...ctx.saveSnapshot,money:i,battles:i,wildN:i,mons:[{...ctx.saveSnapshot.mons[0],x:i}]};
+      save();await s.advance(2*min);
+    }
+    assert.equal(s.wakes(),start,'XP and money alone must not wake daytime work');
+    for(let l=31;l<=38;l++){
+      ctx.saveSnapshot={...ctx.saveSnapshot,mons:[{...ctx.saveSnapshot.mons[0],l}]};
+      ctx.saveCalcSig='roster'+l;save();
+    }
+    assert.equal(s.pending.size,1);
+    await s.advance(min-1);assert.equal(s.runs.length,2);
+    await s.advance(1);assert.deepEqual(s.runs,['bloc1','candy1','candy1.38'],'refresh just the affected event after idle growth');
+    await s.advance(1000);
+    for(let l=39;l<=48;l++){
+      ctx.saveSnapshot={...ctx.saveSnapshot,mons:[{...ctx.saveSnapshot.mons[0],l}]};
+      ctx.saveCalcSig='roster'+l;save();await s.advance(30000);
+    }
+    assert.equal(s.runs.length,3,'frequent growth cannot monopolize idle work');
+    await s.advance(5*min);assert.deepEqual(s.runs.slice(3),['candy1.48']);
+    s.events.storage({pcpGradTarget441_bloc:{newValue:'changed'}},'local');
+    await s.advance(1);s.touch();
+    await s.advance(threshold-1);assert.equal(s.runs.length,4);
+    await s.advance(1000);assert.equal(s.runs.at(-1),'bloc1');
+    s.events.pagehide();assert.equal(s.pending.size,0);
+    console.log('PASS daytime: 90 irrelevant saves, two bursts of level-ups, one timer, only affected jobs');
+  }
   const q=make('2026-12-30T18:00:00');await complete(q);
   const begin=q.wakes();
   for(let n=0;n<120;n++){q.save(1);await q.advance(4*min)}
@@ -119,6 +152,26 @@ async function complete(q){
     const s=make('2026-12-30T23:10:00',true);
     await s.advance(threshold-1);assert.deepEqual(s.runs,[]);
     await s.advance(1);assert.deepEqual(s.runs,['next1'],'skip expiring jobs before the night window');
+    s.events.pagehide();
+  }
+  {
+    const s=make('2026-12-30T23:10:00',true);
+    const {ctx}=s;
+    // Reinstall the real host with all four overnight modes eligible.
+    ctx.idleQueue416.stop();
+    ctx.B.runtime.getManifest=()=>({version:'test'});
+    ctx.PCT={report418:()=>true};ctx.towerIdle418=null;
+    const item=key=>({key,reset:ctx.PCP.resetAt479(s.now())});
+    ctx.PCPIdle416.nextTower689=()=>item('tower');
+    ctx.PCPIdle416.prepareTower418=async()=>{s.runs.push('tower');return true};
+    ctx.idleUnder418={kind:'under',next:()=>item('route'),run:async()=>{s.runs.push('route');return true}};
+    ctx.PCGraduateView.nightItem689=(snap,now,boxes,kind)=>({
+      ...item(kind),jobs:{[kind]:{}},day:ctx.PCP.ugDate(ctx.PCP.resetAt479(s.now()))
+    });
+    ctx.PCGraduateView.warmNight689=async it=>{s.runs.push(it.key);return true};
+    vm.runInContext('(function(){'+game.slice(i,j)+'})();',ctx);
+    await s.advance(threshold+4000);
+    assert.deepEqual(s.runs,['bloc','tower','route','candy'],'long factory sweep cannot starve the two shorter jobs');
     s.events.pagehide();
   }
   for(const [start,delay] of [['2026-12-30T20:00:00',2*h],['2026-07-06T20:00:00',h],['2026-12-30T23:00:00',threshold]]){

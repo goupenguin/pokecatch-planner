@@ -18,8 +18,9 @@ const panel = read('src/panel/panel-app.js');
 assert.match(app, /plannerHome782/);
 assert.match(app, /所有已算队伍的秒数/);
 assert.doesNotMatch(app, /data-pilot7="(?:start|resume|auto|night|train162|smart163|rare169)"/);
-assert.match(game, /还需 '\+forecast\.first\+' 场/);
-assert.match(game, /时间测速中/);
+assert.doesNotMatch(game, /还需 '\+forecast\.first\+' 场/);
+assert.match(game, /投球测速中/);
+assert.match(game, /data-pcp="boss-eta"/);
 assert.doesNotMatch(forecast, /offlineBossReroll|planOfflineBossSnipeReroll|离线首领闪光换位改命/);
 assert.doesNotMatch(panel, /offlineBossReroll|离线首领闪光换位改命/);
 

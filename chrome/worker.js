@@ -25,7 +25,7 @@ PCJ.MOBILE=false;
 // the former 50% duty-cycle delay. Atomics.wait is available only on devices
 // that allow shared memory; it never blocks the page thread.
 let RUN_MS=phone?8:40,SLEEP_MS=phone?20:2;let last=Date.now(),lastPost=0,calls=0,curTag='',curGen=0,cancelGen=0;
-let nightPaced689=false,nightWait689=0;
+let nightPaced689=false,nightWait689=0,nightRest843=9;
 PCJ.setCancel(()=>curGen<cancelGen);
 let stage=0,stageEnd=1,stageStart=0,estimate=1,started=0,routeStage689=null;
 const routeSteps689=['筛选队员','试排队伍','复核替补','比较出发顺序','比较换队','核对路线'];
@@ -53,7 +53,7 @@ PCC.tick=()=>{
     if(ia)try{
       // Measure work between yields, including slower-than-average battles.
       // This sleep is on the disposable route worker, never the game thread.
-      Atomics.wait(ia,0,0,nightPaced689?9*(now-last):SLEEP_MS);
+      Atomics.wait(ia,0,0,nightPaced689?nightRest843*(now-last):SLEEP_MS);
       if(nightPaced689)nightWait689+=Date.now()-now;
     }catch(e){ia=null;swallowWorker('worker.sleep',e)}
     last=Date.now();
@@ -418,6 +418,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       RUN_MS=m.background?12:j.job.k==='ugPicker'?120:priority?32:phone?18:40;
       SLEEP_MS=m.background?5:priority?1:phone?2:1;
       nightPaced689=!!(m.background&&j.job.k==='ugday'&&j.job.routeOnly&&j.job.planAt689);
+      nightRest843=m.nightRest843===19?19:9;
       nightWait689=0;
       const room=Math.max(1,(m.deadline||started+28500)-started-700);
       // Raid verification includes independent full replays. Share the same

@@ -351,8 +351,8 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
         tipText=bw?'稍等 '+bw.time+' '+bw.mood+'挂：约 '+Math.round(bw.p*100)+'% 能成'+(bw.avg?' · 均'+bw.avg+'分':''):'挂单后再看实际接单时间';
       }
       if(isShiny){
-        const held=ledger?.active[tier],used=ledger?.used[tier];
-        const quota=Number.isInteger(held)&&Number.isInteger(used)?
+        const held=ledger&&caps.pending[tier],used=ledger?.used[tier];
+        const quota=Number.isInteger(held)&&Number.isInteger(used)&&globalThis.PCTradeView590.quotaKnown(ctx.trade)?
           '本档暂占 '+held+' · 已扣 '+used:'挂单暂占 · 成交才扣';
         tipText+=(tipText?' · ':'')+quota+' · '+(ledger?.expired[tier]?'到期退费待核对':'自然到期退费');
       }

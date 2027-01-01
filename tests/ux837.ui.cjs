@@ -89,6 +89,19 @@ async function test(b,width,height){
           $('[data-s570-boost="0"]').getAttribute('aria-pressed')];
       });
       assert.deepEqual(st,[true,true,true,'刚刚导出','lite','lite','true','0','true']);
+      const progress=await page.evaluate(()=>{
+        const send=value=>storageListeners690.forEach(f=>f({pcpIdleStatus575:{newValue:value}},'local'));
+        const node=document.querySelector('[data-s575-idle] small'),owner=node.parentElement;
+        const prev=owner.getBoundingClientRect().top;
+        const partial={reset:Date.now()+60000,cards843:{bloc:{count:96,total:96},candy:{count:3,total:18}}};
+        send({...partial,status:'running',kind:'next-candy'});
+        const live=node.textContent;
+        send({...partial,status:'paused',kind:'next-candy'});
+        return [live,node.textContent,node.isConnected,active837===document.activeElement,
+          owner.getBoundingClientRect().top===prev,owner.scrollWidth<=owner.clientWidth+1];
+      });
+      assert.deepEqual(progress,['明日方块 96/96 · 糖厂 3/18 · 正在算明日糖厂','明日方块 96/96 · 糖厂 3/18 · 已暂停',true,true,true,true]);
+      if(shots)await page.screenshot({path:path.join(shots,'night843-'+engine+'-'+width+'.png')});
       await go('home','.home105');
       await go('rem','.settings570');
       assert.equal(await page.locator('[data-s570-boost="0"]').getAttribute('aria-pressed'),'true');

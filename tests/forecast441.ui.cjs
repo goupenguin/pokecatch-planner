@@ -92,12 +92,12 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.evaluate(()=>{
    document.documentElement.lang='zh-Hant';
    const key='pidgeotite';
-   // Keep the minute test inside one active weather slot, even when run at :59.
-   const read=Date.now,now=read();
-   let start=Math.floor(now/3600000)*3600000+15*60000;
-   if(start<now)start+=3600000;
-   while(start-now<48*3600000&&!PCP.raidHour445(key,start))start+=3600000;
-   if(!PCP.raidHour445(key,start))throw Error('missing gale window');
+   // Look ahead for one week. A live 48 h window can
+   // legitimately lack gales. Pick the last hour of a run for the exit test.
+   const read=Date.now,now=read(),base=Math.ceil(now/3600000)*3600000+15*60000;
+   let start=base;
+   while(start-base<7*86400000&&(!PCP.raidHour445(key,start)||PCP.raidHour445(key,start+3600000)))start+=3600000;
+   if(start-base>=7*86400000)throw Error('missing gale window');
    Date.now=()=>read()+start-now;
    mock.lastTick=Date.now();
    mock.adv.zone={id:9070181,mch:key,foe:70181};

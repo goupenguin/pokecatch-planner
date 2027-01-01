@@ -24,11 +24,13 @@ page407(async(page,errors)=>{
   await page.waitForFunction(()=>setup407.pcpSnap?.mons?.length&&prep689.queue);
   const start=await page.evaluate(async()=>{
     const V=PCGraduateView,q=prep689.queue;
-    const snap=q.snapshot(16*60000).snap,job=q.jobs.find(j=>j.kind==='night');
-    if(!job)return {error:'night job absent'};
+    const snap=q.snapshot(16*60000).snap;
+    const jobs=['next-bloc','next-candy'].map(kind=>q.jobs.find(j=>j.kind===kind));
+    if(!jobs.every(Boolean))return {error:'night job absent'};
     const store=browser.storage.local,original=store.set,abort=new AbortController();
-    const item=job.prepare({snap,nightReady:true}),all=V.nightCases689(item,(await (await fetch('/data/bloc.json')).json()).bosses);
-    const b=all[0],c=all.find(j=>j.kind==='candy');
+    const [item,factory]=jobs.map(j=>j.prepare({snap,nightReady:true}));
+    const all=V.nightCases689(item,(await (await fetch('/data/bloc.json')).json()).bosses);
+    const b=all[0],c=V.nightCases689(factory)[0];
     prep689.day=item.day;
     prep689.file={v:1,day:item.day,candy:{day:item.day,type:c.arg},bloc:{day:item.day,boss:b.arg,taste:b.taste}};
     prep689.reset=item.reset;
@@ -38,9 +40,12 @@ page407(async(page,errors)=>{
     let written=0;
     store.set=async patch=>{
       await original(patch);
-      if(Object.keys(patch).some(k=>k.startsWith('pcpNight689_'))&&++written===all.indexOf(c)+1)abort.abort();
+      if(Object.keys(patch).some(k=>k.startsWith('pcpNight689_'))&&++written===all.length+1)abort.abort();
     };
-    try{await job.run(item,abort.signal,()=>!abort.signal.aborted)}
+    try{
+      await jobs[0].run(item,abort.signal,()=>!abort.signal.aborted);
+      await jobs[1].run(factory,abort.signal,()=>!abort.signal.aborted);
+    }
     catch(err){if(!abort.signal.aborted)throw err}
     finally{store.set=original;PCPIdle416.nightPace689=pace}
     return {written,workers:prep689.workers,trials:prep689.trials,proof:!!(setup407.pcpChecked403_candy||setup407.pcpChecked403_bloc)};

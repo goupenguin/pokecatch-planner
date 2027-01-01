@@ -17,8 +17,9 @@ const mons=Array.from({length:full?1544:60},(_,j)=>({u:'u'+j,i:1+j*317%721,s:+(j
 const snap={seed:{id:'fixture689',since:1700000000000},lastTick:now,dexCaught:Array.from({length:721},(_,i)=>i+1),dexShiny:mons.filter(m=>m.s).map(m=>m.i),
   mons,team:mons.slice(100,106).map(m=>m.u),story:{unlocked:101,chapter:100,badges:['Maître Hoenn','Maître Kalos']},under:{slots:[]},eventTeams:{},items:{},candy:{},bloc:{},buddy:mons[0].u};
 let starts=0,stops=0,trials=0,reads=0,writes=0,boxes=0,events=0,blocHits=0;
-if(process.argv.includes('--640')){
+if(process.argv.includes('--640')||process.argv.includes('--641')){
   snap.client640=true;
+  if(process.argv.includes('--641'))snap.client641=true;
   PCB.useClient736(snap);PCF.useClient736(snap);PCC.setTiers(null,undefined,snap);
 }
 function runner(){
@@ -363,7 +364,62 @@ async function resume775(){
   assert.equal(starts,stops);
   console.log('PASS NIGHT775-R interrupted factory, level up, second interruption, full receipts');
 }
+async function restart843(){
+  // Drop all in-memory state between launches. Only planner storage survives.
+  const next=structuredClone(snap);
+  next.mons.push({u:'bench',i:10,l:1,r:0,s:0,w:'box',x:0});
+  const run=async(input,mode,db)=>{
+    const item=V.nightItem689(input,now,new WeakMap(),'candy');
+    assert.ok(item.jobs.candy&&!item.jobs.bloc);
+    const stop=new AbortController(),begin=trials;
+    let first,stored,attempts=0;
+    const storage={
+      get:async keys=>Object.fromEntries([keys].flat().map(k=>[k,structuredClone(db[k])])),
+      set:async patch=>{
+        assert.ok(!Object.keys(patch).some(k=>/Checked|Graduate|Replay404/.test(k)));
+        if(patch.pcpNightWork843){
+          attempts++;
+          if(mode==='quota')throw Error('full storage');
+          stored=structuredClone(patch.pcpNightWork843);
+        }
+        Object.assign(db,structuredClone(patch));
+        const slot=Object.keys(patch).find(k=>k.includes('_candy_'));
+        if(slot){
+          first=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(db[slot].data,'base64')));
+          stop.abort();
+        }
+      }
+    };
+    const rest=async()=>{if(mode==='pause'&&trials-begin>=384)stop.abort()};
+    await assert.rejects(V.warmNight689(item,{...opts,durable:true,signal:stop.signal,resume:{},store:storage,rest}),/night expired|interrupted|中断|已停止/);
+    console.log(mode,'trials',trials-begin,'checkpoint writes',attempts);
+    return {n:trials-begin,first,stored,attempts};
+  };
+  const disk={},pause=await run(snap,'pause',disk);
+  assert.equal(pause.n,384);assert.equal(pause.first,undefined);
+  assert.ok(pause.stored,'need a durable checkpoint before restarting');
+  assert.equal(Object.keys(disk).length,1);
+  const draft=disk.pcpNightWork843;
+  assert.ok(draft.trials689.data.length<=65536);
+  const rows=JSON.parse(require('node:zlib').gunzipSync(Buffer.from(draft.trials689.data,'base64')));
+  assert.ok(rows.every(r=>r.floors.length===12&&r.receipts.length===12&&!('team'in r)));
+  const after=await run(next,'restart',disk);
+  assert.equal(disk.pcpNightWork843,null);
+  const cold=await run(next,'cold',{});
+  assert.deepEqual(after.first,cold.first);
+  assert.equal(after.n+rows.length*12,cold.n,'restart must skip exactly the settled lineups');
+  assert.ok(after.n<cold.n);
+  const corrupt=await run(next,'corrupt',{pcpNightWork843:{trials689:{...draft.trials689,data:'*'}}});
+  assert.equal(corrupt.n,cold.n);assert.deepEqual(corrupt.first,cold.first);
+  const quota=await run(next,'quota',{});
+  assert.equal(quota.n,cold.n);assert.deepEqual(quota.first,cold.first);assert.equal(quota.attempts,1);
+  const other=await run({...next,seed:{id:'other',since:1}},'pause',{pcpNightWork843:draft});
+  assert.notEqual(other.stored.trials689.scope,draft.trials689.scope);
+  assert.equal(starts,stops);
+  console.log('PASS NIGHT843 interrupted factory, reload, unchanged battles, owner, quota, corruption, independent rewards');
+}
 async function main(){
+  if(process.argv.includes('--restart'))return restart843();
   if(process.argv.includes('--resume'))return resume775();
   if(process.argv.includes('--growth'))return growth689();
   const night=V.nightItem689(snap),bosses=D.bloc.bosses;
@@ -388,15 +444,44 @@ async function main(){
     if(writes===firstCandy)assert.equal(trials,0,'factory must not delay the last block');
     if(writes===limit&&!full)abort.abort();
   }}};
-  if(full)assert.equal(await V.warmNight689(night,ops),true);
-  else await assert.rejects(V.warmNight689(night,ops),/night expired|interrupted/);
-  assert.equal(starts,2);assert.equal(stops,starts);
+  const split=full&&process.argv.includes('--split');
+  const run=async(options)=>{
+    if(!split)return V.warmNight689(night,options);
+    let hit=true,checkpoints=0;
+    const progress={bloc:0,candy:0};
+    for(const kind of ['bloc','candy']){
+      const item=V.nightItem689(snap,now,new WeakMap(),kind);
+      assert.deepEqual(Object.keys(item.jobs),[kind]);
+      const other=kind==='bloc'?'candy':'bloc';
+      assert.equal(V.nightItem689({...snap,[other]:{run:{mons:['other']}}},now,undefined,kind).key,item.key);
+      const result=await V.warmNight689(item,{...options,durable:true,onCard:(k,n,key)=>{
+        assert.equal(k,kind);assert.equal(key,item.key);assert.equal(n,k==='bloc'?96:18);progress[k]++;
+      },store:{...options.store,set:async patch=>{
+        if(patch.pcpNightWork843){checkpoints++;rows.pcpNightWork843=structuredClone(patch.pcpNightWork843);return}
+        await options.store.set(patch);
+        if(patch.pcpNightWork843===null)delete rows.pcpNightWork843;
+      }}});
+      if(result!=='hit'){assert.equal(result,true);hit=false}
+    }
+    assert.deepEqual(progress,{bloc:96,candy:18});
+    if(hit)assert.equal(checkpoints,0);
+    console.log('split',progress,'checkpoint writes',checkpoints);
+    return hit?'hit':true;
+  };
+  if(full)assert.equal(await run(ops),true);
+  else await assert.rejects(run(ops),/night expired|interrupted/);
+  assert.equal(starts,split?3:2);assert.equal(stops,starts);
   assert.equal(writes,limit);assert.equal(Object.keys(rows).length,limit+1);
   assert.ok(Object.keys(rows).every(k=>k.startsWith('pcpNight689_')));
-  assert.equal(events,limit);assert.equal(boxes,1);
+  assert.equal(events,limit);assert.equal(boxes,split?2:1);
   console.log('night',{cases:limit,workers:starts,trials,boxes,ms:Math.round(performance.now()-begin),bytes:Buffer.byteLength(JSON.stringify(rows))});
-  if(full)assert.equal(await V.warmNight689(night,{...ops,makeWorker(){throw Error('unexpected worker')}}),'hit');
-  assert.equal(starts,2);
+  if(full){
+    const hash=require('node:crypto').createHash('sha256');
+    for(const k of Object.keys(rows).sort())hash.update(k).update(require('node:zlib').gunzipSync(Buffer.from(rows[k].data,'base64')));
+    console.log('unpacked digest',hash.digest('hex'));
+    assert.equal(await run({...ops,makeWorker(){throw Error('unexpected worker')}}),'hit');
+  }
+  assert.equal(starts,split?3:2);
   if(full&&process.argv.includes('--compare-change'))await compareChange689(night,bosses);
   const beforeMorning=starts;
   now=night.reset+10000;

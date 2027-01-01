@@ -664,6 +664,7 @@ function bossCounters441(state){
   const {battle:b,event:ev,zone:z}=state.adv||{};
   if(!z&&!b?.megaRaid&&!b?.raid&&!b?.roam)return;
   const out={lastTick:state.lastTick};
+  if(z||b?.raid)out.team=state.team?.slice(0,6);
   if(z?.mcap){
     const mc=state.elite?.[z.id]?.mc;
     out.mcTries={[z.id]:{tries:mc?.tries??0,caught:!!mc?.caught}};

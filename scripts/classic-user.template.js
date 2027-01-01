@@ -59,6 +59,10 @@ function localWorker403(url,candy=false){
 }
 const event=()=>{const listeners=new Set();return {listeners,addListener:f=>listeners.add(f),removeListener:f=>listeners.delete(f),hasListener:f=>listeners.has(f)}};
 const store=Object.create(null),change=event(),messages=event();
+// Two days of compressed forecasts can be much larger than the live
+// settings. Keep their names for getKeys(), and fetch only requested cards.
+const night843=k=>typeof k==='string'&&(k.startsWith('pcpNight689_')||k==='pcpNightWork843');
+const deferred843=Symbol();
 let db;
 try{
   db=await new Promise((ok,no)=>{
@@ -67,27 +71,70 @@ try{
     req.onerror=()=>no(req.error);req.onsuccess=()=>ok(req.result);
   });
   await new Promise((ok,no)=>{
-    const req=db.transaction('planner').objectStore('planner').openCursor();
-    req.onerror=()=>no(req.error);req.onsuccess=()=>{const c=req.result;if(!c)return ok();store[c.key]=c.value;c.continue()};
+    const tx=db.transaction('planner'),table=tx.objectStore('planner'),keys=table.getAllKeys();
+    tx.oncomplete=()=>ok();tx.onabort=()=>no(tx.error);
+    keys.onsuccess=()=>{
+      for(const k of keys.result){
+        if(night843(k)){store[k]=deferred843;continue}
+        const req=table.get(k);req.onsuccess=()=>{store[k]=req.result};
+      }
+    };
   });
   if(!Object.keys(store).length)Object.assign(store,JSON.parse(localStorage.getItem('pcp-userscript-store-v1')||'{}'));
 }catch{}
+function publish843(changes){
+  queueMicrotask(()=>{for(const fn of change.listeners)try{fn(changes,'local')}catch{}});
+}
 function update(changes){
+  // Publish a card and clear its partial history only after the transaction
+  // commits. On quota failure leave both the old card and checkpoint intact.
+  if(db&&Object.keys(changes).some(night843))return new Promise((ok,no)=>{
+    const tx=db.transaction('planner','readwrite'),table=tx.objectStore('planner');
+    tx.onabort=()=>no(tx.error||Error('Storage write aborted'));
+    tx.oncomplete=()=>{
+      for(const [k,x] of Object.entries(changes)){
+        if(x.newValue===undefined)delete store[k];
+        else store[k]=night843(k)?deferred843:x.newValue;
+      }
+      publish843(changes);ok();
+    };
+    try{
+      for(const [k,x] of Object.entries(changes)){
+        if(x.oldValue===deferred843){
+          const req=table.get(k);req.onsuccess=()=>{x.oldValue=req.result};
+        }
+        if(x.newValue===undefined)table.delete(k);else table.put(x.newValue,k);
+      }
+    }catch(err){try{tx.abort()}catch{}no(err)}
+  });
   let tx;
   try{tx=db?.transaction('planner','readwrite').objectStore('planner')}catch{}
   for(const [k,x] of Object.entries(changes)){
     if(x.newValue===undefined){delete store[k];try{tx?.delete(k)}catch{}}
     else {store[k]=x.newValue;try{tx?.put(x.newValue,k)}catch{}}
   }
-  queueMicrotask(()=>{for(const fn of change.listeners)try{fn(changes,'local')}catch{}});
+  publish843(changes);
 }
 const localStore={
   async getKeys(cb){const keys=Object.keys(store);cb?.(keys);return keys},
-  async get(q,cb){const out={};for(const k of q==null?Object.keys(store):typeof q==='string'?[q]:Array.isArray(q)?q:Object.keys(q)){
-    if(Object.hasOwn(store,k))out[k]=store[k];else if(q&&!Array.isArray(q)&&typeof q==='object')out[k]=q[k]
-  }const copy=structuredClone(out);cb?.(copy);return copy},
-  async set(o,cb){update(Object.fromEntries(Object.entries(structuredClone(o)).map(([k,v])=>[k,{oldValue:store[k],newValue:v}])));cb?.()},
-  async remove(keys,cb){update(Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,{oldValue:store[k]}])));cb?.()}
+  async get(q,cb){
+    const out={},cold=[];
+    for(const k of q==null?Object.keys(store):typeof q==='string'?[q]:Array.isArray(q)?q:Object.keys(q)){
+      if(store[k]===deferred843)cold.push(k);
+      else if(Object.hasOwn(store,k))out[k]=store[k];else if(q&&!Array.isArray(q)&&typeof q==='object')out[k]=q[k];
+    }
+    const copy=structuredClone(out);
+    if(cold.length)await new Promise((ok,no)=>{
+      const tx=db.transaction('planner'),table=tx.objectStore('planner');
+      tx.onabort=()=>no(tx.error);tx.oncomplete=()=>ok();
+      for(const k of cold){
+        const req=table.get(k);req.onsuccess=()=>{if(req.result!==undefined)copy[k]=req.result};
+      }
+    });
+    cb?.(copy);return copy;
+  },
+  async set(o,cb){const task=update(Object.fromEntries(Object.entries(structuredClone(o)).map(([k,v])=>[k,{oldValue:store[k],newValue:v}])));if(task)await task;cb?.()},
+  async remove(keys,cb){const task=update(Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,{oldValue:store[k]}])));if(task)await task;cb?.()}
 };
 const noop=()=>{},id='pcplanner-userscript',tab={id:1,active:true,url:location.href};
 function sendMessage(msg,cb,senderUrl){
