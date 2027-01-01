@@ -124,8 +124,8 @@ function underground(){
   const cacheKey=priorityFriends=>PCJ.keyOf({k:'ugPicker',b:'flooded',bay:0,lend440:{priorityFriends}},snap,PCC.shinyCtx(snap),'633');
   assert.equal(cacheKey(),cacheKey({groups:[]}));
   assert.equal(cacheKey(prefer),cacheKey({...prefer,groups:groups.slice().reverse(),labels:{x:'private'}}));
-  assert.notEqual(cacheKey(only),cacheKey(prefer));
-  assert.notEqual(cacheKey(only),cacheKey());
+  assert.equal(cacheKey(only),cacheKey(prefer));
+  assert.equal(cacheKey(only),cacheKey());
   const offers=Array.from({length:30},(_,k)=>({...mon(149,'lend440-'+k),l:100-k,borrowed:true,bonus:0,
     group:k===29?groups[0]:'other'}));
   const save={ugDepth:PCC.ugDepth,ugDepthFast:PCC.ugDepthFast,ugLootEV:PCC.ugLootEV};
@@ -144,17 +144,14 @@ function underground(){
   try{
     for(const auto of [false,true]){
       assert.deepEqual(solve({mode:'only',groups:[]},auto),solve(undefined,auto));
-      assert.equal(solve(only,auto,offers.slice(0,-1)).none,1);
-      floor=80;money=85;replayed=0;
-      const pick=solve(prefer,auto);
-      assert(replayed>0);assert(pick.borrow440.priorityFriend633&&pick.borrow440.better);
-      assert.equal(pick.borrow440.offer,offers.at(-1).u);
-      if(auto)assert(pick.alternatives535.some(r=>r.priorityFriend633));
-      money=84;assert.notEqual(solve(prefer,auto).borrow440.offer,offers.at(-1).u);
-      money=70;floor=79;assert(solve(only,auto).borrow440.priorityFriend633);
-      money=69;assert(!solve(only,auto).borrow440?.better);
-      floor=80;assert(solve(only,auto).borrow440.priorityFriend633);
-      floor=88;assert(solve(prefer,auto).borrow440.priorityFriend633);
+      for(const settings of [prefer,only]){
+        const pick=solve(settings,auto);
+        assert.deepEqual(pick,solve(undefined,auto));
+        assert(pick.borrow440.better&&!pick.borrow440.priorityFriend633);
+        assert.notEqual(pick.borrow440.offer,offers.at(-1).u);
+        assert.equal(pick.borrow440.after.value,120);
+        assert.deepEqual(solve(settings,auto,offers.slice(0,-1)),solve(undefined,auto,offers.slice(0,-1)));
+      }
     }
   }finally{Object.assign(PCC,save)}
   const row=(bay,group,gain,id)=>({team:[bay+'a',bay+'b','f:'+group+':'+id],group,gain,floors:1,loot:1});
@@ -162,9 +159,9 @@ function underground(){
   const used={[groups[0]]:2};
   assert.deepEqual(PCP.jointLoans535(pools,used,{priorityGroups:[]}),PCP.jointLoans535(pools,used));
   const result=PCP.jointLoans535(pools,used,{priorityGroups:groups});
-  assert.equal(result.priorityCount,2);assert.equal(result.gain,97);
+  assert.equal(result.gain,300);assert(result.picks.every(p=>p.group==='other'));
   assert.equal(new Set(result.picks.flatMap(x=>x.team)).size,9);
-  console.log('PASS underground manual + auto, 30 offers, 85%/70%, 12/20 floors, alternatives, joint quotas and conflicts');
+  console.log('PASS underground manual + auto, 30 offers, underground ignores favorites, joint quotas and conflicts');
 }
 underground();
 async function worker(){
@@ -264,7 +261,7 @@ async function ui(engine,payload){
     const app=read('app');
     assert(app.includes('$'+'{priorityUI633.html()}'));
     const script=section(app,'let swallowed600','// One clock drives')+section(app,'const priorityUI633=','// ---------- 提醒设置')+
-      "const SNAP={seed:{id:2,since:3}},PREF={},D={},displayScale=100,status74='',owner7=()=>null,PCP_VERSION_SAFE=()=>'',"+
+      "const TAB='reminders',SNAP={seed:{id:2,since:3}},PREF={},D={},displayScale=100,status74='',owner7=()=>null,PCP_VERSION_SAFE=()=>'',"+
       "PCR={norm:()=>({on:{}}),events:()=>[],KINDS:[],resetHM:()=>''},select7=()=>'',tradeAnnoCard=()=>'',health74=()=>'';"+
       section(app,'function reminderPage()',"pcpAppBus588.on(document,'change'")+
       "document.querySelector('main').innerHTML=reminderPage();";

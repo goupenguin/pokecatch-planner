@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG535 复发|地下 自有 优先好友 只借 只推荐一套 平手|chrome/joint-loans.js chrome/compute.js chrome/game.js|tests/ug535-output.test.cjs tests/ug689-order.test.cjs QA-UG535.md|
 |REL89|6.5.89 闪光狙击 预约 前身 多标签 安装包|chrome/app.js chrome/core.js chrome/game.js scripts/classic-build.cjs|tests/wild842-script.ui.cjs tests/hidden441.test.cjs QA-REL89.md|
 |WILD842|闪光狙击 呆火驼 前身 跨期搜索 巨人洞窟 抓不到 转糖 补回 形态 +1|chrome/app.js chrome/core.js chrome/game.js chrome/worker.js|tests/wild842.test.cjs tests/wild842.ui.cjs tests/wild842-script.ui.cjs tests/hunt441-return.test.cjs QA-WILD842.md|
 |UX841|闪光狙击 本期自选 选期 攻略 搜索 返回 预约 全自动|chrome/app.js|tests/wild835.ui.cjs tests/wild690.ui.cjs QA-UX841.md|

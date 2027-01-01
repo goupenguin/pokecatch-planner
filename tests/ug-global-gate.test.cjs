@@ -4,31 +4,25 @@ global.self=global.window=global;
 global.PCP={inputHash:x=>String(x)};
 require('../chrome/joint-loans.js');
 
-const own={gain:100,floors:20,loot:30,borrow:0};
-const mixedTie={gain:100,floors:20,loot:30,borrow:1};
-const mixedBetter={gain:101,floors:20,loot:30,borrow:1};
 const pools=[[
   {team:['a','b','c'],group:'',gain:0,floors:0,loot:0,retained:true},
   {team:['a','b','d'],group:'',gain:100,floors:20,loot:30,retained:false},
   {team:['a','b','f:friend:x'],group:'friend',gain:100,floors:20,loot:30,retained:false}
 ]];
 
-const tie=PCP.globalOwnedGate535(pools,{},null,{...mixedTie,picks:[]});
-// A mixed tie is rejected because the all-owned route spends no friend card.
-assert.equal(tie.globalGate535,'owned');
-assert.equal(tie.borrow,0);
-assert.equal(tie.ownedBaseline535.gain,100);
-assert.equal(tie.mixedCandidate535.gain,100);
-
-const better=PCP.globalOwnedGate535(pools,{},null,{...mixedBetter,picks:[]});
-assert.equal(better.globalGate535,'mixed');
-
-const preferred=PCP.globalOwnedGate535(pools,{},
-  {priorityGroups:['friend']},{...mixedTie,picks:[]});
-assert.equal(preferred.globalGate535,undefined,'explicit friend priority bypasses the maximize-output gate');
-
-console.log('PASS underground all-owned baseline gate, strict improvement and explicit priority override');
-
+for(const opts of [null,{priorityGroups:['friend']}]){
+  const tie=PCP.jointLoans535(pools,{},opts);
+  assert.equal(tie.borrow,0);
+  assert.equal(tie.gain,100);
+  for(const gain of [99,101]){
+    const live=structuredClone(pools);
+    live[0][2].gain=gain;
+    const result=PCP.jointLoans535(live,{},opts);
+    assert.equal(result.gain,Math.max(100,gain));
+    assert.equal(result.borrow,+(gain>100));
+  }
+}
+console.log('PASS underground owned fallback cannot be overridden by a legacy preferred lender');
 
 // End-to-end batch solve: the gate must compare the complete batch, not each bay.
 const mk=(name,gain,group='')=>({
@@ -40,9 +34,8 @@ const batchPools=[
   [mk('B',10),mk('B-own',11),mk('B-friend',20,'friend')]
 ];
 const batch=PCP.jointLoans535(batchPools,{});
-assert.equal(batch.globalGate535,'mixed');
-assert.equal(batch.ownedBaseline535.gain,22);
-assert.equal(batch.mixedCandidate535.gain,40);
+assert.equal(PCP.jointLoans535(batchPools.map(pool=>pool.filter(row=>!row.group))).gain,22);
+assert.equal(batch.gain,40);
 assert.equal(batch.borrow,2);
 
 const tiePools=[
@@ -50,7 +43,7 @@ const tiePools=[
   [mk('D',10),mk('D-own',11),mk('D-friend',11,'friend')]
 ];
 const tieBatch=PCP.jointLoans535(tiePools,{});
-assert.equal(tieBatch.globalGate535,'owned');
+assert.equal(tieBatch.gain,22);
 assert.equal(tieBatch.borrow,0);
 assert.deepEqual(tieBatch.picks.map(p=>p.team),[['C-own:a','C-own:b','C-own:c'],['D-own:a','D-own:b','D-own:c']]);
 

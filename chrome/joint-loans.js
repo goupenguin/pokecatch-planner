@@ -3,12 +3,13 @@
 'use strict';
 const eps=1e-9;
 const cmp=(a,b)=>Math.abs(a-b)<=eps?0:a-b;
-const better=(a,b)=>(a.priorityCount||0)-(b.priorityCount||0)||cmp(a.gain,b.gain)||cmp(a.floors,b.floors)||cmp(a.loot,b.loot)||
-  b.borrow-a.borrow||b.changed-a.changed||(a.known===b.known&&a.known?cmp(b.seconds,a.seconds):0);
+// The selected target comes first. At equal yield, save loan uses before
+// considering side drops, depth, changes and time. No favorite can buy a slot.
+const better=(a,b)=>cmp(a.gain,b.gain)||b.borrow-a.borrow||cmp(a.floors,b.floors)||cmp(a.loot,b.loot)||
+  b.changed-a.changed||(a.known===b.known&&a.known?cmp(b.seconds,a.seconds):0);
 // The same (bay, departure) list occurs in up to six permutations.
-// Its quota, priority and ordering are valid only for this single solve.
+// Its quota and ordering are valid only for this single solve.
 function loanBatch535(used,opts){
-  const priority=opts?.priorityGroups?.length?new Set(opts.priorityGroups):null;
   const origins=new Map(),counts=new Map(),lists=new Map(),cards=new Map();
   // Keep physical IDs for UI transfers but share each owned Arceus
   // color's daily allowance across every order, bay and candidate.
@@ -39,10 +40,7 @@ function loanBatch535(used,opts){
       if(aliases&&Number(aliases.has(a))+Number(aliases.has(b))+Number(aliases.has(c))>1)continue;
       const loans=+a.startsWith('f:')+b.startsWith('f:')+c.startsWith('f:');
       if(loans!==Number(!!group)||group&&typeof group!=='string')return null;
-      if(r.cmp?.transfer689){
-        if(!origins.size||!group)continue;
-        if(priority?.has(group)&&!r.cmp.preferEligible689)continue;
-      }
+      if(r.cmp?.transfer689&&(!origins.size||!group))continue;
       let quota=null;
       if(group){
         quota=counts.get(group);
@@ -55,7 +53,7 @@ function loanBatch535(used,opts){
       }
       const known=Number.isFinite(r.seconds)&&r.seconds>0;
       if(!Number.isInteger(r.gain)||Math.abs(r.gain)>=Number.MAX_SAFE_INTEGER/4)integral=false;
-      rows.push({r,a:card(a),b:card(b),c:card(c),quota,priorityCount:+!!(group&&priority?.has(group)),gain:r.gain,floors:r.floors,loot:r.loot,borrow:+!!group,
+      rows.push({r,a:card(a),b:card(b),c:card(c),quota,gain:r.gain,floors:r.floors,loot:r.loot,borrow:+!!group,
         changed:+!r.retained,seconds:known?r.seconds:0,known});
     }
     if(!rows.length)return null;
@@ -64,20 +62,19 @@ function loanBatch535(used,opts){
     lists.set(pool,entry);
     return entry;
   }
-  return {priority,origins,prepare};
+  return {origins,prepare};
 }
 // With integral gains only the top gain can tie the upper bound. Keep a
 // separate, looser bound if any of the four lists has a fractional gain.
-function limit535(entry,integral,p){
-  const key=(integral?'tight':'loose')+p;
-  if(entry[key]!==undefined)return entry[key];
+function limit535(entry,integral){
+  const key=integral?'tight':'loose';
+  if(entry[key])return entry[key];
   const rows=entry.rows;
   let gain=-Infinity;
-  for(const x of rows)if(x.priorityCount===p&&x.gain>gain)gain=x.gain;
-  if(gain===-Infinity)return entry[key]=null;
-  const limit={priorityCount:p,gain,floors:-Infinity,loot:-Infinity,borrow:1,changed:1,seconds:Infinity};
+  for(const x of rows)if(x.gain>gain)gain=x.gain;
+  const limit={gain,floors:-Infinity,loot:-Infinity,borrow:1,changed:1,seconds:Infinity};
   for(const x of rows){
-    if(x.priorityCount!==p||integral&&x.gain!==gain)continue;
+    if(integral&&x.gain!==gain)continue;
     limit.floors=Math.max(limit.floors,x.floors);
     limit.loot=Math.max(limit.loot,x.loot);
     limit.borrow=Math.min(limit.borrow,x.borrow);
@@ -87,64 +84,17 @@ function limit535(entry,integral,p){
   return entry[key]=limit;
 }
 function jointLoans535(pools,used={},opts=null){
-  const mixed=solve535(pools,loanBatch535(used,opts),opts);
-  return globalOwnedGate535(pools,used,opts,mixed);
-}
-// Keep the player's own route as a first-class candidate.  The old batch
-// solver compared every loan with the trio already shown in that bay.  That
-// is safe for a single bay, but it can still spend several friend cards when
-// a different all-owned formation wins across the whole batch.  Solve the
-// owned-only choices with the same quota/conflict rules, then allow a mixed
-// result only when it beats that baseline on the batch objective.
-function globalOwnedGate535(pools,used,opts,mixed){
-  if(!mixed||opts?.priorityGroups?.length||!Array.isArray(pools)||
-     !pools.some(list=>list?.some(row=>row?.group)))return mixed;
-  const ownedPools=pools.map(list=>Array.isArray(list)?list.filter(row=>!row?.group):[]);
-  if(ownedPools.some(list=>!list.length))return mixed;
-  const ownOpts=opts?{...opts,priorityGroups:[]}:{};
-  const owned=solve535(ownedPools,loanBatch535(used,ownOpts),ownOpts);
-  if(!owned)return mixed;
-  const chosen=better(mixed,owned)>0?mixed:owned;
-  const metric=x=>x&&({gain:x.gain,floors:x.floors,loot:x.loot,borrow:x.borrow});
-  chosen.globalGate535=chosen===mixed?'mixed':'owned';
-  chosen.ownedBaseline535=metric(owned);
-  chosen.mixedCandidate535=metric(mixed);
-  return chosen;
+  // Owned rows stay in the same search as every legal loan. An all-owned
+  // batch dominates any equal-yield mixed batch, including across orders.
+  return solve535(pools,loanBatch535(used,opts),opts);
 }
 function solve535(pools,batch,opts,incumbent=null){
   if(!Array.isArray(pools)||!pools.length||pools.length>4)return null;
-  const {priority,origins,prepare}=batch;
+  const {origins,prepare}=batch;
   const entries=Array.from(pools,prepare);
   if(entries.includes(null))return null;
   const integral=entries.every(x=>x.integral);
-  const upper=entries.map(x=>limit535(x,integral,x.rows[0].priorityCount));
-  // A priority lender with one use left cannot improve four bays. When the
-  // cap binds, consider every placement of the remaining priority picks.
-  // At most 16 patterns; this never prunes on which exact cards they use.
-  let cap=0,placements=null;
-  if(priority){
-    const groups=new Set();
-    for(const {rows} of entries)for(const x of rows){
-      if(!x.priorityCount)break;
-      groups.add(x.quota);
-    }
-    for(const group of groups)cap+=3-group.n;
-    if(cap<upper.reduce((n,x)=>n+x.priorityCount,0)){
-      placements=[];
-      const n=entries.length;
-      placements[n]=[[[]]];
-      for(let i=n-1;i>=0;i--){
-        const table=placements[i]=Array.from({length:n-i+1},()=>[]);
-        for(let p=0;p<=upper[i].priorityCount;p++){
-          const bound=limit535(entries[i],integral,p);
-          if(!bound)continue;
-          placements[i+1].forEach((paths,k)=>{
-            for(const path of paths)table[p+k].push([bound,...path]);
-          });
-        }
-      }
-    }
-  }
+  const upper=entries.map(x=>limit535(x,integral));
   const choices=entries.map(x=>x.rows),picks=[];
   // A new owned choice may use a member freed by a different proposal. Only
   // accept an order in which the original proposal is vacated first. Nothing
@@ -178,10 +128,11 @@ function solve535(pools,batch,opts,incumbent=null){
     }
     return order;
   };
-  const zero={...(priority?{priorityCount:0}:{}),gain:0,floors:0,loot:0,borrow:0,changed:0,seconds:0,known:true};
+  const zero={gain:0,floors:0,loot:0,borrow:0,changed:0,seconds:0,known:true};
   let best=incumbent;
   // Sum in search order, including for fractional money and near ties.
-  function beats(i,total,bounds){
+  function canImprove(i,total){
+    const bounds=upper;
     let g=total.gain;
     for(let j=i;j<bounds.length;j++)g+=bounds[j].gain;
     if(cmp(g,best.gain))return g>best.gain;
@@ -189,21 +140,8 @@ function solve535(pools,batch,opts,incumbent=null){
     for(let j=i;j<bounds.length;j++){
       const x=bounds[j];f+=x.floors;l+=x.loot;b+=x.borrow;c+=x.changed;s+=x.seconds;
     }
-    return (cmp(f,best.floors)||cmp(l,best.loot)||best.borrow-b||best.changed-c||
+    return (best.borrow-b||cmp(f,best.floors)||cmp(l,best.loot)||best.changed-c||
       (total.known&&best.known?cmp(best.seconds,s):0))>0;
-  }
-  function canImprove(i,total){
-    if(priority){
-      let possible=total.priorityCount;
-      for(let j=i;j<upper.length;j++)possible+=upper[j].priorityCount;
-      possible=Math.min(possible,cap);
-      if(possible!==best.priorityCount)return possible>best.priorityCount;
-      if(placements){
-        for(const path of placements[i][possible-total.priorityCount])if(beats(0,total,path))return true;
-        return false;
-      }
-    }
-    return beats(i,total,upper);
   }
   function search(i,total){
     if(best&&!canImprove(i,total))return;
@@ -221,7 +159,7 @@ function solve535(pools,batch,opts,incumbent=null){
       a.held=b.held=c.held=true;
       if(quota)quota.n++;
       picks.push(x.r);
-      search(i+1,{...(priority?{priorityCount:total.priorityCount+x.priorityCount}:{}),gain:total.gain+x.gain,floors:total.floors+x.floors,loot:total.loot+x.loot,
+      search(i+1,{gain:total.gain+x.gain,floors:total.floors+x.floors,loot:total.loot+x.loot,
         borrow:total.borrow+x.borrow,changed:total.changed+x.changed,seconds:total.seconds+x.seconds,
         known:total.known&&x.known});
       picks.pop();
@@ -404,22 +342,7 @@ function jointDepartures689(probes,used,opts){
   const plates=probes.some(p=>p.supply689!=null)?platePaths689(probes):null;
   function solve(){
     const candidate=solve535(pools,batch,opts,best);
-    let gated=candidate;
-    if(candidate&&!opts?.priorityGroups?.length&&pools.some(list=>list?.some(row=>row?.group))){
-      const ownedPools=pools.map(list=>Array.isArray(list)?list.filter(row=>!row?.group):[]);
-      if(ownedPools.every(list=>list.length)){
-        const ownOpts=opts?{...opts,priorityGroups:[]}:{};
-        const owned=solve535(ownedPools,loanBatch535(used,ownOpts),ownOpts);
-        if(owned){
-          gated=better(candidate,owned)>0?candidate:owned;
-          const metric=x=>x&&({gain:x.gain,floors:x.floors,loot:x.loot,borrow:x.borrow});
-          gated.globalGate535=gated===candidate?'mixed':'owned';
-          gated.ownedBaseline535=metric(owned);
-          gated.mixedCandidate535=metric(candidate);
-        }
-      }
-    }
-    if(gated&&(!best||better(gated,best)>0))best={...gated,dispatch689:dispatch.slice()};
+    if(candidate&&(!best||better(candidate,best)>0))best={...candidate,dispatch689:dispatch.slice()};
   }
   function place(mask){
     if(dispatch.length===n){
@@ -472,5 +395,5 @@ function heldMatch535(cards,bay,m){
   const row=cards?.get(m.u);
   return !!row&&row.bay===bay&&row.i===m.i&&row.l===m.l&&row.r===m.r&&row.s===+m.s&&row.bonus===m.bonus;
 }
-Object.assign(P,{jointLoans535,globalOwnedGate535,loanOptions535,loanTurns689,jointDepartures689,loanContext535,heldCards535,heldMatch535});
+Object.assign(P,{jointLoans535,loanOptions535,loanTurns689,jointDepartures689,loanContext535,heldCards535,heldMatch535});
 })(PCP);
