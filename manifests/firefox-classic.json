@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.96",
-  "description": "饲育屋可追踪 50 种互动彩蛋，查看在场可补项、逐项攻略和动画开关。集齐解锁「开心果」头像框。闪光狙击晚出发预览的数量随搜索结果更新。",
+  "version": "6.5.97",
+  "description": "闪光狙击选晚出发或切换比较时，小浮窗自动露出第一条路线。首领计算器跳过未算完或胜负记录不符的队伍，减少重复刷新。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
