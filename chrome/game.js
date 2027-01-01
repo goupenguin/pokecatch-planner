@@ -2631,20 +2631,33 @@ function profileSnapshot185(view){
   const line615=(view,rank)=>view.mode615==='orange'?calc.ORANGE759[rank]:
     view.mode615==='red'&&!manualYellow676(view,rank)?calc.RED615[rank]:calc.YELLOW[rank];
   function feedNote554(view,snap,level,line,rank){
-    if(!view.rare.checked)return '只用经验糖';
-    const items=snap.items,keep=reserve429.n;
-    const max=Math.min(Math.max(0,(items?.['rare-candy']||0)-keep),100-Math.max(level,line));
-    // Don't advertise a rare dose on a short bag. This check uses the
-    // visible XP bar and four counts, without rescanning the party or save.
-    if(max&&level<line){
-      if(view.rulesSnap!==snap){view.rulesSnap=snap;view.rules=calc.candyRules(snap,dataPack)}
-      const rules=view.rules,xp=parseLiveXp(view.card.querySelector('.xpbar > span')?.textContent);
-      if(!xp||rules?.cap!==100)return '等待等级和经验同步';
-      const have=(items['exp-candy-big']||0)*rules.amount.big+(items['exp-candy-xl']||0)*rules.amount.xl+
-        (items['exp-candy-m']||0)*rules.amount.m+(items['exp-candy-s']||0)*rules.amount.s;
-      if(have<calc.candyXpTo({l:level,x:xp.xp,r:rank},line,rules))return '经验糖不足 · 不用神奇糖 · 留 '+keep+' 颗';
-    }
+    const check=lineSafety554(view,snap,level,line,rank);
+    if(!view.rare.checked)return check.ok?'只用经验糖':check.reason;
+    if(!check.ok)return check.reason;
+    const items=snap.items||{},keep=reserve429.n;
+    const max=Math.min(Math.max(0,(items['rare-candy']||0)-keep),100-Math.max(level,line));
     return '神奇糖至多 '+max+' 颗 · 留 '+keep+' 颗';
+  }
+  // A one-click plan must be able to reach its selected line before it is
+  // allowed to spend even one candy. Partial XP progress is preserved by the
+  // game, but burning a whole bag and stopping below the line is not safe.
+  function lineSafety554(view,snap,level,line,rank,xpOverride,rulesOverride){
+    if(!Number.isInteger(level)||!Number.isInteger(line)||level<1||line>100)
+      return {ok:false,reason:'等待等级和经验同步'};
+    const items=snap?.items||{},keep=reserve429.n;
+    if(level>=line){
+      if(!view.rare.checked)return {ok:false,reason:'已到线，未选神奇糖'};
+      const rare=Math.min(Math.max(0,Math.floor(+items['rare-candy']||0)-keep),100-Math.max(level,line));
+      return rare>0?{ok:true}:{ok:false,reason:'神奇糖不足或已预留'};
+    }
+    if(rulesOverride)view.rules=rulesOverride;
+    else if(view.rulesSnap!==snap){view.rulesSnap=snap;view.rules=calc.candyRules(snap,dataPack)}
+    const rules=view.rules,xp=Number.isFinite(xpOverride)?{xp:xpOverride}:parseLiveXp(view.card.querySelector('.xpbar > span')?.textContent);
+    if(!xp||rules?.cap!==100)return {ok:false,reason:'等待等级和经验同步'};
+    const stock={big:Math.max(0,Math.floor(+items['exp-candy-big']||0)),xl:Math.max(0,Math.floor(+items['exp-candy-xl']||0)),
+      m:Math.max(0,Math.floor(+items['exp-candy-m']||0)),s:Math.max(0,Math.floor(+items['exp-candy-s']||0))};
+    const plan=calc.candyToTarget({l:level,x:xp.xp,r:rank},line,rules,stock);
+    return plan?.enough?{ok:true}:{ok:false,reason:'经验糖不足 · 暂不喂糖'};
   }
   let reopen691=null;
   function revealRank691(card){
@@ -2820,10 +2833,12 @@ function profileSnapshot185(view){
     }
     const locked615=!view.ready615||!!view.job||!snap||view.owner!==PCP.ugOwner(snap)||view.owner!==reserve429.owner;
     if(box.disabled!==locked615)box.disabled=locked615;
+    const feedGuard=!full&&view.ready615&&view.owner&&snap&&dataPack&&view.member?lineSafety554(view,snap,level,line,rank):null;
     const reason=!view.ready615||!view.owner||!snap||!dataPack?'正在读取资料':!view.member?'无法唯一识别宝可梦':
       view.identity!==target440(card)||view.owner!==PCP.ugOwner(snap)||reserve429.owner!==view.owner?'账号或宝可梦已变更':
       card.querySelector('.dc-tag.away')?'外出中':!level?'等级未同步':cappedLow680?'已达当前徽章上限':full?
-      (rank===5?'已满阶':view.member.pickType735?'请先选属性':rankBtn?(rankBtn.disabled||rankBtn.hidden?rankBtn.title||'暂不可升阶':''):(view.reached100?'':'暂不可升阶')):!line?'等级未同步':'';
+      (rank===5?'已满阶':view.member.pickType735?'请先选属性':rankBtn?(rankBtn.disabled||rankBtn.hidden?rankBtn.title||'暂不可升阶':''):(view.reached100?'':'暂不可升阶')):
+      !line?'等级未同步':feedGuard&&!feedGuard.ok?feedGuard.reason:'';
     const text=view.job?(view.job.promoting?'升阶中…':'取消喂糖'):full?(rank===5?'满级':'升阶'):'一键喂糖';
     if(action.textContent!==text)action.textContent=text;
     const btnState=view.job?(view.job.promoting?'rank':'busy'):full?(rank===5?'max':'rank'):'feed';
@@ -3354,6 +3369,8 @@ function profileSnapshot185(view){
       if(cur.l===100)return stop('等级已更新，请核对目标');
       const rules=candyRulesFast576(start.s,dataPack),line=line615(view,cur.r);
       if(!line||rules?.cap!==100)return stop('无法核实满级上限');
+      const guard=lineSafety554(view,start.s,cur.l,line,cur.r,cur.x,rules);
+      if(!guard.ok)return stop(guard.reason);
       let queue=doses503(start,line,rules,useRare);
       const shortage=()=>cur.l<line?'经验糖不足':!useRare?'已到线，未选神奇糖':'神奇糖不足或已预留';
       if(!queue.length)return stop(shortage());
