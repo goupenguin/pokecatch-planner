@@ -45,7 +45,7 @@ async function installBossTransport(page){
     };
   })();`});
 }
-module.exports={installBossTransport};
+module.exports={installBossTransport,initWorld736:init};
 function init(state){
   const now=Date.now();
   // Use the last 18:00 Paris boundary at least three hours before the fixture.
@@ -61,6 +61,7 @@ function init(state){
     }
   }
   localStorage.setItem('pc-wb-snap',JSON.stringify({first,ed,at:now}));
+  if(window.forbidden736)return;
   window.forbidden736=[];
   for(const k of ['pointerdown','click'])document.addEventListener(k,e=>{
     const button=e.target.closest('[data-wb-atk],[data-wbz-go],[data-wbz-elite],[data-wb-choose],#evt-go,[data-trade],[data-raid-go],[data-lz-go],[data-mr-go]');

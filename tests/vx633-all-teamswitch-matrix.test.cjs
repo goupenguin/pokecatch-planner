@@ -135,7 +135,7 @@ async function inject(page,transform=source=>source){
           active:manualBoss20(PKEL),visible:visible(PKEL),detached:opening?.entry447?.isConnected===false}),
         read:()=>fightOf(PKEL),memo:()=>memo507.has('x'),seedMemo:()=>memo507.set('x',1),
       };
-      function solve161(pk){if(window.case633)return;`)
+      function solve161(pk){if(window.case633&&!case633.worldLive)return;`)
     .replace("async function doSetTeam(", "window.test633.party=(team,ids)=>doSetTeam(team,ids,[],()=>{});async function doSetTeam(")
     .replace('function recOf(f,eligible){',`function recOf(f,eligible){
       if(!f.waiting&&window.case633&&Array.isArray(case633.own)&&!case633.real&&f.k!=='league'&&f.k!=='world'){
@@ -491,6 +491,48 @@ async function fallback(page){
   assert.equal(r.post.offers,84);
   await close(page);
 }
+// Newer clients only choose a world team after receiving the public edition.
+async function worldCase633(page,c){
+  const {initWorld736,installBossTransport}=require('./world736-picker.ui.cjs');
+  const shield=c.key==='wb';
+  if(shield){
+    const before=await page.evaluate(()=>saved633().eventTeams);
+    await scene(page,c);
+    await page.locator('.pm-chip').filter({hasText:'同步本期进度'}).waitFor();
+    const blocked=await inspect(page);
+    assert.deepEqual(blocked.saved,before);
+    assert.equal(blocked.slots.filter(Boolean).length,0);
+    assert(!blocked.status.done&&!blocked.status.running);
+    await close(page);
+  }
+  await page.evaluate(initWorld736,shield?'first':'normal');
+  await page.evaluate(()=>{
+    const {Game}=client633,cache=JSON.parse(localStorage.getItem('pc-wb-snap'));
+    const {n:ed,day}=PCP.worldState736(Game.S,cache);
+    Game.S.wb={ed,day,n:1,used:{m40:true}};
+    Game.save();
+    test633.refresh();
+    window.snap736=test633.snapshot;
+  });
+  await page.waitForFunction(phase=>test633.snapshot()?.world736?.stage===phase,shield?'shield':'capture');
+  if(!shield)await installBossTransport(page);
+  await scene(page,{...c,worldLive:true,real:true});
+  if(!shield){
+    await page.waitForFunction(()=>test633.status().done&&!test633.status().running);
+    const initial=await inspect(page);
+    if(initial.status.message==='优势不足 · 沿用冒险队'){
+      assert.equal(initial.saved[c.key],undefined);
+      assert.equal(initial.slots.filter(Boolean).length,0);
+      await page.locator('.pm-chip [data-pcp-resume="1"]').tap();
+      await page.waitForFunction(()=>test633.status().message?.includes('已核对出战队伍'));
+    }
+  }
+  const result=await receipt(page,c);
+  assert.deepEqual(await page.evaluate(key=>client633.Game.S.eventTeams[key],c.key),result.slots);
+  if(!shield)assert.deepEqual(await page.evaluate(()=>plans736.at(-1).team),result.slots);
+  assert.deepEqual(await page.evaluate(()=>forbidden736),[]);
+  await close(page);
+}
 async function matrix(browser,engine,width,height){
   const run=async fn=>{
     const page=await open(browser,width,height);
@@ -534,6 +576,10 @@ async function matrix(browser,engine,width,height){
   await run(async page=>{
     await inject(page);
     for(const c of cases){
+      if(client?.id==='0640'&&(c.key==='wb'||c.key==='zone:493')){
+        await worldCase633(page,c);
+        continue;
+      }
       await scene(page,c);
       if(c.manual)await page.locator('[data-pcp-resume="1"]').first().tap();
       await receipt(page,c);
