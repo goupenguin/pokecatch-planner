@@ -4,6 +4,7 @@
 // price must cover every profitable exchange, and unused teams must cost zero.
 const assert=require('node:assert/strict');
 global.self=global;
+require('../chrome/core.js');
 require('../chrome/endgame-view565.js');
 const eg=require('../chrome/data/endgame565.json'),V=PCEndgameView565;
 function check(plan,route,size){

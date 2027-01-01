@@ -3253,7 +3253,7 @@ C.ugPool=(b,mons,sh,top=18,bestByUid=null,workspace=null)=>{
   return chosen.map(x=>x.m);
 };
 C.LV_CAP=100;// 各处队伍等级上限都是 100（源码 RAID.LEVEL、MAX_LEVEL），上限只会把等级往下调
-C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh,22);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
+C.ugBest=(b,mons,sh,start=1,prepared=null)=>{const pool=prepared||C.ugPool(b,mons,sh,22);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
   const tried40=new Map(),tried120=new Map();const keyOf=t=>t.map(m=>String(m.u)).sort().join('|');
   const sc40=t=>{const k=keyOf(t);if(!tried40.has(k))tried40.set(k,{t:t.slice(),v:C.ugDepthFast(b,t,sh,start,40)});return tried40.get(k).v};
   const sc120=t=>{const k=keyOf(t);if(!tried120.has(k))tried120.set(k,{t:t.slice(),v:C.ugDepthFast(b,t,sh,start,120)});return tried120.get(k).v};
@@ -3542,12 +3542,14 @@ function tasteTxt(m,t){const nmx=(D.species.sp[m.i]&&D.species.sp[m.i].n)||'这�
 C.tasteTxt=tasteTxt;
 C.ugFeedPlan=m=>{
   if(!m?.taste?.h)return null;
-  const stats=D.bloc?.sp?.[m.i]?.[0],guide=D.taste?.by?.[m.i]?.up;
+  const stats=D.bloc?.sp?.[m.i]?.[0],guide=D.endgame565?.tastes?.[m.i]?.[0]||D.taste?.by?.[m.i]?.up;
+  if(G.PCP?.trainingFull874?.(m))return null;
   const priorities=stats?['atk','spa','def','spd','spe'].sort((a,b)=>{
     const value=k=>stats[['hp','atk','def','spa','spd','spe'].indexOf(k)];
     return value(b)-value(a);
   }):[];
-  const stat=[guide,...priorities].find(k=>k&&k!==m.taste.h);
+  const fed=G.PCP?.trainingOther874?.(m,guide)?.k;
+  const stat=[fed,guide,...priorities].find(k=>k&&k!==m.taste.h);
   if(!stat)return null;
   let taste=m.taste,n=0;
   while(n<80&&(taste.up?.[stat]||0)<TG.MAX-1e-6){

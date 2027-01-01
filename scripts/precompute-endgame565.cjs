@@ -7,19 +7,20 @@ const root=path.resolve(__dirname,'../chrome');
 const data=k=>JSON.parse(fs.readFileSync(path.join(root,'data',k+'.json'),'utf8'));
 const {Worker,isMainThread,parentPort,workerData}=require('node:worker_threads');
 function undergroundWorkers(tastes){
-  return Promise.all([false,true].map(all=>new Promise((resolve,reject)=>{
-    new Worker(__filename,{workerData:{all,tastes}}).once('message',resolve).once('error',reject);
-  })));
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(__filename,{workerData:{tastes}});
+    worker.once('message',resolve).once('error',reject);
+    worker.once('exit',code=>reject(Error('underground worker exited before returning results: '+code)));
+  });
 }
 
-// The timed underground suites exercise both of the same production workers.
-// The separate Mega/endgame suite still verifies the entire file, including
-// all 14-day factory searches and multi-day native comparisons.
+// The timed underground suite exercises the same solver and replays as a
+// full build. Never seed the search with the solution being checked.
 if(isMainThread&&process.argv.includes('--ug')){
   if(!process.argv.includes('--check'))throw Error('--ug is only supported with --check');
   const published=data('endgame565');
   undergroundWorkers(published.tastes).then(results=>{
-    const keys=['ug','ugFloors','ugWaves','ugBench','ugTrips','ugTripKey','ugSamples'];
+    const keys=['ug','ugFloors','ugWaves','ugBench','ugTrips','ugTripKey','ugSamples','ugAlts'];
     for(const [index,result] of results.entries()){
       const tier=index?published.allMega:published;
       if(JSON.stringify(Object.keys(result))!==JSON.stringify(keys))throw Error('unexpected underground tables');
@@ -123,8 +124,8 @@ function solveBloc(boss,includeAllMega,tastes,refine=false){
   return refine?{pool,win,wr}:win?win.team:[];
 }
 
-// Each worker owns one scope's caches while the parent solves candy/bloc.
-function underground({all,tastes}){
+const ugSamples=64;
+function undergroundData(all,tastes){
   // This is a separate worker. It does not inherit the parent's selected rules.
   useCurrent();
   const ids=Object.keys(D.species.sp).map(Number),biomes=C.ugBiomes();
@@ -139,6 +140,50 @@ function underground({all,tastes}){
   const faces=mons.filter(m=>m.s&&PCP.isGod736(m.i));
   const god736={faces,count:faces.length,bonus:PCP.godBonus736(faces.length),mastered:faces.map(m=>m.i)};
   const sh=C.shinyCtx({...current846,dexShiny:ids,god736});
+  return {mons,biomes,sh};
+}
+// Only the offline builder starts these workers. Teams identical in both
+// scopes share one replay. Worker completion order never breaks a tie.
+async function solveUnderground(tastes){
+  const workers=[],queue=[],free=[],cache=new Map();
+  let failure;
+  function pump(){
+    while(free.length&&queue.length){
+      const w=free.pop(),job=queue.shift();
+      w.job=job;w.postMessage(job.input);
+    }
+  }
+  function exact(b,t){
+    const ids=t.map(m=>m.u);
+    // As in engUgDepth, an order can be shared only if nobody changes
+    // form or level. The UI and the replay retain the actual ordered trio.
+    if(!t.some(m=>PCP.isGod736(m.i)))ids.sort();
+    const key=b+'|'+ids.join(',');
+    if(failure)return Promise.reject(failure);
+    if(!cache.has(key))cache.set(key,new Promise((resolve,reject)=>{
+      queue.push({input:{b,ids},resolve,reject});pump();
+    }));
+    return cache.get(key);
+  }
+  try{
+    const count=Math.max(1,Math.min(8,require('node:os').availableParallelism()-2));
+    for(let i=0;i<count;i++){
+      const w=new Worker(__filename,{workerData:{replay:true,tastes}});
+      workers.push(w);free.push(w);
+      w.on('message',floor=>{
+        w.job.resolve(floor);w.job=null;free.push(w);pump();
+      });
+      w.on('error',err=>{
+        failure=err;
+        w.job?.reject(err);
+        for(const job of queue.splice(0))job.reject(err);
+      });
+    }
+    return await Promise.all([false,true].map(all=>underground(all,tastes,exact)));
+  }finally{await Promise.all(workers.map(w=>w.terminate()))}
+}
+async function underground(all,tastes,exact){
+  const {mons,biomes,sh}=undergroundData(all,tastes);
   // Keep the all-shiny target obtainable without a second copy of a
   // legendary. In particular all same-colour Arceus share one departure.
   // Today's mixed teams and the bench still distinguish both colours.
@@ -155,18 +200,12 @@ function underground({all,tastes}){
     return out;
   }
   const pair=m=>[m.i,m.s],legal=t=>F.legal(t)&&C.teamLegal(t,C.BOSSRULE.ug);
-  // Transfers repeatedly revisit the same ordered trio. The two budgets
-  // and scopes must never share results, even for an identical roster.
-  function depths(run,n){
-    const scores=new Map();
-    return (b,t)=>{
-      const k=b+'|'+t[0].u+'|'+t[1].u+'|'+t[2].u;
-      if(!scores.has(k))scores.set(k,run(b,t,sh,1,n,7));
-      return scores.get(k);
-    };
+  const estimates=new Map();
+  function fast(b,t){
+    const k=b+'|'+t[0].u+'|'+t[1].u+'|'+t[2].u;
+    if(!estimates.has(k))estimates.set(k,C.ugDepthFast(b,t,sh,1,16,7));
+    return estimates.get(k);
   }
-  const ugSamples=64;
-  const fast=depths(C.ugDepthFast,16),exact=depths(C.ugDepth,ugSamples);
   const ranked={},full={},open={},teams={},used=new Set();
   function candidates(b,excluded,pool=ranked[b]){
     const p=distinct(pool,excluded).slice(0,16),rows=[];
@@ -186,7 +225,7 @@ function underground({all,tastes}){
     for(const m of teams[b])used.add(slot(m));
   }
   // Strict ascent on total depth. Try unused individuals, all pairwise
-  // transfers and whole-team swaps. Never reserve a species or family.
+  // transfers and whole-team swaps. Keep each daily slot disjoint.
   let changed;
   do{
     changed=false;
@@ -228,12 +267,32 @@ function underground({all,tastes}){
       changed=false;
       const proposals=[];
       for(const [index,b] of biomes.entries()){
-        const x=teams[b],swaps=[],subs=[];
+        const x=teams[b],swaps=[],subs=[],pairs=[];
         const base=fast(b,x);
-        for(const m of distinct(ranked[b],used).slice(0,16)){
+        const unused=distinct(ranked[b],used).slice(0,16);
+        for(const m of unused){
           for(let i=0;i<3;i++){
             const t=x.with(i,m);
             if(legal(t))subs.push({b,x,t,delta:fast(b,t)-base});
+          }
+        }
+        // A different form in the same slot can be better, especially
+        // when expanded Megas first become eligible. It needs no new slot.
+        for(const [i,prior] of x.entries())if(D.species.sp[prior.i].L){
+          const alternatives=ranked[b].filter(m=>m!==prior&&slot(m)===slot(prior));
+          for(const m of alternatives.slice(0,2)){
+            const t=x.with(i,m);
+            if(legal(t))proposals.push({b,x,t});
+            else if(C.isMegaForm(m.i)){
+              // A new legendary Mega cannot replace its base if that
+              // leaves two Megas. Re-evaluate the displaced slot too.
+              const j=x.findIndex(o=>C.isMegaForm(o.i));
+              if(j<0||i===j)continue;
+              for(const sub of unused){
+                const alt=t.with(j,sub);
+                if(legal(alt))pairs.push({b,x,t:alt,delta:fast(b,alt)-base});
+              }
+            }
           }
         }
         for(const c of biomes.slice(index+1)){
@@ -244,13 +303,14 @@ function underground({all,tastes}){
           offer(y,x);
           for(let i=0;i<3;i++)for(let j=0;j<3;j++)offer(x.with(i,y[j]),y.with(j,x[i]));
         }
-        for(const list of [subs,swaps])proposals.push(...list.sort((a,b)=>b.delta-a.delta).slice(0,2));
+        for(const list of [subs,swaps,pairs])proposals.push(...list.sort((a,b)=>b.delta-a.delta).slice(0,2));
       }
-      for(const p of proposals){
-        p.gain=exact(p.b,p.t)-exact(p.b,p.x)+(p.c?exact(p.c,p.u)-exact(p.c,p.y):0);
-      }
+      await Promise.all(proposals.map(async p=>{
+        const [a,b,c,d]=await Promise.all([exact(p.b,p.t),exact(p.b,p.x),p.c?exact(p.c,p.u):0,p.c?exact(p.c,p.y):0]);
+        p.gain=a-b+c-d;
+      }));
       for(const {b,x,t,c,y,u,gain} of proposals.sort((a,b)=>b.gain-a.gain)){
-        if(gain<=0||teams[b]!==x||(c?teams[c]!==y:t.some(m=>!x.includes(m)&&used.has(slot(m)))))continue;
+        if(gain<=0||teams[b]!==x||(c?teams[c]!==y:t.some(m=>used.has(slot(m))&&!x.some(o=>slot(o)===slot(m)))))continue;
         if(c)teams[c]=u;
         else{
           for(const m of x)used.delete(slot(m));
@@ -260,40 +320,53 @@ function underground({all,tastes}){
       }
     }while(changed);
   }
-  const ug={},ugFloors={},ugWaves={},ugBench={};
-  for(const b of biomes){
+  const byId=new Map(mons.filter(m=>m.s).map(m=>[m.i,m]));
+  const rows=await Promise.all(biomes.map(async b=>{
     const lead=teams[b],blocked=new Set(lead.map(slot));
-    const wave=t=>({team:t.map(pair),floor:Math.round(exact(b,t)*10)/10});
-    const waves=ugWaves[b]=[wave(lead)];
-    ug[b]=waves[0].team;ugFloors[b]=waves[0].floor;
-    ugBench[b]=distinct(full[b],blocked).slice(0,15).map(pair);
+    const cross=Promise.all(biomes.map(k=>exact(b,teams[k])));
+    const wave=(t,floor)=>({team:t.map(pair),floor:Math.round(floor*10)/10});
+    const bench=distinct(full[b],blocked).slice(0,15).map(pair);
+    // Compare single substitutions without borrowing another lead's slot.
+    const rivals=[],others=new Set([...used].filter(k=>!blocked.has(k)));
+    for(const m of distinct(ranked[b],others).slice(0,16)){
+      for(let i=0;i<3;i++){
+        const t=lead.with(i,m);
+        if(m===lead[i]||new Set(t.map(slot)).size!==3||!legal(t))continue;
+        rivals.push({t,v:fast(b,t)});
+      }
+    }
+    const alts=Promise.all([lead,...rivals.sort((a,b)=>b.v-a.v).slice(0,12).map(r=>r.t)]
+      .map(async t=>({ids:t.map(m=>m.i),floor:await exact(b,t)})));
     // Keep every verified trio in contention. A third-trip search can
     // uncover a better second trip by removing an overrepresented lead.
-    const verified=new Map(),byId=new Map(mons.filter(m=>m.s).map(m=>[m.i,m]));
-    function bestTrip(excluded){
+    const verified=new Map();
+    async function bestTrip(excluded){
       const available=t=>t.every(m=>m&&!excluded.has(slot(m)))&&new Set(t.map(slot)).size===3;
       const options=candidates(b,excluded).slice(0,12).map(row=>row.t);
       if(all)options.push(...candidates(b,excluded,open[b]).slice(0,12).map(row=>row.t));
       for(const {ids} of D.guides.underground[b].withLegend)options.push(ids.map(i=>byId.get(i)));
       for(const t of options){
         if(!available(t)||!legal(t))continue;
-        const key=t.map(m=>m.u).sort().join(',');
-        if(!verified.has(key))verified.set(key,{t,floor:exact(b,t)});
+        const key=t.map(m=>m.u).join(',');
+        if(!verified.has(key))verified.set(key,exact(b,t).then(floor=>({t,floor})));
       }
-      return [...verified.values()].filter(row=>available(row.t)).sort((a,b)=>b.floor-a.floor)[0];
+      return (await Promise.all(verified.values())).filter(row=>available(row.t)).sort((a,b)=>b.floor-a.floor)[0];
     }
-    let second=bestTrip(blocked),third;
+    let second=await bestTrip(blocked),third;
     for(;;){
-      third=bestTrip(new Set([...lead,...second.t].map(slot)));
+      third=await bestTrip(new Set([...lead,...second.t].map(slot)));
       if(third.floor<=second.floor)break;
       second=third;
     }
-    waves.push(wave(second.t),wave(third.t));
-  }
-  // Keep the full integer sums. Rounding per trip first can flip close assignments.
-  // The app can match up to ten themes without starting a combat simulation.
-  const ugTrips=Object.fromEntries(biomes.map(b=>[b,biomes.map(k=>Math.round(ugSamples*exact(b,teams[k])))]));
-  return {ug,ugFloors,ugWaves,ugBench,ugTrips,ugTripKey:JSON.stringify(ug),ugSamples};
+    const floors=await cross;
+    return {waves:[wave(lead,floors[biomes.indexOf(b)]),wave(second.t,second.floor),wave(third.t,third.floor)],
+      bench,alts:(await alts).sort((a,b)=>b.floor-a.floor).slice(0,10),
+      trips:floors.map(v=>Math.round(ugSamples*v))};
+  }));
+  const table=fn=>Object.fromEntries(biomes.map((b,j)=>[b,fn(rows[j])]));
+  const ug=table(r=>r.waves[0].team);
+  return {ug,ugFloors:table(r=>r.waves[0].floor),ugWaves:table(r=>r.waves),ugBench:table(r=>r.bench),
+    ugTrips:table(r=>r.trips),ugTripKey:JSON.stringify(ug),ugSamples,ugAlts:table(r=>r.alts)};
 }
 const search846=require('./team-search846.cjs');
 function useCurrent(){
@@ -311,8 +384,18 @@ if(!isMainThread&&workerData?.jobs){
   parentPort.postMessage(rows);
   return;
 }
+if(!isMainThread&&workerData.replay){
+  const {mons,sh}=undergroundData(true,workerData.tastes);
+  const byUid=new Map(mons.map(m=>[m.u,m]));
+  parentPort.on('message',({b,ids})=>{
+    const team=ids.map(id=>byUid.get(id));
+    if(!C.canEngUg(b,team))throw Error('Missing battle data for '+b);
+    parentPort.postMessage(C.ugDepth(b,team,sh,1,ugSamples,7));
+  });
+  return;
+}
 if(!isMainThread){
-  parentPort.postMessage(underground(workerData));
+  solveUnderground(workerData.tastes).then(results=>parentPort.postMessage(results));
   return;
 }
 
@@ -384,7 +467,7 @@ for(const boss of bosses){
 function solveTier(includeAllMega,{ug:guide,raidCount},{candyTeams,blocTeams,proof},underground){
   const {ug:ugTeams,ugWaves,ugBench}=underground;
   for(const b of Object.keys(ugTeams)){
-    for(const [i] of [...ugWaves[b].flatMap(w=>w.team),...ugBench[b]]){
+    for(const [i] of [...ugWaves[b].flatMap(w=>w.team),...ugBench[b],...underground.ugAlts[b].flatMap(x=>x.ids.map(i=>[i,1]))]){
       const plus=neutralPlus(i);
       tastes[i]??=[plus,minusFor(i,plus)];
     }

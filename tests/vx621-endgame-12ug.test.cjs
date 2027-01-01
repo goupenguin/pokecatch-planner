@@ -11,7 +11,7 @@ const D={};
 for(const n of ['species','bloc','moves','evo','whole403','endgame565','guides','ug'])D[n]=require('../chrome/data/'+n+'.json');
 C.setData(D);
 F.set(D.bloc,D.moves,D.species,D.evo);
-const zh={flooded:'水草电',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'矿道',
+const zh={flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道',
   lush:'繁茂',industrial:'工业',frozen:'冰封',ossuary:'骸骨',hideout:'巢穴',meteor:'陨石'};
 const eg=D.endgame565;
 assert.deepEqual(C.ugBiomes().sort(),Object.keys(zh).sort());
@@ -54,7 +54,7 @@ async function ui(launcher){
         :r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'}));
       await page.goto('https://planner.test/');
       await page.addStyleTag({path:path.join(root,'chrome/style.css')});
-      for(const f of ['planner-store569','vx570-ui','endgame-view565']){
+      for(const f of ['core','planner-store569','vx570-ui','endgame-view565']){
         await page.addScriptTag({path:path.join(root,'chrome',f+'.js')});
       }
       await page.evaluate(data=>{

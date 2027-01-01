@@ -13,6 +13,8 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const core569 = require('../chrome/combat-core569.js');
 const guard569 = require('../chrome/action-guard569.js');
+global.self=global;
+require('../chrome/core.js');
 const store569 = require('../chrome/planner-store569.js');
 const diag569 = require('../chrome/diag569.js');
 

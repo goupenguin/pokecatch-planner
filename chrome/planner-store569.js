@@ -24,21 +24,6 @@
     return Number.isFinite(+v) && +v > 0 ? Math.floor(+v) : 0;
   }
 
-  function monTasteVal(m, stat) {
-    return Number(m?.taste?.up?.[stat]) || 0;
-  }
-
-  function hasProtectedOtherTaste(m, targetStat) {
-    const up = m?.taste?.up;
-    if (!up) return null;
-    for (const k of ['atk', 'spa']) {
-      if (k === targetStat) continue;
-      const v = Number(up[k]) || 0;
-      if (v >= 20) return { stat: k, value: v, full: v >= 24.99 };
-    }
-    return null;
-  }
-
   function gemTierOf(id, D, snap) {
     if (G.PCC?.gemTier) return G.PCC.gemTier(id, snap);
     const sp = D?.species?.sp?.[id];
@@ -72,15 +57,7 @@
     const outlook=loanOutlook699(snap,D,ctx,activity);
 
     // 1. Index player's best owned copy per (speciesId, shiny)
-    const bestOwned = new Map();
-    for (const m of (snap.mons || [])) {
-      if (!m || m.u == null || String(m.u).startsWith('f:')) continue;
-      const k = m.i + ':' + (m.s ? 1 : 0);
-      const prev = bestOwned.get(k);
-      if (!prev || (m.r || 0) > (prev.r || 0) || ((m.r || 0) === (prev.r || 0) && (m.l || 0) > (prev.l || 0))) {
-        bestOwned.set(k, m);
-      }
-    }
+    const bestOwned = G.PCP.trainingIndex874(snap);
 
     // 2. Score immediately actionable endgame core upgrades (respecting otherTaste564 no-rewash guard!)
     const cores = Array.isArray(endgame?.cores) ? endgame.cores : [];
@@ -95,18 +72,19 @@
       const cid = isTuple ? rawC[0] : rawC.i;
       const cShiny = isTuple ? !!rawC[1] : !!rawC.s;
       const cKey = isTuple ? cid + ':' + (cShiny ? 1 : 0) : rawC.key;
-      const m = bestOwned.get(cKey);
+      const m = bestOwned.get(cKey)?.m;
       if (!m) continue;
-      const targetTaste = (isTuple ? rawC[2] : rawC.taste) || tasteMap[cid] || null;
+      const recommended = (isTuple ? rawC[2] : rawC.taste) || tasteMap[cid] || null;
+      const protectedOther = recommended && !G.PCP.trainingFull874(m) && G.PCP.trainingOther874(m, recommended);
+      const targetTaste = protectedOther?.k || recommended;
       const cCandy = isTuple ? (rawC[4] || []) : (rawC.candy || []);
       const cBloc = isTuple ? (rawC[5] || []) : (rawC.bloc || []);
       const cUg = isTuple ? (rawC[6] || []) : (rawC.ug || []);
-      const curTaste = targetTaste ? monTasteVal(m, targetTaste) : 25;
-      const tasteGap = targetTaste ? Math.max(0, Math.ceil(25 - curTaste)) : 0;
-      const protectedOther = targetTaste && tasteGap > 0 ? hasProtectedOtherTaste(m, targetTaste) : null;
+      const curTaste = !targetTaste || G.PCP.trainingFull874(m) ? 25 : m.taste?.h === targetTaste ? 0 : Number(m.taste?.up?.[targetTaste]) || 0;
+      const tasteGap = Math.max(0, Math.ceil(25 - curTaste));
       const rankGap = Math.max(0, 5 - (m.r || 0));
       const lvGap = Math.max(0, 100 - (m.l || 1));
-      if (rankGap === 0 && lvGap === 0 && (tasteGap === 0 || protectedOther)) continue;
+      if (rankGap === 0 && lvGap === 0 && tasteGap === 0 && !m.pickType735) continue;
 
       const spName = D.species?.sp?.[cid]?.n || ('#' + cid);
       const hitsToday = (todayCandy && cCandy.includes(todayCandy) ? 1 : 0) +
@@ -145,7 +123,7 @@
         }
       }
 
-      if (tasteGap > 0 && !protectedOther && targetTaste) {
+      if (tasteGap > 0 && !m.pickType735 && targetTaste) {
         const tMeta = TASTE_ITEM[targetTaste];
         const tHave = tMeta ? itemQty(items, tMeta.item) : 0;
         const needRainbow = m.taste?.h === targetTaste;
@@ -241,16 +219,16 @@
       snap.under?.sent, cache?.ugRuns, cache?.ugCurrent, snap.program8?.day, snap.program8?.candy, snap.program8?.bloc?.boss,
       snap.items?.['rare-candy'], snap.items?.['mystery-candy']
     ].join('|');
-    const prev = memoCache.get(snap);
+    const prev = memoCache.get(snap), owned = G.PCP.trainingIndex874(snap);
     const events = D?.eventRules569 || null;
     const activity = activity569(snap, events, cache?.now ?? Date.now());
     const eventKey = JSON.stringify(activity);
     // A clock-only change never warrants a second inventory ranking.
-    const reuse = prev && prev.key===key && prev.D===D && prev.val.events===events;
+    const reuse = prev && prev.owned===owned && prev.key===key && prev.D===D && prev.val.events===events;
     if (reuse && prev.eventKey===eventKey) return prev.val;
     const global = reuse ? {...prev.val.global,...activity} : globalPlan(snap,D,cache,activity);
     const val = {key,global,events};
-    memoCache.set(snap,{key,D,eventKey,val});
+    memoCache.set(snap,{key,D,eventKey,val,owned});
     return val;
   }
 

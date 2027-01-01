@@ -555,12 +555,20 @@ try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queue
 // ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----
 const evtHash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
 const EVT_BUSY={};
-let blocTable846;
+// Share the packaged table between candy and bloc. Keep it out of workers
+// that never ask for training results. Failed reads aren't cached.
+let endgameTable874;
+function endgameData874(){
+  return endgameTable874??=fetch(B.runtime.getURL('data/endgame565.json')).then(r=>{
+    if(r.ok===false)throw Error('HTTP '+r.status);
+    return r.json();
+  }).then(eg=>{
+    if(!eg?.candy||!eg?.bloc)throw Error('Incomplete training table');
+    return eg;
+  }).catch(e=>{endgameTable874=null;throw e});
+}
 async function blocRefs846(boss){
-  // Local packaged data only. Do not put the full catalog on the worker queue.
-  blocTable846??=fetch(B.runtime.getURL('data/endgame565.json')).then(r=>r.json())
-    .catch(e=>{blocTable846=null;bgSwallow588('bloc.references',e);return null});
-  return PCB.references846(await blocTable846,boss);
+  return PCB.references846(await endgameData874().catch(e=>{bgSwallow588('bloc.references',e);return null}),boss);
 }
 // Fire-and-forget API calls may throw synchronously or return a rejected promise.
 function bgWatch588(tag,run){
@@ -779,7 +787,7 @@ function verify314(key,entry,snap,tab){
   timer=setTimeout(fail,30000);deadline=setTimeout(fail,180000);
   (async()=>{
     const [,tables,eg,proof]=await Promise.all([calcData(),fetch(B.runtime.getURL('data/candy-best.json')).then(r=>r.json()),
-      fetch(B.runtime.getURL('data/endgame565.json')).then(r=>r.json()),P(['pcpChecked403_candy']).catch(()=>null)]);
+      endgameData874(),P(['pcpChecked403_candy']).catch(()=>null)]);
     if(job!==active314||job.ended)return;
     const held=PCP.raidGuard106?.(snap)?.held||[];
     reference654=PCF.graduation654?.(snap.mons,eg,type,held);

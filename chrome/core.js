@@ -1787,22 +1787,45 @@ function ugArceus640(m){return isGod736(m?.i)}
 // A training goal is an exact form and colour, not a dex entry, loan or
 // evolution item. Prefer progress that survives ranking up. This index is
 // never used for live battle strength or to decide who can depart today.
-const trainingIndexes874=new WeakMap();
+const trainingIndexes874=new WeakMap(),trainingInputs874=new WeakSet();
+// Accepted panel snapshots and worker messages have read-only party data.
+// Mutable callers (previews and tests) have no such guarantee.
+function trainingSnapshot874(s){if(s?.mons)trainingInputs874.add(s)}
+function trainingOwn874(m){
+  return !!m&&m.u!=null&&!m.lent&&!m.borrowed&&!String(m.u).startsWith('f:')&&!String(m.u).startsWith('lend440-');
+}
+function trainingOther874(m,plus){
+  const t=m?.taste,up=t?.up;
+  let best=null;
+  if(up)for(const k in up){
+    if(k===t.h||k===plus)continue;
+    const v=+up[k]||0;
+    if(v>9.5&&(!best||v>best.v))best={k,v,full:v>=25-1e-6};
+  }
+  return best;
+}
+function trainingTaste874(m){
+  let taste=0;
+  if(m?.taste?.up)for(const k in m.taste.up)if(k!==m.taste.h)taste=Math.max(taste,+m.taste.up[k]||0);
+  return taste;
+}
+function trainingFull874(m){return trainingTaste874(m)>=25-1e-6}
 function trainingIndex874(snap){
   const mons=snap?.mons;
   if(!Array.isArray(mons))return new Map();
   const prior=trainingIndexes874.get(snap);
-  if(prior?.mons===mons&&prior.count===mons.length)return prior.index;
+  const stamp=trainingInputs874.has(snap)?null:JSON.stringify(mons.map(m=>m&&[m.u,m.i,m.s,m.l,m.r,m.w,m.pickType735,m.taste,m.borrowed,m.lent,m.b,m._o,m.sb,m.c,m.o,m.statMult,m.link89,m.god736]));
+  if(prior?.mons===mons&&prior.count===mons.length&&prior.stamp===stamp&&
+     (stamp===null||prior.refs.every((m,i)=>m===mons[i])))return prior.index;
   const index=new Map();
   for(const m of mons){
-    if(!m||m.u==null||m.lent||m.borrowed||String(m.u).startsWith('f:')||String(m.u).startsWith('lend440-'))continue;
+    if(!trainingOwn874(m))continue;
     const key=m.i+':'+Number(!!m.s),old=index.get(key);
-    let taste=0;
-    if(m.taste?.up)for(const k in m.taste.up)if(k!==m.taste.h) taste=Math.max(taste,+m.taste.up[k]||0);
+    const taste=trainingTaste874(m);
     const v=(m.r||0)*101+(m.l||0)+taste/30;
     if(!old||v>old.v||v===old.v&&m.w==='box'&&old.m.w!=='box')index.set(key,{v,m,taste});
   }
-  trainingIndexes874.set(snap,{mons,count:mons.length,index});
+  trainingIndexes874.set(snap,{mons,count:mons.length,index,stamp,refs:stamp===null?null:mons.slice()});
   return index;
 }
 const studyTables874=new WeakMap(),studyCache874=new WeakMap();
@@ -5328,11 +5351,10 @@ function careDefault(m,snap,careData){
   let why=best?.[6]||best?.[0]||'';
   const canon=careData.endgame565?.tastes?.[m.i];
   if(canon&&Array.isArray(canon)&&canon.length>=2){
-    const up=m?.taste?.up||{};
-    const otherFed=Object.entries(up).find(([k,v])=>k!==canon[0]&&+v>9.5);
-    if(otherFed&&(otherFed[0]==='atk'||otherFed[0]==='spa')){
-      plus=otherFed[0];minus=plus==='atk'?'spa':'atk';
-      why=(why?why+' · ':'')+'保留已喂主攻';
+    const otherFed=trainingOther874(m,canon[0]);
+    if(otherFed&&!(m.taste?.h!==canon[0]&&m.taste?.up?.[canon[0]]>=25-1e-6)){
+      plus=otherFed.k;minus=m.taste.h||(plus==='atk'?'spa':'atk');
+      why=(why?why+' · ':'')+'保留已喂口味';
     }else{
       plus=canon[0];minus=canon[1];
       why=(why?why+' · ':'')+'通用参考';
@@ -5562,7 +5584,7 @@ G.PCP.wxEpoch739=wxEpoch739;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
-Object.assign(G.PCP,{isGod736,worldState736,wbDay736,worldCalendar866,worldTips866,refreshGod736,godBonus736,trainingIndex874,ugStudy874});
+Object.assign(G.PCP,{isGod736,worldState736,wbDay736,worldCalendar866,worldTips866,refreshGod736,godBonus736,trainingIndex874,trainingSnapshot874,trainingOwn874,trainingOther874,trainingFull874,ugStudy874});
 
 Object.assign(G.PCP,{wildFind842,sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';

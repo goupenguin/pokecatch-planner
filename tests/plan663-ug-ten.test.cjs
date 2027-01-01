@@ -1,14 +1,17 @@
 'use strict';
 const assert=require('node:assert/strict');
 global.self=global;
-for(const f of ['core','calc','bloc','cf','endgame-view565'])require('../chrome/'+f+'.js');
+for(const f of ['combat-core569','core','calc','bloc','cf','endgame-view565'])require('../chrome/'+f+'.js');
 const {PCC:C,PCF:F,PCEndgameView565:V,PCP:P}=global;
 const D={};
 for(const k of ['species','bloc','moves','evo','whole403','boss','live','taste','xp','ug','endgame565','rewards','mega','meta'])D[k]=require('../chrome/data/'+k+'.json');
 C.setData(D);F.set(D.bloc,D.moves,D.species,D.evo);
-const eg=D.endgame565,sh=C.shinyCtx({dexShiny:Object.keys(D.species.sp).map(Number)});
-const mon=([i,s])=>({i,s,u:i+':'+s,l:100,r:5,w:'box',taste:{up:{[eg.tastes[i][0]]:25}}});
-const sim=([i,s])=>({i,s,u:i+':'+s,l:100,r:5,_o:{taste:1.2,cm:1/1.2}});
+const eg=D.endgame565,client={client640:true,client641:true},ids=Object.keys(D.species.sp).map(Number);
+C.setTiers(client);
+const mon=([i,s])=>({i,s,u:i+':'+s,l:100,r:5,w:'box',taste:{h:eg.tastes[i][1],up:{[eg.tastes[i][0]]:25}}});
+const faces=ids.filter(P.isGod736).map(i=>mon([i,1]));
+assert.equal(faces.length,18);
+const sh=C.shinyCtx({...client,dexShiny:ids,god736:{faces,mastered:faces.map(m=>m.i),count:18,bonus:.2}});
 function oracle(table,route,pool){
   let dp=new Map([[0,0]]);
   for(const b of route){
@@ -35,9 +38,10 @@ for(const scope of ['open','allMega']){
   assert.deepEqual(plan.keys,k);
   assert.equal(new Set(plan.order).size,12);
   for(let i=0;i<12;i++){
-    const lineup=tier.ug[k[i]].map(sim);
+    const lineup=tier.ug[k[i]].map(mon);
+    assert.equal(tier.ugSamples,64);
     assert(C.teamLegal(lineup,C.BOSSRULE.ug)&&F.legal(lineup));
-    for(const b of k)assert.equal(table[b][i],Math.round(32*C.ugDepth(b,lineup,sh,1,32,7)),b+' x '+i);
+    for(const b of k)assert.equal(table[b][i],Math.round(64*C.ugDepth(b,lineup,sh,1,64,7)),b+' x '+i);
   }
   const stale=structuredClone(tier);
   [stale.ug[k[0]],stale.ug[k[1]]]=[stale.ug[k[1]],stale.ug[k[0]]];

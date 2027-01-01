@@ -59,7 +59,7 @@ PCC.tick=()=>{
     last=Date.now();
   }
 };
-const OPT_FILES=new Set(['obtainable','ug-ult']);
+const OPT_FILES=new Set(['obtainable','ug-ult','endgame565']);
 async function fetchJson(url,optional){
   for(let attempt=0;attempt<2;attempt++){
     try{
@@ -76,7 +76,7 @@ async function fetchJson(url,optional){
 }
 async function ensure(b,underground=false,boss=false,needStory=true,generation=null){
   if(base===b&&(loaded==='all'||(loaded==='ug'||loaded==='ugLite'&&!needStory)&&underground||loaded==='boss'&&boss))return;
-  const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards',...(needStory?['story']:[]),'xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
+  const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards',...(needStory?['story']:[]),'xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','endgame565','farm','story'];const D={};
   const got=await Promise.all(f.map(n=>fetchJson(b+n+'.json',OPT_FILES.has(n))));
   if(generation!=null&&generation<cancelGen)return;
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
@@ -409,7 +409,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.gen<cancelGen){postMessage({t:"idle",id:m.id,gen:m.gen});return}
   try{await ensure(m.base,m.jobs?.every(j=>j.job.k==='ugPicker'||j.job.k==='ugday'&&j.job.routeOnly||j.job.k==='cur'),m.jobs?.every(j=>j.job.k.startsWith('boss')),m.jobs?.some(j=>j.job.fixed252||j.job.fixedOnly252),m.gen);// A cancelled fetch can finish after the next account has supplied its snapshot.
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
-    if(m.snap){snapshot=m.snap;frame212={snapshot}}
+    if(m.snap){snapshot=m.snap;PCP.trainingSnapshot874(snapshot);frame212={snapshot}}
     if(!snapshot)throw new Error('missing snapshot');
     if(m.budgetMs709)m.deadline=startPicker709(m,payload=>postMessage({...payload,id:m.id,gen:m.gen}));
     phone=m.profile?m.profile==='phone':MOBILE;curGen=m.gen;
