@@ -937,7 +937,7 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
   }).join('');
   return `<section class="card" id="priority-friends633">
     <h3>优先借用的好友</h3>
-    <p class="sub">先打开游戏好友页，再回来读取名单。选择只保存在本机。</p>
+    <p class="sub">先打开游戏好友页，再回来读取名单。选择只保存在本机。地下按本批目标收益配队，不受这里的设置影响。</p>
     ${radio('prefer','优先借这几位，打不过再换人')}
     ${radio('only','只借这几位')}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${locked?locked+button('clear','清空全部'):'还没锁定好友，按原规则借用。'}</div>
