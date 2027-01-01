@@ -22624,10 +22624,24 @@ const now=Date.now();
     open.setAttribute('aria-expanded','false');
     add(section,'small','每段 3 小时 · 预读有清档风险');
     const panel=add(section,'div','');panel.hidden=true;
+    function syncSegments(u){
+      // Labels use the same fixed anchor as the worker. Never fetch skipped segments.
+      if(baseNow&&u.jumpBase!==baseNow){
+        u.jumpBase=baseNow;
+        for(let i=0;i<=MAX_SEG;i++){
+          const from=baseNow+i*SEG_MS;
+          const option=u.jump.children[i]||add(u.jump,'option','');
+          const label=(i?dayLabel(from,baseNow):'当前')+' '+hm(from);
+          if(option.textContent!==label)option.textContent=label;
+        }
+      }
+      if(u.jump.selectedIndex!==segIdx)u.jump.selectedIndex=segIdx;
+    }
     function setStatus(message,retry=false){
       if(ui){
         ui.jump.disabled=!!message&&!retry;
-        if(retry&&view)ui.jump.selectedIndex=view.seg;
+        syncSegments(ui);
+        if(retry||segIdx!==view?.seg)ui.timeEl.hidden=ui.watch.hidden=ui.list.hidden=ui.bar.hidden=true;
         if(ui.statusText.textContent!==message)ui.statusText.textContent=message;
         ui.retryBtn.hidden=!retry;
         ui.statusBar.hidden=!message&&!retry;
@@ -22756,7 +22770,7 @@ const now=Date.now();
       if(ui)ui.bar.hidden=true;
       const tail=prior&&prior.now<from&&from<prior.until&&
         PCP.shinyLast563(prior.now)===PCP.shinyLast563(from)?prior.until:from;
-      const fail=msg=>{if(valid()){if(ui)ui.bar.hidden=false;refresh(msg);stopPreview221()}};
+      const fail=msg=>{if(valid()){refresh(msg);stopPreview221()}};
       state.timeout=setTimeout(()=>fail('计算超时'),18000);
       try{
         const worker=await createPCPWorker('market221.js');
@@ -22959,7 +22973,7 @@ const now=Date.now();
       jump.onclick=ev=>ev.stopPropagation();
       jump.onchange=()=>{
         const i=jump.selectedIndex;
-        if(i>=0&&i!==view?.seg&&!jump.disabled&&!panel.hidden&&section.isConnected)start(i);
+        if(i>=0&&i!==segIdx&&!jump.disabled&&!panel.hidden&&section.isConnected)start(i);
       };
       const bar=add(panel,'div','');bar.dataset.marketPaging='';
       const prev=button(bar,'上页',()=>{if(view){view.page--;const now=Date.now();paint(now);scheduleTick(now)}});
@@ -22973,9 +22987,10 @@ const now=Date.now();
       const list=add(panel,'div','','pcp-npc-list');
       add(panel,'small','按点星的形态和颜色提醒，实际上下架以游戏为准。');
       const statusBar=add(panel,'div','');statusBar.dataset.npcStatus='';statusBar.hidden=true;
+      statusBar.setAttribute('role','status');
       const statusText=add(statusBar,'span','');
       const retryBtn=button(statusBar,'重新计算',()=>start(segIdx,true));retryBtn.hidden=true;
-      ui={statusBar,statusText,retryBtn,timeEl,totals,upcoming,toggle,tier,color,goal,search,jump,bar,prev,count,next,prevSeg,nextSeg,list};
+      ui={statusBar,statusText,retryBtn,timeEl,watch,totals,upcoming,toggle,tier,color,goal,search,jump,bar,prev,count,next,prevSeg,nextSeg,list};
       return ui;
     }
     function show(data){
@@ -22984,7 +22999,8 @@ const now=Date.now();
       const sameSeg=view&&view.seg===segIdx;
       const prevPage=sameSeg?view.page:0;
       const u=ensureUI();
-      u.statusBar.hidden=true;u.statusText.textContent='';u.retryBtn.hidden=true;u.bar.hidden=false;
+      u.statusBar.hidden=true;u.statusText.textContent='';u.retryBtn.hidden=true;
+      u.timeEl.hidden=u.watch.hidden=u.list.hidden=u.bar.hidden=false;
       let headText;
       if(segIdx===0){
         headText='北京时间 '+hm(data.now)+'–'+hm(data.until)+(hm(data.until)<hm(data.now)?'（次日）':'')+' · 仅模拟 NPC 报价';
@@ -22993,17 +23009,7 @@ const now=Date.now();
         headText='北京时间 '+d0+' '+hm(data.now)+'–'+(d0===d1?'':d1+' ')+hm(data.until)+' · 第 '+(segIdx+1)+'/16 段 · 仅模拟 NPC 报价';
       }
       if(u.timeEl.textContent!==headText)u.timeEl.textContent=headText;
-      // Labels use the same fixed anchor as the worker. Never fetch skipped segments.
-      if(u.jumpBase!==baseNow){
-        u.jumpBase=baseNow;
-        for(let i=0;i<=MAX_SEG;i++){
-          const from=baseNow+i*SEG_MS;
-          const option=u.jump.children[i]||add(u.jump,'option','');
-          const label=(i?dayLabel(from,baseNow):'当前')+' '+hm(from);
-          if(option.textContent!==label)option.textContent=label;
-        }
-      }
-      if(u.jump.selectedIndex!==segIdx)u.jump.selectedIndex=segIdx;
+      syncSegments(u);
       u.jump.disabled=false;
       if(u.tier.selectedIndex!==filt.tier)u.tier.selectedIndex=filt.tier;
       if(u.color.selectedIndex!==filt.color)u.color.selectedIndex=filt.color;
@@ -23331,7 +23337,7 @@ const now=Date.now();
     #screen-trade [data-market-preview] :is(button[aria-expanded],button[data-wish-scope]){color:var(--trade,#54c3ff);border-color:currentColor;font-weight:650;background:color-mix(in srgb,var(--trade,#54c3ff) 10%,var(--panel,#1c2030))}
     #screen-trade [data-market-preview] .pcp-npc-time{margin-top:4px;font-size:12px;color:var(--text-2,#c3c9d8)}
     #screen-trade [data-npc-status]{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0;padding:3px 7px;border-radius:var(--r-sm,7px);background:color-mix(in srgb,var(--trade,#54c3ff) 12%,var(--panel-2,#252a3d));color:var(--text-2,#c3c9d8);font-size:12px}
-    #screen-trade [data-npc-status][hidden],#screen-trade [data-market-paging][hidden],#screen-trade [data-npc-state] :is(.ot-wish-ic,small)[hidden]{display:none}
+    #screen-trade :is([data-npc-status],[data-market-paging],.pcp-npc-watch)[hidden],#screen-trade [data-npc-state] :is(.ot-wish-ic,small)[hidden]{display:none}
     #screen-trade :is(.pcp-npc-controls,[data-market-paging]){display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:4px 0}
     #screen-trade .pcp-npc-controls input{width:9em;flex:1 1 9em}
     #screen-trade .pcp-npc-controls [data-npc-jump]{flex:0 0 9em;color:var(--trade,#54c3ff);border-color:currentColor}

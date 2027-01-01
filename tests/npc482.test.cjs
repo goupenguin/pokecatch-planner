@@ -767,11 +767,12 @@ async function testStaleFrame(){
 async function testJumpFailure(){
   const t0=Date.parse('2026-12-31T14:37:00Z');
   const jobs=[];
-  let rejectAt=8;
+  let rejectAt=8,release;
   const h=mountGameTradeHarness(game,workerSource,{startNow:t0,customRows:p=>{
     const index=(p.now-t0)/(180*MIN);
     jobs.push(index);
     if(index===rejectAt)return {error:'预报暂不可用'};
+    if(index===10)return new Promise(resolve=>{release=()=>resolve({now:p.now,until:p.now+180*MIN,rows:[]})});
     return {now:p.now,until:p.now+180*MIN,rows:[
       {at:p.now+MIN,end:p.now+5*MIN,tier:1,id:25,shiny:true}
     ]};
@@ -802,7 +803,18 @@ async function testJumpFailure(){
   assert.match(sec.querySelector('[data-wish-next]').textContent,/明天 22:38/);
   sec.querySelector('[data-preview-seg="next"]').click();await h.flush();
   assert.equal(jump.selectedIndex,9);
-  assert.deepEqual(jobs,[0,8,8,8,9]);assert.equal(h.getNativeClicks(),0);
+  assert.deepEqual(jobs,[0,8,8,8,9]);
+  await select(10);
+  assert.equal(jump.disabled,true);
+  assert.equal(bar.hidden,true);
+  assert.equal(sec.querySelector('[data-npc-state]').getClientRects().length,0);
+  await h.advanceTo(t0+18001);
+  assert.match(status.textContent,/计算超时/);assert.equal(jump.disabled,false);
+  await select(9);assert.equal(status.hidden,true);
+  release();await h.flush();
+  assert.equal(jump.selectedIndex,9);
+  assert.ok(sec.querySelector('[data-npc-state]').getClientRects().length);
+  assert.deepEqual(jobs,[0,8,8,8,9,10]);assert.equal(h.getNativeClicks(),0);
 }
 async function testSegmented48hAndHourTimerRefresh(){
   const t0=Date.parse('2026-12-27T10:55:00Z'); // 5 min before 11:00Z (same Paris day 2026-12-27)

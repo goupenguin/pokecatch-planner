@@ -26,7 +26,14 @@ async function seed(p){
     const send=Worker.prototype.postMessage,get=browser.storage.local.get;
     window.stats718={minutes:[],reads:0,writes:0,actions:0};
     Worker.prototype.postMessage=function(m,...a){
-      if(m?.raw&&Number.isFinite(m.minutes))stats718.minutes.push(m.minutes);
+      if(m?.raw&&Number.isFinite(m.minutes)){
+        if(stats718.simulateFailure){
+          stats718.simulateFailure=false;
+          queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data:{error:'暂时无法计算'}})));
+          return;
+        }
+        stats718.minutes.push(m.minutes);
+      }
       return send.call(this,m,...a);
     };
     browser.storage.local.get=async function(key){
@@ -104,6 +111,18 @@ async function run(browser,width){
       const pos=await hit(jump);
       assert.ok(pos.visible,JSON.stringify(pos));
       await jump.evaluate(el=>el.click());
+      await p.evaluate(()=>{stats718.simulateFailure=true});
+      await jump.selectOption({index:8});
+      const retry=panel.locator('[data-npc-status] button');
+      await retry.waitFor();await shot('failure');
+      assert.ok((await hit(retry)).visible);
+      assert.equal(await jump.evaluate(el=>el.selectedIndex),8);
+      for(const selector of ['.pcp-npc-time','.pcp-npc-list','.pcp-npc-watch','[data-market-paging]'])
+        assert.ok(await panel.locator(selector).isHidden(),selector+' should not offer stale results');
+      await jump.selectOption({index:0});
+      await retry.waitFor({state:'hidden'});
+      assert.ok(await panel.locator('.pcp-npc-watch').isVisible());
+      assert.equal(await q.inputValue(),'25');
       await jump.selectOption({index:8});
       await head.filter({hasText:'第 9/16 段'}).waitFor();
       assert.equal(await jump.evaluate(el=>el.selectedOptions[0].textContent),'明天 '+anchor);
