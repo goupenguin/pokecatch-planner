@@ -2,10 +2,10 @@
 // Same origin, two foreground windows. All requests are fulfilled locally.
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-const files=require('../chrome/manifest.json').content_scripts[0].js;
 const before=process.env.BEFORE441==='1';
-const source=file=>before?require('node:child_process').execFileSync('git',['show','a9fe770:'+file],{encoding:'utf8',maxBuffer:10<<20}):fs.readFileSync(file,'utf8');
+const source=file=>before?require('node:child_process').execFileSync('git',['show','a9fe770:'+file],{encoding:'utf8',maxBuffer:10<<20,windowsHide:true}):fs.readFileSync(file,'utf8');
 const read=f=>source('chrome/'+f);
+const files=JSON.parse(read('manifest.json')).content_scripts[0].js;
 const scripts=files.map(f=>f==='game.js'?read(f).replace('function refreshOwner(){',
   'window.guard441={tabOwner,autoTake,autoFree,control20,saveReady:()=>!saveBusy&&!savePending&&saveApplied===saveSequence};function refreshOwner(){')
   .replace('function stopFarm(){','window.guard441.farmReady=()=>!!farmValue&&!farmStarting&&!farmPending&&!farmNext&&!farmFallback;function stopFarm(){'):read(f)).join('\n;\n');
@@ -82,6 +82,38 @@ async function launch(page){
   });
 }
 const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEvent(new Event('visibilitychange'))},on);
+async function rapidReturn(context){
+  // No game, intervals or polling. The second notification must come from
+  // the browser lock release itself, even when the page returns immediately.
+  const p=await context.newPage();
+  try{
+    await p.goto(url);
+    await p.evaluate(()=>{window.PCP={}});
+    await p.addScriptTag({content:read('game-control.js')});
+    const events=await p.evaluate(async()=>{
+      const log=[];
+      let finish;
+      const ready=new Promise(resolve=>{finish=resolve});
+      const owner=PCP.gameControl.createOwner({id:'return',locks:navigator.locks,store:()=>localStorage,
+        now:()=>Date.now(),hidden:()=>false,paused:()=>false,dead:()=>false,busy:()=>false,
+        defer:fn=>setTimeout(fn,0),notify:held=>{
+          log.push(held);
+          if(log.length===1){owner.leave();owner.enter()}
+          else if(held)finish();
+        }});
+      let limit;
+      try{
+        owner.tick();
+        await Promise.race([ready,new Promise((_,reject)=>{
+          limit=setTimeout(()=>reject(Error('no lock wake after return: '+JSON.stringify(log))),3000);
+        })]);
+        return log.slice();
+      }finally{clearTimeout(limit);owner.leave()}
+    });
+    assert.deepEqual(events,[true,false,true]);
+    console.log('PASS',engine,'return during native Web Lock release, no polling',events);
+  }finally{await p.close()}
+}
 async function reconnect723(context){
   const a=await boot(context);
   await a.waitForFunction(()=>guard441.tabOwner.tick());
@@ -133,6 +165,7 @@ async function reconnect723(context){
       if(u.startsWith(url)&&/^(?:data\/)?[\w.-]+\.(js|css|json)$/.test(f)&&fs.existsSync('chrome/'+f))return r.fulfill({path:'chrome/'+f});
       return r.abort();
     });
+    if(!before)await rapidReturn(context);
     if(process.env.NETWORK723==='1')await reconnect723(context);
     const a=await boot(context);
     assert(await a.evaluate(()=>!!navigator.locks));

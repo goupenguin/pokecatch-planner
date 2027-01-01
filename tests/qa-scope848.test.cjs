@@ -2,7 +2,29 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {select,changes}=require('../scripts/qa-scope848.cjs');
 const all=select(null);
-assert.equal(all.groups.length,6);
+assert.deepEqual(all.groups,['underground','combat','control','wild','feeding','sync','overnight','trade']);
+// A split, rename or new entry point should never silently drop regressions.
+for(const file of ['chrome/future-driver.js','chrome/ui/page.html','chrome/feature/style.css','manifests/test.json']){
+  assert.deepEqual(select([file]),all,file);
+  assert.deepEqual(select(['chrome/sync.js',file]),all,file);
+}
+for(const manifest of [require('../chrome/manifest.json'),require('../manifests/firefox-classic.json')]){
+  for(const block of manifest.content_scripts)
+    for(const name of block.js)assert(select(['chrome/'+name]).groups.length,name);
+}
+for(const [file,unit] of Object.entries({
+  'candy-engine.js':'night689-candy','glue.js':'panel704-start','reminders.js':'night723-events',
+  'tower.js':'tower721-weeks','wake-lock.js':'wake492','trade428.js':'trade688',
+  'wild-options.js':'wild521','vault.js':'receipts485','drive-auto.js':'receipts485',
+  'game.js':'save702-receipts','ug-batch.js':'save702-root','idle416.js':'night689'
+})){
+  assert(select(['chrome/'+file]).units.includes(unit),file+' needs '+unit);
+}
+for(const name of all.units){
+  assert(select(['tests/'+name+'.test.cjs']).units.includes(name),name);
+}
+assert.deepEqual(select(['docs/guide.md','QA-EXAMPLE.md','chrome/icon-48.png']).groups,[]);
+assert.deepEqual(select(['chrome/trade428.js']).groups,['trade']);
 for(const f of ['chrome/compute.js','chrome/core.js','chrome/game.js','chrome/worker.js','chrome/joint-loans.js','chrome/ug-batch.js']){
   const {units,browser}=select([f]);
   assert(units.includes('ug689-joint')&&units.includes('ug-batch848'),f);
@@ -27,10 +49,22 @@ for(const f of ['chrome/data/endgame565.json','chrome/app.js','chrome/style.css'
   assert(units.includes('wild690'),f);
   for(const k of ['wild690','wild849','hold847'])assert.equal(browser.filter(([name])=>name===k).length,2,f);
 }
-assert.deepEqual(select(['chrome/manifest.json']),all);
+for(const file of ['chrome/manifest.json','chrome/game-control.js','chrome/game.js'])assert.deepEqual(select([file]),all,file);
+for(const file of ['tests/control855.test.cjs','tests/receipts485.test.cjs','tests/owner441.ui.cjs']){
+  const plan=select([file]);
+  assert(plan.units.includes('control855')&&plan.units.includes('receipts485'),file);
+  assert.deepEqual(plan.browser.filter(([n])=>n==='owner441').map(([,env])=>env.ENGINE407),['chromium','firefox'],file);
+}
 assert.deepEqual(select(['chrome/game.js','chrome/core.js','chrome/core.js']),all);
 assert.equal(new Set(all.units).size,all.units.length);
 assert.equal(new Set(all.browser.map(x=>JSON.stringify(x))).size,all.browser.length);
+for(const file of ['chrome/game.js','chrome/hud-health.js','chrome/idle416.js','chrome/grad-view403.js','tests/owner441.test.cjs','tests/power492.test.cjs']){
+  const plan=select([file]);
+  for(const name of ['away783','power492','idle707-rest','vx584-overnight-load'])assert(plan.units.includes(name),file);
+  assert.deepEqual(plan.serial,[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']],file);
+}
+assert.deepEqual(select(['chrome/sync.js']).serial,[]);
+for(const [name] of all.serial)assert(fs.statSync(path.join(__dirname,name+'.test.cjs')).isFile(),name);
 for(const file of [...all.units.map(n=>n+'.test.cjs'),...all.browser.map(([n])=>n+'.ui.cjs')])
   assert(fs.statSync(path.join(__dirname,file)).isFile(),file);
 assert.throws(()=>changes('invalid-ref-does-not-exist-848'),/PCP_QA_BASE/);

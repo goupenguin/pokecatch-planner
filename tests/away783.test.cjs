@@ -16,15 +16,16 @@ function slice(src,start,end,includeEnd=false){
   return src.slice(i,includeEnd?j+end.length:j);
 }
 
-function testActionOwnerPeer(gameSrc){
+function testActionOwnerPeer(){
   let parses=0,now=10000,value=null,checks=[];
   const store={getItem:()=>value,setItem:(_,v)=>{value=v},removeItem:()=>{value=null}};
-  const scope={JSON:{stringify:JSON.stringify,parse:x=>{parses++;return JSON.parse(x)}}};
-  vm.runInNewContext(slice(gameSrc,'function actionOwner(','const tabOwner='),scope);
-  const a=scope.actionOwner({id:'tab-a',hidden:()=>false,paused:()=>false,dead:()=>false,busy:()=>false,
+  const scope={PCP:{},JSON:{stringify:JSON.stringify,parse:x=>{parses++;return JSON.parse(x)}}};
+  vm.runInNewContext(read('chrome/game-control.js'),scope);
+  const {createOwner}=scope.PCP.gameControl;
+  const a=createOwner({id:'tab-a',hidden:()=>false,paused:()=>false,dead:()=>false,busy:()=>false,
     notify(){},store:()=>store,now:()=>now,defer:fn=>checks.push(fn)});
   let hiddenB=true;
-  const b=scope.actionOwner({id:'tab-b',hidden:()=>hiddenB,paused:()=>false,dead:()=>false,busy:()=>false,
+  const b=createOwner({id:'tab-b',hidden:()=>hiddenB,paused:()=>false,dead:()=>false,busy:()=>false,
     notify(){},store:()=>store,now:()=>now,defer:fn=>checks.push(fn)});
   a.tick();for(const fn of checks.splice(0))fn();
   assert(a.tick(),'tab A owns lease');
@@ -56,7 +57,7 @@ function testLeaseEvents(gameSrc){
   let onStorage,reads=0,claims=0,pauses=0,unavailable=false;
   const store={};
   const ctx={onWin:(type,fn)=>{assert.equal(type,'storage');onStorage=fn},paused:false,
-    setPaused:()=>pauses++,tabOwner:{changed:()=>claims++},swallow588(){}};
+    setPaused:()=>pauses++,tabOwner:{key:'pcp.actions.1',changed:()=>claims++},swallow588(){}};
   Object.defineProperty(ctx,'localStorage',{get(){reads++;if(unavailable)throw Error('blocked');return store}});
   vm.runInNewContext(slice(gameSrc,"onWin('storage',e=>{","onGlobal588(window,'pcp-owner'"),ctx);
   onStorage({key:'gachamon-save-v1',storageArea:store});
@@ -231,7 +232,11 @@ function testWatchTickAndRunReady200(gameSrc){
     get saveApplied(){return saveApplied},set saveApplied(v){saveApplied=v},
     get saveSequence(){return saveSequence},set saveSequence(v){saveSequence=v},
   };
-  vm.runInNewContext(code+';this.watchTick=watchTick;this.runReady200=runReady200;',ctx);
+  let ownerChanged;
+  ctx.onWin=(name,fn)=>{if(name==='pcp-owner')ownerChanged=fn};
+  ctx.window.__pcpFlow108.wake=()=>{};
+  const ownerHandler=slice(gameSrc,"onWin('pcp-owner',e=>{","// An acknowledgement or a native dialog");
+  vm.runInNewContext(code+';this.watchTick=watchTick;this.runReady200=runReady200;'+ownerHandler,ctx);
   // 20 save updates from Tab A while Tab B is non-owner (panel closed, initial snapshot present)
   for(let i=1;i<=20;i++){
     raw='save-'+i;
@@ -239,6 +244,13 @@ function testWatchTickAndRunReady200(gameSrc){
     ctx.runReady200();
   }
   const nonOwner={rawReads,offerCalls,driverCalls,backups};
+  // Repeated missed watches coalesce. A UI refresh and a lost grant may
+  // neither read the save nor spend the pending watch.
+  ownerChanged({});ownerChanged({detail:false});
+  assert.deepEqual({rawReads,offerCalls,driverCalls,backups},nonOwner);
+  blocked=false;
+  ownerChanged({detail:true});ownerChanged({detail:true});
+  const caughtUp={rawReads,offerCalls,driverCalls,backups,saveRaw};
   // 10 ticks while owner, but cross-device conflict modal is open
   blocked=false;conflict=true;
   rawReads=offerCalls=driverCalls=0;
@@ -248,7 +260,7 @@ function testWatchTickAndRunReady200(gameSrc){
     ctx.runReady200();
   }
   const duringConflict={rawReads,offerCalls,driverCalls};
-  return {nonOwner,duringConflict};
+  return {nonOwner,duringConflict,caughtUp};
 }
 
 async function testIdleQueueMultiTab(gameSrc,coreSrc,idleSrc,remSrc){
@@ -305,7 +317,7 @@ async function testIdleQueueMultiTab(gameSrc,coreSrc,idleSrc,remSrc){
   const gameSrc=read('chrome/game.js'),
     coreSrc=read('chrome/core.js'),idleSrc=read('chrome/idle416.js'),remSrc=read('chrome/reminders.js');
   if(!reportOnly)testLeaseEvents(gameSrc);
-  const owner=testActionOwnerPeer(gameSrc);
+  const owner=testActionOwnerPeer();
   const legacyAwayRemoved=testLegacyAwayChainRemoved();
   const online=testOnlineOrderAndNonOwner(gameSrc,coreSrc);
   const watch=testWatchTickAndRunReady200(gameSrc);
@@ -323,6 +335,8 @@ async function testIdleQueueMultiTab(gameSrc,coreSrc,idleSrc,remSrc){
   assert.equal(watch.nonOwner.rawReads,0,'non-owner watchTick read localStorage');
   assert.equal(watch.nonOwner.offerCalls,0,'non-owner watchTick called offerSave');
   assert.equal(watch.nonOwner.driverCalls,0,'non-owner runReady200 called drivers');
+  assert.deepEqual(watch.caughtUp,{rawReads:1,offerCalls:1,driverCalls:0,backups:1,saveRaw:'save-20'},
+    'a confirmed grant must refresh once from the newest save without running stale actions');
   assert.equal(watch.duringConflict.rawReads,0,'conflict watchTick read localStorage');
   assert.equal(watch.duringConflict.offerCalls,0,'conflict watchTick called offerSave');
   assert.equal(watch.duringConflict.driverCalls,0,'conflict runReady200 called drivers');

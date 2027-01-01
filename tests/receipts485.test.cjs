@@ -7,7 +7,7 @@ function part(src,start,end){
   assert(i>=0&&j>i,start);return src.slice(i,j);
 }
 const vault=source('vault'),drive=source('drive-auto');
-const ownerCode=part(source('game'),'function actionOwner(','const tabOwner=');
+const ownerCode=source('game-control');
 const code=part(drive,'globalThis.PCDriveAuto','const enrollment=')+
   'const enroll=async()=>null;'+drive.slice(drive.indexOf('async function sign('))+
   part(vault,'const api=','let database;')+part(vault,'async function inspect(','const root=globalThis.document')+
@@ -79,11 +79,11 @@ test('48/50 independent writers sharing storage must not roll back receipt on de
   assert.equal(l.cfg().receipt.gameAt,l.now,'late ack replaced newer local receipt');
 });
 function race(){
-  const env={};vm.runInNewContext(ownerCode,env);
+  const env={PCP:{}};vm.runInNewContext(ownerCode,env);
   const queue=[],r={now:100000,paused:false};
   const store={getItem(){const v=r.value,hook=r.hook;r.hook=null;hook?.();return v},
     setItem(k,v){r.value=v},removeItem(){r.value=null}};
-  r.page=(id,locks)=>env.actionOwner({id,locks,hidden:()=>false,paused:()=>r.paused,dead:()=>false,
+  r.page=(id,locks)=>env.PCP.gameControl.createOwner({id,locks,hidden:()=>false,paused:()=>r.paused,dead:()=>false,
     busy:()=>false,notify:()=>{},store:()=>store,now:()=>r.now,defer:f=>queue.push(f)});
   r.settle=()=>queue.splice(0).forEach(f=>f());
   return r;

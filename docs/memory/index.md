@@ -4,6 +4,9 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|QA856|历史回归 选测 未分类 运行文件 对战塔 面板 提醒|scripts/qa-scope848.cjs scripts/qa-core441.cjs|tests/qa-scope848.test.cjs QA-QA856.md|
+|CTRL855|控制权 快速返回 Web Locks 锁释放 计时器 读档|chrome/game-control.js chrome/game.js|tests/control855.test.cjs tests/owner441.ui.cjs tests/receipts485.test.cjs QA-CTRL855.md|
+|IDLE853|长时间 闲置 漏读 控制权 标签页 唤醒 电量 充电 监听器 save stalled|chrome/game.js chrome/hud-health.js scripts/qa-scope848.cjs|tests/owner441.test.cjs tests/away783.test.cjs tests/power492.test.cjs tests/vx600-soak-cdp.test.cjs QA-IDLE853.md|
 |REL93|6.5.93 搜索 预约 闪光狙击 首领减算 喂糖 常用入口|chrome/app.js chrome/core.js chrome/calc.js chrome/game.js|tests/perf850.ui.cjs tests/perf778-engine.test.cjs tests/feed851.ui.cjs tests/candy429.ui.cjs QA-REL93.md|
 |QA851|一键喂糖 经验差 黄线 橙线 红线 库存补回 工坊 停帧|chrome/game.js scripts/qa-scope848.cjs|tests/feed851.ui.cjs tests/qa-scope848.test.cjs QA-FEED851.md|
 |REL92-FEED-SAFE|6.5.92 紧急修复 一键喂糖库存不足时禁用并在首颗糖前复核|chrome/game.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feedthumb551.ui.cjs QA-REL92.md|
