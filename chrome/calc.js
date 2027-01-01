@@ -4271,13 +4271,15 @@ function bossDomLethal571(k,m){
   if(k.mPow>=m.mPow&&k.stab>=m.stab&&k.wm>=m.wm&&k.eff>=m.eff)return true;
   return k.minM>m.minM*UG_DOM_EPS&&k.mult>m.mult*UG_DOM_EPS;
 }
-function bossOptions571(attId,lv,ban,aTy,dTy,w,ni,rTy){
+function bossOptions571(attId,lv,ban,aTy,dTy,w,ni,rTy,rankOnly=false){
   const wk=w&&typeof w==='object'?JSON.stringify(w):(w||'');
   const rk=rTy?rTy.join(','):'';
   const bk=ban?.length?lv+'|'+ban.join(',')+'|':'';
   const ck=bk+attId+'|'+aTy.join(',')+'|'+dTy.join(',')+'|'+wk+'|'+(ni?1:0)+'|'+rk;
   let opts=bossOptionsCache571.get(ck);
-  if(opts)return opts;
+  // A ranking never asks for a finishing move. Upgrade the same cache
+  // entry if the candidate later enters a real simulation.
+  if(opts&&(rankOnly||opts.lethal))return opts;
   const raw=[];
   let firstAttack=Infinity,maxLv=0;
   const firstLearn=firstLearn504(attId);
@@ -4311,6 +4313,12 @@ function bossOptions571(attId,lv,ban,aTy,dTy,w,ni,rTy){
     for(let j=0;j<options.length;j++){if(j===i)continue;if(bossDomOpt571(options[j],m,j>i)){dom=true;break}}
     if(!dom)optionsMax.push(m);
   }
+  opts={options,optionsMax,maxLv,firstAttack,firstLearn,dynamic:raw.some(m=>m.dyn)};
+  if(!rankOnly)bossFinish778(opts,raw);
+  if(bossOptionsCache571.size>=8192&&!bossOptionsCache571.has(ck))bossOptionsCache571.delete(bossOptionsCache571.keys().next().value);
+  bossOptionsCache571.set(ck,opts);return opts;
+}
+function bossFinish778(opts,raw){
   const sortedLethal=raw.slice().sort((a,b)=>(b.acc-a.acc)||(b.pow-a.pow));
   const lethal=[];
   for(let i=0;i<sortedLethal.length;i++){
@@ -4324,9 +4332,7 @@ function bossOptions571(attId,lv,ban,aTy,dTy,w,ni,rTy){
     for(let j=0;j<lethalMax.length;j++){if(bossDomLethal571(lethalMax[j],m)){dom=true;break}}
     if(!dom)lethalMax.push(m);
   }
-  opts={options,optionsMax,lethal,lethalMax,maxLv,firstAttack,firstLearn,dynamic:raw.some(m=>m.dyn)};
-  if(bossOptionsCache571.size>=8192)bossOptionsCache571.delete(bossOptionsCache571.keys().next().value);
-  bossOptionsCache571.set(ck,opts);return opts;
+  opts.lethal=lethal;opts.lethalMax=lethalMax;
 }
 function engSpecFromOpt571(opt,c,atk,def,lg,boost=1){
   const stab=opt.stab,wm=opt.wm,eff=opt.eff;
@@ -4340,8 +4346,8 @@ function engSpecFromOpt571(opt,c,atk,def,lg,boost=1){
   return {key:opt.key,type:opt.type,phys:opt.phys,pow:opt.pow,acc:opt.acc,accU32:opt.accU32,eff,tl:false,
     mhKind:opt.mhKind,mhN:opt.mhN,base,minBase,stCode:opt.stCode,stCh:opt.stCh,isFire:opt.isFire};
 }
-function engBestMove(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,aBn,aPs,dSl,dFz,mean=false){
-  const opts=bossOptions571(attId,aLv,ban,aTy,dTy,w,ni,rTy);
+function engBestMove(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,aBn,aPs,dSl,dFz,mean=false,rankOnly=false){
+  const opts=bossOptions571(attId,aLv,ban,aTy,dTy,w,ni,rTy,rankOnly);
   const list=aLv>=opts.maxLv?opts.optionsMax:opts.options;
   const c=2*aLv/5+2;
   const atkP=aSt.atk*(aBn?0.75:1),atkS=aSt.spa*(aPs?0.75:1);
@@ -4618,7 +4624,7 @@ function compileLite(m,sh,cfg,attackOnly=false){
   const atkStats=attId===m.i?aStats:engStatsOf(attId,lv,aYn,m,o),atkTy=D.bloc.sp[attId][1];
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
   const wx=cfg.wx??cfg.weather;
-  const aBest=[engBestMove(attId,lv,m.b,atkStats,atkTy,cfg.bStats,cfg.bTy,cfg.bLv,wx,cfg.night,cfg.raidTypes,false,false,false,false,!attackOnly)];
+  const aBest=[engBestMove(attId,lv,m.b,atkStats,atkTy,cfg.bStats,cfg.bTy,cfg.bLv,wx,cfg.night,cfg.raidTypes,false,false,false,false,!attackOnly,true)];
   if(attackOnly)return aBest[0];
   const bBest=[engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,wx,cfg.night,cfg.raidTypes,false,false,false,false,true)];
   const bCnt=[engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,wx,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,false,false,false,false)];
