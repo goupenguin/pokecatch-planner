@@ -74,6 +74,19 @@ async function exercise(browser,dir,script){
     const before=await f.evaluate(()=>PCPad881.timeline(fixture881,[]).map(x=>x.n));
     const rows=()=>loc('#pad881 [data-turn]').evaluateAll(tr=>tr.map(x=>[+x.cells[1].textContent,+x.cells[2].textContent]));
     assert.deepEqual(await rows(),before.map(x=>[x,x-1]));
+    const speed=loc('#pad881-speed'),delay=loc('#pad881-delay'),time=first.locator('td').nth(2);
+    const originalTime=await time.innerText();
+    await action('clock').click();await speed.selectOption('1');await delay.selectOption('3');
+    assert.equal(await action('clock').getAttribute('aria-expanded'),'true');
+    assert.match(await action('clock').innerText(),/1×.*3 秒/);
+    assert.deepEqual(await rows(),before.map(x=>[x,x-1]));
+    const slower=await time.innerText();assert.notEqual(slower,originalTime);
+    await action('direct').click();assert.notEqual(await time.innerText(),slower);
+    await action('reserve').click();assert.equal(await time.innerText(),slower);
+    assert.equal(await jobs(),n);
+    await speed.selectOption('4');await delay.selectOption('0');
+    assert.equal(await time.innerText(),originalTime);
+    await action('clock').click();assert.equal(await delay.isVisible(),false);
     for(const [width,height] of [[1280,800],[820,1180],[390,844]]){
       await p.setViewportSize({width,height});await p.waitForTimeout(160);
       const metrics=await f.evaluate(()=>{
@@ -82,6 +95,9 @@ async function exercise(browser,dir,script){
           [...r.querySelectorAll('button,td,th'),...nav.querySelectorAll('button')].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.textContent)];
       });
       assert.deepEqual(metrics,[0,0,[]]);await shot('forecast-'+width);
+      await action('clock').click();await delay.selectOption('20');
+      assert.ok(await f.evaluate(()=>[...document.querySelectorAll('#pad881 .pad-adjust, #pad881 select, #pad881 [data-pad=clock]')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+      await shot('timing-'+width);await delay.selectOption('0');await action('clock').click();
       await action('rank').click();
       await loc('#pad881 [data-entry] summary').first().click();
       await loc('#pad881 [data-entry][open] li').first().waitFor();
@@ -113,9 +129,11 @@ async function exercise(browser,dir,script){
     await f.evaluate(()=>send881({elite:{...fixture881.elite,646:{t:5,cx:{caught:true}}}}));
     await f.waitForFunction(()=>/2 \/ 2/.test(document.querySelector('#pad881 [role=status]')?.textContent));
     await action('rank').click();assert.equal(await loc('#pad881 [data-entry="646"]').count(),0);
+    await action('clock').click();await speed.selectOption('1');await delay.selectOption('3');
     await f.evaluate(()=>send881({seed:{id:'second881',since:2},elite:{}}));
     await f.waitForFunction(()=>document.querySelector('#pad881 [data-box=top]')?.innerText.includes('没有可垫层'));
     assert.equal(await top.locator('li').count(),0);assert.equal(await loc('#pad881 [data-turn]').count(),20);
+    assert.equal(await speed.inputValue(),'4');assert.equal(await delay.inputValue(),'0');
     assert.doesNotMatch(await loc('#pad881 .pad-call').innerText(),/先垫|就换目标/);
     assert.equal(await first.locator('td').nth(2).textContent(),'—');
     await f.evaluate(()=>send881({elite:{},story:{...fixture881.story,unlocked:15},

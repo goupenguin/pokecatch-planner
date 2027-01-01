@@ -2635,6 +2635,12 @@ html[data-fit] body #main[data-page] .battle699 button{
 #pad881 small,#pad881 .sub{font-size:12px;color:var(--muted);line-height:1.5}
 #pad881 .pad-bar{display:flex;gap:6px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 #pad881 .pad-options,#pad881 .pad-tabs{margin:8px 0}
+#pad881 [data-pad=clock]:after{content:" ▾"}
+#pad881 [data-pad=clock][aria-expanded=true]:after{content:" ▴"}
+#pad881 .pad-adjust{padding-block:8px}
+#pad881 .pad-adjust label{display:flex;gap:6px;align-items:center;flex:1;white-space:nowrap;font-size:13px}
+#pad881 .pad-adjust select{min-height:40px;min-width:68px;flex:1;max-width:112px;font-size:14px}
+#pad881 .pad-adjust small{display:block;margin-top:6px}
 #pad881 .pad-options button,#pad881 .pad-tabs button{flex:1;white-space:nowrap}
 #pad881 button.chip{min-width:0;min-height:40px;padding:5px 8px;line-height:1.35;color:var(--text);font-size:13px;cursor:pointer}
 #pad881 button[aria-pressed=true]{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--panel))}

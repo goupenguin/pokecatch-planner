@@ -80,6 +80,15 @@ for(const r of [t,mini]){
 }
 assert.equal(JSON.stringify(s),before);
 const a={bid:151,shiny:true,ms:30000,wins:3999},b={bid:144,shiny:true,ms:20000,wins:3900};
+assert.equal(L.estimate(null,1,3),null);
+assert.equal(L.estimate(b.ms,4,0),20000);
+assert.equal(L.estimate(b.ms,4,3),23000);
+assert.equal(L.estimate(b.ms,1,3),53000);
+const slow={...b,ms:L.estimate(b.ms,1,3)};
+const wait=L.timeline(s,[slow],{at});
+assert.equal(wait[0].ms,wait[0].pad*53000);
+assert.equal(wait[19].total,(wait[19].balls-20)*53000);
+assert.equal(L.timeline(s,[slow],{at,direct:true})[0].ms,wait[0].n*53000);
 const list=L.timeline(s,[a,b],{at});
 assert.equal(list.length,20);let used=0;
 for(const [i,x] of list.entries()){
@@ -105,6 +114,9 @@ assert.equal(mixed[0].ms,hit.first*normal.ms+(list[0].pad-hit.first)*a.ms);
 assert.equal(mixed[1].parts[0].bid,a.bid);
 const expiredBerry={...boosted,buffs:{capture:{key:'golden-razz-berry',until:at+hit.first*normal.ms}}};
 assert.equal(L.timeline(expiredBerry,[normal],{direct:true,at})[0].n,hit.base);
+const nearly={...boosted,buffs:{capture:{key:'golden-razz-berry',until:at+hit.first*normal.ms+1}}};
+assert.equal(L.timeline(nearly,[normal],{direct:true,at})[0].n,hit.first);
+assert.equal(L.timeline(nearly,[{...normal,ms:L.estimate(normal.ms,4,1)}],{direct:true,at})[0].n,hit.base);
 assert.equal(L.timeline(boosted,[normal],{direct:true,at})[0].n,hit.first);
 // Same twenty hits as the uncached version on every live throw. Repaint,
 // earned cash and changing battle counters must not replay twenty searches.

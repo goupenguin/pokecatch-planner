@@ -176,10 +176,35 @@ function clock(ms){
 }
 const rate=r=>r.wins===r.n?'100%':+(100*r.wins/r.n).toFixed(3)+'%';
 const pace=r=>r.ms==null?'未赢过':(r.ms>=120000?clock(r.ms):(r.ms/1000).toFixed(1)+' 秒')+'/球';
+// Worker timings are always at 4×. Scale only battle time, then add
+// the player's measured average delay per throw, including menus.
+const oneStep={trial:{wins:1,meanWinSteps:1}};
+function estimate(ms,speed,delay){
+  if(ms==null)return null;
+  const ratio=speed===1?G.PCC.bossTime514(oneStep,1)/G.PCC.bossTime514(oneStep,4):1;
+  return ms*ratio+delay*1000;
+}
 const button=(id,text,pressed)=>'<button type="button" class="chip" data-pad="'+id+'"'+
   (pressed==null?'':' aria-pressed="'+pressed+'"')+'>'+text+'</button>';
 function createView(){
   let root,ctx,owner,scope,s,worker,activeJob,watchdog,pause=false,small=false,direct=false,only=false,rank=false;
+  let speed=4,delay=0;
+  const timingText=()=>'估时 '+speed+'×'+(delay?' ＋ '+delay+' 秒/球':'');
+  function timing(){
+    const option=(n,selected,unit)=>'<option value="'+n+'"'+(n===selected?' selected':'')+'>'+n+unit+'</option>';
+    return '<div class="pad-bar"><h2>传说 BOSS 垫层</h2><button type="button" class="chip" data-pad="clock" aria-expanded="false" aria-controls="pad881-adjust">'+timingText()+'</button></div>'+
+      '<div class="pad-adjust" id="pad881-adjust" hidden><div class="pad-bar">'+
+      '<label>战斗速度 <select id="pad881-speed">'+[4,1].map(n=>option(n,speed,'×')).join('')+'</select></label>'+
+      '<label>每球另等 <select id="pad881-delay">'+[0,1,2,3,4,5,6,8,10,15,20,30].map(n=>option(n,delay,' 秒')).join('')+'</select></label></div>'+
+      '<small>填每投一球平均花在进场、加载和结算上的时间。只调整估时，不改游戏速度。</small></div>';
+  }
+  function changeTime(e){
+    if(!active()||!['pad881-speed','pad881-delay'].includes(e.target.id))return;
+    speed=+root.querySelector('#pad881-speed').value;
+    delay=+root.querySelector('#pad881-delay').value;
+    root.querySelector('[data-pad=clock]').textContent=timingText();
+    now=Date.now();paint();
+  }
   let now,entries,closed,cache,errors=new Map(),expanded=new Set(),lastUpdate,frame=0,signature,transition;
   const stop=()=>{
     clearTimeout(watchdog);clearTimeout(transition);cancelAnimationFrame(frame);frame=0;
@@ -235,7 +260,7 @@ function createView(){
     const base=get(r,false);
     const other=small&&base&&base!==r&&base.team.length>r.team.length;
     return team(r)+'<div class="pad-bar"><small>'+(r.saved?'原队':'推荐队')+' · '+r.team.length+' 人 · '+
-      r.wins+' / '+r.n+' 胜'+(other?' · 原队 '+pace(base):'')+'</small>'+
+      r.wins+' / '+r.n+' 胜'+(other?' · 原队 '+pace({ms:estimate(base.ms,speed,delay)}):'')+'</small>'+
       button('calc-'+r.bid,'带队试算')+'</div>';
   }
   function header(rows,done,n,shown){
@@ -244,8 +269,7 @@ function createView(){
     const meter='<div class="pad-bar"><span role="status">'+text+' · '+done+' / '+n+'</span>'+
       (pause||err&&!activeJob?button('resume','继续复核'):waiting?button('pause','暂停'):'')+'</div>'+
       '<progress value="'+done+'" max="'+Math.max(1,n)+'" aria-label="试算进度"></progress>';
-    return '<div class="pad-bar"><h2>传说 BOSS 垫层</h2><small>4× 战斗 · 胜一场投一球</small></div>'+
-      '<div class="pad-bar pad-options">'+button('only','仅异色',only)+button('all','普通＋异色',!only)+
+    return '<div class="pad-bar pad-options">'+button('only','仅异色',only)+button('all','普通＋异色',!only)+
       button('small',small?'已选 4～6 人':'再比 4～5 人',small)+'</div>'+
       (n?meter:'')+(err?'<p class="pad-warn">'+err+' 项未完成，速度榜可查原因。</p>':'')+
       (!r?'<p>'+(!n?'当前没有可垫层的传说捕获战。':!shown?'当前没有可垫层的异色捕获战。选「普通＋异色」可查看普通首领。':
@@ -287,7 +311,7 @@ function createView(){
   }
   function result(r){
     const t=get(r);
-    return t?{...r,...t}:null;
+    return t?{...r,...t,ms:estimate(t.ms,speed,delay)}:null;
   }
   function paint(){
     const visible=entries.filter(r=>!only||r.shiny),all=visible.map(result).filter(Boolean),rows=ranked(all);
@@ -302,13 +326,18 @@ function createView(){
     const finished=closed.filter(r=>r.reason==='已毕业'),other=closed.filter(r=>r.reason!=='已毕业');
     const group=(list,title)=>!list.length?'':'<details><summary>'+title+' · '+list.length+'</summary>'+
       list.map(x=>'<span class="pad-closed">'+image(x)+name(x)+(title==='已毕业'?'':' · '+esc(x.reason))+'</span>').join('')+'</details>';
-    write('foot','<p class="sub">按当前开放时段和可用阵容推算，已计入败场重打。未计加载、切队和停留。跨昼夜、换周或派遣后以刷新结果为准。只做试算，不会开战。</p>'+
+    write('foot','<p class="sub">胜一场投一球。按当前开放时段和可用阵容推算，已计入败场重打。'+
+      (delay?'每球另计 '+delay+' 秒等待。':'默认不计进场和加载，可在页顶调整估时。')+'跨昼夜、换周或派遣后以刷新结果为准。只做试算，不会开战。</p>'+
       group(other,'暂不参战')+group(finished,'已毕业'));
   }
   function click(e){
     const el=e.target.closest('[data-pad]');
     if(!el||!active())return;
     const id=el.dataset.pad;
+    if(id==='clock'){
+      const box=root.querySelector('#pad881-adjust');
+      box.hidden=!box.hidden;el.setAttribute('aria-expanded',String(!box.hidden));return;
+    }
     if(id==='pause'){pause=true;stop();arm()}
     else if(id==='resume'){errors.clear();pause=false}
     else if(id==='small'){stop();small=!small;pause=false;errors.clear();arm()}
@@ -345,10 +374,10 @@ function createView(){
     const changed=host!==root||owner!==who;
     if(changed){
       stop();
-      if(owner!==who){direct=small=only=rank=pause=false;expanded.clear();errors.clear();scope=null}
+      if(owner!==who){direct=small=only=rank=pause=false;speed=4;delay=0;expanded.clear();errors.clear();scope=null}
       root=host;owner=who;
-      root.innerHTML='<section class="card" data-box="top"></section><section class="card"><div class="pad-bar pad-tabs" data-box="tabs"></div><div data-box="body"></div></section><section class="card" data-box="foot"></section>';
-      root.onclick=click;
+      root.innerHTML='<section class="card">'+timing()+'<div data-box="top"></div></section><section class="card"><div class="pad-bar pad-tabs" data-box="tabs"></div><div data-box="body"></div></section><section class="card" data-box="foot"></section>';
+      root.onclick=click;root.onchange=changeTime;
       root.addEventListener('toggle',toggle,true);
     }
     ctx=c;
@@ -382,7 +411,7 @@ function createView(){
   return {mount,stop:()=>{stop();transition=null}};
 }
 let view;
-G.PCPad881={targets,week,ranked,timeline,combatKey,entryKey,valid,clock,
+G.PCPad881={targets,week,ranked,timeline,combatKey,entryKey,valid,clock,estimate,
   mount:(el,ctx)=>(view??=createView()).mount(el,ctx),
   stop:()=>view?.stop(),reset:()=>{view?.stop();view=null;fixedMemo=null}};
 })(globalThis);
