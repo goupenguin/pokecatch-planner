@@ -34,8 +34,8 @@ const groups=[
    ]},
   {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565)\.js$|^tests\/(?:league|combat|boss|opt640|team846)|^scripts\/(?:precompute-endgame|team-)/,
    units:['league848','league541','combat614','boss845','opt640-view-cache','team846-bloc','team846-candy','team846-live']},
-  {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425|hud-health|grad-view403|render-mode)\.js$|^tests\/(?:away|hidden|resume|hold847|owner441|power492|idle707|vx584-overnight|vx600-soak)/,
-   units:['away783','resume498','power492','idle707-rest','vx584-overnight-load'],browser:bothEngines('away783','hold847'),
+  {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425|hud-health|grad-view403|render-mode)\.js$|^tests\/(?:away|hidden|resume|hold847|owner441|control855|receipts485|power492|idle707|vx584-overnight|vx600-soak)/,
+   units:['away783','control855','receipts485','resume498','power492','idle707-rest','vx584-overnight-load'],browser:bothEngines('owner441','away783','hold847'),
    serial:[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']]},
   {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker)\.js$|^tests\/(?:wild|hunt)/,
    units:['wild842','wild690'],browser:bothEngines('wild690','wild849')},
@@ -45,7 +45,7 @@ const groups=[
   {name:'sync',files:/^chrome\/(?:sync|bg|core|game|app|save-worker|idle416|drive-auto)\.js$|^tests\/(?:sync|plan664)/,
    units:['sync700-queue','plan664-sync'],browser:[['plan664-sync',{}]]}
 ];
-const shared=/^(?:chrome\/(?:data\/|manifest\.json|style\.css)|manifests\/firefox-classic\.json|scripts\/(?:classic-build|classic-user|qa-|build\.cjs)|tests\/(?:qa-scope|client673))/;
+const shared=/^(?:chrome\/(?:data\/|manifest\.json|style\.css|game-control\.js$)|manifests\/firefox-classic\.json|scripts\/(?:classic-build|classic-user|qa-|build\.cjs)|tests\/(?:qa-scope|client673))/;
 function select(files){
   const all=files===null||files.some(f=>shared.test(f));
   const picked=groups.filter(g=>all||files.some(f=>g.files.test(f)));
@@ -61,6 +61,7 @@ function browser(plan){
     for(const k of ['ENGINE407','ENGINES','GROWTH82','FLIGHT762','COLD709','BRIDGE848','DISPATCH848','RECOVER612','EXT517'])
       delete env[k];
     Object.assign(env,opts);
+    if(name==='owner441'){delete env.BEFORE441;env.NETWORK723='1'}
     if(name.startsWith('ug')||name.startsWith('feed')){
       env.PCP_CLIENT??='0640';
       if(!fs.existsSync(path.join(env.PCP_DIST633||path.join(root,'dist'),'public-'+env.PCP_CLIENT+'-app.js')))

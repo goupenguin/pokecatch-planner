@@ -2,17 +2,17 @@
 // Interleave two fallback reads before either write becomes visible. Test the
 // first attempted action, not only the marker remaining at the end.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const game=fs.readFileSync('chrome/game.js','utf8');
 let parses=0;
-const scope={JSON:{stringify:JSON.stringify,parse:x=>{parses++;return JSON.parse(x)}}};
-vm.runInNewContext(game.slice(game.indexOf('function actionOwner('),game.indexOf('const tabOwner=')),scope);
+const scope={PCP:{},JSON:{stringify:JSON.stringify,parse:x=>{parses++;return JSON.parse(x)}}};
+vm.runInNewContext(fs.readFileSync('chrome/game-control.js','utf8'),scope);
+const {createOwner}=scope.PCP.gameControl;
 let now=10000,value=null,interleave,checks=[],grants=[],hidden=false;
 const store={
   getItem(){const saved=value;if(interleave){const first=interleave;interleave=null;first()}return saved},
   setItem(k,v){value=v},
   removeItem(){value=null}
 };
-const owner=(id,locks)=>scope.actionOwner({id,locks,hidden:()=>hidden,paused:()=>false,dead:()=>false,busy:()=>false,
+const owner=(id,locks)=>createOwner({id,locks,hidden:()=>hidden,paused:()=>false,dead:()=>false,busy:()=>false,
   notify:yes=>{if(yes)grants.push(id)},store:()=>store,now:()=>now,defer:fn=>checks.push(fn)});
 function settle(){for(const fn of checks.splice(0))fn()}
 const a=owner('a'),b=owner('b');

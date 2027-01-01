@@ -27,7 +27,12 @@ for(const f of ['chrome/data/endgame565.json','chrome/app.js','chrome/style.css'
   assert(units.includes('wild690'),f);
   for(const k of ['wild690','wild849','hold847'])assert.equal(browser.filter(([name])=>name===k).length,2,f);
 }
-assert.deepEqual(select(['chrome/manifest.json']),all);
+for(const file of ['chrome/manifest.json','chrome/game-control.js','chrome/game.js'])assert.deepEqual(select([file]),all,file);
+for(const file of ['tests/control855.test.cjs','tests/receipts485.test.cjs','tests/owner441.ui.cjs']){
+  const plan=select([file]);
+  assert(plan.units.includes('control855')&&plan.units.includes('receipts485'),file);
+  assert.deepEqual(plan.browser.filter(([n])=>n==='owner441').map(([,env])=>env.ENGINE407),['chromium','firefox'],file);
+}
 assert.deepEqual(select(['chrome/game.js','chrome/core.js','chrome/core.js']),all);
 assert.equal(new Set(all.units).size,all.units.length);
 assert.equal(new Set(all.browser.map(x=>JSON.stringify(x))).size,all.browser.length);

@@ -707,109 +707,18 @@ const onVis=(fn,opts)=>{
   }
 };
 // One visible tab drives the game. Never queue a background page indefinitely.
-function actionOwner(env){
-  const key='pcp.actions.1';
-  let held=false,pending=false,release=null,away=false,next=0,failed=false,claim=null,storageOnly=false;
-  let retryAfterRelease=false;
-  const eligible=()=>!away&&!env.hidden()&&!env.paused()&&!env.dead();
-  function drop(){
-    if(!held&&!claim)return;
-    const notify=held;
-    claim=null;held=false;release?.();release=null;
-    try{if(read()?.id===env.id)env.store().removeItem(key)}catch(err){swallow588('game.owner',err)}
-    if(notify)env.notify(false);
-  }
-  let rawLease,lease;
-  function read(){
-    const raw=env.store().getItem(key);
-    if(raw!==rawLease){lease=JSON.parse(raw||'null');rawLease=raw}
-    return lease;
-  }
-  // Both paths use the same short lease. An isolated extension context can
-  // have Web Locks while the userscript in another window only has storage.
-  const current=(last,now)=>!!last?.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000;
-  function expire(last,now){
-    // Idle watches can be farther apart than the lease. Invalidate all old
-    // actions first. Compete once through the normal protocol, never renew
-    // a missing, corrupted or replaced grant on behalf of an old action.
-    drop();
-    if(!env.defer||!eligible()||last?.id!==env.id||!Number.isFinite(last.end)||last.end>now)return;
-    if(pending)retryAfterRelease=true;
-    else env.defer(tick);
-  }
-  function reserve(now){
-    const last=read(),fresh=current(last,now);
-    // Losing a lease invalidates the running action even if no peer is left.
-    if(held&&!fresh){expire(last,now);return false}
-    if(fresh&&last.id!==env.id)return false;
-    if(!fresh||last.end-now<6500){
-      if(read()!==last||!eligible())return false;
-      env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
-      if(read()?.id!==env.id)return false;
-    }
-    return true;
-  }
-  function confirm(){
-    if(!env.defer){held=true;env.notify(true);return true}
-    // An extension with Web Locks may race a script with storage alone.
-    // Neither gets to act on its first write, even when lock grant is synchronous.
-    const ticket=claim={};
-    env.defer(()=>{
-      if(claim!==ticket)return;
-      try{
-        const last=read(),now=env.now();
-        if(!eligible()||last?.id!==env.id)return drop();
-        if(!current(last,now))return expire(last,now);
-        claim=null;held=true;env.notify(true);
-      }catch(_){failed=true;drop()}
-    });
-    return false;
-  }
-  // Firefox can reject a content-script Promise after granting the lock.
-  // Re-enter the storage protocol from scratch. A busy lock never falls back.
-  function lockRejected(){storageOnly=true;drop();next=0;return tick()}
-  function tick(){
-    if(!eligible()){if(!env.busy()||env.dead())drop();return false}
-    if(claim)return false;
-    const now=env.now();
-    if(env.locks&&!storageOnly&&!held){
-      if(pending||now<next)return false;
-      pending=true;next=now+1500;
-      try{
-        env.locks.request(key,{ifAvailable:true},lock=>{
-          if(!lock||!eligible()||!reserve(env.now()))return;
-          return new Promise(done=>{release=done;confirm()});
-        }).catch(lockRejected).finally(()=>{
-          pending=false;
-          if(held)next=0;
-          if(retryAfterRelease){retryAfterRelease=false;tick()}
-        });
-      }catch(_){pending=false;return lockRejected()}
-      return held;
-    }
-    try{
-      if(!reserve(now)){if(held)drop();return false}
-      return held||confirm();
-    }catch(_){failed=true;drop();return false}
-  }
-  function other(){
-    try{const last=read();return current(last,env.now())&&last.id!==env.id}
-    catch(_){return true} // No speculative work until storage is readable.
-  }
-  return {tick,other,changed(){next=0;tick()},leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed}};
-}
-const tabOwner=actionOwner({id:INST,locks:navigator.locks,store:()=>localStorage,now:()=>Date.now(),
-  defer:fn=>rawTimer588(fn,0),
+const tabOwner=PCP.gameControl.createOwner({id:INST,locks:navigator.locks,store:()=>localStorage,now:()=>Date.now(),
+  defer:fn=>rawTimer588(fn,0),onError:err=>swallow588('game.owner',err),
   dead,paused:()=>paused,hidden:()=>document.hidden,busy:()=>AUTO.who&&AUTO.until>Date.now(),
   notify:held=>window.dispatchEvent(new CustomEvent('pcp-owner',{detail:held}))});
-function refreshOwner(){tabOwner.tick();window.dispatchEvent(new Event('pcp-owner'))}
+function refreshOwner(){tabOwner.changed();window.dispatchEvent(new Event('pcp-owner'))}
 onGlobal588(window,'pagehide',tabOwner.leave);
 onGlobal588(window,'pageshow',tabOwner.enter);
 onVis(refreshOwner,{pre:true});
 onGlobal588(window,'pcp-pause',refreshOwner);
 // Stop from either HUD. A resume is local and cannot restart the other page.
 onWin('storage',e=>{
-  const lease=e.key==='pcp.actions.1'||e.key===null;
+  const lease=e.key===tabOwner.key||e.key===null;
   if(!lease&&(e.key!=='pcpPaused'||e.newValue!=='1'||paused))return;
   try{if(e.storageArea!==localStorage)return}catch(err){swallow588('game.owner',err);return}
   if(lease)tabOwner.changed();
@@ -1591,40 +1500,7 @@ onGlobal588(document,'click',e=>{
   }
 },true);
 // Idle watch needs only the update/clock pulse. Lock acquisition wakes the fast path.
-// One native wake-up for the three automation deadlines. A callback may
-// cancel/replace another one, change accounts or take the action lease.
-function makeClock212(host,now,version){
-  const jobs=new Map();
-  let timer=null,armed=Infinity,running=false;
-  function arm(){
-    if(running)return;
-    let at=Infinity;
-    for(const j of jobs.values())at=Math.min(at,j.next);
-    if(at===armed)return;
-    if(timer!==null)host.clearTimeout(timer);
-    armed=at;timer=at===Infinity?null:host.setTimeout(wake,Math.max(0,at-now()));
-  }
-  function wake(){
-    armed=Infinity;timer=null;running=true;
-    try{
-      const stamp=version(),time=now();
-      for(const key of ['lock','reset','watch']){
-        const j=jobs.get(key);
-        if(!j||j.next>time)continue;
-        // The watch still observes saves and backups. Its action phase
-        // independently checks snapshot and ownership before dispatch.
-        if(key!=='watch'&&stamp!==version()){j.next=time+Math.min(50,j.ms);continue}
-        j.next=time+j.ms;
-        try{j.run()}catch(err){console.warn('planner clock',key,err)}
-      }
-    }finally{running=false;arm()}
-  }
-  return {
-    start(key,ms,run){const handle={key,ms,run,next:now()+ms};jobs.set(key,handle);arm();return handle},
-    stop(handle){if(handle&&jobs.get(handle.key)===handle){jobs.delete(handle.key);arm()}}
-  };
-}
-const automation212=makeClock212({setTimeout:rawTimer588,clearTimeout:cancelRaw588},()=>performance.now(),()=>saveSequence+'|'+AUTO.serial);
+const automation212=PCP.gameControl.createClock({setTimeout:rawTimer588,clearTimeout:cancelRaw588},()=>performance.now(),()=>saveSequence+'|'+AUTO.serial);
 function stopWildFastTimer(){if(wildFastTimer){automation212.stop(wildFastTimer);wildFastTimer=0}}
 let watchTimer=0,watchPeriod=0,candyOwns166=()=>false,casinoBatch164=()=>null;
 // VX583: Unattended / overnight deep-idle controller.

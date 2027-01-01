@@ -16,15 +16,16 @@ function slice(src,start,end,includeEnd=false){
   return src.slice(i,includeEnd?j+end.length:j);
 }
 
-function testActionOwnerPeer(gameSrc){
+function testActionOwnerPeer(){
   let parses=0,now=10000,value=null,checks=[];
   const store={getItem:()=>value,setItem:(_,v)=>{value=v},removeItem:()=>{value=null}};
-  const scope={JSON:{stringify:JSON.stringify,parse:x=>{parses++;return JSON.parse(x)}}};
-  vm.runInNewContext(slice(gameSrc,'function actionOwner(','const tabOwner='),scope);
-  const a=scope.actionOwner({id:'tab-a',hidden:()=>false,paused:()=>false,dead:()=>false,busy:()=>false,
+  const scope={PCP:{},JSON:{stringify:JSON.stringify,parse:x=>{parses++;return JSON.parse(x)}}};
+  vm.runInNewContext(read('chrome/game-control.js'),scope);
+  const {createOwner}=scope.PCP.gameControl;
+  const a=createOwner({id:'tab-a',hidden:()=>false,paused:()=>false,dead:()=>false,busy:()=>false,
     notify(){},store:()=>store,now:()=>now,defer:fn=>checks.push(fn)});
   let hiddenB=true;
-  const b=scope.actionOwner({id:'tab-b',hidden:()=>hiddenB,paused:()=>false,dead:()=>false,busy:()=>false,
+  const b=createOwner({id:'tab-b',hidden:()=>hiddenB,paused:()=>false,dead:()=>false,busy:()=>false,
     notify(){},store:()=>store,now:()=>now,defer:fn=>checks.push(fn)});
   a.tick();for(const fn of checks.splice(0))fn();
   assert(a.tick(),'tab A owns lease');
@@ -56,7 +57,7 @@ function testLeaseEvents(gameSrc){
   let onStorage,reads=0,claims=0,pauses=0,unavailable=false;
   const store={};
   const ctx={onWin:(type,fn)=>{assert.equal(type,'storage');onStorage=fn},paused:false,
-    setPaused:()=>pauses++,tabOwner:{changed:()=>claims++},swallow588(){}};
+    setPaused:()=>pauses++,tabOwner:{key:'pcp.actions.1',changed:()=>claims++},swallow588(){}};
   Object.defineProperty(ctx,'localStorage',{get(){reads++;if(unavailable)throw Error('blocked');return store}});
   vm.runInNewContext(slice(gameSrc,"onWin('storage',e=>{","onGlobal588(window,'pcp-owner'"),ctx);
   onStorage({key:'gachamon-save-v1',storageArea:store});
@@ -316,7 +317,7 @@ async function testIdleQueueMultiTab(gameSrc,coreSrc,idleSrc,remSrc){
   const gameSrc=read('chrome/game.js'),
     coreSrc=read('chrome/core.js'),idleSrc=read('chrome/idle416.js'),remSrc=read('chrome/reminders.js');
   if(!reportOnly)testLeaseEvents(gameSrc);
-  const owner=testActionOwnerPeer(gameSrc);
+  const owner=testActionOwnerPeer();
   const legacyAwayRemoved=testLegacyAwayChainRemoved();
   const online=testOnlineOrderAndNonOwner(gameSrc,coreSrc);
   const watch=testWatchTickAndRunReady200(gameSrc);
