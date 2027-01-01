@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const {open,inject}=require('./vx633-all-teamswitch-matrix.test.cjs');
 const bg=fs.readFileSync('chrome/bg.js','utf8');
-const start=bg.indexOf('async function bossPlan(m,req){');
+const start=bg.indexOf(bg.includes('function writeCalc884(')?'// Single writer for the derived results':'async function bossPlan(m,req){');
 const end=bg.indexOf('try{B.runtime.onMessage.addListener',start);
 assert(start>=0&&end>start);
 const transport=`(()=>{

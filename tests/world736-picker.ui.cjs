@@ -9,7 +9,7 @@ const roster=[248,473,461,464,471,131,149,373,445,376,130,212,230,65,9,3,6,68,49
 // Use the production background planner and worker, replacing extension message transport only.
 async function installBossTransport(page){
   const bg=fs.readFileSync(path.resolve(process.env.CHROME515||'chrome','bg.js'),'utf8');
-  const start=bg.indexOf('async function bossPlan(m,req){'),end=bg.indexOf('try{B.runtime.onMessage.addListener',start);
+  const start=bg.indexOf(bg.includes('function writeCalc884(')?'// Single writer for the derived results':'async function bossPlan(m,req){'),end=bg.indexOf('try{B.runtime.onMessage.addListener',start);
   assert(start>=0&&end>start);
   await page.addScriptTag({url:'https://pokecatch-online.app/compute.js'});
   await page.addScriptTag({content:`(()=>{

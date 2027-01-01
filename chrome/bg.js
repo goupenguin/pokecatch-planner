@@ -557,6 +557,72 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   return true;
 });
 
+// Single writer for the derived results shared by planner tabs and on-demand
+// boss jobs. A batch only carries the keys this producer actually changed.
+const calcKey884='pcpCalcCache026';
+let calcQueue884=Promise.resolve();
+function mergeCalc884(current,delta,compact=false){
+  const old=current?.v===2||current?.v==null?current:null;
+  if(!delta.reset&&(delta.epoch||0)!==(old?.epoch||0))return null;
+  const byKey=Object.assign(Object.create(null),!delta.reset&&old?.byKey);
+  const byTag=Object.assign(Object.create(null),!delta.reset&&old?.byTag);
+  for(const [key,row] of Object.entries(delta.byKey||{})){
+    const prior=byKey[key];
+    if(!row?.res||row.res.err||prior&&(prior.at>row.at||!prior.partial&&row.partial))continue;
+    byKey[key]=row;
+  }
+  for(const [tag,key] of Object.entries(delta.byTag||{})){
+    if(typeof key!=='string'||!byKey[key])continue;
+    const oldRow=byKey[byTag[tag]];
+    if(!oldRow||!delta.byKey?.[key]||oldRow.at<=byKey[key].at)byTag[tag]=key;
+  }
+  const keys=Object.keys(byKey),limit=compact?Math.max(1,Math.floor(keys.length/2)):256;
+  if(keys.length>limit){
+    keys.reverse().sort((a,b)=>(+byKey[b].at||0)-(+byKey[a].at||0));
+    for(const k of keys.slice(Math.min(256,limit)))delete byKey[k];
+  }
+  for(const [tag,k] of Object.entries(byTag))if(!byKey[k])delete byTag[tag];
+  return {v:2,byKey,byTag,at:Date.now(),epoch:delta.epoch||0};
+}
+function calcIO884(method,arg){
+  const local=B.storage.local;
+  if(globalThis.browser)return local[method](arg);
+  return new Promise((resolve,reject)=>{
+    const r=local[method](arg,v=>B.runtime.lastError?reject(B.runtime.lastError):resolve(v));
+    r?.then?.(resolve,reject);
+  });
+}
+function writeCalc884(delta,active=()=>true){
+  const task=async()=>{
+    const commit=async compact=>{
+      const update=prev=>active()?mergeCalc884(prev,delta,compact):null;
+      const local=B.storage.local;
+      // The userscript has a separate background realm per tab. Its IndexedDB
+      // transaction reads and merges the latest value while holding the write lock.
+      if(local.updateCalc884)return local.updateCalc884(update);
+      const previous=await calcIO884('get',calcKey884);
+      const value=update(previous?.[calcKey884]);
+      if(!value)return false;
+      await calcIO884('set',{[calcKey884]:value});
+      return true;
+    };
+    try{return await commit(false)}
+    catch(e){
+      if(!/quota/i.test((e?.name||'')+' '+(e?.message||'')))throw e;
+      return commit(true);
+    }
+  };
+  const result=calcQueue884.then(task);
+  calcQueue884=result.catch(e=>bgSwallow588('cache.write',e));
+  return result;
+}
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='calcWrite884'||!B.runtime.id||s?.id!==B.runtime.id||
+    s.url?.split(/[?#]/,1)[0]!==B.runtime.getURL('planner.html')||!m.delta)return;
+  writeCalc884(m.delta).then(ok=>send({ok,stale:!ok}),()=>send({ok:false})).catch(e=>bgSwallow588('cache.receipt',e));
+  return true;
+});
+
 // ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
 async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
   const direct36=m.available88&&m.size===6&&m.picker36&&m.owner&&PCP.ugOwner(m.picker36)===m.owner;
@@ -579,7 +645,9 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   const tag=PCJ.tagOf(job);const key=PCJ.keyOf(job,snap,SH,ver);
   const C0=o.pcpCalcCache026&&typeof o.pcpCalcCache026==='object'?o.pcpCalcCache026:{};
   C0.byKey=C0.byKey||{};C0.byTag=C0.byTag||{};
-  const old=C0.byKey[key];if(old&&old.res&&(!m.available88||!old.res.quick)&&!old.res.err&&!old.res.none&&PCC.bossMatches(tag,snap,old.res)){if(m.available88)return reply88(old.res);C0.byTag[tag]=key;await B.storage.local.set({pcpCalcCache026:C0});return {ok:1,cached:1}}
+  const old=C0.byKey[key];if(old&&old.res&&(!m.available88||!old.res.quick)&&!old.res.err&&!old.res.none&&PCC.bossMatches(tag,snap,old.res)){if(m.available88)return reply88(old.res);
+    if(C0.byTag[tag]!==key&&!await writeCalc884({epoch:C0.epoch,byTag:{[tag]:key}},()=>!req?.stopped&&!BG_PAUSED&&rev===BG_REV))return {err:'stale'};
+    return {ok:1,cached:1}}
   if(m.available88)job.noUps=1;
   const t0=Date.now();
   // Firefox MV2 后台页运行在浏览器主线程，必须用独立常驻 Worker；Chrome MV3 Service Worker 本身已在独立线程且无 Worker 构造器，直接运行。
@@ -590,11 +658,11 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   }
   else res=await runWorker588(BG_W_CALC,req,{t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver,deadline:req?.deadline});
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
-  const o2=direct36?{pcpSnap:m.picker36}:await P(['pcpCalcCache026','pcpSnap']);if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache026&&typeof o2.pcpCalcCache026==='object'?o2.pcpCalcCache026:{};
+  const o2=direct36?{pcpSnap:m.picker36}:await P(['pcpSnap']);if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
   if(m.available88)return reply88(res);
-  C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
-  C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
-  await B.storage.local.set({pcpCalcCache026:C1});return {ok:1,ms:Date.now()-t0}}
+  const entry={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};
+  if(!await writeCalc884({epoch:C0.epoch,byKey:{[key]:entry},byTag:{[tag]:key}},()=>!req?.stopped&&!BG_PAUSED&&rev===BG_REV))return {err:'stale'};
+  return {ok:1,ms:Date.now()-t0}}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(req=>bossPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){bgSwallow588('boss.plan.listen',e)}
 
 // ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----
