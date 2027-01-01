@@ -49,7 +49,7 @@ const groups=[
    browser:bothEngines('feed851')},
   {name:'park',files:/^chrome\/(?:game|app|core|save-worker|pension-view|pen-fun|render-mode|glue)\.js$|^tests\/pen-fun860/,
    units:['pen-fun860'],browser:bothEngines('pen-fun860','pen-fun860-native')},
-  {name:'sync',files:/^chrome\/(?:sync|bg|core|game|app|save-worker|idle416|drive-auto|drive|vault|recovery)\.js$|^tests\/(?:sync|plan664)/,
+  {name:'sync',files:/^chrome\/(?:sync(?:-targets)?|bg|core|game|app|save-worker|idle416|drive-auto|drive|vault|recovery)\.js$|^tests\/(?:sync|plan664|fix884-sync)/,
    units:['sync700-queue','plan664-sync','receipts485'],browser:[['plan664-sync',{}]]},
   {name:'overnight',files:/^chrome\/(?:idle416|game|core|glue|worker|evtworker|compute|calc|app|bloc|cf|candy-engine|candy-worker|planner-store569|cache)\.js$|^tests\/night689/,
    units:['night689','night689-read','night689-route','night689-transport','night689-candy','idle744']},

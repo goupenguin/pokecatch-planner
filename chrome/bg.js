@@ -6,7 +6,7 @@ if(typeof importScripts==='function'&&typeof document==='undefined')try{importSc
 if(typeof importScripts==='function')try{if(typeof PCJ==='undefined')importScripts('combat-core569.js','core.js','calc.js','compute.js')}catch(e){bgSwallow588('import.calc',e)}
 if(typeof importScripts==='function')try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){bgSwallow588('import.candy',e)}
 if(typeof importScripts==='function')try{if(typeof PCT==='undefined')importScripts('engine-data570.js','tower-engine.js','tower.js')}catch(e){bgSwallow588('import.tower',e)}
-try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){bgSwallow588('import.sync',e)}
+try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync-targets.js','sync.js')}catch(e){bgSwallow588('import.sync',e)}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(resolve=>{
   const fail=e=>{bgSwallow588('storage.get',e);resolve({})};

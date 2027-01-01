@@ -8,11 +8,10 @@ function part(src,start,end){
 }
 const vault=source('vault'),drive=source('drive-auto');
 const ownerCode=source('game-control');
-const code=part(drive,'globalThis.PCDriveAuto','const enrollment=')+
-  'const enroll=async()=>null;'+drive.slice(drive.indexOf('async function sign('))+
+const code=drive+
   part(vault,'const api=','let database;')+part(vault,'async function inspect(','const root=globalThis.document')+
   'globalThis.snapshot=snapshot;globalThis.busy=autoBusy;';
-function lab(){
+function lab(deployed=true){
   const db=new Map(),calls=[];
   const state={now:1800000000000,db,calls,inspections:0};
   const pair=n=>({url:'https://script.google.com/macros/s/'+String(n).repeat(32)+'/exec',secret:String(n).repeat(64)});
@@ -39,12 +38,21 @@ function lab(){
     env.inspectCount=()=>state.inspections++;
     vm.runInNewContext(code.replace('async function inspect(raw,includeSource=false){','$&inspectCount();'),env);
     if(!state.busy)state.busy=env.busy;
-    env.PCDriveAuto.enroll=async(_,save)=>pair(save.trainer.id);
+    assert.equal(env.PCDriveAuto.canEnroll,false);
+    if(deployed)env.PCDriveAuto.canEnroll=true;
+    env.PCDriveAuto.enroll=async(_,save)=>{state.discovery=(state.discovery||0)+1;return pair(save.trainer.id)};
     return (n,node,manual=false,updatedAt=state.now)=>env.snapshot(JSON.stringify({
       trainer:{id:n,since:n+1,name:'mock'+n},adv:{node},mons:[{id:1}],updatedAt,...(state.payload?{data:state.payload}:{})}),manual);
   }
   return Object.assign(state,{context,save:context(),cfg:()=>[...db.values()][0].autoDrive});
 }
+test('a public build skips owner discovery and keeps a first snapshot local',async()=>{
+  const l=lab(false);
+  assert.equal((await l.save(1,1,true)).cloud,'disabled');
+  assert.equal(l.discovery,undefined);
+  assert.deepEqual(l.calls,[]);
+  assert.equal(l.db.size,1);
+});
 test('48/49/50 signed receipt, half-hour, sleep, retry, dedup, isolation, stale and disabled',async()=>{
   const l=lab(),t=l.now;
   assert.equal((await l.save(1,1,true)).cloud,'confirmed');
