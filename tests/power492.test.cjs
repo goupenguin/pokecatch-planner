@@ -201,7 +201,7 @@ function makeDom(inst = 'inst-1') {
 const SRC={game:readSource('chrome/game.js'),grad:readSource('chrome/grad-view403.js'),health:readSource('chrome/hud-health.js'),idle:readSource('chrome/idle416.js')};
 async function testLowBatteryAndCharging() {
   // Load real idle416.js + readBattery220 + idleQueue416 block from chrome/game.js
-  const readBatSrc = sliceBetween(SRC.game, 'let battery123;', 'function sampleNight');
+  const readBatSrc = sliceBetween(SRC.game, 'let battery123;', 'let saveHour=');
   const idleWireStart = SRC.game.indexOf('  if(globalThis.PCPIdle416&&globalThis.PCGraduateView?.precompute416){');
   const idleWireEnd = SRC.game.lastIndexOf('\n})();');
   assert(idleWireStart > 0 && idleWireEnd > idleWireStart);
@@ -256,7 +256,7 @@ async function testLowBatteryAndCharging() {
       navigator: { getBattery: () => new Promise(r => { resolveBattery = r; }) },
       window: {
         addEventListener: winT.addEventListener, removeEventListener: winT.removeEventListener,
-        __pcpHealth220: () => { healthPings++; },
+        __pcpHealth220: (_time,force) => { assert.equal(force,true);healthPings++; },
         __pcpOnCh: f => ctx.ONCH.push(f)
       },
       document: {

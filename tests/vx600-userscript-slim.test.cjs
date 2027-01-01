@@ -3,17 +3,17 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const vm=require('node:vm'),zlib=require('node:zlib'),crypto=require('node:crypto');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-const {userScript}=require('../scripts/classic-build.cjs');
+const {userScript,packedScripts}=require('../scripts/classic-build.cjs');
 const manifest=require('../chrome/manifest.json');
 const root=path.resolve(__dirname,'..','chrome');
 const files=new Map(fs.readdirSync(root,{recursive:true}).map(f=>f.replaceAll('\\','/'))
   .filter(f=>/\.(js|css|html|json|woff2)$/.test(f)).map(f=>[f,fs.readFileSync(path.join(root,f),'utf8')]));
-const source=userScript(files);
+const source=userScript(files),scripts=packedScripts(files);
 new vm.Script(source,{filename:'pcplanner.user.js'});
 const compressed=source.match(/const compressed='([^']+)'/)[1];
 const pack=JSON.parse(zlib.gunzipSync(Buffer.from(compressed,'base64')));
 const shared=Object.keys(pack).filter(name=>Array.isArray(pack[name]));
-const local=f=>files.get(f).replaceAll('globalThis.browser','browser').replaceAll('globalThis.chrome','chrome')
+const local=f=>scripts.get(f).replaceAll('globalThis.browser','browser').replaceAll('globalThis.chrome','chrome')
   .replaceAll('window.browser','browser').replaceAll('window.chrome','chrome');
 const scope='(function(browser,chrome,fetch,Worker){\n'+manifest.content_scripts[0].js.map(local).join('\n;\n')+
   '\n;(function(){\n'+local('compute.js')+'\n;'+local('bg.js')+'\n})();\n})(api,api,get,localWorker403);';
@@ -26,8 +26,8 @@ for(const key of ['updateURL','downloadURL'])assert.equal(head.match(new RegExp(
 assert.doesNotMatch(source,/localStorage\s*\.\s*setItem\s*\(\s*['"]gachamon-save-v1/);
 const expected={};
 for(const name of shared){
-  expected[name]=crypto.createHash('sha256').update(files.get(name)).digest('hex');
-  pack[name]=files.get(name);
+  expected[name]=crypto.createHash('sha256').update(scripts.get(name)).digest('hex');
+  pack[name]=scripts.get(name);
 }
 for(const name of ['core.js','calc.js','compute.js','save-worker.js'])assert.ok(shared.includes(name),name);
 const oldBundle=zlib.gzipSync(JSON.stringify(pack),{level:9}).toString('base64');
@@ -50,7 +50,9 @@ if(ref.status===0){
   assert.deepEqual([ref.stdout.length,Buffer.byteLength(originalScope),bundle.length],[before,3393207,4488604]);
   const originalPack=JSON.parse(zlib.gunzipSync(Buffer.from(bundle,'base64')));
   // CF682 moved the factory block handler into the shared event worker.
-  assert.deepEqual(Object.keys(originalPack).filter(name=>!Object.hasOwn(pack,name)),['blocworker.js']);
+  // HUD782 retired legacy away mode. SIZE855 also excludes the unused test guard.
+  assert.deepEqual(Object.keys(originalPack).filter(name=>!Object.hasOwn(pack,name)).sort(),
+    ['action-guard569.js','away306.js','blocworker.js']);
   assert.ok(Object.hasOwn(pack,'evtworker.js'));
   assert.match(files.get('app.js'),/spawnWorker588\('evtworker\.js\?[^\n]*'bloc'\)/);
 }

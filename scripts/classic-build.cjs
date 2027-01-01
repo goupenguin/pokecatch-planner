@@ -146,7 +146,46 @@ function serializePack765(pack){
   parts.push('}');
   return {buf:Buffer.from(parts.join(''),'utf8'),splits};
 }
+// Only standalone line comments can be omitted. Keep file headers, license
+// groups, build markers, inline comments and every original line terminator.
+function scriptCopy(source,parse){
+  const notes=[];
+  const ast=parse(source,{ecmaVersion:2024,sourceType:'script',onComment:notes});
+  const first=ast.body[0]?.start??source.length;
+  const keep=/^\s*[@!#=]|copyright|licen[cs]e|spdx|©|版权|授权|许可|著作权|all rights reserved|@preserve|\b(?:BEGIN|END)\b/i;
+  const out=[];
+  let from=0;
+  for(let i=0,j;i<notes.length;i=j){
+    // A legal notice or directive can cover adjacent lines.
+    for(j=i+1;j<notes.length&&/^\s*$/.test(source.slice(notes[j-1].end,notes[j].start));j++);
+    if(notes[i].start<first||notes.slice(i,j).some(c=>keep.test(c.value)))continue;
+    for(let k=i;k<j;k++){
+      const {start,end}=notes[k];
+      if(!source.startsWith('//',start))continue;
+      let line=start;
+      while(line&&/[ \t]/.test(source[line-1]))line--;
+      if(line&&!/[\n\r\u2028\u2029]/.test(source[line-1]))continue;
+      out.push(source.slice(from,line));
+      from=end;
+    }
+  }
+  return from?out.join('')+source.slice(from):source;
+}
+function packedScripts(files){
+  const scripts=[...files].filter(([f])=>f.endsWith('.js')&&f!=='action-guard569.js');
+  // Use the parser shipped with Node in a build-only process. No npm install,
+  // network request or parser in the distributed files.
+  if(!process.execArgv.includes('--expose-internals')){
+    const data=cp.execFileSync(process.execPath,['--expose-internals',__filename,'--script-copies'],
+      {input:JSON.stringify(scripts),windowsHide:true,maxBuffer:64<<20});
+    return new Map(JSON.parse(data));
+  }
+  const {parse}=require('internal/deps/acorn/acorn/dist/acorn');
+  return new Map(scripts.map(([name,source])=>[name,scriptCopy(source,parse)]));
+}
 function userScript(files,packed=packedTables765(files)){
+  // Calculate all shared offsets after filtering, in the same UTF-16 text.
+  files=new Map([...files,...packedScripts(files)]);
   const content=chrome.content_scripts[0].js;
   // Keep static execution and the existing scope. For panel/worker copies record
   // UTF-16 source ranges and the API qualifiers removed only in the page realm.
@@ -172,7 +211,7 @@ function userScript(files,packed=packedTables765(files)){
   // Bundle only local panel code and data. Private relay enrollment stays extension-only.
   const pack={};
   for(const f of list){
-    if(!/\.(png|html|css|json|js|woff2)$/.test(f)||['bg.js','drive-auto.js','vault.js','drive.js','backup.html','sync.js','manifest.json','recovery.js'].includes(f))continue;
+    if(!/\.(png|html|css|json|js|woff2)$/.test(f)||['action-guard569.js','bg.js','drive-auto.js','vault.js','drive.js','backup.html','sync.js','manifest.json','recovery.js'].includes(f))continue;
     if(content.includes(f)&&!panel.includes('"'+f+'"')&&!['save-worker.js','farm-worker.js'].includes(f))continue;
     pack[f]=shared.get(f)??(f.endsWith('.png')?fs.readFileSync(path.join(root,'chrome',f)).toString('base64'):files.get(f));
   }
@@ -273,10 +312,18 @@ function run(check,pin=false){
 }
 module.exports=run;
 module.exports.userScript=userScript;
+module.exports.packedScripts=packedScripts;
 module.exports.packedTables765=packedTables765;
 if(require.main===module){
-  if(process.argv.includes('--tables-only')){
+  if(process.argv.includes('--script-copies')){
+    process.stdout.write(JSON.stringify([...packedScripts(JSON.parse(fs.readFileSync(0,'utf8')))]));
+  }else if(process.argv.includes('--assets-only')||process.argv.includes('--tables-only')){
     const files=new Map(['data/ug.json','data/boss.json'].map(f=>[f,read('chrome/'+f)]));
-    process.stdout.write(JSON.stringify(packedTables765(files).extensions));
+    const assets=packedTables765(files).extensions;
+    if(process.argv.includes('--assets-only')){
+      const scripts=list.filter(f=>f.endsWith('.js')).map(f=>[f,read('chrome/'+f)]);
+      Object.assign(assets,Object.fromEntries(packedScripts(scripts)));
+    }
+    process.stdout.write(JSON.stringify(assets));
   }else run(process.argv.includes('--check')||process.argv.includes('--pin'),process.argv.includes('--pin'));
 }

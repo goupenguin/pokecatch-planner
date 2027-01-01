@@ -1,12 +1,12 @@
 {
-  "version": "6.5.93",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击及时更新距离，狙击、图鉴和盒子刷新时保留搜索输入。喂糖先核对存档经验和库存，补够后可重新点按。首领配队减少重复计算。顶部直达常用功能。",
-  "releaseNotes": "闪光狙击及时更新距离，狙击、图鉴和盒子刷新时保留搜索输入。喂糖先核对存档经验和库存，补够后可重新点按。首领配队减少重复计算。顶部直达常用功能。",
-  "sha256": "d53ae4d9527de9a3e4bb3003052a71e0dce8c0653dc71497b0b96a16d16a2582",
-  "firefoxSha256": "ff298ae5df98f743e2c0ac3e5c0b1998f4398769dc1d9711785ef0b27eba6220",
-  "userscriptSha256": "58a54edc4fb55034255d4c7c445286f398128c9e45a37dc178f5f888c5d818e8",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/16b7b989bcf0ec049dd27e221ce65f6ea8c91ef5/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/16b7b989bcf0ec049dd27e221ce65f6ea8c91ef5/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/16b7b989bcf0ec049dd27e221ce65f6ea8c91ef5/pcplanner.user.js",
-  "revision": "16b7b989bcf0ec049dd27e221ce65f6ea8c91ef5"
+  "version": "6.5.94",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击直接显示已预约目标的剩余距离、预计时间和路段。修复长时间闲置后漏读进度、快速切回页面时等待过久的问题。缩小三端安装包。",
+  "releaseNotes": "闪光狙击直接显示已预约目标的剩余距离、预计时间和路段。修复长时间闲置后漏读进度、快速切回页面时等待过久的问题。缩小三端安装包。",
+  "sha256": "8c41db99c92d2b6755bd00bef2fbc3ae6eb83e5be6a877369e98d8cd3622954d",
+  "firefoxSha256": "57e43a12a12ae025eb2372a64d287f06469a7fbdd09795ddf8485c71cb6acb8c",
+  "userscriptSha256": "f8e3ac2fbd777bb2ac27381ba9517d2c24747277f642de3094bf3dec960f0058",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a266144205769c833610e3b30221a0a2c44549c9/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a266144205769c833610e3b30221a0a2c44549c9/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a266144205769c833610e3b30221a0a2c44549c9/pcplanner.user.js",
+  "revision": "a266144205769c833610e3b30221a0a2c44549c9"
 }

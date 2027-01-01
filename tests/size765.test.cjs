@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const vm=require('node:vm'),crypto=require('node:crypto'),cp=require('node:child_process'),zlib=require('node:zlib');
 const packedTables748=require('./size748-fixture.cjs');
-const {packedTables765,userScript}=require('../scripts/classic-build.cjs');
+const {packedTables765,userScript,packedScripts}=require('../scripts/classic-build.cjs');
 const {deflateRawOptimal,gzipOptimal,crc32}=require('../scripts/deflate765.cjs');
 
 const root=path.resolve(__dirname,'..'),chrome=path.join(root,'chrome');
@@ -170,6 +170,7 @@ checkTables(tables,'in-memory SIZE765');
 
 // 5. Optional --packaged verification of all three built release files
 if(process.argv.includes('--packaged')){
+  const scripts=packedScripts(files);
   const info=JSON.parse(fs.readFileSync(path.join(root,'version.json'),'utf8'));
   const expectedFiles=fs.readdirSync(chrome,{recursive:true}).map(f=>f.replaceAll('\\','/'))
     .filter(f=>/\.(json|css|js|html|png|woff2)$/.test(f)&&f!=='action-guard569.js').sort();
@@ -193,6 +194,7 @@ if(process.argv.includes('--packaged')){
       const expectedBuf=rel==='manifest.json'?fs.readFileSync(manifestPath)
         :rel===ug?Buffer.from(tables[ug],'utf8')
         :rel===boss?Buffer.from(tables[boss],'utf8')
+        :rel.endsWith('.js')?Buffer.from(scripts.get(rel),'utf8')
         :fs.readFileSync(path.join(chrome,rel));
       assert.equal(res.hashes[rel],sha(expectedBuf),name+' content mismatch: '+rel);
     }
