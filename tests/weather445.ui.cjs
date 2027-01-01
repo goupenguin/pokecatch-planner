@@ -1,14 +1,14 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const width=Number(process.argv[2]||390),height=width===390?844:width===820?1180:800;
-const engine=process.env.ENGINE407||'chromium',dir='dist/weather445';
+const engine=process.env.ENGINE407||'chromium',dir=(process.env.PCP_SHOTS||'dist')+'/weather445';
 fs.mkdirSync(dir,{recursive:true});
 require('./page407.cjs')(async(page,errors)=>{
  const bar=page.locator('[data-pcp=boss-live]'),clock=bar.locator('time');
  const show=async re=>{
-   try{await page.waitForFunction(pattern=>new RegExp(pattern).test(document.querySelector('[data-pcp=boss-live]')?.innerText),re.source,{timeout:5200})}
+   try{await page.waitForFunction(pattern=>new RegExp(pattern).test(document.querySelector('[data-pcp=boss-live]')?.innerText.replace(/\s+/g,' ')),re.source,{timeout:5200})}
    catch{throw Error('missing '+re+' '+JSON.stringify([await bar.allTextContents(),errors]))}
-   assert.equal(await bar.count(),1);return bar.innerText();
+   assert.equal(await bar.count(),1);return (await bar.innerText()).replace(/\s+/g,' ');
  };
  const shot=async name=>{
    const box=await bar.boundingBox();assert(box&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,JSON.stringify(box));
@@ -21,11 +21,12 @@ require('./page407.cjs')(async(page,errors)=>{
    document.querySelector('#screen-adventure').classList.add('active');
    const control=document.createElement('button');control.id='control445';control.textContent='捕获';
    control.style='position:absolute;top:30%;left:14%';document.body.append(control);
-   window.t445=Date.parse('2026-12-22T12:10:03+08:00');Date.now=()=>t445;
+   mock.client640=true;
    window.week445=(id,n)=>{
      const day=PCP.ugDate(t445);
      localStorage.setItem('pokecatch.dayfile',JSON.stringify({v:1,day,mega:{boss:id,week:day}}));
-     mock.lastTick=t445;mock.buffs={capture:{key:'golden-razz-berry',until:t445+500000}};
+     mock.lastTick=Date.now();mock.buffs={capture:{key:'golden-razz-berry',until:t445+500000}};
+     mock.megaRaid={pick:{id,w:day}};
      mock.adv.zone={id,foe:id,elite:1,mcap:true};
      mock.adv.battle={zone:id,elite:1,enemies:[{id,hp:15,maxHp:20}]};
      mock.elite={[id]:{mc:{tries:n},cx:{tries:66}}};mock.legTries={[id]:888};
@@ -57,8 +58,11 @@ require('./page407.cjs')(async(page,errors)=>{
    delete mock.adv.event;mock.buffs={};
    window.map445=key=>{
      const foe=key==='pidgeotite'?70181:74601;
-     t445=PCP.nextMegaHour(key,t445)+60000;
-     mock.lastTick=t445;mock.adv.zone={id:9000000+foe,foe,mch:key};
+     let at=PCP.nextMegaHour(key,t445);
+     if(!at)throw Error('no scheduled raid '+key);
+     while(PCP.raidHour445(key,at+3600000))at+=3600000;
+     t445=at+60000;
+     mock.lastTick=Date.now();mock.adv.zone={id:9000000+foe,foe,mch:key};
      mock.adv.battle={megaRaid:key,enemies:[{id:foe,hp:29,maxHp:60}]};
      mock.mega={r:{[key]:43},g:{},s:{},dry:{[key]:{n:29,s:9}}};store161();
    };
@@ -84,10 +88,16 @@ require('./page407.cjs')(async(page,errors)=>{
  assert(!await page.evaluate(()=>window.__pcpFarm?.some(x=>x.stoneKey==='abomasite'&&x.txt?.includes('连胜'))),'expired secondary raid prediction');
  await page.evaluate(()=>{mock.stats.battles++;store161()});
  await page.waitForTimeout(420);await gone();
- await page.evaluate(()=>{mock.lastTick=t445;store161()});
+ await page.evaluate(()=>{mock.lastTick=Date.now();store161()});
  await page.waitForTimeout(420);await gone();
  await page.evaluate(()=>{map445('pidgeotite')});await show(/狂风/);
  await page.evaluate(()=>{dispatchEvent(new Event('pcp-interrupt200'))});await gone();
  assert.deepEqual(errors,[]);
  console.log('PASS',engine,width,height,'weekly and chapter switch, fixed odds, hour, day and week rollover, no repeat paints');
-},{width,height,economy:false}).catch(e=>{console.error(e.stack.slice(0,1200));process.exitCode=1});
+},{width,height,economy:false,prepare407:page=>page.evaluate(()=>{
+  // Start on a Tuesday before the content scripts record their first save.
+  // Keep elapsed time advancing for the coalesced save and HUD timers.
+  const origin=performance.now();
+  window.t445=Date.parse('2027-01-05T12:10:03+08:00');
+  Date.now=()=>t445+Math.floor(performance.now()-origin);
+})}).catch(e=>{console.error(e.stack.slice(0,1200));process.exitCode=1});

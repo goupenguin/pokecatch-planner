@@ -32,7 +32,7 @@ const D = {
   ug: readJson('chrome/data/ug.json'),
   xp: readJson('chrome/data/xp.json'),
   taste: readJson('chrome/data/taste.json'),
-  wx: readJson('chrome/data/wx.json')
+  wx: null
 };
 const C = ctx.PCC;
 const BC = ctx.PCBossCalc584;

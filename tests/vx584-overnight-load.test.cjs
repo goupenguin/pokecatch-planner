@@ -11,7 +11,7 @@ const core = {};
 core.self = core;
 vm.runInNewContext(read('chrome/core.js'), core);
 const DATA = Object.fromEntries(
-  ['live', 'species', 'wx', 'xp', 'wild'].map(n => [
+  ['live', 'species', 'xp', 'wild'].map(n => [
     'data/' + n + '.json',
     JSON.parse(read('chrome/data/' + n + '.json'))
   ])

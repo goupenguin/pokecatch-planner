@@ -5,6 +5,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),run=require('./
 const engine=process.env.ENGINE407||'chromium';
 async function prepare407(page){
   await page.evaluate(()=>{
+    // This probe is a daytime job. During the nine-hour overnight window
+    // only overnight jobs may run, regardless of foreground activity.
+    const epoch=Date.parse('2027-01-02T12:00:00+08:00'),origin=performance.now();
+    Date.now=()=>epoch+Math.floor(performance.now()-origin);
     const root=id=>document.getElementById(id)||Object.assign(document.body.appendChild(document.createElement('div')),{id});
     root('modal-root');root('arena').appendChild(root('enemy-slot'));
     document.getElementById('screen-adventure').classList.add('active');
@@ -36,7 +40,7 @@ async function prepare407(page){
         const queue=create({...o,jobs:[task],now:()=>time,limited:()=>false,
           schedule(fn,ms){pending.set(++next,{fn,at:time+ms});return next},clear:id=>pending.delete(id)});
         window.testQueue723={
-          events,queue,allow:()=>o.allow(600000),
+          events,queue,allow:()=>o.allow(api.AFTER),
           start(){
             const [id,timer]=[...pending].sort((a,b)=>a[1].at-b[1].at)[0];
             pending.delete(id);time=timer.at;timer.fn();
@@ -122,6 +126,9 @@ const cases={
     for(const [k,v] of Object.entries(got))assert.deepEqual(v,k.endsWith('Before')?[40000,true]:[1000,false],k);
   },
   async precompute(page){
+    // Wait for the asynchronous power check before moving the idle clock.
+    await page.evaluate(()=>night723.idle());
+    await page.waitForFunction(()=>testQueue723.allow(),null,{timeout:4500});
     const result=await page.evaluate(async()=>{
       const q=testQueue723,root=document.getElementById('modal-root'),slot=document.getElementById('enemy-slot');
       const step=()=>new Promise(resolve=>setTimeout(resolve,0)),rows={};
@@ -198,6 +205,8 @@ const cases={
       const result={};
       for(const [k,cls,body] of [
         ['saves','cl-modal','<div class="cl-saves"></div>'],['warn','cl-modal cl-warn',''],
+        ['cloudClose','cl-modal','<button class="dc-x">×</button>'],
+        ['cloudCancel','cl-modal','<div class="modal-actions"><button class="btn ghost">取消</button></div>'],
         ['otherTab','tab-modal',''],['gift','tab-modal merge-dlg',''],['normal','normal','']]){
         night723.idle();
         const lease=night723.take(),start=night723.session().epoch;

@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 global.self=global.window=global;
 for(const f of ['combat-core569','engine-data570','turn-order','core','calc','compute','boss-calc584'])require('../chrome/'+f+'.js');
-const D=Object.fromEntries('dex species moves bloc wbstats evo boss xp live ug wild wx taste meta story route rewards whole403 shortlist403 endgame565 special'
+const D=Object.fromEntries('dex species moves bloc wbstats evo boss xp live ug wild taste meta story route rewards whole403 shortlist403 endgame565 special'
   .split(' ').map(k=>[k,require('../chrome/data/'+k+'.json')]));
 D.live.routes105=D.route;
 D.guides={legends:{145:{}},megaRaids:[{foe:73831}]};

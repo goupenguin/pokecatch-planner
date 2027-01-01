@@ -28,7 +28,76 @@ const syncError655=e=>{try{globalThis.PCPD?.swallow?.('sync.local',e)}catch{}};
 const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp','seed','pace','wildN','legTries','perfLog','snipeTrace'];
 const MONK=['u','i','l','x','s','r','c','w','taste','fav','tries'];
 const BAD=/token|auth|session|cookie|passw|secret|email|mail|credential|bearer|jwt|refresh|access/i;
-function scrub(v,d=0){if(v==null)return v;if(d>24)return null;if(Array.isArray(v))return v.map(x=>scrub(x,d+1));if(typeof v==='object'){const o={};for(const [k,x] of Object.entries(v)){if(BAD.test(k)||k==='__proto__')continue;o[k]=scrub(x,d+1)}return o}if(typeof v==='string'&&(v.length>400||/^(ey[A-Za-z0-9_-]{10,}\.|gh[pousr]_|github_pat_)/.test(v)))return null;return v}
+// Local roster keys remain usable. A loan can occur in a team, slot, and
+// the keyed "used" set, so all references in a snapshot share one alias.
+const PRIVATE_FIELD=/^(?:trainer|name|nickname|nick|notes?|label|memo|url|href|player|chat|contact|message|text|__proto__|prototype|constructor)$/i;
+const PRIVATE_VALUE=/^(?:ey[A-Za-z0-9_-]{10,}\.|gh[pousr]_|github_pat_|bearer\s)|https?:\/\/|\S+@\S+\.\S+|\bf:[^:\s]+:[^\s]+/i;
+function pick(snap){
+  const roster=new Set(),loans=new Map();
+  for(const m of Array.isArray(snap.mons)?snap.mons:[]){
+    if(typeof m?.u==='string'||Number.isSafeInteger(m?.u))roster.add(String(m.u));
+  }
+  let nextLoan=0;
+  const alias=u=>{
+    if(!loans.has(u)){
+      let key;
+      do{key='loan~'+(++nextLoan)}while(roster.has(key));
+      loans.set(u,key);
+    }
+    return loans.get(u);
+  };
+  function scrub(v,depth=0){
+    if(v==null)return v;
+    if(depth>24)return null;
+    if(typeof v==='string'){
+      if(v.startsWith('f:'))return alias(v);
+      return v.length>400||PRIVATE_VALUE.test(v)?null:v;
+    }
+    if(Array.isArray(v))return v.map(x=>scrub(x,depth+1));
+    if(typeof v!=='object')return v;
+    const o={};
+    for(const [k,x] of Object.entries(v)){
+      const loan=k.startsWith('f:');
+      if(!loan&&(BAD.test(k)||PRIVATE_FIELD.test(k)||PRIVATE_VALUE.test(k)))continue;
+      o[loan?alias(k):k]=scrub(x,depth+1);
+    }
+    return o;
+  }
+  const fields=(v,list)=>Object.fromEntries(list.filter(k=>Object.hasOwn(v,k)).map(k=>[k,v[k]]));
+  function member(m){
+    if(!m||typeof m!=='object'||m.u==null)return null;
+    const row={};
+    for(const k of MONK)if(Object.hasOwn(m,k))row[k]=scrub(m[k],1);
+    return row;
+  }
+  const teamMember=u=>(Number.isSafeInteger(u)||typeof u==='string')&&
+    (roster.has(String(u))||String(u).startsWith('f:'))?scrub(u):null;
+  const out={};
+  for(const k of KEYS){
+    if(!Object.hasOwn(snap,k))continue;
+    const value=snap[k];
+    if(k==='snipeTrace')out[k]=traceRows(value);
+    else if(k==='mons')out[k]=Array.isArray(value)?value.map(member):[];
+    else if(k==='perfLog'){
+      out[k]=(Array.isArray(value)?value:[]).slice(-20).filter(r=>r&&typeof r==='object').map(r=>{
+        const row=fields(r,['at','ms','moduleMs','fps','reason','module']);
+        for(const field of Object.keys(row)){
+          if(field==='reason'||field==='module'){
+            if(typeof row[field]!=='string'||!/^[-.a-z0-9_]{1,64}$/i.test(row[field]))delete row[field];
+          }else if(!Number.isFinite(row[field]))delete row[field];
+        }
+        return scrub(row);
+      });
+    }else if(k==='team'&&Array.isArray(value))out[k]=value.map(teamMember);
+    else if(k==='teamSets'){
+      if(!Array.isArray(value?.list))continue;
+      const list=value.list.map(team=>Array.isArray(team)?team.map(teamMember):[]);
+      out[k]={list,...(Number.isInteger(value.on)?{on:value.on}:{})};
+    }else if(k==='seed'&&value&&typeof value==='object')out[k]=scrub(fields(value,['id','since']));
+    else out[k]=scrub(value);
+  }
+  return out;
+}
 // Only fixed event codes and numeric fields. Never forward free text, DOM or raw saves.
 function traceRows(log){
   const nums=(row,keys)=>Object.fromEntries(keys.filter(k=>Number.isSafeInteger(row[k])).map(k=>[k,row[k]]));
@@ -44,7 +113,6 @@ function traceRows(log){
         shiny:!!x.shiny,reset:!!x.reset,hidden:!!x.hidden}))};
   });
 }
-function pick(snap){const o={};for(const k of KEYS)if(k in snap)o[k]=k==='snipeTrace'?traceRows(snap[k]):k==='mons'?(snap.mons||[]).map(m=>{if(!m||typeof m!=='object'||m.u==null)return null;const x={};for(const f of MONK)if(f in m)x[f]=m[f];return scrub(x)}):k==='perfLog'?scrub(Array.isArray(snap[k])?snap[k].slice(-20):[]):scrub(snap[k]);return o}
 const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(36)};
 const hashOf=o=>fnv(JSON.stringify(o));
 function diff(a,b){const set={},del=[];for(const k of KEYS){if(k==='mons')continue;const x=JSON.stringify(a[k]),y=JSON.stringify(b[k]);if(x!==y){if(k in b)set[k]=b[k];else del.push(k)}}
@@ -126,7 +194,8 @@ async function run(force){
   controller.signal.addEventListener('abort',abort,{once:true});
   const timeout=setTimeout(abort,15000);
   const dir=RL?'':'players/'+encodeURIComponent(cfg.name)+'/';
-  try{let full=!hasRoster700(st.base)||!st.baseHash||st.name!==cname||(now-(st.fullAt||0))>24*3600e3;
+  // Never calculate deletions against an older, unredacted snapshot.
+  try{let full=st.projection!==2||!hasRoster700(st.base)||!st.baseHash||st.name!==cname||(now-(st.fullAt||0))>24*3600e3;
     // 盒子那边对不上时会写 ack.json 的 needFull，下次就传完整快照
     if(RL){
       const a=await rl(cfg.relay,'GET','ack',null,request.signal);
@@ -179,7 +248,7 @@ async function run(force){
       if(!receipt?.content?.sha||!receipt?.commit?.sha)throw Error('github receipt');
     }
     if(cancelled())return;
-    await S({...(cur.snipeTrace?{['pcpTraceLast_'+owner]:now}:{}),pcpSyncState:{name:cname,base:cur,baseHash:h,fullAt:full?now:st.fullAt,okAt:now,fail:0,retryAt:0,last:full?'full':'diff'}});
+    await S({...(cur.snipeTrace?{['pcpTraceLast_'+owner]:now}:{}),pcpSyncState:{projection:2,name:cname,base:cur,baseHash:h,fullAt:full?now:st.fullAt,okAt:now,fail:0,retryAt:0,last:full?'full':'diff'}});
     if(cancelled())return;
     job.ok=true;return 'done';
   }catch(e){
@@ -210,7 +279,8 @@ async function scheduleSync(){
   try{await B.alarms.create('pcp-sync',{periodInMinutes:30})}catch(e){syncError655(e)}
 }
 function clearStartup700(){if(startupTimer!==null){clearTimeout(startupTimer);startupTimer=null}}
-function stopSync(){clearStartup700();try{B.alarms&&B.alarms.clear('pcp-sync')?.catch?.(syncError655)}catch(e){}if(syncAbort)syncAbort.abort()}
+const probes=new Set();
+function stopSync(){for(const request of probes)request.abort();clearStartup700();try{B.alarms&&B.alarms.clear('pcp-sync')?.catch?.(syncError655)}catch(e){}if(syncAbort)syncAbort.abort()}
 try{B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-sync')run(false)})}catch(e){}
 try{B.storage.onChanged.addListener((c,area)=>{if(area!=='local')return;
   if(c.pcpSnap||c.pcpPerfLog)inputRevision700++;
@@ -247,8 +317,12 @@ try{B.storage.onChanged.addListener((c,area)=>{if(area!=='local')return;
 })}catch(e){}
 async function checkPair884(m,sender){
   if(!B.runtime.id||sender?.id!==B.runtime.id)return {status:'unavailable'};
+  if(boot700)await boot700;
+  if(settingsUnavailable655)return {status:'unavailable'};
+  if(paused)return {status:'paused'};
   const url=sender.url?.split(/[?#]/,1)[0]||'';
   const rev=configRevision700,controller=new AbortController();
+  probes.add(controller);
   const timer=setTimeout(()=>controller.abort(),15000);
   try{
     if(m.pcp==='checkRepo884'){
@@ -263,7 +337,7 @@ async function checkPair884(m,sender){
     await S({pcpSync:{on:true,relay:m.code,name:ack.player,pairedAt:Date.now()},pcpSyncState:{}});
     return {status:'paired'};
   }catch(e){return {status:'failed'}}
-  finally{clearTimeout(timer)}
+  finally{probes.delete(controller);clearTimeout(timer)}
 }
 try{B.runtime.onMessage.addListener((m,sender,send)=>{
   if(m?.pcp==='pairSync884'||m?.pcp==='checkRepo884'){

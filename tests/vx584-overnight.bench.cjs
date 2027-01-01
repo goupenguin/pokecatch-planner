@@ -21,7 +21,7 @@ function readSource(file, useBase) {
 }
 
 const DATA = Object.fromEntries(
-  ['live', 'species', 'wx', 'xp', 'wild'].map(n => [
+  ['live', 'species', 'xp', 'wild'].map(n => [
     'data/' + n + '.json',
     JSON.parse(fs.readFileSync(path.join(ROOT, 'chrome/data/' + n + '.json'), 'utf8'))
   ])

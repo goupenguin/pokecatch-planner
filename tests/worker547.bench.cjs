@@ -2,7 +2,7 @@
 // Run in Node with synthetic saves only. No browser, account or IPC timing.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const rev='e55029c',read=(file,old)=>old?cp.execFileSync('git',['show',rev+':chrome/'+file+'.js'],{encoding:'utf8',maxBuffer:8e6}):fs.readFileSync('chrome/'+file+'.js','utf8');
-const data=Object.fromEntries(['live','species','wx','xp','wild'].map(n=>['data/'+n+'.json',require('../chrome/data/'+n+'.json')]));
+const data=Object.fromEntries(['live','species','xp','wild'].map(n=>['data/'+n+'.json',require('../chrome/data/'+n+'.json')]));
 const now=1798190000000;
 const sources=[true,false].map(before=>['core','calc','save-worker'].map(f=>read(f,before)));
 function sample(count=800){

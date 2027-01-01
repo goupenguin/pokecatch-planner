@@ -19,7 +19,7 @@ require(path.join(ROOT, 'chrome/core.js'));
 const P = global.PCP;
 const W = JSON.parse(readDisk('chrome/data/wild.json'));
 const SP = JSON.parse(readDisk('chrome/data/species.json'));
-const wx = JSON.parse(readDisk('chrome/data/wx.json'));
+const wx = null;
 const cap = JSON.parse(readDisk('chrome/data/capture.json'));
 const ALL_REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos'];
 
