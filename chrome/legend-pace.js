@@ -238,7 +238,7 @@ function createView(){
       r.wins+' / '+r.n+' 胜'+(other?' · 原队 '+pace(base):'')+'</small>'+
       button('calc-'+r.bid,'带队试算')+'</div>';
   }
-  function header(rows,done,n){
+  function header(rows,done,n,shown){
     const r=rows[0],waiting=done<n,err=errors.size;
     const text=waiting?(pause?'已暂停':activeJob?'正在试算 '+name(activeJob):'部分未完成'):'已比较全部队伍';
     const meter='<div class="pad-bar"><span role="status">'+text+' · '+done+' / '+n+'</span>'+
@@ -248,7 +248,8 @@ function createView(){
       '<div class="pad-bar pad-options">'+button('only','仅异色',only)+button('all','普通＋异色',!only)+
       button('small',small?'已选 4～6 人':'再比 4～5 人',small)+'</div>'+
       (n?meter:'')+(err?'<p class="pad-warn">'+err+' 项未完成，速度榜可查原因。</p>':'')+
-      (!r?'<p>'+(waiting?'正在为可打的首领配队。':n?'暂无模拟获胜的队伍。':'当前没有可垫层的传说捕获战。')+'</p>':
+      (!r?'<p>'+(!n?'当前没有可垫层的传说捕获战。':!shown?'当前没有可垫层的异色捕获战。选「普通＋异色」可查看普通首领。':
+        waiting?(pause?'继续复核后可查看用时。':activeJob?'正在为可打的首领配队。':'暂时无法估时，请查看速度榜。'):'暂无模拟获胜的队伍。')+'</p>':
         '<div class="pad-bar pad-lead">'+image(r)+'<div><small>'+(waiting?'暂时最快':'模拟最快')+' · '+(r.shiny?'异色':'普通')+'捕获</small><h3>'+
         name(r)+'</h3></div><strong>'+pace(r)+'<small>模拟胜率 '+rate(r)+'</small></strong></div>'+card(r));
   }
@@ -257,6 +258,7 @@ function createView(){
     if(!list)return '<p>缺少本账号的投球进度，请回到游戏刷新存档。</p>';
     const first=list[0],line=first?.parts[0];
     const advice=!first?(direct?'没有可继续捕获的对象。':'4,096 球内未发现命中点。'):
+      !rows.length||first.ms==null?'第 '+first.n+' 球是固定 1% 命中点，暂时只列球序。':
       !first.pad?(direct?'下一球就能捕获。':'现在就换目标，下一球命中。'):
       direct?'连续打 '+name(line)+'，预计第 '+first.n+' 球捕获。':
       '先垫 '+first.pad+' 球，第 '+first.n+' 球换目标。';
@@ -281,7 +283,7 @@ function createView(){
       '<details data-entry="'+r.bid+'"'+(expanded.has(r.bid)?' open':'')+'><summary><span>'+(i+1)+'</span>'+image(r)+
       '<span>'+name(r)+'<small>'+(r.shiny?'异色':'普通')+' · '+r.team.length+' 人</small></span><b>'+pace(r)+'<small>'+rate(r)+'</small></b></summary>'+
       '<div data-order>'+(expanded.has(r.bid)?card(r):'')+'</div></details>').join('')+
-      entries.filter(r=>errors.has(r.key)).map(r=>'<p>'+label(r)+' · '+esc(errors.get(r.key))+'</p>').join('');
+      entries.filter(r=>(!only||r.shiny)&&errors.has(r.key)).map(r=>'<p>'+label(r)+' · '+esc(errors.get(r.key))+'</p>').join('');
   }
   function result(r){
     const t=get(r);
@@ -294,7 +296,7 @@ function createView(){
       const el=root.querySelector('[data-box="'+id+'"]');
       if(el.last881!==html){el.innerHTML=html;el.last881=html}
     };
-    write('top',header(rows,done,entries.length));
+    write('top',header(rows,done,entries.length,visible.length));
     write('tabs',button('periods','未来 20 期',!rank)+button('rank','速度榜 · '+visible.length,rank));
     write('body',rank?ranking(all):forecast(rows));
     const finished=closed.filter(r=>r.reason==='已毕业'),other=closed.filter(r=>r.reason!=='已毕业');

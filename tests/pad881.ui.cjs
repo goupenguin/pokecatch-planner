@@ -116,6 +116,20 @@ async function exercise(browser,dir,script){
     await f.evaluate(()=>send881({seed:{id:'second881',since:2},elite:{}}));
     await f.waitForFunction(()=>document.querySelector('#pad881 [data-box=top]')?.innerText.includes('没有可垫层'));
     assert.equal(await top.locator('li').count(),0);assert.equal(await loc('#pad881 [data-turn]').count(),20);
+    assert.doesNotMatch(await loc('#pad881 .pad-call').innerText(),/先垫|就换目标/);
+    assert.equal(await first.locator('td').nth(2).textContent(),'—');
+    await f.evaluate(()=>send881({elite:{},story:{...fixture881.story,unlocked:15},
+      mons:fixture881.mons.filter(m=>m.i!==150),dexCaught:fixture881.dexCaught.filter(i=>i!==150)}));
+    await complete();await stamp();assert.match(await top.innerText(),/普通捕获/);
+    const normalJobs=await jobs();await action('only').click();
+    assert.match(await top.innerText(),/没有可垫层的异色/);
+    assert.doesNotMatch(await top.innerText(),/暂无模拟获胜/);
+    assert.match(await loc('#pad881 .pad-call').innerText(),/只列球序/);
+    await action('rank').click();
+    assert.equal(await loc('#pad881 [data-entry]').count(),0);
+    await action('all').click();await stamp();
+    assert.ok(await loc('#pad881 [data-entry="150"]').count());
+    await action('periods').click();assert.equal(await jobs(),normalJobs);
     await f.evaluate(()=>send881({client640:false,bossN:null}));
     await loc('#pad881').getByText(/缺少本账号/).waitFor();
     assert.equal(await loc('#pad881 [data-turn]').count(),0);
