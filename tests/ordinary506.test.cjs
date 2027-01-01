@@ -39,6 +39,46 @@ function sample506(mode='new'){
  assert.equal(q.items[0].normal506,mode);assert.equal(q.items[0].count506,mode==='new'?0:1);
  return {s,q,row,id:row.formId,at:row.at};
 }
+test('ordinary: plain and full-width Pokédex numbers select the same forms without changing categories',()=>{
+ const {s}=sample506('add');
+ const read=query=>plan(s,{mode:'add',query,limit:1000});
+ const regular=read('25');
+ assert.equal(regular.rows[0].formId,25);
+ for(const query of ['#25','＃２５','＃ ２５','皮卡丘'])assert.deepEqual(read(query),regular,query);
+ assert.equal(read('#').rows.length,0);
+ assert.match(plan(snap({dex:{10:{caught:1}}}),{mode:'new',query:'#10'}).why,/数量 \+1/);
+ assert.match(plan(snap(),{mode:'add',query:'25'}).why,/首次收录/);
+ assert.doesNotMatch(read('不存在的名字').why,/首次收录/);
+});
+test('ordinary: recheck only the selected occurrence, route and form, and decline an obsolete row',()=>{
+ for(const mode of ['new','add']){
+   const {s,q,row}=sample506(mode);
+   const verify=(only,patch={},queue=book)=>plan({...s,...patch},{mode,only},queue);
+   assert.deepEqual(verify(row).rows,[row]);
+   assert.equal(verify(row).scanned,1);
+   for(const patch of [{part:0},{ci:-1},{reg:'elsewhere'},{nm:'other'},{formId:0},{at:NaN},{normal506:'unknown'}])
+     assert.deepEqual(verify({...row,...patch}).rows,[],JSON.stringify(patch));
+   for(const patch of [{lockOnly:true},{wildN:row.at+1},{capture505:{...s.capture505,on:false}},{capture505:{...s.capture505,full:true}},
+     {story:{unlocked:-1}},{dexNormal:mode==='add'?[]:[row.formId]}])
+     assert.deepEqual(verify(row,patch).rows,[],JSON.stringify(patch));
+   assert.deepEqual(verify(row,{},q).rows,[]);
+   assert.deepEqual(verify(row,{wildN:s.wildN-1}).rows.map(x=>x.left),[row.left+1]);
+ }
+});
+test('ordinary: one-route recheck agrees with the full batch across seasons, day, night and speed',()=>{
+ let checked=0;
+ for(const [month,hour,pace] of [[0,2,0],[3,12,1300],[8,22,2200],[11,7,0]]){
+   const time=Date.UTC(2027,month,1,hour),s=snap();
+   if(pace)s.wildPace={owner:P.ugOwner(s),at:time,ms:pace,n:s.wildN};
+   const opts={mode:'new',now:time},batch=plan(s,opts);
+   assert(batch.rows.length>3);
+   for(const row of batch.rows){
+     const one=plan(s,{...opts,only:row});
+     assert.deepEqual(one.rows,[row]);assert.equal(one.scanned,1);checked++;
+   }
+ }
+ console.log('ordinary exact route checks',checked);
+});
 function stage506(f,{live=true,id=f.id,shiny=false,on=true,throws=40,caught=20,mon,place='box'}={}){
  const {at,row}=f,mons=row.normal506==='add'?[{uid:'home',id:f.id,level:7}]:[];
  const adv={capture:{on,shiny:true,target:'new'},chapter:row.ci,node:0,nodes:[{name:row.nm,type:'wild'}],unlocked:101};
