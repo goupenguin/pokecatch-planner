@@ -9811,7 +9811,7 @@ let region89='',preview89=0,job89=null,sending89='',msg89='',timer89;
 const roman89=['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'];
 function stop89(){if(job89?.w){job89.w.terminate();clearTimeout(job89.timer);job89=null}}
 function planKey89(reg,tier){
-  return JSON.stringify([owner7(),reg,tier,SNAP.league89,SNAP.eventTeams?.['league:'+reg]||SNAP.team,SNAP.bossNight,SNAP.autoSwitch,
+  return JSON.stringify([owner7(),C.bossModel677(SNAP),reg,tier,SNAP.league89,SNAP.eventTeams?.['league:'+reg]||SNAP.team,SNAP.bossNight,SNAP.autoSwitch,
     SNAP.mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.w,m.b,m.taste,m.link89,m.c,m.o]),SNAP.dexShiny,SNAP.dexCaught]);
 }
 function leaguePage89(){

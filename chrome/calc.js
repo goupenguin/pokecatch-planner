@@ -6932,9 +6932,12 @@ function storyBetter(a,b){
 // including bans, transformations and the effective borrowed shiny bonus.
 let leagueMemo689=null;
 C.league89=(s,gyms,tier,region,offers=[])=>{
+  // Both worker entry points share this solver with the panel. Select the
+  // request's rules before compiling either side or consulting the round memo.
+  C.setTiers(s);
   const sh=C.shinyCtx(s),rule=C.BOSSRULE.league,start=Date.now();
   const owner=G.PCP?.ugOwner?.(s),day=G.PCP?.ugDate?.();
-  const scope=JSON.stringify([owner,day,region,tier,!!s.bossNight,s.autoSwitch!==false,C.compat,gyms]);
+  const scope=JSON.stringify([owner,day,C.bossModel677(s),region,tier,!!s.bossNight,s.autoSwitch!==false,C.compat,gyms]);
   if(!owner||!day||leagueMemo689?.scope!==scope||leagueMemo689.profiles.size>512){
     const profiles=new Map(),keys=new WeakMap();
     const profile=unit=>{
