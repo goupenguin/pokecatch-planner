@@ -6055,6 +6055,12 @@ function commitWildLockQueue(nextQueue,opts){
   try{const B0=globalThis.browser||globalThis.chrome;if(B0&&B0.storage&&B0.storage.local)B0.storage.local.set(bag)?.catch?.(e=>report588('lock.commit',e))}catch(e){report588('lock.commit',e)}
   if(window.parent!==window){try{window.parent.postMessage({pcp:'wild-lock-queue',tk:window.PCP_TK||'',queue:WQUEUE,lock:active,clearNotice:!!opts.clearNotice,msg:opts.msg||''},'*')}catch(e){report588('lock.bridge',e)}}
 }
+function commitWildBooking842(res,msg,fromFollow=false){
+  // The active card already confirms this booking. Keep the receipt for
+  // replacements and later targets that may not be on screen.
+  const shown=!res.replaced&&(fromFollow||res.active?.uid===res.item.uid);
+  commitWildLockQueue(res.queue,{clearNotice:true,toast:shown?'':msg,msg});
+}
 function addWildLockQueueItem(v,fromFollow=false){
   if(!v)return;
   if(!wildOwnerOk479(wildView)||wildView.snap690!==SNAP){WLOCK_TOAST='进度已更新，请重新选择目标';return}
@@ -6074,9 +6080,7 @@ function addWildLockQueueItem(v,fromFollow=false){
       requestAnimationFrame(()=>document.querySelector('[data-wq-panel]')?.scrollIntoView({block:'start'}));
     }
     WPERIOD=v.period;wildEdit=null;
-    // The next target has its own live receipt. Keep a separate message for
-    // replacements and later targets that may not be on screen.
-    commitWildLockQueue(res.queue,{clearNotice:true,toast:!res.replaced&&(fromFollow||res.active?.uid===res.item.uid)?'':toast,msg:toast});
+    commitWildBooking842(res,toast,fromFollow);
   }
 }
 function removeWildLockQueueItem(uid){
@@ -6268,15 +6272,15 @@ function target842(query,sp,matches){
   const key=norm(query);
   if(!key)return 0;
   if(/^\d+$/.test(key))return Object.hasOwn(sp,key)?+key:0;
-  if(names842?.source!==sp){
-    const rows=[];
-    for(const [k,entry] of Object.entries(sp)){
-      const name=norm(entry.n),alias=wildSpecialNames.get(+k);
-      rows.push([+k,name,alias&&alias!==entry.n?norm(alias):'']);
+  if(names842?.source!==sp)names842={source:sp,ids:Object.keys(sp).map(Number),rows:[]};
+  const {ids,rows}=names842;
+  for(let i=0;i<ids.length;i++){
+    const id=ids[i];
+    if(!rows[i]){
+      const n=sp[id].n,form=wildSpecialNames.get(id);
+      rows[i]=[norm(n),form&&form!==n?norm(form):''];
     }
-    names842={source:sp,rows};
-  }
-  for(const [id,name,alias] of names842.rows){
+    const [name,alias]=rows[i];
     if(name===key||alias===key)return id;
     if(matches.length<5&&(name.includes(key)||alias.includes(key)))matches.push(id);
   }
@@ -6340,7 +6344,7 @@ pcpAppBus588.on(document,'click',e=>{
   const added=PCP.wildLockQueueAdd(WQUEUE,checked,D.wild,SNAP);
   if(!added.added||added.replaced){WLOCK_TOAST=added.reason||'原预约已保留';render();return}
   const msg='已预约 '+wildName(row.formId)+' · 还差 '+row.left+' 只';
-  defaultWild105();commitWildLockQueue(added.queue,{toast:msg,msg,clearNotice:true});render();
+  defaultWild105();commitWildBooking842(added,msg);render();
 });
 function wildLocation(m){
   const span=/^Routes (\d+)-(\d+)$/.exec(m.nm);

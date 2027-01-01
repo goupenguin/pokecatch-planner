@@ -44,6 +44,7 @@ async function main(){
     const items=await queue();
     assert.equal(items.length,1);assert.equal(items[0].formId,322);
     assert.equal(items[0].at,5034);assert(items[0].requireCatch505&&!items[0].candy561);
+    assert.equal(await f.locator('[data-wq-toast]').count(),0);
     await f.fill('#wild-search','大钳蟹');
     const next=f.locator('[data-result842="98"] [data-book842]');
     await next.waitFor();
@@ -54,7 +55,17 @@ async function main(){
     console.log('SECOND',engine,pos);
     assert(pos.top>=0&&pos.bottom<=pos.height&&pos.hit,'second reservation must fit the floating panel');
     assert.deepEqual(await queue(),items);
-    await f.fill('#wild-search','');
+    await next.tap();
+    const toast=f.locator('[data-wq-toast]');
+    await toast.waitFor();
+    assert.match(await toast.innerText(),/已预约 大钳蟹/);
+    const booked=await queue();
+    assert.equal(booked.length,2);assert.equal(booked[0].uid,items[0].uid);
+    assert.equal(booked[1].formId,98);assert(booked[1].at>booked[0].at);
+    await f.locator('[data-ws-toggle=ws-queue]').tap();
+    await f.locator('#ws-queue [data-wq-at="'+booked[1].at+'"] [data-wq-del]').tap();
+    await f.locator('[data-ws-toggle=ws-queue]').tap();
+    assert.deepEqual((await queue()).map(t=>t.uid),[items[0].uid]);
     await f.locator('[data-wq-del]').first().click();
     await f.locator('.wq-row.active').waitFor({state:'detached'});
     assert.deepEqual(await queue(),[]);
