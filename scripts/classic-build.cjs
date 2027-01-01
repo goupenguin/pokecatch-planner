@@ -243,6 +243,12 @@ function pinned431(info,pin,check){
   const revision=pin?git('rev-parse','HEAD').toString().trim():same?previous.revision:undefined;
   if(revision===undefined)return;
   assert.match(revision,/^[a-f0-9]{40}$/);
+  // Pinning is part of a release, even in checkouts without a pre-push hook.
+  // Ordinary offline builds may still compare older or unversioned drafts.
+  if(pin||process.argv.includes('--require-pin')){
+    cp.execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),
+      ['scripts/release-window.py','--check-packages',revision],{cwd:root,stdio:'inherit',windowsHide:true});
+  }
   if(pin||check&&cp.spawnSync('git',['cat-file','-e',revision+'^{commit}'],{cwd:root,windowsHide:true}).status===0){
     for(const f of [zip,xpi,script]){
       assert.ok(git('show',revision+':'+f).equals(fs.readFileSync(path.join(root,f))),'package differs from '+revision+':'+f);
