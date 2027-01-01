@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UX861|闪光狙击 搜索 晚出发 数量 形态|chrome/app.js|tests/wild858.ui.cjs tests/period479.test.cjs QA-UX861.md|
 |REL95|6.5.95 交换 心愿 闪光狙击 晚出发 UX857 UX858 回归基准|chrome/game.js chrome/app.js scripts/qa-scope848.cjs|tests/npc718-native.ui.cjs tests/npc482.test.cjs tests/wild858.ui.cjs tests/qa-scope848.test.cjs QA-REL95.md|
 |UX858|闪光狙击 延后出发 筛选 新增 会错过 测速 跨日|chrome/app.js|tests/wild858.ui.cjs tests/period479.test.cjs QA-UX858.md|
 |UX857|交换 NPC 上架 心愿 北京时间 跳时段 跨日|chrome/game.js|tests/npc482.test.cjs tests/npc718-native.ui.cjs QA-UX857.md|
