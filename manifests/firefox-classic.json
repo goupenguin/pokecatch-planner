@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
   "version": "6.5.99",
-  "description": "阿尔宙斯团战新增开场预排、双盾进度和当期推荐。地下通道与规划器新增晶洞规划，可查接下来 10 个的顺序和 18 属性培养所需天数。",
+  "description": "阿尔宙斯团战可预排队伍、看双盾进度和当期推荐。地下通道与规划器能查接下来 10 个晶洞的属性，估算 18 属性各攒 1～3 颗要几天。商店全卖会忽略勾选和保留数，已补醒目提示和钱包核对。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
