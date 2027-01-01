@@ -86,12 +86,36 @@ async function guideResult(page){
   await page.waitForFunction(()=>window.guideTime879>0,null,{timeout:30000});
   return page.evaluate(()=>window.guideTime879);
 }
+// Optional QA only. Load the public icons already requested by the planner,
+// never game state or a live page. The timing runs always stay offline.
+const icons=new Map();
+const lanes=Array.from({length:5},()=>Promise.resolve());
+let lane=0;
+function publicIcon(url){
+  if(icons.has(url))return icons.get(url);
+  const slot=lane++%lanes.length;
+  const fetched=lanes[slot].then(async()=>{
+    const r=await fetch(url,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(6000)});
+    if(!r.ok||!r.headers.get('content-type')?.startsWith('image/png'))return null;
+    return Buffer.from(await r.arrayBuffer());
+  }).catch(()=>null);
+  lanes[slot]=fetched.then(()=>{});
+  icons.set(url,fetched);
+  return fetched;
+}
 async function capture(page,dir,width){
   const reports=[];
   for(const tab of routes){
     const timing=await page.evaluate(visit,tab);
     const resultMs=tab==='megashiny630'?await guideResult(page):undefined;
     await page.waitForTimeout(260);
+    if(process.env.PCP_PUBLIC_IMAGES879==='1')await page.evaluate(async()=>{
+      const visible=Array.from(document.images).filter(i=>{
+        const b=i.getBoundingClientRect();
+        return b.width&&b.top<innerHeight&&b.bottom>0;
+      });
+      await Promise.race([Promise.allSettled(visible.map(i=>i.decode())),new Promise(r=>setTimeout(r,7000))]);
+    });
     const snap=await page.evaluate(()=>{
       const main=document.querySelector('#main');
       const visible=n=>{
@@ -113,7 +137,12 @@ async function capture(page,dir,width){
         if(!n.contains(document.elementFromPoint(x,y)))hit.push(text(n));
         if(n.scrollWidth>n.clientWidth+3&&n.tagName==='BUTTON')clipped.push(text(n));
       }
+      const images=[...document.images].filter(n=>{
+        const rect=n.getBoundingClientRect();
+        return rect.width&&rect.bottom>0&&rect.top<innerHeight&&visible(n);
+      });
       return {name:PCP_APP.diagnosticTab(),tab:main.dataset.page,title,keys,controls:controls.length,visible:shown.length,
+        banner:!document.getElementById('pubbanner')?.hidden,icons:images.length,missing:images.filter(i=>!i.naturalWidth).length,
         textLength:main.textContent.trim().length,overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),hit,clipped,
         content:main.innerText.slice(0,140),height:document.body.scrollHeight,health:__pcpPanelHealth600()};
     });
@@ -180,10 +209,24 @@ async function one(ext,dir,mode,[width,height],count,iteration){
     page.on('pageerror',e=>errors.push(e.message));
     if(mode==='gallery'){
       // Keep the normal no-update state separate from the failed-network test.
-      await bg.evaluate(()=>chrome.storage.local.remove(['pcpPubError','pcpPubErrorReason']));
+      await bg.evaluate(async()=>{
+        // Wait for the offline update check before clearing its simulated
+        // error, so the panel's own first check is inside the shared cooldown.
+        if(typeof checkPublic==='function'){
+          await checkPublic();
+          for(let i=0;i<200&&publicBusy211;i++)await new Promise(r=>setTimeout(r,25));
+        }
+        await chrome.storage.local.remove(['pcpPubError','pcpPubErrorReason']);
+      });
       await ctx.route('https://pokecatch-online.app/assets/**',async r=>{
         const url=new URL(r.request().url());
-        if(r.request().resourceType()!=='image'||!/^[a-z0-9_./-]+\.png$/i.test(url.pathname)||url.search||!process.env.PCP_IMAGES879)return r.abort();
+        if(r.request().resourceType()!=='image'||!/^\/assets\/[a-z0-9_./-]+\.png$/i.test(url.pathname)||url.search)return r.abort();
+        if(process.env.PCP_PUBLIC_IMAGES879==='1'){
+          const body=await publicIcon(url.origin+url.pathname);
+          if(body)return r.fulfill({status:200,contentType:'image/png',body});
+          return r.abort();
+        }
+        if(!process.env.PCP_IMAGES879)return r.abort();
         const file=path.join(process.env.PCP_IMAGES879,...url.pathname.split('/'));
         if(!fs.existsSync(file))return r.abort();
         await r.fulfill({path:file});

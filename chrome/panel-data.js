@@ -31,7 +31,9 @@ async function readTables(){
       if(!r.ok)throw Error('HTTP '+r.status);
       return index&&r.text?r.text():r.json();
     };
-    const value=optional.has(name)?await read().catch(()=>null):await retry(read);
+    // Graduation can still use the local solver if the second read fails.
+    const request=!optional.has(name)||name==='endgame565'?retry(read):read();
+    const value=await (optional.has(name)?request.catch(()=>null):request);
     return [aliases[name]||name,value,index];
   }));
   const data={},indexes={};

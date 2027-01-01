@@ -16,6 +16,7 @@ async function check(remote,online,kind){
       seen.push(url);
       const name=url.split('/').at(-1).split('.')[0];
       if(remote&&seen.length===1){if(!online)throw Error('offline');return {ok:true}}
+      if(name==='endgame565'&&(kind==='down'||kind==='flaky'&&seen.filter(x=>x===url).length===1))return {ok:false,status:503};
       if(name==='special')return {ok:false,status:404};
       if(name==='boss'&&(kind==='fail'||seen.filter(x=>x===url).length===1))throw Error('missing boss');
       return {ok:true,text:async()=>JSON.stringify({name}),json:async()=>({name})};
@@ -32,6 +33,8 @@ async function check(remote,online,kind){
     assert.equal(data.ugUlt.name,'ug-ult');assert.equal(data.eventRules569.name,'event-rules569');
     assert.equal(indexes.special,null);assert.equal(JSON.parse(indexes.atlas).name,'atlas');
     assert.equal(data.species.name,'species');
+    if(kind==='down')assert.equal(data.endgame565,null);
+    else assert.equal(data.endgame565.name,'endgame565');
   }
   const base=remote&&online?remote+'/':'data/';
   assert.equal(env.PCP_DATA_BASE,base);
@@ -39,6 +42,7 @@ async function check(remote,online,kind){
   assert(requests.every(x=>x.startsWith(base)));
   assert.equal(requests.filter(x=>x.endsWith('boss.json')).length,2);
   assert.equal(requests.filter(x=>x.endsWith('special.json')).length,1);
+  assert.equal(requests.filter(x=>x.endsWith('endgame565.json')).length,kind==='flaky'||kind==='down'?2:1);
   assert.equal(timers.size,0);
   assert.throws(()=>env.PCPPanelData.take(),/consumed/);
 }
@@ -47,5 +51,7 @@ async function check(remote,online,kind){
   await check('https://example.invalid/tables',true);
   await check('https://example.invalid/tables',false);
   await check('',false,'fail');
+  await check('',true,'flaky');
+  await check('',true,'down');
   console.log('PASS 28 tables, optional failure, local fallback, remote probe, retry, timers, permanent failure');
 })().catch(e=>{console.error(e);process.exitCode=1});
