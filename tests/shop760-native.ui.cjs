@@ -7,7 +7,7 @@ process.env.PCP_CLIENT||='0640';
 const {selected}=require('./client673.cjs'),{open}=require('./vx633-all-teamswitch-matrix.test.cjs');
 assert(['0.6.401','0.6.41'].includes(selected.version),'unexpected pinned shop client '+selected.version);
 console.log('SHOP760',selected.version,selected.build);
-const engine=process.argv[2]||'chromium',shots=process.env.SHOTS760||'dist/shop760';
+const engine=process.argv[2]||process.env.ENGINE407||'chromium',shots=process.env.SHOTS760||'dist/shop760';
 const box='[data-pcp=shop760]',start='[data-sell760]',settings='[data-settings760]',status=box+' [role=status]';
 const basics={'exp-candy-s':9,'exp-candy-m':7,'exp-candy-xl':2,'exp-candy-big':4,'rare-candy':2,
   'fire-stone':5,'water-stone':2,'thunder-stone':1,protector:2,'berry-oran':8,'berry-pecha':3,
@@ -286,6 +286,191 @@ async function receipts(browser){
     }finally{await p.close()}
   }
 }
+const settingKey=()=>Object.keys(localStorage).find(k=>k.startsWith('pcp-shop760-'));
+async function remount(p,data){
+  const key=await p.evaluate(settingKey);
+  assert(key);
+  await p.evaluate(([k,v])=>{
+    document.querySelector('[data-sh-mode=buy]').click();
+    if(v)localStorage.setItem(k,JSON.stringify(v));
+  },[key,data]);
+  await p.locator(box).waitFor({state:'detached'});
+  await p.evaluate(()=>document.querySelector('[data-sh-mode=sell]').click());
+  await p.locator(settings).click();
+}
+async function scope(browser,width,height){
+  const p=await pageFor(browser,width,height),run=p.locator(start),all=p.locator('[data-all760]');
+  try{
+    const btn=p.locator(settings),note=p.locator('[data-preview760]');
+    await btn.click();await configure(p,'berry-oran',2);
+    const before=await note.innerText();
+    await all.check();
+    const label=await all.evaluate(n=>n.closest('label').innerText);
+    await btn.click();
+    const collapsed=[await run.innerText(),await note.innerText()];
+    console.log('SCOPE',engine,width,label,...collapsed);
+    assert.match(label,/全部可售/);
+    assert.match(collapsed[0],/全部卖光/);
+    assert.match(collapsed[1],/不保留|忽略.*保留/);
+    assert.match(collapsed[1],/\d+ 种 · [\d,]+ 件 · \+[\d,]+ ₽/);
+    await shot(p,width,'all');
+    await btn.click();
+    assert.equal(await p.locator('[data-keep760=berry-oran]').isDisabled(),true);
+    await shot(p,width,'all-settings');
+    await all.uncheck();
+    assert.equal(await note.innerText(),before);
+    assert.equal(await p.locator('[data-keep760=berry-oran]').inputValue(),'2');
+    assert.equal(await p.locator('[data-item760=berry-oran]').isChecked(),true);
+    assert.equal(await p.locator('[data-item760=berry-pecha]').isChecked(),false);
+    await all.check();await remount(p);
+    assert.equal(await all.isChecked(),true);
+    assert.match(await run.innerText(),/全部卖光/);
+    const quote=await note.innerText();
+    await p.evaluate(()=>{
+      const native=document.querySelector('.sh-item[data-id=berry-oran]');
+      for(const id of ['it:berry-oran','unknown-berry','__proto__','exp-candy-s','exp-candy-m']){
+        const clone=native.cloneNode(true);clone.dataset.id=id;native.after(clone);
+      }
+      window.dispatchEvent(new Event('pcp-save-ready'));
+    });
+    await all.uncheck();await all.check();
+    assert.equal(await note.innerText(),quote,'unlisted keys do not participate in a sell-all quote');
+    await btn.click();await run.click();
+    assert.equal(await all.isDisabled(),true);
+    await run.click();
+    assert.deepEqual((await audit(p)).calls,[]);
+    assert.deepEqual(p.errors,[]);
+    console.log('PASS',engine,'scope',width,'explicit all, restores individual reserves, aliases excluded, safe stop');
+  }finally{await p.close()}
+}
+async function persistence(browser){
+  const p=await pageFor(browser,390,844),btn=p.locator(settings),run=p.locator(start);
+  try{
+    await btn.click();await configure(p,'berry-oran',2);await configure(p,'sail-fossil',0);
+    const key=await p.evaluate(settingKey);
+    await btn.click();await run.click();
+    await p.waitForFunction(()=>document.querySelector('[data-sell760]').textContent!=='停止出售');
+    assert.deepEqual((await audit(p)).calls,[['berry-oran',6],['sail-fossil',2]]);
+    await btn.click();await configure(p,'berry-pecha',2);
+    const saved=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    console.log('RESTOCK',engine,saved.items['sail-fossil']);
+    assert.deepEqual(saved.items['sail-fossil'],{on:true,keep:0},'other edits must not drop sold-out items');
+    await p.evaluate(()=>{
+      const {Game:G,App}=client633;
+      G.S.items['sail-fossil']=3;G.save();App.refresh();audit760.writes=0;
+    });
+    await p.waitForFunction(()=>document.querySelector('[data-keep760=sail-fossil]')?.value==='0');
+    assert.equal(await p.locator('[data-item760=sail-fossil]').isChecked(),true);
+    await p.waitForFunction(()=>!document.querySelector('[data-sell760]').disabled);
+    await run.click();
+    await p.waitForFunction(()=>document.querySelector('[data-sell760]').textContent!=='停止出售');
+    assert.deepEqual((await audit(p)).calls.slice(2),[['berry-pecha',1],['sail-fossil',3]]);
+    const legacy={stone:{on:true,keep:2}};
+    await remount(p,legacy);
+    assert.equal(await p.locator('[data-keep760=fire-stone]').inputValue(),'2');
+    assert.equal(await p.locator('[data-item760=fire-stone]').isChecked(),true);
+    assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),legacy,'loading must not write');
+    await p.waitForFunction(()=>!document.querySelector('[data-sell760]').disabled);
+    await run.click();
+    await p.waitForFunction(()=>document.querySelector('[data-sell760]').textContent!=='停止出售');
+    assert.deepEqual((await audit(p)).calls.slice(4),[['fire-stone',3]],'legacy rule is immediately usable');
+    assert.equal((await audit(p)).writes,0);
+    assert.deepEqual(p.errors,[]);
+    console.log('PASS',engine,'restock, sold out, migration, raw token and exact native receipts');
+  }finally{await p.close()}
+}
+async function edits(browser){
+  const p=await pageFor(browser,390,844),run=p.locator(start),btn=p.locator(settings);
+  try{
+    await btn.click();await configure(p,'berry-oran',2);
+    const key=await p.evaluate(settingKey);
+    const other={all:false,items:{'berry-pecha':{on:true,keep:2}}};
+    await p.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[key,other]);
+    await p.locator('[data-item760=fire-stone]').click();
+    assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),other,'stale edit cannot overwrite another tab');
+    assert.equal(await p.locator('[data-item760=berry-pecha]').isChecked(),true);
+    assert.equal(await p.locator('[data-item760=berry-oran]').isChecked(),false);
+    assert.match(await p.locator(status).innerText(),/设置已变化/);
+    await p.evaluate(()=>{
+      const write=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        if(k.startsWith('pcp-shop760-'))throw new Error('storage unavailable');
+        return write.call(this,k,v);
+      };
+      window.restoreShopWrite=()=>Storage.prototype.setItem=write;
+    });
+    await p.locator('[data-all760]').click();
+    assert.equal(await p.locator('[data-all760]').isChecked(),false,'failed write cannot enable sell-all');
+    assert.match(await p.locator(status).innerText(),/设置未保存/);
+    await p.evaluate(()=>{restoreShopWrite();document.querySelector('[data-all760]').checked=true});
+    await run.click();await p.waitForTimeout(350);
+    assert.deepEqual((await audit(p)).calls,[],'scripted toggle cannot expand the sale');
+    await remount(p,other);
+    await p.evaluate(()=>document.querySelector('[data-item760=berry-oran]').checked=true);
+    await p.locator('[data-keep760=berry-pecha]').fill('1');
+    assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),other,'another control may not persist a scripted toggle');
+    await p.evaluate(()=>{document.querySelector('[data-pcp=shop760]').remove();window.dispatchEvent(new Event('pcp-save-ready'))});
+    await btn.click();
+    assert.equal(await p.locator('[data-item760=berry-pecha]').isChecked(),true,'replaced host remounts visible controls');
+    await p.waitForFunction(()=>!document.querySelector('[data-sell760]').disabled);
+    await run.click();
+    await p.evaluate(k=>localStorage.removeItem(k),key);
+    await p.waitForTimeout(370);
+    assert.deepEqual((await audit(p)).calls,[],'changed persisted settings cancel pending native action');
+    assert.match(await p.locator(status).innerText(),/设置已变化/);
+    assert.deepEqual(p.errors,[]);
+    console.log('PASS',engine,'cross-tab changes, failed writes, scripted edits and detached settings');
+  }finally{await p.close()}
+}
+async function measures(browser){
+  const p=await pageFor(browser,390,844);
+  try{
+    await p.locator(settings).click();
+    await configure(p,'berry-oran',2);
+    await p.evaluate(()=>{
+      const input=HTMLInputElement.prototype,grid=document.querySelector('#shop-grid'),lookup=grid.querySelectorAll;
+      window.work760={catalogs:0,reads:0,controls:document.querySelectorAll('[data-item760]').length};
+      for(const key of ['value','checked']){
+        const desc=Object.getOwnPropertyDescriptor(input,key);
+        Object.defineProperty(input,key,{...desc,get(){
+          if(this.hasAttribute('data-keep760')||this.hasAttribute('data-item760'))work760.reads++;
+          return desc.get.call(this);
+        }});
+      }
+      grid.querySelectorAll=function(q){
+        if(q.endsWith('.sh-item[data-id]'))work760.catalogs++;
+        return lookup.call(this,q);
+      };
+    });
+    const keep=p.locator('[data-keep760=berry-oran]');
+    for(let i=0;i<12;i++)await keep.fill(String(i%2+1));
+    const work=await p.evaluate(()=>work760);
+    const info=await p.locator('[data-preview760]').innerText();
+    assert.equal(info,'1 种 · 6 件 · +3,000 ₽');
+    assert.deepEqual((await audit(p)).calls,[]);
+    console.log('WORK',engine,JSON.stringify(work),info);
+  }finally{await p.close()}
+}
+async function walletFormats(browser){
+  const p=await pageFor(browser,390,844),run=p.locator(start);
+  try{
+    await p.locator(settings).click();await configure(p,'berry-oran',2);
+    const cases=['-100,007','+100,007','100x007','10,0,007','100..007','100.00,7','100  007','100007.0','100,008'];
+    const bad=[];
+    for(const value of [...cases,'100007','100,007','100 007','100 007','100.007']){
+      await p.evaluate(v=>{
+        client633.Screens.shop.render();
+        document.querySelector('#shop-sum b').textContent=v+' ₽';
+      },value);
+      if(await run.isDisabled()!==cases.includes(value))bad.push(value);
+    }
+    console.log('WALLET',engine,'unexpected',bad);
+    assert.deepEqual(bad,[]);
+    assert.deepEqual((await audit(p)).calls,[]);
+    assert.deepEqual(p.errors,[]);
+    console.log('PASS',engine,'wallet grouping, signs, malformed values, locale separators');
+  }finally{await p.close()}
+}
 async function catalog(browser){
   const p=await pageFor(browser,1280,800);
   try{
@@ -341,6 +526,11 @@ async function catalog(browser){
     if(pick('layout'))for(const [w,h] of [[390,844],[820,1180],[1280,800]])await normal(browser,w,h);
     if(pick('safety'))await safety(browser);
     if(pick('receipt'))await receipts(browser);
+    if(pick('scope'))for(const [w,h] of [[390,844],[820,1180],[1280,800]])await scope(browser,w,h);
+    if(pick('persist'))await persistence(browser);
+    if(pick('wallet'))await walletFormats(browser);
+    if(pick('edits'))await edits(browser);
+    if(pick('measures'))await measures(browser);
     if(pick('catalog'))await catalog(browser);
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
