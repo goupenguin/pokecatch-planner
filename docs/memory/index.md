@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL96|6.5.96 PENFUN860 UX861 饲育屋 彩蛋 头像框 生动的宝可梦 狙击 晚出发 搜索|chrome/pen-fun.js chrome/game.js chrome/app.js chrome/core.js chrome/save-worker.js scripts/qa-scope848.cjs|tests/pen-fun860-native.ui.cjs tests/pen-fun860-tap.ui.cjs tests/wild858.ui.cjs QA-REL96.md|
 |PENFUN860|培育屋 饲育屋 公园 50 种 互动彩蛋 开心果 头像框 特效 生动的宝可梦 动画|chrome/pen-fun.js chrome/core.js chrome/game.js chrome/app.js chrome/save-worker.js|tests/pen-fun860.test.cjs tests/pen-fun860.ui.cjs tests/pen-fun860-native.ui.cjs tests/pen-fun860-tap.ui.cjs tests/pen-fun860.bench.cjs QA-PENFUN860.md|
 |UX861|闪光狙击 搜索 晚出发 数量 形态|chrome/app.js|tests/wild858.ui.cjs tests/period479.test.cjs QA-UX861.md|
 |REL95|6.5.95 交换 心愿 闪光狙击 晚出发 UX857 UX858 回归基准|chrome/game.js chrome/app.js scripts/qa-scope848.cjs|tests/npc718-native.ui.cjs tests/npc482.test.cjs tests/wild858.ui.cjs tests/qa-scope848.test.cjs QA-REL95.md|
