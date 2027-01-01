@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|ARC866|阿尔宙斯 期号 预排 第一面护盾 第二面护盾 精英 官方推荐|chrome/core.js chrome/game.js chrome/app.js chrome/calc.js chrome/planner-store569.js|tests/arc866-world.test.cjs tests/arc866.official.cjs tests/world736.ui.cjs QA-ARC866.md|
 |REL97|6.5.97 小窗首行、同帧首领重绘、主队和替补胜负记录、地下结算|chrome/app.js chrome/boss-calc584.js|tests/wild858.ui.cjs tests/wild842-script.ui.cjs tests/boss863-pair.test.cjs tests/boss863-render.test.cjs QA-REL97.md|
 |UX862|闪光狙击 晚出发 手机 小浮窗 预览 用户脚本|chrome/app.js scripts/qa-scope848.cjs|tests/wild858.ui.cjs tests/wild842-script.ui.cjs tests/qa-scope848.test.cjs QA-UX862.md|
 |REL96|6.5.96 PENFUN860 UX861 饲育屋 彩蛋 头像框 生动的宝可梦 狙击 晚出发 搜索|chrome/pen-fun.js chrome/game.js chrome/app.js chrome/core.js chrome/save-worker.js scripts/qa-scope848.cjs|tests/pen-fun860-native.ui.cjs tests/pen-fun860-tap.ui.cjs tests/wild858.ui.cjs QA-REL96.md|
