@@ -3268,7 +3268,7 @@ function arcEntry873(raid,selected){
   if(!raid)return '';
   const mode=arcMode873(raid.stage),label=window.PCBossCalc584?.MODE_LABELS?.[mode]||'普通捕获';
   const info=raid.issue?'普通捕获可试算 · '+raid.issue:
-    (raid.stage==='done'?'本期异色已捕获，可复盘':label+' · 六只配队')+' · '+worldTypes873();
+    (raid.stage==='done'?'本期异色已捕获，可复盘':'当前 '+label)+' · '+worldTypes873();
   return '<div class="arc873" data-arc873><div>'+sprImg(493,false)+'<div><b>阿尔宙斯 · 团战</b><small>'+esc(info)+'</small></div></div>'+
     '<button type="button" class="chip" data-open-bosscalc584="493" data-arc873-mode="'+mode+'">试算胜率</button>'+
     (!raid.issue&&!selected?'<button type="button" class="chip" data-arc873-six>比较六档</button>':'')+'</div>';
@@ -3383,7 +3383,7 @@ function refresh417(){
   }
   if(job.output!==out){
     job.output=out;
-    PCMega417.paint(out,job.rows,{id,snap:SNAP,name:nm,stage:job.stage,teamHTML:team=>team6(team),
+    PCMega417.paint(out,job.rows,{id,snap:SNAP,name:nm,stage:job.stage,teamHTML:team=>team6(team,id===493?{note:m=>m.borrowed?'好友借宠':''}:{}),
       onSelect:(i,r)=>{job.stage=i;actions440(job,r)},asset:m=>sprUrl(m.i,m.s)});
     if(id!==493&&event304(SNAP,job.day)?.id!==id){
       const label=document.createElement('strong');label.textContent=nm(id)+' · 手选模拟';out.prepend(label);

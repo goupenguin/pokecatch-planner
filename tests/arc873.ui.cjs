@@ -51,6 +51,13 @@ async function exercise(browser,dir,script){
         under:{day,slots:[],next:[],shown:[]},mega:{g:{},s:{}}};
       const world={n:9,types:['fire','water','fairy'],second:true,caught:true,ready:true,hpx:[1.28,1.64,1.18,1.27],stage:'capture',captureEnd:Date.now()+864e5};
       window.send873=(w={},patch={})=>PCP_APP.setSnap({...structuredClone(s),world736:{...world,...w},...patch,readAt:Date.now()},'manual');
+      window.loan873=valid=>{
+        const uid='f:example:1';
+        send873({},{
+          mons:mons.slice(0,5),story:{...s.story,unlocked:101},eventTeams:{'zone:493':[...team.slice(0,5),uid]},
+          zoneCopies507:{day:valid?day:'2000-01-01',copies:{[PCP.inputHash(uid)]:{i:149,l:100,r:5,s:1}}}
+        });
+      };
       send873({types:['fire',null,null],type:'fire',second:false});
     });
     const loc=s=>f.locator(s),jump=()=>loc('.hub-nav567 [data-t=raids]').click();
@@ -115,6 +122,12 @@ async function exercise(browser,dir,script){
     assert.equal(await result.locator('[aria-pressed=true][data-tier417]').getAttribute('data-tier417'),'6');
     assert.deepEqual(await loc('[data-raid-team440] .slot.ok').allTextContents(),squad);
     if(!script)assert.equal(await jobs(),1,'returning uses cached battle results');
+    for(let i=0;i<4;i++){
+      await send({},{money:100+i,wildN:400+i});
+      await f.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+      assert.equal(await result.locator('[data-tier417]').count(),6);
+    }
+    if(!script)assert.equal(await jobs(),1,'money and routine battles cannot spawn a new job');
     await send({stale:true});await card.getByText(/待同步/).waitFor();
     assert.equal(await result.locator('[data-tier417]').count(),0);
     assert(!await loc('[data-prep304]').isVisible());
@@ -128,7 +141,17 @@ async function exercise(browser,dir,script){
     await loc('[data-find218]').first().click();
     await loc('dialog input[aria-label="找功能或首领"]').fill('阿尔宙斯');
     await loc('[data-dest2112="bosscalc:arceus"]').click();await selected('elite1');
-    await jump();await field.waitFor();await send({},{client640:false,client641:false,world736:null});
+    await jump();await field.waitFor();await f.evaluate(()=>loan873(true));
+    await card.locator('[data-arc873-six]').click();await last.waitFor({timeout:24000});
+    await result.getByText('好友借宠',{exact:true}).waitFor();
+    assert.equal(await loc('[data-raid-team440] .slot.ok').count(),6);
+    await loc('[data-arc873-team]').click();await selected('elite4');
+    assert.equal(await f.evaluate(()=>PCBossCalc584._state.lastResult.loanCount),1);
+    await jump();await last.waitFor({timeout:24000});await f.evaluate(()=>loan873(false));
+    await result.getByText('空闲队员不足六只').waitFor();
+    assert.equal(await result.locator('[data-tier417]').count(),0);
+    assert.equal(await loc('[data-arc873-team]').count(),0);
+    await send({},{client640:false,client641:false,world736:null});
     await card.waitFor({state:'detached'});
     assert.equal(await field.locator('option[value="493"]').count(),0);
     assert.deepEqual(errors,[]);assert.equal(await p.evaluate(()=>writes873),0);

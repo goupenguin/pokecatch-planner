@@ -171,7 +171,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     const rules=arc?null:C.candyRules(snap);
     const review=overview=>{
       const rows=[];
-      if(pool.length>=6)for(const r of C.trials304(id,snap,sh,team,pool,rules,overview))if(r)rows.push(r.useAlt&&r.current?{...r,before:team}:r);
+      if(pool.length>=6||arc&&team.length===6)for(const r of C.trials304(id,snap,sh,team,pool,rules,overview))if(r)rows.push(r.useAlt&&(!arc||r.current)?{...r,before:team}:r);
       if(team.some(m=>m.borrowed)&&day!==PCP.ugDate())throw Error('expired-day');
       return rows;
     };

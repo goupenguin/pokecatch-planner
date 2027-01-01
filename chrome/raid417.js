@@ -204,8 +204,17 @@ function validRows(rows,snap,overview=false,id=PCP.megaIds417[0]){
   const arc=+id===493;
   if(arc&&snap&&PCC.arcRaid873(snap).issue)return false;
   const available=snap&&PCC.bossRoster670(snap,id).byUid;
+  let preset;
+  function currentLoan(team){
+    if(!team?.some(m=>m?.borrowed))return true;
+    if(!snap)return false;
+    preset??=PCC.zoneTeam164(snap,PCC.raidIds417(snap,id),id,1);
+    return preset.length===6&&team.length===6&&team.every((m,i)=>m?.u===preset[i].u&&
+      (!m.borrowed||JSON.stringify(m)===JSON.stringify(preset[i])));
+  }
   function member(m){
     if(!m?.i||m.u==null||arc&&PCP.isGod736(m.i))return false;
+    if(arc&&m.borrowed)return true; // Validated against the whole preset below.
     if(!available)return true;
     const live=available.get(String(m.u));
     return live&&m.i===live.i&&!!m.s===!!live.s&&m.l===live.l&&m.r===live.r;
@@ -231,7 +240,7 @@ function validRows(rows,snap,overview=false,id=PCP.megaIds417[0]){
   }
   return Array.isArray(rows)&&rows.length===6&&rows.every((r,i)=>r?.stage===['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'][i]&&
     Array.isArray(r.roster)&&r.roster.length===6&&r.roster.every(member)&&PCC.teamLegal(r.roster,arc?PCC.BOSSRULE.elite:PCC.BOSSRULE.mega)&&
-    (!arc||r.overview===true&&!r.ranking&&!r.list?.length&&new Set(r.roster.map(m=>String(m.u))).size===6)&&
+    (!arc||r.overview===true&&!r.ranking&&!r.list?.length&&new Set(r.roster.map(m=>String(m.u))).size===6&&currentLoan(r.roster)&&currentLoan(r.before))&&
     (!r.current||q(r.current))&&q(r.base)&&ranks(r)&&Array.isArray(r.list)&&r.list.every(p=>q(p?.q)&&Array.isArray(p.edits)&&p.edits.length&&
       p.edits.every(e=>member(e?.from)&&e.m?.u===e.from.u&&e.m.i===e.from.i&&r.roster.some(m=>m.u===e.m.u))));
 }
@@ -437,7 +446,7 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
     const detail=document.createDocumentFragment();
     const hero=add(detail,'div',null,'display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 0;font-variant-numeric:tabular-nums');
     if(saved)add(hero,'b','建议保留好友预设 · '+pct(r.current)+PCC.bossPace514(r.current),'color:#a2e9de;flex-basis:100%');
-    add(hero,'b',(arc?r.stage:(i+1)+' 档')+' · '+(r.before?.some(m=>m.borrowed)?'自有队':r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
+    add(hero,'b',(arc?r.stage:(i+1)+' 档')+' · '+(r.roster.some(m=>m.borrowed)?'保留好友预设':r.before?.some(m=>m.borrowed)?'自有队':r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
     add(hero,'strong',pct(r.base),'font-size:24px;line-height:1.2;color:#81ebd4');
     add(hero,'span',r.base.trial.wins+' / 4,000 胜'+PCC.bossPace514(r.base),'color:#bfcee5');
     if(r.current&&r.useAlt&&!saved)add(hero,'span','现队 '+pct(r.current)+PCC.bossPace514(r.current)+'（'+r.current.trial.wins+' 胜）'+(r.base.win===r.current.win?' · 胜率持平':' · '+points(r.base,r.current)),'color:#a2e9de');

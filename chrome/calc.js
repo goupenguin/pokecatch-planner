@@ -5931,7 +5931,7 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
     const {issue}=C.arcRaid873(s);
     if(issue)throw Error(issue);
     pool=pool.filter(m=>!isArceus736(+m.i));
-    if(team.some(m=>isArceus736(+m.i))||!C.teamLegal(team,rule))team=[];
+    if(team.some(m=>isArceus736(+m.i))||new Set(team.map(m=>String(m.u))).size!==team.length||!C.teamLegal(team,rule))team=[];
   }
   const ordered=pool.slice().sort(raidOrder440);
   // Retain only one roster, with at most eight bosses x six stages. Store
@@ -6008,6 +6008,11 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
         roster:useAlt?roster:team,cand,memo,tempo647:useAlt||same?memo.tempo647:null};
     }
     let plan=shortlist();
+    // Five available owners plus a validated loan can be the only legal six.
+    if(arc&&!plan&&team.length===6){
+      const current=C.raidReplay91(id,team,sh);
+      return {current,base:current,useAlt:false,roster:team,savedBest:borrowed};
+    }
     if(!plan||plan.team.length!==6)return null;
     if(mode.chroma&&plan.win<.995){
       let first=rows.get(stageKey(1,false))?.shortlist?.map(u=>by.get(u));
@@ -8452,7 +8457,8 @@ function raidRanks458(bid,sh,pool,roster,base,changes,test,rules){
 }
 function* trials304(bid,s,sh,team,pool,rules,overview=false){
   const stages=['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'];
-  const plan=C.raidPlanner440(bid,pool,sh,team,s,true);
+  if(+bid===493)overview=true;
+  const plan=C.raidPlanner440(bid,pool,sh,team,s,+bid!==493);
   for(let i=0;i<stages.length;i++){
     let row;
     try{
