@@ -4702,9 +4702,9 @@ function altList(alts,res,kind,id){
 // Closed lists cost no simulations. Keep the original sample counts when
 // the user expands one. The displayed current party is independent of the
 // full-training result and today's dispatch reservations.
-pcpAppBus588.on(document,'toggle',e=>{
-  const d=e.target,kind=d?.dataset?.alt874;
-  if(!kind||!d.open||!d.isConnected||!SNAP)return;
+function fillAlternatives874(d){
+  const kind=d.dataset.alt874;
+  if(!kind||!d.open||!SNAP)return;
   const id=d.dataset.match874,ug=kind==='ug',cache=theoryCache874();
   for(const cell of d.querySelectorAll('[data-team874]')){
     const k=kind+'|'+id+'|'+cell.dataset.team874;
@@ -4716,6 +4716,9 @@ pcpAppBus588.on(document,'toggle',e=>{
     }
     if(cell.textContent!==cache.get(k))cell.textContent=cache.get(k);
   }
+}
+pcpAppBus588.on(document,'toggle',e=>{
+  if(e.target?.dataset?.alt874&&e.target.isConnected)fillAlternatives874(e.target);
 },true);
 function trainingTrial100(id,team){
   const key=memo94.key('theory103',[id,C.zoneInfo(id),SH.night,SH.weather?.[id],
@@ -4800,18 +4803,36 @@ function theoUgBody(b,z){JCTX='ug:'+b;const T=theoUgPlan();const zo=T&&T.ok&&T.o
   const roster=eg?.ugWaves?.[b]||eg?.ugBench?.[b]||window.PCEndgameView565?.exclusiveUg(eg);
   return (roster?'<div data-roster631></div>'+(T?.study?'':'<h4>分区模拟 · 按当前条件另算</h4>'):'')+(roster&&T?.study?'':theoCards(z.ids,3))+(zo?`<div class="okbest"><div class="p2-h">⭐ 可获得阵容：${fl(zo)}</div>${theoCards(zo.ids,3)}</div>`:'')
   +altList(T?.alts?.[b],fl,'ug',b)+`<h4>要到这一步，先练什么</h4>`+(S.empty?'<p class="sub">还没有这队的成员，拿到后再比较培养收益。</p>':S.st.length?`<p class="sub">用你现有的队员，平均能到第 ${S.base.toFixed(0)} 层。按每一步多打的层数排（亮的是你已经有的，灰的是还没有的）：</p><ol class="up ups theo-steps">${S.st.slice(0,6).map(x=>stepLi(x,d=>`多打 <b>+${d.toFixed(0)}</b> 层`,targetMember874)).join('')}</ol>`:`<p class="sub">只换或只练一只，层数没明显变化。想看先抓谁、再练谁，去<a href="#" data-jump="lv" data-goal="ug:${b}">养成页「🌟 地下培养明细」→「怎么一步步变强」</a>看每一步能多打几层。</p>`)}
+function currentDepth874(day,b){
+  const floor=day?.zoneExcl?.[b]?.floor;
+  return Number.isFinite(floor)?'（你现在第 '+floor.toFixed(0)+' 层）':'';
+}
 function refreshUgComparison874(d){
   if(!d?.open)return;
   const body=d.querySelector('[data-ug-compare301]');
   if(!body)return;
   const day=cacheGet('ugday')?.res,mode=ugMode874(),owner=PCP.ugOwner(SNAP),stamp=SNAP._calcSig||SNAP;
   const old=body._comparison874;
-  if(old?.stamp===stamp&&old.mode===mode&&old.owner===owner&&old.day===day)return;
+  // A dispatch report can arrive after the user has opened the substitutes.
+  // It only supplies the current depths, never a new training roster.
+  if(old?.stamp===stamp&&old.mode===mode&&old.owner===owner){
+    if(old.day!==day){
+      for(const n of body.querySelectorAll('[data-current874]')){
+        const value=currentDepth874(day,n.dataset.current874);
+        if(n.textContent!==value)n.textContent=value;
+      }
+      old.day=day;
+    }
+    return;
+  }
   const expanded=new Set([...body.querySelectorAll('[data-fold631][open]')].map(el=>el.dataset.fold631));
   for(const list of body.querySelectorAll('[data-alt874][open]'))expanded.add('alt:'+list.dataset.match874);
-  body.innerHTML=theoUgSection(day)||'<p>暂无分区模拟结果</p>';
+  const fresh=document.createElement('div');
+  fresh.innerHTML=theoUgSection(day)||'<p>暂无分区模拟结果</p>';
+  for(const row of fresh.querySelectorAll('[data-theo-ug][open]'))paintUgZone874(row,expanded);
+  keepImages503(body,fresh);
+  body.replaceChildren(...fresh.childNodes);
   body._comparison874={stamp,mode,owner,day};
-  if(expanded.size)for(const row of body.querySelectorAll('[data-theo-ug][open]'))row._expanded874=expanded;
 }
 pcpAppBus588.on(document,'toggle',e=>{
   if(e.target?.dataset?.fold==='theory84')refreshUgComparison874(e.target);
@@ -4821,22 +4842,32 @@ function theoUgSection(dayRes){const T=theoUgPlan();if(!T||!T.zone)return '';
   if(window.PCEndgameView565?.exclusiveUg(D.endgame565)){
     h+='<div class="eg631-summary"><strong>⛏️ 36 只不撞车主力</strong><p>'+(D.endgame565.ugTrips?'先练 30 只，就能试排 10 趟。地图重复也不会把同一只派两次。':'12 个主题各有 3 只主力。')+''+(D.endgame565.ugWaves&&D.endgame565.ugBench?'同区连出时，点开看第 2、3 队和前 15 名替补。':'')+'</p><button type="button" data-jump="ug631">'+(D.endgame565.ugTrips?'看先练哪 30 只，试排十趟':'查看终极培养 → 地下通道')+'</button></div>';
   }
-  for(const b of C.ugBiomes()){const z=T.zone[b];if(!z){h+=`<p>${esc(BIOME[b]||b)} · 暂时凑不齐三只</p>`;continue}const mine=dayRes&&dayRes.zoneExcl&&dayRes.zoneExcl[b];const open=THEO_OPEN.has(b);
-    h+=`<details class="theo-ug" data-theo-ug="${b}"${open?' open':''}><summary>${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> → 模拟平均到 <b>第 ${z.floor.toFixed(1)} 层</b>${mine?`（你现在第 ${(+mine.floor).toFixed(0)} 层）`:''}</summary><div class="theo-body"><p class="sub">正在算……</p></div></details>`}
+  for(const b of C.ugBiomes()){const z=T.zone[b];if(!z){h+=`<p>${esc(BIOME[b]||b)} · 暂时凑不齐三只</p>`;continue}const open=THEO_OPEN.has(b);
+    h+=`<details class="theo-ug" data-theo-ug="${b}"${open?' open':''}><summary>${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> → 模拟平均到 <b>第 ${z.floor.toFixed(1)} 层</b><span data-current874="${b}">${currentDepth874(dayRes,b)}</span></summary><div class="theo-body"><p class="sub">正在算……</p></div></details>`}
   return h+`</section>`}
-pcpAppBus588.on(document,'toggle',e=>{const d=e.target;if(!d||!d.matches||!d.matches('details[data-theo-ug]'))return;const b=d.dataset.theoUg;
-  if(!d.open){THEO_OPEN.delete(b);return}THEO_OPEN.add(b);const T=theoUgPlan();const z=T&&T.zone&&T.zone[b];if(!z)return;
-  setTimeout(()=>{const body=d.querySelector('.theo-body');if(!body||!d.open||!d.isConnected)return;
-    body.innerHTML=theoUgBody(b,z);
-    const roster=body.querySelector('[data-roster631]');
-    if(roster)window.PCEndgameView565?.mountUg(roster,SNAP,D,nm,b);
-    if(d._expanded874){
-      for(const fold of body.querySelectorAll('[data-fold631]'))if(d._expanded874.has(fold.dataset.fold631))fold.open=true;
-      const alt=body.querySelector('[data-alt874]');
-      if(alt&&d._expanded874.has('alt:'+b))alt.open=true;
-      delete d._expanded874;
-    }
-  },0)},true);
+function paintUgZone874(d,expanded){
+  const b=d.dataset.theoUg,body=d.querySelector('.theo-body'),z=theoUgPlan()?.zone?.[b];
+  if(!body||!z)return;
+  body.innerHTML=theoUgBody(b,z);
+  const roster=body.querySelector('[data-roster631]');
+  if(roster)window.PCEndgameView565?.mountUg(roster,SNAP,D,nm,b,expanded);
+  const alt=body.querySelector('[data-alt874]');
+  if(alt&&expanded?.has('alt:'+b)){
+    alt.open=true;
+    fillAlternatives874(alt);
+  }
+  d._ready874=true;
+}
+pcpAppBus588.on(document,'toggle',e=>{
+  const d=e.target;
+  if(!d?.matches?.('details[data-theo-ug]')||!d.isConnected)return;
+  const b=d.dataset.theoUg;
+  if(!d.open){THEO_OPEN.delete(b);return}
+  THEO_OPEN.add(b);
+  if(!d._ready874)setTimeout(()=>{
+    if(d.open&&d.isConnected&&!d._ready874)paintUgZone874(d);
+  },0);
+},true);
 // 点「先练什么」或队伍里的卡片：跳到对应的页和位置（超级石 / 练级·升阶 / 传说首领 / 图鉴）
 pcpAppBus588.on(document,'click',e=>{const j=e.target.closest&&e.target.closest('[data-jump]');if(!j)return;e.preventDefault();e.stopPropagation();
   if(j.dataset.jump==='ug631')return window.PCEndgameView565.openUg();
