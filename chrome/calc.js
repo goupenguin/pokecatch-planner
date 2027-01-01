@@ -3805,6 +3805,20 @@ function worldProgress736(snap){
   const best=w.types?.length&&w.n&&e?.ed!==w.n?0:+(e?.r?.t??e?.t)||0;
   return best>=5?'capture':String(best+1);
 }
+// A personal preview needs the current edition's combat data, not an
+// available shield attempt. Ordinary capture never uses the rotating trio.
+C.arcRaid873=(snap,now=Date.now())=>{
+  const w=snap?.world736;
+  let issue='';
+  if(!snap?.client640)issue='请先同步新版游戏，再试算阿尔宙斯。';
+  else if(w?.stale||w?.stage==='over'||w?.stage==='gone'||w?.stage==='calm'||
+    w?.stage==='capture'&&w.captureEnd<=now||w?.first&&!G.PCP.worldCalendar866(w,null,now)?.valid)
+    issue='本期团战属性待同步，暂不沿用上期胜率';
+  else if(snap.client641&&!validTypes736(w?.live)&&!validTypes736(w?.types))
+    issue='本期三种属性尚未全部揭晓，暂不估算精英和异色胜率';
+  else issue=C.worldIssue736(493,1,null,w||null);
+  return {issue,stage:issue?'normal':worldProgress736(snap)};
+};
 // The first catch stays open while the second shield is being attacked.
 // Only an eligible player can proceed to the current edition's elite ladder.
 C.worldBattle736=(snap,now=Date.now())=>{
@@ -5912,7 +5926,14 @@ function raidOrder440(a,b){
 }
 let raidFrame440;
 C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
-  const id=+bid,rule=C.BOSSRULE.mega,ordered=pool.slice().sort(raidOrder440);
+  const id=+bid,arc=id===493,rule=arc?C.BOSSRULE.elite:C.BOSSRULE.mega;
+  if(arc){
+    const {issue}=C.arcRaid873(s);
+    if(issue)throw Error(issue);
+    pool=pool.filter(m=>!isArceus736(+m.i));
+    if(team.some(m=>isArceus736(+m.i))||new Set(team.map(m=>String(m.u))).size!==team.length||!C.teamLegal(team,rule))team=[];
+  }
+  const ordered=pool.slice().sort(raidOrder440);
   // Retain only one roster, with at most eight bosses x six stages. Store
   // identifiers, not members: a hit must return the latest XP for pricing.
   // The same six can face two different rage rules during a game rollout.
@@ -5920,7 +5941,8 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
     ordered.map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b,m._o,m.c,m.o])]);
   if(raidFrame440?.frame!==frame)raidFrame440={frame,rows:new Map()};
   const rows=raidFrame440.rows,by=new Map(ordered.map(m=>[String(m.u),m]));
-  const stageKey=(tier,chroma)=>JSON.stringify([id,tier,!!chroma,sh.weather?.[id]]);
+  const raidStamp=arc?[C.bossModel677(s),C.battleStamp736(s,id)]:null;
+  const stageKey=(tier,chroma)=>JSON.stringify([id,tier,!!chroma,sh.weather?.[id],raidStamp]);
   function shortlist(){
     const quick=C.bossTeam(id,ordered,sh,6,[],rule);
     if(quick?.team.length!==6)return null;
@@ -5930,7 +5952,7 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
   }
   return ()=>{
     const mode=C.zoneInfo(id);
-    if(!mode?.tier||!LZT[id]?.mg)throw Error('缺少团战档位');
+    if(!mode?.tier||!arc&&!LZT[id]?.mg)throw Error('缺少团战档位');
     const key=stageKey(mode.tier,mode.chroma);
     const borrowed=team.some(m=>m.borrowed);
     const currentKey=JSON.stringify(team.map(m=>m.borrowed?m:String(m.u)));
@@ -5986,6 +6008,11 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
         roster:useAlt?roster:team,cand,memo,tempo647:useAlt||same?memo.tempo647:null};
     }
     let plan=shortlist();
+    // Five available owners plus a validated loan can be the only legal six.
+    if(arc&&!plan&&team.length===6){
+      const current=C.raidReplay91(id,team,sh);
+      return {current,base:current,useAlt:false,roster:team,savedBest:borrowed};
+    }
     if(!plan||plan.team.length!==6)return null;
     if(mode.chroma&&plan.win<.995){
       let first=rows.get(stageKey(1,false))?.shortlist?.map(u=>by.get(u));
@@ -8430,7 +8457,8 @@ function raidRanks458(bid,sh,pool,roster,base,changes,test,rules){
 }
 function* trials304(bid,s,sh,team,pool,rules,overview=false){
   const stages=['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'];
-  const plan=C.raidPlanner440(bid,pool,sh,team,s,true);
+  if(+bid===493)overview=true;
+  const plan=C.raidPlanner440(bid,pool,sh,team,s,+bid!==493);
   for(let i=0;i<stages.length;i++){
     let row;
     try{

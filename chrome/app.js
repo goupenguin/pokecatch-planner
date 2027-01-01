@@ -3250,52 +3250,72 @@ function megaSchedule640(event,day){
     event.ids.length>1?'各首领进度独立，可以切换。':'';
   return '<div data-mega640><b>'+title+'</b>'+list+(prompt?'<small>'+prompt+'</small>':'')+'</div>';
 }
-// There is only one selected mega boss. Search, the day schedule and the
-// selector below share the same panel and the same six verified teams.
+// The personal raid picker is independent of the game's weekly Mega choice.
 let choice440=null,ordinary440=false,lastTier440;
 function selected440(){
   const day=PCP.ugDate(),owner=PCP.ugOwner(SNAP);
-  if(choice440&&(choice440.day!==day||choice440.owner!==owner)){
+  if(choice440&&(choice440.day!==day||choice440.owner!==owner||choice440.id===493&&!SNAP.client640)){
     if(MEGA_RAID_L.includes(+BOPEN))BOPEN='';
     choice440=null;ordinary440=false;
   }
   if(ordinary440&&(+BOPEN!==choice440?.id||!C.bossStage('boss|'+BOPEN+'|6',SNAP)?.endsWith(':initial')))ordinary440=false;
   return MEGA_RAID_L.includes(+BOPEN)?+BOPEN:choice440?.id||event304(SNAP,day)?.id;
 }
+function arcMode873(stage){
+  return stage==='capture'||stage==='done'?'chroma':/^[1-5]$/.test(stage)?'elite'+stage:'normal';
+}
+function arcEntry873(raid,selected){
+  if(!raid)return '';
+  const mode=arcMode873(raid.stage),label=window.PCBossCalc584?.MODE_LABELS?.[mode]||'普通捕获';
+  const info=raid.issue?'普通捕获可试算 · '+raid.issue:
+    (raid.stage==='done'?'本期异色已捕获，可复盘':'当前 '+label)+' · '+worldTypes873();
+  return '<div class="arc873" data-arc873><div>'+sprImg(493,false)+'<div><b>阿尔宙斯 · 团战</b><small>'+esc(info)+'</small></div></div>'+
+    '<button type="button" class="chip" data-open-bosscalc584="493" data-arc873-mode="'+mode+'">试算胜率</button>'+
+    (!raid.issue&&!selected?'<button type="button" class="chip" data-arc873-six>比较六档</button>':'')+'</div>';
+}
+function worldTypes873(){
+  const w=SNAP.world736,types=w.live||w.types||[w.type],zh=window.PCPCombatCore569?.TYPE_ZH||PCP.TYPE_ZH||{};
+  return types.map(t=>zh[t]||t).join(w.live?' → ':'、')+(w.live?'（本场顺序）':'');
+}
 function prep304(daily='',choices=D.guides.megaRaids.map(x=>({bid:+x.foe,title:x.zh}))){
   const day=PCP.ugDate(),event=event304(SNAP,day),at=PCR.nextParis(5,18,0,Date.now());
-  const chosen=selected440(),live=activeRaid105(),available=choices.some(b=>b.bid===chosen);
-  const options=choices.map(b=>'<option value="'+b.bid+'"'+(b.bid===chosen?' selected':'')+'>'+esc(b.title)+(b.cleared?' · 已完成':(event?.ids||[event?.id]).includes(b.bid)?' · '+(event.slot===day?'今天':event.slot.slice(5)):'')+'</option>').join('');
+  const chosen=selected440(),live=activeRaid105(),raid=SNAP.client640&&C.arcRaid873(SNAP),arc=raid&&chosen===493;
+  const available=arc||choices.some(b=>b.bid===chosen);
+  const options=choices.map(b=>'<option value="'+b.bid+'"'+(b.bid===chosen?' selected':'')+'>'+esc(b.title)+(b.cleared?' · 已完成':(event?.ids||[event?.id]).includes(b.bid)?' · '+(event.slot===day?'今天':event.slot.slice(5)):'')+'</option>').join('')+
+    (raid?'<option value="493"'+(arc?' selected':'')+'>阿尔宙斯 · 团战</option>':'');
   const ordinary=available&&C.bossStage('boss|'+chosen+'|6',SNAP)?.endsWith(':initial');
   const current=ordinary&&ordinary440&&+BOPEN===chosen?choices.find(b=>b.bid===chosen):null;
   const phase=current?'<div id="bdetail"><b>普通捕获</b>'+bossDetailMode(current)+'</div>':'';
   const currentEvent=live.active&&+live.id===chosen;
   const note=currentEvent?esc(live.stage)+' · 北京时间 '+BJ(PCR.nextParis(null,0,0,Date.now()))+' 截止':'';
-  const selector=options?`<div class="raid-picker699">${megaSchedule640(event,day)}
-    ${available?'<div class="raid-title699"><b>传说超级团战</b><small>'+note+'</small></div>':''}
-    <div class="raid-choose699"><select aria-label="试算首领" id="foe304">${available?'':'<option value="">选择传说超级首领 · 比较六档</option>'}${options}</select>
-    <button type="button" class="chip" data-prep304${available?'':' hidden'}>比较六档</button>
+  const selector=options?`<div class="raid-picker699">${arc?'':megaSchedule640(event,day)}
+    ${available&&!arc?'<div class="raid-title699"><b>传说超级团战</b><small>'+note+'</small></div>':''}
+    <div class="raid-choose699"><select aria-label="试算首领" id="foe304">${available?'':'<option value="">选择团战首领 · 比较六档</option>'}${options}</select>
+    <button type="button" class="chip" data-prep304${available&&!(arc&&raid.issue)?'':' hidden'}>比较六档</button>
+    ${arc?'<button type="button" class="chip" data-open-bosscalc584="493" data-arc873-mode="normal">普通捕获</button>':''}
     ${ordinary?'<button type="button" class="chip" data-ordinary440>'+(current?'收起普通捕获':'普通捕获')+'</button>':''}</div>
     <div id="result304" aria-live="polite"></div><div id="actions440"></div>${phase}
   </div>`:'';
-  const rules=panelFold699('raidRules86','捕获规则、奖励与官方备选',()=>
+  const rules=arc?panelFold699('arcRules873','阿尔宙斯团战规则与奖励',()=>
+    '<p>普通和异色捕获每胜一球，每球捕获率 1%。精英 I 到 IV 每档可得一颗当期属性的至尊宝石，需先解锁地下。精英 V 解锁异色捕获，每期可捕获一只异色。</p><p>阿尔宙斯所有形态都不能上阵。精英和异色最多带一只传说或幻之宝可梦。各档最多带一只超级进化。</p>',''):panelFold699('raidRules86','捕获规则、奖励与官方备选',()=>
     '<p>普通捕获 → 精英 I 至 V → 异色捕获。'+(SNAP.client640?'两个捕获阶段分开计数，每胜一球，基础 1%。连续 250 球未中，下一球起每球再加 0.1 个百分点。树果不加成。':'每胜一球，每球 1%。')+'第 3 档拿边框，其余精英档拿至尊宝石。</p>'+legend103(),'');
   const view=SNAP.client640&&worldView866();
   const shield='<button class="chip shield699" data-jump="bosses" data-bo="493">阿尔宙斯 · '+
     (view?.n?'第 '+view.n+' 期 · ':'')+esc(view?view.label:PCR.bjWhen(at)+' 北京时间')+' · '+(view?.preview?'预排护盾队':view?'查看进度和配队':'查看护盾队')+' ›</button>';
-  return '<section class="card" id="raid440" data-order="今日团体战">'+
-    (event?.ids||currentEvent||current||MEGA_RAID_L.includes(+BOPEN)?selector+daily:daily+selector)+rules+shelf94().replace('class="card"','')+shield+'</section>';
+  return '<section class="card" id="raid440" data-order="今日团体战">'+arcEntry873(raid,arc)+
+    (arc?selector+rules+megaSchedule640(event,day)+daily:(event?.ids||currentEvent||current||MEGA_RAID_L.includes(+BOPEN)?selector+daily:daily+selector)+rules)+
+    shelf94().replace('class="card"','')+shield+'</section>';
 }
 function end417(){
   const job=panel417;panel417=null;
   if(job){
-    if(Number.isInteger(job.stage))lastTier440={day:job.day,owner:PCP.ugOwner(job.live),id:job.id,stage:job.stage};
+    if(Number.isInteger(job.stage))lastTier440={day:job.day,owner:PCP.ugOwner(job.live),id:job.id,stage:job.stage,key:job.key};
     job.abort.abort();clearTimeout(job.timer);
   }
 }
 function pick440(id,mode=''){
-  end417();choice440={id,day:PCP.ugDate(),owner:PCP.ugOwner(SNAP)};
-  ordinary440=mode==='ordinary';BOPEN=mode?String(id):'';
+  end417();choice440={id,day:PCP.ugDate(),owner:PCP.ugOwner(SNAP),six:mode==='six'};
+  ordinary440=mode==='ordinary';BOPEN=mode&&id!==493?String(id):'';
   BOSS_LAST_REC=null;BOSS_SETMSG=null;clearTimeout(BOSS_SETTIMER);
   if(ordinary440)scheduleVisible(true);
   render();
@@ -3303,6 +3323,12 @@ function pick440(id,mode=''){
 function actions440(job,r){
   const area=$('#actions440');
   if(!area||panel417!==job||!r)return;
+  if(job.id===493){
+    const mode=job.stage===5?'chroma':'elite'+(job.stage+1);
+    const html='<button type="button" class="chip" data-open-bosscalc584="493" data-arc873-mode="'+mode+'" data-arc873-team>用这队试算'+esc(r.stage)+' ›</button>';
+    if(!area.childElementCount||area._html440!==html){area.innerHTML=html;area._html440=html}
+    return;
+  }
   const b={bid:job.id,title:nm(job.id),cat:'传说超级团体战',size:6,rule:bossRule('mega')};
   const team=r.roster.map(m=>monBy(m.u)||m);
   const p={team,win:r.base.win,dealt:r.base.dealt,trial:r.base.trial};
@@ -3329,16 +3355,16 @@ function actions440(job,r){
 function refresh417(){
   const field=$('#foe304'),out=$('#result304'),button=$('[data-prep304]');
   let job=panel417;
-  if(job&&(!out||!button||!field||+field.value!==job.id||document.hidden||PCP.ugDate()!==job.day||+BOPEN!==job.id||ordinary440||
+  const wanted=MEGA_RAID_L.includes(+BOPEN)?+BOPEN:choice440?.id===493&&choice440.six&&SNAP.client640&&!C.arcRaid873(SNAP).issue?493:0;
+  if(job&&(!out||!button||!field||+field.value!==job.id||document.hidden||PCP.ugDate()!==job.day||wanted!==job.id||ordinary440||
     job.live!==SNAP&&PCMega417.signature(SNAP,job.id,job.day)!==job.key)){
     end417();job=null;
     if(out)out.replaceChildren();if(button)button.textContent='比较六档';
     $('#actions440')?.replaceChildren();
   }
   if(!out||!button||!field||document.hidden||ordinary440)return;
-  if(!job&&MEGA_RAID_L.includes(+BOPEN)&&+field.value!==+BOPEN)return;
   if(!job){
-    if(MEGA_RAID_L.includes(+BOPEN)&&+field.value===+BOPEN)run304(button);
+    if(wanted&&+field.value===wanted)run304(button);
     return;
   }
   field.value=String(job.id);
@@ -3357,9 +3383,9 @@ function refresh417(){
   }
   if(job.output!==out){
     job.output=out;
-    PCMega417.paint(out,job.rows,{id,snap:SNAP,name:nm,stage:job.stage,teamHTML:team=>team6(team),
+    PCMega417.paint(out,job.rows,{id,snap:SNAP,name:nm,stage:job.stage,teamHTML:team=>team6(team,id===493?{note:m=>m.borrowed?'好友借宠':''}:{}),
       onSelect:(i,r)=>{job.stage=i;actions440(job,r)},asset:m=>sprUrl(m.i,m.s)});
-    if(event304(SNAP,job.day)?.id!==id){
+    if(id!==493&&event304(SNAP,job.day)?.id!==id){
       const label=document.createElement('strong');label.textContent=nm(id)+' · 手选模拟';out.prepend(label);
     }
   }else actions440(job,job.rows[job.stage]);
@@ -3367,11 +3393,11 @@ function refresh417(){
 async function run304(button){
   const out=$('#result304'),id=+$('#foe304').value,snap=SNAP,day=PCP.ugDate();
   if(panel417){pick440(id);out.replaceChildren();$('#actions440')?.replaceChildren();button.textContent='比较六档';return}
-  if(!MEGA_RAID_L.includes(id)){out.textContent='请选择试算首领';return}
+  if(id===493?C.arcRaid873(snap).issue:!MEGA_RAID_L.includes(id)){out.textContent=id===493?C.arcRaid873(snap).issue:'请选择试算首领';return}
   const key=PCMega417.signature(snap,id,day);
   if(!key){out.textContent='等存档同步';return}
-  if(+BOPEN!==id||ordinary440)pick440(id,'six');
-  const stage=lastTier440?.id===id&&lastTier440.day===day&&lastTier440.owner===PCP.ugOwner(snap)?lastTier440.stage:undefined;
+  if(id===493?choice440?.id!==493||!choice440.six:+BOPEN!==id||ordinary440)pick440(id,'six');
+  const stage=lastTier440?.id===id&&lastTier440.day===day&&lastTier440.owner===PCP.ugOwner(snap)&&(id!==493||lastTier440.key===key)?lastTier440.stage:undefined;
   const job=panel417={id,day,key,live:snap,stage,abort:new AbortController()};
   job.timer=setTimeout(()=>job.abort.abort(),19500);refresh417();
   try{
@@ -3381,17 +3407,18 @@ async function run304(button){
     if(valid()){job.result=result;refresh417()}
   }catch{
     if(panel417===job){
-      end417();BOPEN='';
+      end417();BOPEN='';if(choice440)choice440.six=false;
       const el=$('#result304'),b=$('[data-prep304]');if(el)el.textContent='没算完，点比较六档重试';if(b)b.textContent='比较六档';
     }
   }finally{clearTimeout(job.timer)}
 }
 pcpAppBus588.on(document,'change',e=>{if(e.target.id==='foe304'){
-  const id=+e.target.value,follow=!!panel417&&!!id;
+  const id=+e.target.value,follow=!!panel417&&!!id&&(id!==493||!C.arcRaid873(SNAP).issue);
   pick440(id,follow?'six':'');
   $('#result304').replaceChildren();$('#actions440')?.replaceChildren();$('[data-prep304]').textContent='比较六档';
 }});
 pcpAppBus588.on(document,'click',e=>{
+  if(e.target.closest?.('[data-arc873-six]')&&SNAP?.client640){pick440(493,'six');return}
   if(e.target.closest?.('[data-ordinary440]')){pick440(+$('#foe304').value,ordinary440?'':'ordinary');return}
   const b=e.target.closest?.('[data-prep304]');if(b)run304(b);
 });
@@ -10267,8 +10294,17 @@ if(!window.__pcpBossCalcHook584){
     if(!btn||!window.PCBossCalc584||!SNAP)return;
     e.stopPropagation();
     const bid=+btn.dataset.openBosscalc584;
-    const team=BOSS_LAST_REC?.bid===bid?BOSS_LAST_REC.team:null;
-    window.PCBossCalc584.openWith(bossCalcCtx584(),bid,null,team);
+    if(bid===493&&!SNAP.client640)return;
+    const mode=btn.dataset.arc873Mode||null;
+    let team=!mode&&BOSS_LAST_REC?.bid===bid?BOSS_LAST_REC.team:null;
+    if(btn.hasAttribute('data-arc873-team')){
+      const job=panel417;
+      if(job?.id!==493||job.key!==PCMega417.signature(SNAP,493,job.day)){refresh417();return}
+      const row=job.rows?.[job.stage];
+      if(!row||mode!==(job.stage===5?'chroma':'elite'+(job.stage+1)))return;
+      team=row.roster;
+    }
+    window.PCBossCalc584.openWith(bossCalcCtx584(),bid,mode,team,{samples:btn.hasAttribute('data-arc873-team')?4000:undefined});
     TAB='bosscalc';MAINHTML=null;render();
   });
 }
@@ -10300,7 +10336,7 @@ function battleHub567(){
   const allLeagueDone=SNAP?.league89?.tiers&&['kanto','johto','hoenn','sinnoh','unova','kalos'].every(r=>(SNAP.league89.tiers[r]||0)>=5);
   const items=[['raids','团战','团体战'],['bosses','首领','传说首领'],['bosscalc','试算','胜率计算器'],
     ['megashiny630','闪光攻略','传说超级闪光攻略'],['league',allLeagueDone?'联盟 ✓':'联盟','联盟精英']];
-  const mega=TAB==='raids'?selected440():null;
+  const chosen=TAB==='raids'?selected440():null,mega=MEGA_RAID_L.includes(chosen)?chosen:null;
   return `<div class="hub-nav567 battle699" role="group" aria-label="首领与团战">${items.map(([k,label,full])=>
     `<button type="button" data-t="${k}"${k==='megashiny630'&&mega?' data-mega630="'+mega+'"':''} title="${full}" aria-label="${full}" aria-pressed="${TAB===k}">${label}</button>`).join('')}</div>`;
 }
@@ -10375,6 +10411,7 @@ function findTask218(training=false){
     bar.append(btn);
   }
   const source=[
+    ...(SNAP?.client640?[['挑战','阿尔宙斯团战胜率','bosscalc:arceus','阿尔宙斯 团体战 boss 配队 试算 计算器 精英 异色']]:[]),
     ['培养','地下晶洞规划','ug:geodes','至尊 传说 宝石 属性 顺序 开洞 天数 预测'],
     ['培养','地下十队先练谁','ug:roster','晶洞 宝石 过渡 最终 闪光 彩虹'],['培养','对战塔先练谁','tower:train','爬塔'],['培养','练级与升阶顺序','lv','喂糖 潜力'],
     ['挑战','宝可方块 · 培养与配队','bloc','十人队 方块队伍 先练谁 能量方块 宝可梦块'],['挑战','糖果工厂 · 培养与配队','candy','糖工 糖厂 先练谁'],['挑战','对战塔配队','tower','爬塔 24只'],['挑战','阿尔宙斯世界首领','bosses:target-493','世界boss 世界BOSS'],['挑战','首领配队和培养','bosses','传说 boss'],['挑战','BOSS 胜率计算器（自有+借宠调队）','bosscalc','胜率 计算器 借宠 试算 boss 队伍'],['挑战','传说超级闪光攻略','megashiny630','异色捕获 传说超级团体战'],['挑战','团体战配队','raids','团战'],['挑战','地下派遣与收益','ug','探险'],['挑战','主线通关','story','推图'],['挑战','联盟精英','league',''],
@@ -11228,6 +11265,10 @@ function pcpJumpTo(to,paint=true){
   const [tab,key]=to.split(':');
   let page=['shiny','wildshiny'].includes(tab)?'wild':tab;
   if(to===lastJump&&Date.now()-lastJumpAt<1200&&TAB===tab)return;
+  if(to==='bosscalc:arceus'&&SNAP.client640&&window.PCBossCalc584){
+    window.PCBossCalc584.openWith(bossCalcCtx584(),493,null,null);
+    TAB='bosscalc';MAINHTML=null;LASTTAB=null;render();return;
+  }
   if(tab==='bosses'&&/^target-\d+$/.test(key||'')){
     const id=+key.slice(7),b=targetIndex218().find(x=>x.bid===id);
     page=b?.raid?'raids':'bosses';
@@ -12390,6 +12431,7 @@ function fundamentalChange572(prev,next,tab){
     const a=event304(prev,prev.program8?.day),b=event304(next,next.program8?.day);
     if(a?.id!==b?.id||a?.left?.join()!==b?.left?.join())return true;
     if(tab==='raids'||tab==='bosses'){
+      if(C.battleStamp736(prev,493)!==C.battleStamp736(next,493)||C.arcRaid873(prev).stage!==C.arcRaid873(next).stage)return true;
       for(const id of PCP.megaIds417){
         const x=prev.elite?.[id],y=next.elite?.[id];
         if(x?.mcTries!==y?.mcTries||x?.cx?.tries!==y?.cx?.tries||x?.mcCaught!==y?.mcCaught||

@@ -2667,6 +2667,12 @@ html[data-fit] body #main[data-page] .battle699 button{
 #main :is([data-fold="chapter699"],[data-fold="boss-grid699"]) .bgen{border:0;padding:3px;margin:0}
 #main .boss-focus699 button[aria-expanded=true] b{color:var(--mint)}
 #main .shield699{max-width:100%;white-space:normal}
+#main .arc873{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 0 11px;margin-bottom:7px;border-bottom:1px solid var(--line)}
+#main .arc873>div{display:flex;align-items:center;gap:8px;flex:1 1 185px;min-width:0;overflow-wrap:anywhere}
+#main .arc873>div>img{width:44px;height:44px;flex:none;object-fit:contain}
+#main .arc873 small{display:block;line-height:1.5;color:var(--muted);margin-top:3px}
+#main #raid440 :is(.arc873 button,[data-arc873-mode]){min-height:var(--hit590,44px);white-space:normal;max-width:100%}
+#main #raid440 .arc873 [data-open-bosscalc584],#main #raid440 [data-arc873-team]{background:#17483e;color:#c5ffef;border-color:#57bba3}
 .arc-progress866{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .arc-progress866 progress{display:block;accent-color:#62becc;max-width:100%;width:100%;height:10px;margin:4px 0}
 #main #raid440>#skills94{background:none;border:none;border-top:1px solid var(--line);border-radius:0;padding:0;margin:0}
