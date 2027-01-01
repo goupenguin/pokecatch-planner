@@ -1,12 +1,11 @@
 {
-  "version": "6.5.89",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击先补稀有形态和图鉴，最后才留 +1。搜名字或编号可查最近能抓的目标和前身。列表标明能否抓到，取消换图转糖。改选保留期数，切回前台先核对进度。",
-  "releaseNotes": "闪光狙击先补稀有形态和图鉴，最后才留 +1。搜名字或编号可查最近能抓的目标和前身。列表标明能否抓到，取消换图转糖。改选保留期数，切回前台先核对进度。",
-  "sha256": "4876df9f01968240db88e1c0da656af462f9c79265d30d85e63a89a2520551b6",
-  "firefoxSha256": "6405ef38a21b1301c08d4f13ce958a76ae8cbd2463b4213c7acf5cc813d4faf4",
-  "userscriptSha256": "946dca10fa340f63391ec48d9b0b6871548e10720ae5886698c3af2236ab5cd1",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/48dab8e92bf91112ea7b1b1fbe08a68166097285/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/48dab8e92bf91112ea7b1b1fbe08a68166097285/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/48dab8e92bf91112ea7b1b1fbe08a68166097285/pcplanner.user.js",
-  "revision": "48dab8e92bf91112ea7b1b1fbe08a68166097285"
+  "version": "6.5.90",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闲置 10 分钟自动计算，夜间提前准备方块、对战塔、地下和糖厂，关页重开可续算。首领栏显示预计多久抓到和剩余球数，收起也能看。交换页按挂单列出进度和手续费。",
+  "releaseNotes": "闲置 10 分钟自动计算，夜间提前准备方块、对战塔、地下和糖厂，关页重开可续算。首领栏显示预计多久抓到和剩余球数，收起也能看。交换页按挂单列出进度和手续费。",
+  "sha256": "021d03818a5412ff173796d7d251f888b124237349bf251876ac88614848b893",
+  "firefoxSha256": "73018bb3db5827349f86154cbde9865e46e4ca09570f79f9e5a33e99ae15c419",
+  "userscriptSha256": "b98403448e01bf9fdeefcd4d40ed263584536a3428c932e863a3deeb76d3cb80",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
