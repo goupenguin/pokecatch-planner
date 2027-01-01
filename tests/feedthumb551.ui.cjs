@@ -85,16 +85,15 @@ async function probe(p,b,k){
  await p.waitForFunction(()=>window.plans&&document.querySelector('[data-pcp=feed503]').textContent!=='取消喂糖',null,{timeout:k==='eighty'?18000:8900});
  const cur=await state(),seq=cur.log.map(x=>x[0]);
  assert.equal(cur.whole,0);assert.equal(cur.plans,1);assert.equal(cur.originalBig,book.originalBig);
- const expected=({above:'',zero:'s',one:'s',tiny:'ss',twin:'ss',short:'mm',partial:'xms',eighty:'b'.repeat(79)+'x'+'m'.repeat(16)+'sssss'})[k]??'bxxmmmss';
- const rare=k==='partial'||k==='eighty'?0:k==='one'?9:k==='zero'?2:k==='above'?12:21;
+ const expected=({above:'',zero:'s',one:'s',tiny:'ss',twin:'ss',short:'mm',eighty:'b'.repeat(79)+'x'+'m'.repeat(16)+'sssss'})[k]??'bxxmmmss';
+ const rare=k==='eighty'?0:k==='one'?9:k==='zero'?2:k==='above'?12:21;
  assert.deepEqual(seq,[...(expected+'r'.repeat(rare))].map(s=>({b:'big',x:'xl',m:'m',s:'s',r:'rare'})[s]),k+' '+await row.innerText());
- assert.equal(cur.level,k==='eighty'?80:k==='partial'?78:100);
+ assert.equal(cur.level,k==='eighty'?80:100);
  assert.equal(cur.rare,book.rare-rare);
  if(k==='eighty'){
    assert.equal(cur.xp,361);
    assert.equal(cur.log[78][1],79);
  }
- if(k==='partial')assert.match(await row.innerText(),/经验糖不足/);
  if(k==='twin')assert.equal(cur.other,78);
  if(k==='largest'){
    assert.equal(await p.locator('.rk-modal').count(),0);

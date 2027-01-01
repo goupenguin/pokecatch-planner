@@ -1,11 +1,11 @@
 # 项目知识入口
 
-|REL92-FEED-SAFE|6.5.92 紧急修复 一键喂糖库存不足时禁用并在首颗糖前复核|chrome/game.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feedthumb551.ui.cjs QA-REL92.md|
-
 从仓库根运行 python scripts/knowledge.py 糖厂 配队。多词取交集，无命中先拆词或换别名。默认只返回少量片段，路径与行号用于核实原件。历史记录不代表当前状态。
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|QA851|一键喂糖 经验差 黄线 橙线 红线 库存补回 工坊 停帧|chrome/game.js scripts/qa-scope848.cjs|tests/feed851.ui.cjs tests/qa-scope848.test.cjs QA-FEED851.md|
+|REL92-FEED-SAFE|6.5.92 紧急修复 一键喂糖库存不足时禁用并在首颗糖前复核|chrome/game.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feedthumb551.ui.cjs QA-REL92.md|
 |QA853|喂糖 神奇糖 预留 账号 库存|chrome/game.js|tests/candy429.ui.cjs QA-CANDY429.md|
 |UX852|常用功能 搜索 入口 手动练级 挂机清理|chrome/app.js|tests/slim699.ui.cjs tests/slim699-header.ui.cjs QA-UX852.md|
 |PERF850|闪光狙击 预约 搜索 失焦 图鉴 盒子 减算 背包 进度|chrome/app.js chrome/core.js|tests/perf850.ui.cjs tests/period479.test.cjs QA-PERF850.md|
