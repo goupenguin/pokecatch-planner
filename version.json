@@ -1,10 +1,10 @@
 {
   "version": "6.5.93",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击及时更新遇怪距离，搜索时保留输入和未找到的原因。图鉴与盒子刷新不打断打字。首领配队少算未入选成员的招式。顶部常用功能和手动练级入口更清楚。",
-  "releaseNotes": "闪光狙击及时更新遇怪距离，搜索时保留输入和未找到的原因。图鉴与盒子刷新不打断打字。首领配队少算未入选成员的招式。顶部常用功能和手动练级入口更清楚。",
-  "sha256": "39f7761fc56e1c8056f16dc3ab695fcefbb36b705a970b92f033c27f8dd5cbb1",
-  "firefoxSha256": "991e92a0e701e683c69ee473858872bed157bbc7f34071348909f41ca739f320",
-  "userscriptSha256": "44eba253c80ddc6201f22e84a38c99ccbdb375d78552adcbd94ce629a57dd820",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。闪光狙击及时更新距离，狙击、图鉴和盒子刷新时保留搜索输入。喂糖先核对存档经验和库存，补够后可重新点按。首领配队减少重复计算。顶部直达常用功能。",
+  "releaseNotes": "闪光狙击及时更新距离，狙击、图鉴和盒子刷新时保留搜索输入。喂糖先核对存档经验和库存，补够后可重新点按。首领配队减少重复计算。顶部直达常用功能。",
+  "sha256": "d53ae4d9527de9a3e4bb3003052a71e0dce8c0653dc71497b0b96a16d16a2582",
+  "firefoxSha256": "ff298ae5df98f743e2c0ac3e5c0b1998f4398769dc1d9711785ef0b27eba6220",
+  "userscriptSha256": "58a54edc4fb55034255d4c7c445286f398128c9e45a37dc178f5f888c5d818e8",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
