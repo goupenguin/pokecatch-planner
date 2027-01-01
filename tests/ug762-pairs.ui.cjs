@@ -62,23 +62,19 @@ require('./page407.cjs')(async(page,errors)=>{
     assert.deepEqual(await selection(),r.plan);
     await toggle.click();
     if(full)assert.match(await page.locator('[data-ug-steps441]').textContent(),/已核对全部 12 只/);
-    const detail=page.locator('[data-ug-pairs762]');
-    await detail.locator('summary').click();
-    assert.equal(await detail.locator('section').count(),r.count);
-    assert.equal(await detail.locator('button').count(),0);
-    const words=await detail.innerText();
-    assert.match(words,/直出传说/);assert.match(words,/150 →/);
-    assert.match(words,/不会自动派出/);
-    await detail.evaluate(el=>el.scrollIntoView({block:'center'}));
-    const fits=await detail.evaluate(el=>[el,...el.querySelectorAll('section,summary')].every(d=>{
-      const r=d.getBoundingClientRect();
-      return r.left>=0&&r.right<=innerWidth+1&&d.scrollWidth<=d.clientWidth+1;
+    assert.equal(await page.locator('[data-ug-pairs762]').count(),0);
+    assert.equal(await page.getByText(/查看另外.*种配队/).count(),0);
+    assert.equal(await teams.count(),r.plan.length);
+    await teams.first().scrollIntoViewIfNeeded();
+    const fits=await teams.evaluateAll(rows=>rows.every(el=>{
+      const r=el.getBoundingClientRect();
+      return r.left>=0&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;
     }));
     assert(fits,'overflow at '+width);
     if(process.env.UG_QA_DIR)await page.screenshot({path:process.env.UG_QA_DIR+'/'+process.env.ENGINE407+'-'+width+(full?'-four.png':'-pairs.png')});
-    await detail.locator('summary').click();
+    await toggle.click();
     assert.deepEqual(await selection(),r.plan);
     assert.equal(await page.evaluate(()=>testLog.clicks),0);assert.deepEqual(errors,[]);
-    console.log('PASS',width,r.model,r.pairs,r.count,'backups, same primary selection, no launch');
+    console.log('PASS',width,r.model,r.pairs,r.count,'internal alternatives, one visible selection, no launch');
   }catch(e){console.error(await page.evaluate(()=>[testLog,document.querySelector('[data-ug-summary]')?.innerText]),errors);throw e}
 },{width,height,mini:width<1200,economy:false,prepare407}).catch(e=>{console.error(e);process.exitCode=1});
