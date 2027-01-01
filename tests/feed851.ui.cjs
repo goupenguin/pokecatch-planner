@@ -64,7 +64,12 @@ async function probe(page,button,name){
         window.requestAnimationFrame=()=>7777777;
         G.S.items['exp-candy-s']=2;
         document.querySelector('.dc-candy:has(> img[src*="exp-candy-s"]) i').textContent='2';
-      }else G.getMon(2).xp++;
+      }else{
+        const m=G.getMon(2);
+        m.xp++;
+        // A box sort can also move the member while its old card stays open.
+        G.S.mons.push(G.S.mons.splice(G.S.mons.indexOf(m),1)[0]);
+      }
       G.save();
     },spec.frozen);
     try{
@@ -128,6 +133,12 @@ async function probe(page,button,name){
     const after=await read();
     if(spec.rollback){
       assert.deepEqual(after,{...before,xp:before.xp-1,changes:1},'stale bar must not authorize spending');
+      await page.waitForFunction(()=>document.querySelector('[data-pcp=feed503]').disabled&&document.querySelector('[data-ws679=feed]').disabled);
+      await page.evaluate(()=>{const G=real440.Game;G.getMon(2).xp++;G.save()});
+      await page.waitForFunction(()=>!document.querySelector('[data-pcp=feed503]').disabled&&!document.querySelector('[data-ws679=feed]').disabled);
+      assert.match(await row.innerText(),/只用经验糖/,'the warning must clear once saved XP catches up');
+      assert.match(await ws.innerText(),/只用经验糖/);
+      assert.deepEqual(await read(),{...before,changes:1},'XP recovery must not resume a cancelled feed');
     }else if(spec.loss){
       assert.deepEqual(after,{...before,xp:before.xp+810,small:1,uses:1,changes:1});
     }else{

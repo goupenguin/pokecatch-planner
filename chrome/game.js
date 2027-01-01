@@ -2792,6 +2792,7 @@ function profileSnapshot185(view){
       box.style.setProperty('border-color',policy.border,'important');
     }
     if(box.textContent!==head)box.textContent=head;
+    const changedBox=snap?.mons!==view.familySnap?.mons;
     if(snap&&view.familySnap!==snap){
       familyDex34(card,snap);view.familySnap=snap;
     }
@@ -2849,10 +2850,9 @@ function profileSnapshot185(view){
       // An open native card keeps its old XP during adventure battles. Reuse
       // the verified slot and locate the same UID again only after a move.
       const m=view.member;
-      if(snap.mons[view.memberSlot]?.u!==m.u&&snap.mons!==view.checkedBox){
+      if(changedBox&&snap.mons[view.memberSlot]?.u!==m.u){
         view.memberSlot=snap.mons.findIndex(row=>row.u===m.u);
       }
-      view.checkedBox=snap.mons;
       const saved=snap.mons[view.memberSlot];
       if(!saved||saved.u!==m.u||saved.i!==m.i||!!saved.s!==!!m.s||saved.r!==rank||m.r!==rank)
         feedGuard={ok:false,reason:'宝可梦已变化'};
@@ -3199,7 +3199,8 @@ function profileSnapshot185(view){
     const xpSpanTxt=card.querySelector('.xpbar > span')?.textContent||'';
     const xp=parseLiveXp(xpSpanTxt);
     const domFull=l===100&&!xp&&/\S/.test(xpSpanTxt)&&!!card.querySelector('.rk-btn,.dc-candy[disabled]');
-    let cur={l,x:l>=100?0:x,r:m.r},saveCur=cur,domCur=null;
+    const saveCur={l,x:l>=100?0:x,r:m.r};
+    let domCur=null;
     if(!allowDrift){
       if((!rules||l===100)&&l!==domLv&&!domFull)return;
       if(l<100&&(xp?.xp!==x||rules&&xp.max!==calc.candyXpTo({l,x:0,r:m.r},l+1,rules)))return;
@@ -3219,7 +3220,7 @@ function profileSnapshot185(view){
       }
       // A stale, higher XP label cannot authorize a dose. Wait for the save
       // instead. A newer saved award is still valid when the label lags.
-      if(!atLeast503(saveCur,domCur))return;
+      if(!atLeast503(saveCur,domCur)){job.xpBehind=true;return}
     }
     const stock={},buttons={};
     for(const [id,k] of CANDY_ENTRIES576){
@@ -3234,7 +3235,7 @@ function profileSnapshot185(view){
       stock[k]=n;buttons[k]=b;
     }
     const state=JSON.stringify([s.team,s.travel?.to,s.travelTo,s.adv?.unlocked,s.adv?.badges,s.linkSide,s.candyBig,s.candyRare,mon.where,mon.reg||'kanto',mon.region]);
-    return {s,cur:{...cur},saveCur,domCur:domCur||saveCur,stock,buttons,state};
+    return {s,cur:{...saveCur},saveCur,domCur:domCur||saveCur,stock,buttons,state};
   }
   function doses503(input,line,rules,useRare){
     return remaining714(input.cur,input.stock,line,rules,useRare);
@@ -3378,6 +3379,7 @@ function profileSnapshot185(view){
       if(initialError)return stop(initialError);
       const getStart=()=>{
         job.stockWait714=null;
+        job.xpBehind=false;
         const found=read503(view);
         if(found||job.stockWait714||view.job!==job)return found;
         return read503(view,null,true);
@@ -3395,12 +3397,6 @@ function profileSnapshot185(view){
         start=getStart();
       }
       if(view.job!==job)return;
-      if(!start)return stop('账号、经验或库存未同步');
-      if(config!==reserve429||useRare!==view.rare.checked||useRare!==(settings[rareKey]??(start.s.candyRare!==false)))return stop('神奇糖设置已变化');
-      const {cur,stock,state,buttons}=start;
-      if(cur.l===100)return stop('等级已更新，请核对目标');
-      const rules=candyRulesFast576(start.s,dataPack),line=line615(view,cur.r);
-      if(!line||rules?.cap!==100)return stop('无法核实满级上限');
       const finishLine=message=>{
         // The saved inventory may have changed while preferences were read.
         // Show the immediate receipt even without a frame, then let the next
@@ -3410,6 +3406,12 @@ function profileSnapshot185(view){
         view.action.disabled=true;
         view.message='';
       };
+      if(!start)return job.xpBehind?finishLine('等待等级和经验同步'):stop('账号、经验或库存未同步');
+      if(config!==reserve429||useRare!==view.rare.checked||useRare!==(settings[rareKey]??(start.s.candyRare!==false)))return stop('神奇糖设置已变化');
+      const {cur,stock,state,buttons}=start;
+      if(cur.l===100)return stop('等级已更新，请核对目标');
+      const rules=candyRulesFast576(start.s,dataPack),line=line615(view,cur.r);
+      if(!line||rules?.cap!==100)return stop('无法核实满级上限');
       const guard=lineSafety554(view,start.s,cur.l,line,cur.r,cur.x,rules);
       if(!guard.ok)return finishLine(guard.reason);
       let queue=doses503(start,line,rules,useRare);
