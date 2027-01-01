@@ -25,17 +25,17 @@ run('long',{probe:async (page)=>{
   const calls=[],sell=E.sell;
   E.sell=(...args)=>{calls.push(args[0]);return sell.apply(E,args)};
   const rows=[];
-  for(const k of ['exp-candy-s','exp-candy-m','exp-candy-xl']){
+  for(const k of ['exp-candy-s','exp-candy-m','exp-candy-xl','exp-candy-big']){
    const row=root.querySelector('.sh-sell[data-id="'+k+'"]'),first=E.S.items[k];
    if(!row)throw new Error('native row missing '+k);
    const button=row.querySelector('button.sell'),qty=row.querySelector('.sh-qty');
    const hidden=button.getClientRects().length===0,locked=getComputedStyle(row,'::after').content.includes('留作喂糖');
-   if(k!=='exp-candy-xl')qty.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+   qty.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
    button.click();
    rows.push([k,hidden,locked,first-E.S.items[k]]);
   }
   return {calls,rows};
  });
- assert.deepEqual(ui,{calls:['exp-candy-xl'],rows:[['exp-candy-s',true,true,0],['exp-candy-m',true,true,0],['exp-candy-xl',false,false,1]]});
- console.log('PASS',process.env.ENGINE407||'chromium',process.argv[2]||390,'offline official shop S/M both feedable, Enter and sell blocked, XL sale works');
+ assert.deepEqual(ui,{calls:[],rows:['s','m','xl','big'].map(k=>['exp-candy-'+k,true,true,0])});
+ console.log('PASS',process.env.ENGINE407||'chromium',process.argv[2]||390,'offline official shop S/M both feedable, Enter and sell blocked for all XP candies');
 }}).catch(e=>{console.error(e);process.exitCode=1});
