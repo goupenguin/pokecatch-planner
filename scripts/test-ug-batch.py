@@ -25,7 +25,7 @@ with sync_playwright() as pw:
  const program8=()=>null,conflict103=()=>!!document.querySelector('#modal-root.open .cl-warn');
  const control20={valid:lease=>lease===true&&!paused,wait:async ms=>{await sleep(ms);return !paused}};
  const mapActions={confirmLease20:control20.valid};
- """+part("const ugThemeWords565=","let syncNativeStarts602;")+part("  const ugCore565=","  const ugActive=")+part("let ugUnified568=null;", "function publishUnified568(")+part("function undergroundSnap106(","let quietTeam34=")+"""
+ """+part("const ugThemeWords565=","let syncNativeStarts602;")+part("  const ugCore565=","  const ugActive=")+part("let ugUnified568=null;", "let ugSearch=")+part("function undergroundSnap106(","let quietTeam34=")+"""
  const sleep=ms=>new Promise(r=>setTimeout(r,ms)),waitSel=async ss=>document.querySelector(ss[0]);
  const picker=document.querySelector('#evt-pick'),pc=document.querySelector('#evt-pc'),slots=document.querySelector('#evt-team');
  const grid=document.querySelector('[data-ug-bays]'),names=PCP_NAMES.biome,species={},onWin=(...args)=>window.addEventListener(...args);
@@ -47,7 +47,7 @@ with sync_playwright() as pw:
    drag=null;draw();
  });
  picker.querySelector('[data-evt-close]').onclick=()=>picker.classList.remove('open');
- """+part('function friendSlots472(', 'function cloudFriendTier555(')+part('const rosterWait709=', 'function freshBridge570(')+part('async function readRoster709(', 'function cloudRead566(')+part('  const memo507=', '  function dropLoanWorker566(')+part('  function readDomCards(', '  function offerSig689(')+part('const busyCell620=','function friendCard472(')+part('  const yieldFast566=','  async function runSetTeam')+part('  function pickerProblem669(','  async function doSetTeam(')+part('  // A batch is owned','  async function paint(){if(dead()||paused||!ugActive()')+"""
+ """+part('function friendSlots472(', 'function cloudFriendTier555(')+part('const rosterWait709=', 'function freshBridge570(')+part('async function readRoster709(', 'function cloudRead566(')+part('  let scope507=', '  function dropLoanWorker566(')+part('  function readDomCards(', '  function offerSig689(')+part('const busyCell620=','function friendCard472(')+part('  const yieldFast566=','  async function runSetTeam')+part('  function pickerProblem669(','  async function doSetTeam(')+part('  // A batch is owned','  async function paint(){if(dead()||paused||!ugActive()')+"""
  window.setup=(n,fail=false)=>{
    const themes=Object.keys(names).slice(0,4);
    window.sent=[];window.times=[];note8='';ticket8=null;
@@ -124,7 +124,7 @@ with sync_playwright() as pw:
    except Exception:
     print(p.evaluate('[note8,sent]'),errors);raise
    p.locator('[data-batch8=cancel]').click()
-  p.wait_for_function('!busy8',timeout=30000)
+  p.wait_for_function('!ugBatch.busy',timeout=30000)
   if mode=='slow':
    ts=p.evaluate('times')
    assert len(ts)==4 and ts[2]-ts[1]>=2600 and min(b-a for a,b in zip(ts,ts[1:]))>=1200,(ts,p.evaluate("note8"))

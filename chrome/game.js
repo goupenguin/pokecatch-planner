@@ -11083,18 +11083,21 @@ function undergroundProgress(data){
   // Wait for both the old idle bay to disappear and the new button to settle.
   async function readyBay83(job,r){
     const prev=job.rows[job.done-1];
-    let button=null,since=0;
+    let button=null,since=0,blockedAt=0;
     note8='已派 '+job.done+'/'+job.rows.length+' · 等待 '+(r.bay+1)+' 号位就绪';show8();
     await wait8(job,()=>{
       const bay=bay8(r);
       const el=bay?.querySelector('[data-ug-go="'+r.bay+'"]:enabled');
       if(!el||!el.isConnected||prev&&bay8(prev)||document.querySelector('#evt-pick.open')){
+        if(prev&&!blockedAt)blockedAt=Date.now();
         button=null;return false;
       }
-      if(button!==el){button=el;since=Date.now()}
-      // The client's busy flag clears before the previous idle bay is replaced.
-      // Require the same enabled button on a second frame, not a fixed 1.25 s delay.
-      return Date.now()-since>=16;
+      const now=Date.now();
+      if(button!==el){button=el;since=now}
+      // Keep a short stop window between successive launches. After a slow receipt or a
+      // prolonged redraw require a quiet window on the same enabled button.
+      const wait=prev?.slowReceipt874?1250:blockedAt&&since-blockedAt>=350?700:prev?300:16;
+      return now-since>=wait;
     },12000,(r.bay+1)+' 号位仍在刷新，请核对剩余队伍');
   }
   function heldBays226(day,count){
@@ -11418,6 +11421,7 @@ function undergroundProgress(data){
           if(document.querySelector('#evt-pick.open'))throw Error('编队窗口已打开');
           note8='已确认 '+job.done+' 队 · 等待 '+(r.bay+1)+' 号位回执';show8();
           const before=rawSave();
+          const sentAt874=Date.now();
           ugBatch.launch(job,r);
           bay8(r).querySelector('[data-ug-go="'+r.bay+'"]').click();
           await Promise.resolve();
@@ -11432,6 +11436,7 @@ function undergroundProgress(data){
           };
           if(!received())await wait8(job,received,16000,'未收到出发回执，请核对游戏，未自动重试');
           if(!ugBatch.owns(job))throw Error('已停止后续派遣');
+          r.slowReceipt874=Date.now()-sentAt874>=350;
         }
         const loans=job.rows.filter(r=>r.guest);
         note8='✓ 已派出 '+job.done+' 队'+(loans.length?' · 已核实 '+loans.length+' 只好友（'+loans.map(r=>(r.bay+1)+' 号 +'+r.guest.bonus+'%').join('、')+'）':' · 全部自有');
