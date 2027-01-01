@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|BOSS845|首领 捕捉 还需几球 时间 倍速 败场 保底 莓果|chrome/core.js chrome/calc.js chrome/game.js chrome/save-worker.js|tests/boss845.test.cjs tests/boss845.ui.cjs tests/plan671-worker.test.cjs tests/leg758.ui.cjs QA-BOSS845.md|
 |UX844|交换 在途 异色挂单 手续费 保护设置 旧进度 走秒|chrome/app.js chrome/vx570-ui.js chrome/view140.js chrome/trade428.js|tests/trade844.ui.cjs tests/vx590-ui-econ-insights.test.cjs tests/vx611-official-06342.test.cjs QA-UX844.md|
 |REL89|6.5.89 闪光狙击 预约 前身 多标签 安装包|chrome/app.js chrome/core.js chrome/game.js scripts/classic-build.cjs|tests/wild842-script.ui.cjs tests/hidden441.test.cjs QA-REL89.md|
 |WILD842|闪光狙击 呆火驼 前身 跨期搜索 巨人洞窟 抓不到 转糖 补回 形态 +1|chrome/app.js chrome/core.js chrome/game.js chrome/worker.js|tests/wild842.test.cjs tests/wild842.ui.cjs tests/wild842-script.ui.cjs tests/hunt441-return.test.cjs QA-WILD842.md|

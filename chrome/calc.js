@@ -4006,6 +4006,12 @@ C.bossMembers671=(s,id,uids)=>{
 // Keep the active-team sample count and failures identical in the MV3
 // background and the Firefox Worker. Duel cache keys can include two teams,
 // so uniqueness belongs here, not in bossMembers671.
+C.throwSteps845=r=>{
+  const t=C.bossTrial674(r);
+  if(!t?.wins||r.cut||r.invalid||r.partial||!(t.meanWinSteps>0)||!Number.isFinite(t.meanWinSteps))return null;
+  if(t.wins===t.n)return t.meanWinSteps;
+  return Number.isSafeInteger(t.lossSteps)&&t.lossSteps>0?t.meanWinSteps+t.lossSteps/t.wins:null;
+};
 C.bossEval671=(snap,bid,uids,mode)=>{
   if(!Array.isArray(uids)||!uids.length||uids.length>6||new Set(uids.map(String)).size!==uids.length)return {err:'队伍信息不全'};
   const team=C.bossMembers671(snap,bid,uids);
@@ -4015,8 +4021,8 @@ C.bossEval671=(snap,bid,uids,mode)=>{
   // encounter is fixed, and setBattleMode only accepts scalable zones.
   if(mode&&(LZT[+bid]?.mc?+mode.elite!==0||!!mode.chroma:!C.setBattleMode(+bid,+mode.elite,!!mode.chroma)))return {err:'invalid-battle-mode'};
   const sh=C.shinyCtx(snap);
-  const r=LZT[+bid]?.mg&&team.length===6?C.raidReplay91(+bid,team,sh):C.bossWin(+bid,team,sh,800);
-  return r&&!r.invalid?{win:r.win,dealt:r.dealt,n:team.length}:{err:'队伍或战斗参数无效'};
+  const r=LZT[+bid]?.mg&&team.length===6?C.raidReplay91(+bid,team,sh):C.bossWin(+bid,team,sh,800,mode?.clock845?{lossSteps667:true}:undefined);
+  return r&&!r.invalid?{win:r.win,dealt:r.dealt,n:team.length,...(mode?.clock845?{steps845:C.throwSteps845(r)}:{})}:{err:'队伍或战斗参数无效'};
 };
 C.bossOwnIds647=(s,id)=>{
   const ids=s&&C.raidIds417(s,+id);
