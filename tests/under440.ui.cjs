@@ -36,7 +36,15 @@ require('./page407.cjs')(async(page,errors)=>{
     window.picker440=document.querySelector('[data-pcp-maximize] select');
   });
   assert.equal((await state()).routes,0);
-  await tap(toggle);
+  const start=await q(toggle).boundingBox();
+  await page.mouse.move(start.x+start.width/2,start.y+start.height/2);
+  await page.mouse.down();
+  await page.evaluate(()=>{for(let i=0;i<6;i++)refresh440()});
+  await page.waitForTimeout(260);
+  assert((await state()).stable,'save replaced the underground controls while pressed');
+  assert.deepEqual(await q(toggle).boundingBox(),start,'underground toggle moved during the press');
+  assert.equal((await state()).routes,0);
+  await page.mouse.up();
   await q('[data-ug-progress]:visible').waitFor({timeout:2500});
   assert.equal(await q('#ug-root progress:visible').count(),1);
   assert.equal(await q('[data-pcp-ug-plan] progress').count(),0);

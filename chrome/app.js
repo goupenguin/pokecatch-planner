@@ -9968,11 +9968,19 @@ function farmHub567(){
     `<button type="button" data-t="${k}" aria-pressed="${TAB===k}">${label}</button>`).join('')}</div>`;
 }
 function casino2111(){
-  const c=SNAP.casino;
-  return '<section class="card"><h3>游戏城</h3><p>现金　<b>'+ (Number.isFinite(SNAP.money)?fN(SNAP.money):'待同步')+'</b>　代币　<b>'+(Number.isFinite(c?.coins)?fN(c.coins):'待同步')+'</b></p>'+
+  return '<section class="card"><h3>游戏城</h3><p data-casino-wallet>现金　<b></b>　代币　<b></b></p>'+
     '<p>在游戏城的老虎机页查看最优方案、预计用时和升级糖范围。弹珠机和复投选项也在同一处。</p>'+
     '<button type="button" class="primary" data-game2111>打开游戏城</button><p role="status" data-game-note></p>'+
     '<button class="chip" data-t="home">返回规划首页</button> <button class="chip" data-t="farm">练级收益</button></section>';
+}
+function refreshCasino2111(){
+  const wallet=document.querySelector('#main [data-casino-wallet]');
+  if(!wallet)return;
+  const values=[SNAP.money,SNAP.casino?.coins];
+  for(let i=0;i<values.length;i++){
+    const el=wallet.children[i],text=Number.isFinite(values[i])?fN(values[i]):'待同步';
+    if(el.textContent!==text)el.textContent=text;
+  }
 }
 function targetIndex218(){
   const guides=D.guides||{};
@@ -11684,6 +11692,7 @@ function render(){
     const megaKeep630=TAB==='megashiny630'&&same&&document.getElementById('megashiny630-root')?._owner630===(PCP.ugOwner(SNAP)||'');
     if(!bcKeep584&&!megaKeep630){
       const page=(TAB==='box'?shelf94():'')+f();let tip='';try{if(TAB!=='candy'&&TAB!=='bloc'){if(TAB!=='raids'&&TAB!=='bosscalc'&&TAB!=='megashiny630'&&!(TAB==='lv'&&trainingView==='endgame'))tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='home'&&homeParts212?.token!==painted212?.token&&main.querySelector('[data-fold="todo164"][open],[data-fold="goals164"][open]')||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP||TAB==='lv'&&trainingView==='endgame'&&$('#endgame565-card')?._snap!==SNAP||TAB==='box'&&$('#boxg')?._snap!==SNAP){if(preserve)restore=anchor218(main);paintMain(html,same)}
+      if(TAB==='casino')refreshCasino2111();
       if(TAB==='megashiny630')mountMega630(document.getElementById('megashiny630-root'));
       if(TAB==='bosscalc'&&window.PCBossCalc584){const bcEl=document.getElementById('bc584-root');if(bcEl)window.PCBossCalc584.bindEvents(bcEl,bossCalcCtx584())}
     }
@@ -11978,10 +11987,10 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     updateRouteNotice739(s,calcChanged);
     refreshStamp435(s);return;
   }
-  if(stable590&&!calcChanged&&TAB==='trade'&&JSON.stringify(SNAP.trade107)===JSON.stringify(s.trade107)){
+  if(stable590&&!calcChanged&&(TAB==='casino'||TAB==='trade'&&JSON.stringify(SNAP.trade107)===JSON.stringify(s.trade107))){
     carryPanel638(SNAP,s);
     SNAPSIG=sig;SNAP=s;
-    refreshTradeNotes759();
+    if(TAB==='casino')refreshCasino2111();else refreshTradeNotes759();
     refreshStamp435(s);
     return;
   }
