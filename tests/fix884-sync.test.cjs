@@ -3,8 +3,8 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const root=require('node:path').resolve(__dirname,'..'),read=f=>fs.readFileSync(root+'/'+f,'utf8');
 const next=()=>new Promise(r=>setImmediate(r)),code='q'.repeat(26),token='github_pat_'+'z'.repeat(26);
 const repo='some-user/some-repo',game='https://pokecatch-online.app/',base='https://sync.test/'+'pcp-sync/v1/';
-async function start({target,config,fail,privateRepo=true,permitted=true,receipt=true,stuck=false}={}){
-  const db={pcpSync:config,pcpSnap:{seed:{id:1,since:5},mons:[{u:1,i:25,l:36}],trainer:{name:'never'}}};
+async function start({target,config,fail,privateRepo=true,permitted=true,receipt=true,stuck=false,paused=false,hold}={}){
+  const db={pcpPaused:paused,pcpSync:config,pcpSnap:{seed:{id:1,since:5},mons:[{u:1,i:25,l:36}],trainer:{name:'never'}}};
   const handlers={},events=k=>({addListener:fn=>handlers[k]=fn}),calls=[],alarms=new Set(),reads=[],timers=new Set();
   const manifest=JSON.parse(read('chrome/manifest.json'));
   if(target)manifest.host_permissions.push(target+'*');
@@ -16,6 +16,7 @@ async function start({target,config,fail,privateRepo=true,permitted=true,receipt
     fetch:async (url,o)=>{
       calls.push({url,method:o.method,redirect:o.redirect,body:o.body});
       assert.equal(o.redirect,'error');assert.equal(o.credentials,'omit');
+      if(hold)await hold;
       if(stuck)return new Promise((_,reject)=>o.signal.addEventListener('abort',()=>reject(Error('cancelled'))));
       if(fail)return {ok:fail==='html',status:403,json:async()=>{throw Error('not json')}};
       if(url.endsWith('/'+repo))return {ok:true,json:async()=>({private:privateRepo,full_name:repo,id:27})};
@@ -30,7 +31,7 @@ async function start({target,config,fail,privateRepo=true,permitted=true,receipt
     let reply;const sender={id:'fixture',url:from==='game'?game:from==='panel'?'extension://local/planner.html?tk=123':'https://other.test/'};
     handlers.message(m,sender,r=>reply=r);await next();await next();return reply;
   }
-  return {db,alarms,calls,reads,send,run:ctx.self.PCP_SYNC.run,handlers,timers};
+  return {db,alarms,calls,reads,send,pick:ctx.self.PCP_SYNC.pick,run:ctx.self.PCP_SYNC.run,handlers,timers};
 }
 test('public build: no relay, old token or placeholder can schedule, probe, or read a snapshot',async()=>{
   for(const config of [{relay:code},{name:'alias',token},{name:'alias',token,repo:'example/private-backup',repoId:27}]){
@@ -101,4 +102,51 @@ test('public builds reject a fixed target, placeholders and private deployments'
     }
     assert.deepEqual(checkRepo(tmp),[]);
   }finally{fs.rmdirSync(path.join(tmp,'chrome'));fs.rmdirSync(tmp)}
+});
+
+test('SAFE889 masks loan IDs in keys and values and omits labels in full and incremental uploads',async()=>{
+  const b=await start({target:base,config:{relay:code,name:'alias',on:true}});
+  const guest='f:guest-id:7',other='f:guest-id:8',privateNote='example@private.test';
+  const snap=b.db.pcpSnap;
+  Object.assign(snap,{
+    team:[1,guest,other],teamSets:{on:0,list:[[1,guest,'custom team',93,'loan~1']],name:privateNote,note:'custom team'},
+    under:{slots:[{bay:0,mons:[guest],loan520:{u:guest,i:25,l:72}}],used:{[guest]:1,[other]:1}},
+    cur:{token:'secret',url:'https://example.invalid/a',memo:privateNote},
+  });
+  b.db.pcpPerfLog=[{at:12,reason:'planner-task',ms:70,module:'panel',privateNote,other:'custom team'}];
+  snap.mons.push({u:'loan~1',i:5,l:10});
+  const a=b.pick(snap),u=a.team[1];
+  assert.notEqual(u,'loan~1');assert.deepEqual([...a.teamSets.list[0]],[1,u,null,null,'loan~1']);
+  assert.equal(a.team[0],1);assert(u&&u!==guest&&u!==a.team[2]);
+  assert.equal(a.under.slots[0].loan520.u,u);
+  assert.equal(a.under.slots[0].mons[0],u);
+  assert.equal(a.under.used[u],1);assert.equal(a.under.used[a.team[2]],1);
+  assert.equal(a.teamSets.list[0][1],u);assert.equal(a.teamSets.on,0);
+  assert.deepEqual(b.pick(snap),a);assert.equal(snap.team[1],guest);
+  // An old base may contain a deleted guest UID in mons. Never transmit
+  // the old raw identifier as a "delete" in a delta during upgrade.
+  b.db.pcpSyncState={name:'relay',base:{...snap,mons:[...snap.mons,{u:guest}]},baseHash:'previous',fullAt:Date.now()};
+  assert.equal(await b.run(true),'done');
+  const bodies=()=>b.calls.filter(c=>c.method==='POST').map(c=>JSON.parse(c.body));
+  assert.equal(bodies()[0].kind,'full');
+  snap.mons[0].l++;assert.equal(await b.run(true),'done');
+  assert.equal(bodies()[1].kind,'diff');
+  for(const value of [a,bodies(),b.db.pcpSyncState.base]){
+    assert.doesNotMatch(JSON.stringify(value),/guest-id|example@private|example\.invalid|custom team|secret/);
+  }
+});
+test('SAFE889 pause prevents link and repository requests and rejects delayed pairing after resume',async()=>{
+  const b=await start({target:base,paused:true});
+  assert.equal((await b.send({pcp:'pairSync884',code})).status,'paused');
+  assert.equal((await b.send({pcp:'checkRepo884',repo,token},'panel')).status,'paused');
+  assert.equal(b.calls.length,0);assert.equal(b.db.pcpSync,undefined);
+  let release;
+  const delayed=await start({target:base,hold:new Promise(r=>{release=r})});
+  let result;
+  delayed.handlers.message({pcp:'pairSync884',code},{id:'fixture',url:game},reply=>result=reply);
+  await next();assert.equal(delayed.calls.length,1);
+  for(const newValue of [true,false])delayed.handlers.change({pcpPaused:{newValue}},'local');
+  release();await next();await next();
+  assert(result&&result.status!=='paired');assert.equal(delayed.db.pcpSync,undefined);
+  assert.equal(delayed.alarms.size,0);assert.equal(delayed.timers.size,0);
 });

@@ -541,6 +541,7 @@ async function main() {
     const ctx = {
       window: win, document: doc, Date: { now: () => clock }, performance: { now: () => 0 }, PERF: { until: 0 },
       paused: false, pureAFK: false, panelActive: false, dead: () => false,
+      conflict103: () => false, tabOwner: { tick: () => true },
       watchPeriod: 1000, syncWatch() { watches++; }, offerSave() { reads++; }, visibleTask: () => fire++
     };
     const scheduler = sliceBetween(patchedSrc, 'const timers=new Map(), observers=', 'function setPaused(');
@@ -552,6 +553,8 @@ async function main() {
     advance(300); assert.equal(fire, 1); assert.equal(reads, 0);
     doc.hidden = false; doc.changed(); assert.equal(reads, 1); assert.equal(timers.size, 1);
     advance(1); assert.equal(fire, 2);
+    ctx.conflict103=()=>true;doc.changed();assert.equal(reads,1);
+    ctx.conflict103=()=>false;ctx.tabOwner.tick=()=>false;doc.changed();assert.equal(reads,1);
   }
 
   // T0b: Compatibility with tests/archive/test-routes169.cjs exact slice (`function watchScreen(` .. `function nativeHint(`)
@@ -795,11 +798,12 @@ async function main() {
         window: dom.win, document: dom.doc, Event: FakeEvent,
         navigator: { onLine: true },
         dead: () => isDead,
+        swallow588(_tag,error){throw error},
         paused: false, pureAFK: false, panelActive: false,
         wildLock: true,
         AUTO: { who: '' },
         pilot7: { on: true }, pilotBusy7: false,
-        pilotReady7: () => true,
+        pilotReady7: () => true, saveBusy:false, saveApplied:1, saveSequence:1,
         saveSnapshot: { team: [1] },
         tabOwner: { tick: () => true, leave: () => { leftOwner++; } },
         conflict103: () => false,
@@ -822,7 +826,9 @@ async function main() {
       if (isPatched) {
         const onVisCode = sliceBetween(patchedSrc, 'const onWin=', '// One visible tab drives');
         const l1233 = sliceBetween(patchedSrc, "document.addEventListener('visibilitychange',()=>{\n  syncWatch();", '\nsyncWatch();');
-        const recheckCode = sliceBetween(patchedSrc, 'function recheck220(', 'function pilotLive7(');
+        const recheckCode = sliceBetween(patchedSrc, 'function recheck220(', 'function pilotLive7(')
+          + sliceBetween(patchedSrc, 'let resumePilot220=null;', "onWin('pageshow',e=>{if(e.persisted)window.__pcpFlow108");
+        dom.win.__pcpFlow108={wake:source=>order.push('wake:'+source)};
         const probeEnd = patchedSrc.lastIndexOf('\n  })();');
         const probeCode = patchedSrc.slice(patchedSrc.lastIndexOf('function onProbe441('), probeEnd > 0 ? probeEnd : patchedSrc.lastIndexOf('\n}'));
         vm.runInNewContext(`
@@ -875,10 +881,12 @@ async function main() {
       const showPilots = pilots;
       const showWildTicks = wildTicks;
 
-      // Positive control: online event MUST still call offerSave('resume220', false)
+      // Reconnect first asks the route session to validate its save. The
+      // visibility adapter must not issue a second unconditional raw read.
       offers.length = 0;
       dom.win.dispatchEvent('online');
       const onlineOffers = [...offers];
+      if(isPatched)assert.deepEqual(order.filter(v=>v.startsWith('wake:')),['wake:online']);
 
       // Fallback counterexample: visibilitychange when watchPeriod === 0 MUST still call offerSave('resume220', false)
       offers.length = 0;
@@ -922,7 +930,8 @@ async function main() {
     assert.deepEqual(rPatched.showOffers.map(x => x.why), ['visible'], 'patched skips duplicate rawSave/offerSave on visibility wake');
     assert.equal(rPatched.showPilots, 1, 'pilot recheck still runs');
     assert.equal(rPatched.showWildTicks, 1, 'wild shiny lock tick preserved');
-    assert.deepEqual(rPatched.onlineOffers.map(x => x.why), ['resume220'], 'online still calls offerSave(resume220)');
+    assert.deepEqual(rBase.onlineOffers.map(x => x.why), ['resume220']);
+    assert.deepEqual(rPatched.onlineOffers, [], 'route wake handles the read once (see away783 for stale saves)');
     assert.deepEqual(rPatched.zeroWatchOffers.map(x => x.why), ['resume220'], 'watchPeriod=0 fallback still calls offerSave(resume220)');
     // Reinjection cleanup
     assert.equal(rBase.docVisAfterProbe, 9, 'baseline leaves all 9 doc listeners on reinjection');

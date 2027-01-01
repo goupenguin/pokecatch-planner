@@ -1,5 +1,5 @@
 const fs=require('node:fs'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-module.exports=async function page407(run,{width=390,height=844,mini=false,economy=true,prepare407}={}){
+module.exports=async function page407(run,{width=390,height=844,mini=false,economy=true,prepare407,ready407}={}){
  const browser=await play[process.env.ENGINE407||'chromium'].launch({headless:true});
  const server=require('node:http').createServer((req,res)=>{
  const p=new URL(req.url,'http://localhost').pathname;
@@ -55,7 +55,7 @@ module.exports=async function page407(run,{width=390,height=844,mini=false,econo
  if(prepare407)await prepare407(page);
  for(const f of require(process.cwd()+'/chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
  page.setDefaultTimeout(17000);
- await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
+ await page.waitForFunction(ready407||(()=>window.__pcpFastSave?.(['stats'])?.stats));
  await run(page,errors);
  }finally{server.close();await browser.close()}
 }
