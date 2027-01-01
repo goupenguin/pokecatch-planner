@@ -1,6 +1,6 @@
 /* 后台计算线程：不占用界面。只读存档副本，纯计算。按任务让出时间并报告进度。 */
 importScripts(...['combat-core569.js','core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
-let marketData72,loaded=null,base=null;
+let marketData72,loaded=null,base=null,eliteSh876;
 // VX590: zero-PII, zero-spam error telemetry. diag569's PCPD lives in the page and
 // is normally absent in this Web Worker, so fall back to a bounded ring of {time,
 // tag} only — never messages, stacks, saves or paths.
@@ -376,8 +376,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         await ensure(m.base,false,true);
         snapshot=m.snap;
         PCC.setTiers(snapshot);
+        eliteSh876=PCC.shinyCtx(snapshot);
       }
-      const result=PCC.eliteTrial876(snapshot,m.cell,m.n,m.gyms);
+      const result=PCC.eliteTrial876(snapshot,m.cell,m.n,m.gyms,eliteSh876);
       postMessage({key:m.cell.key,result});
     }catch(e){postMessage({key:m.cell.key,error:e.message||'本关未算完'})}
     return;

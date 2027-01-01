@@ -485,19 +485,23 @@ function worldTips866(w,D){
 // Separate from the synced elite record. Keep only the receipt kind per tier,
 // league gem choices and the per-form capture flags. No teams, times or UIDs.
 function eliteReceipts876(s){
-  const got={},league={},forms=[],items=[];
+  const got={},league={},forms=[],formWins=[],items=[];
   for(const [id,entry] of Object.entries(s.elite||{})){
     if(!/^\d{1,5}$/.test(id)||!entry)continue;
     if(entry.got)got[id]=[1,2,3,4,5].map(t=>({gem:'g',item:'i',frame:'f',capture:'c',shiny:'s'})[entry.got[t]]||'').map(k=>typeof k==='string'?k:'');
   }
-  for(const id of [386,38601,38602,38603])if(s.elite?.[386]?.cxf?.[id]?.caught)forms.push(id);
+  for(const id of [386,38601,38602,38603]){
+    const record=s.elite?.[386]?.cxf?.[id];
+    if(record?.caught)forms.push(id);
+    if(record?.won)formWins.push(id);
+  }
   for(const reg of ['kanto','johto','hoenn','sinnoh','unova','kalos']){
     const gems=s.eliteLeague?.[reg]?.gems;
     if(gems)league[reg]=[1,2,3,4,5].map(t=>gems[t]===null?null:typeof gems[t]==='string'&&/^[a-z]{2,10}(:3)?$/.test(gems[t])?gems[t].split(':')[0]:'');
   }
   for(const key of ['auroraticket','griseous-orb','prison-bottle','burn-drive','douse-drive','shock-drive','chill-drive'])
-    if(s.adv?.gifts?.[key]||s.items?.[key]>0)items.push(key);
-  return {got,league,forms,items,megaOpen:!!s.megaRaid?.ignoreLock};
+    if(s.items?.[key]>0||s.link?.stash?.items?.[key]>0||key!=='auroraticket'&&s.adv?.gifts?.[key])items.push(key);
+  return {got,league,forms,formWins,items,megaOpen:!!s.megaRaid?.ignoreLock};
 }
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;

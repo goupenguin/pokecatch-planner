@@ -56,5 +56,22 @@ for(const reg of ['kanto','johto','hoenn','sinnoh','unova','kalos']){
     assert.equal(rows().find(r=>r.id===reg).open,Z.leagueOpen(reg),reg+' '+n);
   }
 }
+// The game checks keyHeld (including a linked stash), not an old gift or
+// a previous win. Per-form wins are also distinct from capture receipts.
+S.adv.unlocked=102;
+const weekly=PCElite876.weeklyForm(now);
+S.elite[386]={r:{t:2},cxf:{[weekly]:{won:now}}};
+S.adv.gifts.auroraticket=1;
+for(const [held,linked] of [[0,0],[1,0],[0,1]]){
+  S.items.auroraticket=held;S.link={stash:{items:{auroraticket:linked}}};
+  const r=rows().find(x=>x.id===386);
+  assert.equal(r.open,Z.eliteOpen(Z.get(386)));
+  for(const c of r.shiny)assert.equal(c.open,r.open&&c.bid===weekly&&Z.chromaStage(386,c.bid)===2);
+}
+S.link=null;
+for(const z of ids.filter(z=>z.when)){
+  assert.equal(!PCElite876.windowReason(z.id,true,now),z.when==='night');
+  assert.equal(!PCElite876.windowReason(z.id,false,now),z.when==='day');
+}
 assert.equal(awards,370);
-console.log(JSON.stringify({client:'0.6.41',awards,moons,forms,entries,leagueBoundaries:12}));
+console.log(JSON.stringify({client:'0.6.41',awards,moons,forms,entries,leagueBoundaries:12,aurora:3,clockGates:20}));

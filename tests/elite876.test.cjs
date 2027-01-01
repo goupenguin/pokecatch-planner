@@ -85,3 +85,58 @@ test('league forecasts are products, not invented whole-series win counts',()=>{
   assert.equal(r.win,r.rounds.reduce((v,x)=>v*x,1));
   assert.equal(r.rounds.length,gyms.length);assert.equal(r.wins,undefined);
 });
+test('a saved guest is resolved from its live zone only; expiring the receipt blocks replay',()=>{
+  const s=sample(),uid='f:example:1';
+  s.mons=s.mons.filter(m=>[248,473,461,464,471].includes(m.i));
+  s.eventTeams={'zone:144':[...s.mons.map(m=>m.u),uid]};
+  s.zoneCopies507={day:PCP.ugDate(),copies:{[PCP.inputHash(uid)]:{i:149,l:100,r:5,s:1,sb:10}}};
+  const cell={bid:144,t:3},r=PCC.eliteTrial876(s,cell,400);
+  const team=E.restore(s,PCC,cell,r);
+  assert.equal(team.length,6);assert.equal(team.filter(m=>m.borrowed).length,1);
+  const k=E.trialKey(s,D,PCC);
+  s.zoneCopies507.day='2000-01-01';
+  assert.notEqual(E.trialKey(s,D,PCC),k);
+  assert.equal(E.restore(s,PCC,cell,r).length,0);
+  assert.throws(()=>PCC.eliteTrial876(s,cell,400));
+});
+test('combat memo ignores income, reads, clears, individual XP and receipts; eligibility is reapplied',()=>{
+  const s=sample(),key=p=>E.trialKey({...s,...p},D,PCC,time),base=key({});
+  for(const p of [{money:450,battles:2,readAt:99,elite876:{}},{mons:s.mons.map(m=>({...m,x:33}))},{elite:{144:{t:5}}}])assert.equal(key(p),base);
+  for(const p of [{seed:{id:'other'}},{bossNight:!s.bossNight},{autoSwitch:false},{league89:{link:'johto'}},
+    {under:{slots:[{mons:['m1']}]}},{mons:s.mons.map(m=>({...m,l:70}))},{mons:s.mons.map(m=>({...m,b:['growl']}))},
+    {team:['m1']},{eventTeams:{'zone:144':['m2']}},{bossWeather:{144:'rain'}}])assert.notEqual(key(p),base);
+  assert.notEqual(E.trialKey(s,D,PCC,time+864e5),base);
+});
+test('bulk skips solved stages and never overwrites a higher-confidence retest',()=>{
+  const s=sample(),r=find(s,144),missing=find(s,146),m=new Map([['144/3',{n:4000,win:.2}]]);
+  assert.deepEqual(E.batch([r,missing],m,400,true).map(x=>x.key),['144/4','144/5','144/6']);
+  assert.equal(E.batch([r,missing],m,400,false).length,9);
+  m.set('144/4',{n:400,win:.9});assert.equal(E.batch([r],m,400,true).length,2);
+  assert.equal(E.batch([r],m,2000,true).length,3);
+  assert.equal(E.reportValid({team:[1,2,3,4,5,6],wins:400,win:1,n:2000},r.tiers[0]),false);
+});
+test('Aurora requires the ticket, and Deoxys wins belong only to the current form',()=>{
+  const s=sample(),id=E.weeklyForm(time);
+  s.elite[386].t=2;s.elite[386].cx={won:1};s.elite876.forms=[];
+  assert.equal(find(s,386).open,false);
+  const copy=PCP.slim({trainer:{id:'test'},link:{stash:{items:{auroraticket:1}}},
+    elite:{386:{r:{t:2},cxf:{[id]:{won:1}}}}},{client640:true});
+  s.elite876=copy.elite876;
+  let r=find(s,386);
+  assert.equal(r.open,true);
+  assert.deepEqual(r.shiny.filter(c=>c.open).map(c=>c.bid),[id]);
+  s.elite876.formWins=[];
+  assert.equal(find(s,386).shiny.some(c=>c.open),false);
+});
+test('hiding completed tracks requires every receipt and actual shiny registration',()=>{
+  const s=sample();s.elite[144].t=5;s.elite[144].cx={caught:true};
+  s.elite876.got[144]=['g','g','g','g','f'];
+  assert.equal(E.finished(find(s,144)),false);
+  s.dexShiny.push(144);
+  assert.equal(E.finished(find(s,144)),true);
+  s.elite876.got[144][0]='';
+  assert.equal(E.finished(find(s,144)),false);
+  s.league89.tiers.kanto=5;s.elite876.league.kanto=['ice','ice','ice','ice',null];
+  assert.equal(E.finished(find(s,'kanto')),false);
+  s.elite876.league.kanto[4]='ice';assert.equal(E.finished(find(s,'kanto')),true);
+});
