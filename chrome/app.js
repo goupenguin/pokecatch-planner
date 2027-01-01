@@ -10449,25 +10449,49 @@ function anchor218(main){
   };
 }
 
-let navState220='';
+// The navigation has five fixed groups. Keep at most one row per group.
+// There are no snapshot objects, listeners or account-specific labels here.
+const navRows220=new Map();
+let navState220='',navStory220=false;
+const subTab220=tab=>['bosses','league','bosscalc','megashiny630'].includes(tab)?'raids':
+  ['giant','gain','casino'].includes(tab)?'farm':tab;
+function selectNav220(row,selected){
+  for(const button of row.children){
+    const active=button.dataset.t===selected;
+    if(button.classList.contains('on')===active)continue;
+    button.classList.toggle('on',active);
+    if(active)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+}
 function refreshNav220(){
-  const tabs=$('#tabs'),key=TAB;
-  if(navState220===key&&tabs.firstElementChild){refreshMark220();return false}
-  const bar=tabs.querySelector('.main-tabs');
-  if(bar&&bar.childElementCount===GROUPS.length){
-    // The main buttons and tools never change labels. Only the group rail
-    // depends on the selected page and the current story unlocks.
-    const group=group2111(key);
-    for(const button of bar.children){
-      const active=button.dataset.t===group[0];
-      if(button.classList.toggle('on',active))button.setAttribute('aria-current','page');
-      else button.removeAttribute('aria-current');
+  const tabs=$('#tabs'),group=group2111(TAB);
+  const done=group[0]==='farm'&&!!SNAP?.story?.badges?.includes('Maître Kalos');
+  if(navState220===TAB&&navStory220===done&&tabs.firstElementChild){refreshMark220();return false}
+  let bar=tabs.firstElementChild;
+  if(!bar||!bar.classList.contains('main-tabs')||bar.childElementCount!==GROUPS.length){
+    navRows220.clear();
+    tabs.innerHTML=navHtml();
+    bar=tabs.firstElementChild;
+  }
+  selectNav220(bar,group[0]);
+  let row=bar.nextElementSibling;
+  if(row&&row.dataset.group86!==group[0]){row.remove();row=null}
+  if(group[2].length>1){
+    if(!row){
+      row=navRows220.get(group[0]);
+      if(row)tabs.appendChild(row);
+      else{bar.insertAdjacentHTML('afterend',navHtml(true));row=bar.nextElementSibling}
     }
-    tabs.querySelector('.subtabs')?.remove();
-    if(group[2].length>1)bar.insertAdjacentHTML('afterend',navHtml(true));
-  }else tabs.innerHTML=navHtml();
+    navRows220.set(group[0],row);
+    selectNav220(row,subTab220(TAB));
+    if(group[0]==='farm'){
+      const story=row.querySelector('[data-t=story]'),label=done?'主线(已通)':'主线';
+      if(story&&story.textContent!==label)story.textContent=label;
+    }
+  }
   refreshMark220();
-  navState220=key;
+  navState220=TAB;navStory220=done;
   return true;
 }
 function refreshMark220(){
@@ -10493,8 +10517,8 @@ function navHtml(subOnly=false){
   const kalosDone=!!SNAP?.story?.badges?.includes('Maître Kalos');
   const short={home:'总览',farm:'手动练级',story:kalosDone?'主线(已通)':'主线',raids:'首领团战',box:'盒子',lv:'终极培养',ug:'地下',bloc:'宝可方块',candy:'糖果工厂'};
   const btn=(k,label,active,title,extra='')=>'<button type="button" data-t="'+k+'" aria-label="'+title+'" title="'+title+'" class="'+(active?'on':'')+'"'+(active?' aria-current="page"':'')+'>'+label+extra+'</button>';
-  const isSubOn=k=>k===TAB||k==='raids'&&['bosses','league','bosscalc','megashiny630'].includes(TAB)||k==='farm'&&(TAB==='giant'||TAB==='gain'||TAB==='casino');
-  const sub=group[2].map(k=>btn(k,short[k]||TABLABEL[k],isSubOn(k),TABLABEL[k])).join('');
+  const activeSub=subTab220(TAB);
+  const sub=group[2].map(k=>btn(k,short[k]||TABLABEL[k],k===activeSub,TABLABEL[k])).join('');
   const rail=group[2].length>1?'<div class="subtabs" data-group86="'+group[0]+'" style="--nav-count699:'+group[2].length+'">'+sub+'</div>':'';
   if(subOnly)return rail;
   const icon=k=>'<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+groupPaths767[k]+'"/></svg>';
@@ -12157,17 +12181,16 @@ function render(){
   const navChanged=refreshNav220();
   function alignRail600(){
     if(!navChanged||window.innerWidth>620)return;
-    // Only the mobile subtab rail scrolls. Its first button is already in
-    // view on initial load. Don't flush layout after writing both nav rows.
+    // Read geometry after the new page is mounted. A reused rail can be
+    // scrolled in either direction. Use CSS pixels even under panel zoom.
     const row=document.getElementById('tabs').querySelector('.subtabs');
-    const active=row?.querySelector('button.on');
-    if(active&&active!==row.firstElementChild){
-      const x=active.offsetLeft,w=active.offsetWidth,visible=row.clientWidth;
-      if(x+w>visible)row.scrollLeft=x-(visible-w)/2;
-    }
+    if(!row)return;
+    const active=row.querySelector('button.on');
+    if(!active)return;
+    if(active===row.firstElementChild){row.scrollLeft=0;return}
+    const x=active.offsetLeft-row.offsetLeft,w=active.offsetWidth,visible=row.clientWidth;
+    if(x<row.scrollLeft||x+w>visible+row.scrollLeft)row.scrollLeft=x-(visible-w)/2;
   }
-  // In Box, measure the rail with the new grid, not the previous page.
-  if(TAB!=='box')alignRail600();
   const seq=++renderSeq,renderTab=TAB,main=document.getElementById('main');
   if(!same){MAINHTML=null;if(!main.firstChild)main.innerHTML='<div class="busy">…</div>';main.inert=true}clearTimeout(renderTimer);
   // Coalesce simple page changes before the next frame. Keep the existing
@@ -12200,7 +12223,7 @@ function render(){
     if(TAB==='raids')refresh417();trainingPage140();
     if(TAB==='candy'&&SNAP.candy?.run)window.PCInvestView?.switchAdvice635?.(main,SNAP,TAB)
     }catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
-    if(TAB==='box')alignRail600();
+    alignRail600();
     const g=document.getElementById('goal');if(g&&!g.oninput)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};
     if(TAB==='dex'){
       const df=document.getElementById('dexf');if(df&&!df.oninput)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
