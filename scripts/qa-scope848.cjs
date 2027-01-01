@@ -53,7 +53,9 @@ const groups=[
   {name:'overnight',files:/^chrome\/(?:idle416|game|core|glue|worker|evtworker|compute|calc|app|bloc|cf|candy-engine|candy-worker|planner-store569|cache)\.js$|^tests\/night689/,
    units:['night689','night689-read','night689-route','night689-transport','night689-candy','idle744']},
   {name:'trade',files:/^chrome\/(?:game|core|trade428|market221)\.js$|^tests\/(?:trade|npc)/,
-   units:['trade688','npc482','npc718'],browser:bothEngines('npc718-native')}
+   units:['trade688','npc482','npc718'],browser:bothEngines('npc718-native')},
+  {name:'shop',files:/^chrome\/(?:game|core|save-worker|farm150)\.js$|^tests\/(?:shop|sellqa)/,
+   units:['sellqa505'],browser:bothEngines('shop760-native')}
 ];
 const shared=/^(?:chrome\/(?:data\/|manifest\.json|style\.css|game-control\.js$)|manifests\/firefox-classic\.json|scripts\/(?:classic-build|classic-user|qa-|build\.cjs)|tests\/(?:qa-scope|client673))/;
 // The group list is an optimization. Unclassified runtime code must not
@@ -84,7 +86,7 @@ function browser(plan){
       delete env[k];
     Object.assign(env,opts);
     if(name==='owner441'){delete env.BEFORE441;env.NETWORK723='1'}
-    if(name.startsWith('ug')||name.startsWith('feed')||name.startsWith('npc')||name==='pen-fun860-native'){
+    if(name.startsWith('ug')||name.startsWith('feed')||name.startsWith('npc')||name==='pen-fun860-native'||name==='shop760-native'){
       env.PCP_CLIENT??='0640';
       if(!fs.existsSync(path.join(env.PCP_DIST633||path.join(root,'dist'),'public-'+env.PCP_CLIENT+'-app.js')))
         throw Error('Missing pinned public client for '+name+'. Set PCP_DIST633 and PCP_CLIENT.');

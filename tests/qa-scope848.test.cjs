@@ -2,7 +2,12 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {select,changes}=require('../scripts/qa-scope848.cjs');
 const all=select(null);
-assert.deepEqual(all.groups,['underground','combat','control','wild','feeding','park','sync','overnight','trade']);
+assert.deepEqual(all.groups,['underground','combat','control','wild','feeding','park','sync','overnight','trade','shop']);
+for(const file of ['chrome/game.js','chrome/core.js','chrome/save-worker.js','chrome/farm150.js','tests/sellqa505.test.cjs','tests/shop760-native.ui.cjs']){
+  const plan=select([file]);
+  assert(plan.units.includes('sellqa505'),file);
+  assert.deepEqual(plan.browser.filter(([n])=>n==='shop760-native').map(([,env])=>env.ENGINE407),['chromium','firefox'],file);
+}
 for(const file of ['chrome/pen-fun.js','chrome/core.js','chrome/render-mode.js','chrome/save-worker.js','chrome/game.js','chrome/app.js','tests/pen-fun860-native.ui.cjs']){
   const plan=select([file]);
   assert(plan.units.includes('pen-fun860'),file);

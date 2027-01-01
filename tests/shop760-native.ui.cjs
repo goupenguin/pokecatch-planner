@@ -316,6 +316,9 @@ async function scope(browser,width,height){
     await shot(p,width,'all');
     await btn.click();
     assert.equal(await p.locator('[data-keep760=berry-oran]').isDisabled(),true);
+    assert.equal(await p.locator('[data-rows760]').isVisible(),false);
+    const panel=await p.locator('[data-detail760]').boundingBox();
+    assert(panel&&panel.y+panel.height<=height-62,'full-sale detail visible above navigation');
     await shot(p,width,'all-settings');
     await all.uncheck();
     assert.equal(await note.innerText(),before);
@@ -445,6 +448,7 @@ async function measures(browser){
     const keep=p.locator('[data-keep760=berry-oran]');
     for(let i=0;i<12;i++)await keep.fill(String(i%2+1));
     const work=await p.evaluate(()=>work760);
+    assert(work.catalogs<=12&&work.reads<=work.controls*24,'one catalog and one pass over controls per edit');
     const info=await p.locator('[data-preview760]').innerText();
     assert.equal(info,'1 种 · 6 件 · +3,000 ₽');
     assert.deepEqual((await audit(p)).calls,[]);
@@ -466,6 +470,12 @@ async function walletFormats(browser){
     }
     console.log('WALLET',engine,'unexpected',bad);
     assert.deepEqual(bad,[]);
+    await p.evaluate(()=>{
+      client633.Screens.shop.render();document.querySelector('#shop-sum b').textContent='-100,007 ₽';
+    });
+    assert.equal(await run.isDisabled(),true);
+    await p.evaluate(()=>document.querySelector('#shop-sum b').firstChild.nodeValue='100,007 ₽');
+    await p.waitForFunction(()=>!document.querySelector('[data-sell760]').disabled);
     assert.deepEqual((await audit(p)).calls,[]);
     assert.deepEqual(p.errors,[]);
     console.log('PASS',engine,'wallet grouping, signs, malformed values, locale separators');
@@ -494,7 +504,7 @@ async function catalog(browser){
     assert(ids.length>=expected.rows.length,'each sellable item has its own setting');
     await p.locator('[data-all760]').check();
     const info=await p.locator('[data-preview760]').textContent();
-    assert.equal(info,expected.rows.length+' 种 · '+expected.total+' 件 · +'+expected.cash.toLocaleString('zh-CN')+' ₽ · 全卖');
+    assert.equal(info,'全部可售商品，忽略勾选和保留数\n'+expected.rows.length+' 种 · '+expected.total+' 件 · +'+expected.cash.toLocaleString('zh-CN')+' ₽');
     const reads=await p.evaluate(()=>{
       const old=Element.prototype.getClientRects;
       let work=0;
@@ -505,7 +515,7 @@ async function catalog(browser){
     assert.equal(reads,0,'unchanged save signals do no layout reads');
     console.log(engine,'catalog',expected.items,info,'repeated layout reads',reads);
     await p.locator(settings).click();await p.locator(start).click();
-    await p.waitForFunction(()=>document.querySelector('[data-sell760]')?.textContent==='一键卖垃圾',null,{timeout:40000});
+    await p.waitForFunction(()=>document.querySelector('[data-pcp=shop760] [role=status]')?.textContent.startsWith('完成'),null,{timeout:40000});
     const result=await audit(p);
     assert.equal(result.calls.length,expected.rows.length,result.state);
     assert.deepEqual(result.calls.sort(),expected.rows.sort());
