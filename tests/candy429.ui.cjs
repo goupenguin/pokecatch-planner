@@ -48,7 +48,15 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.waitForTimeout(130);await waitText('黄线 79 级');
  assert.match((await states())[1],/可喂/);
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+owner429]:1}));
- await result('已预留');
+ const reserveStatus='[data-pcp=feed514] [role=status]';
+ await page.waitForFunction(sel=>document.querySelector(sel)?.textContent.includes('已预留'),reserveStatus,{timeout:4600});
+ assert(await action.isDisabled(),'the last reserved candy must not be available');
+ await action.scrollIntoViewIfNeeded();
+ const rect=await action.boundingBox();assert(rect&&rect.width&&rect.height);
+ const x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+ assert(await action.evaluate((b,[x,y])=>b.contains(document.elementFromPoint(x,y)),[x,y]));
+ await page.mouse.click(x,y);
+ assert.match(await page.locator(reserveStatus).innerText(),/已预留/);
  assert.equal(await page.evaluate(()=>rareClicks429),0);
  assert(!(await states()).some(t=>t.includes('可喂')));
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+owner429]:0}));
