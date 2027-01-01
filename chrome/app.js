@@ -6824,6 +6824,7 @@ function wildRescueMarkup516(view,srcRows){
   const info=view.rescue516?.(srcRows,WFILT);
   if(!info)return '';
   const needTxt=Number.isFinite(info.minNeed)?(info.impossibleAt?'这次的单球捕获率要超过 '+(info.minNeed*100).toFixed(1)+'%，金果最高只有 90%。':'本期最低门槛 '+(info.minNeed*100).toFixed(1)+'%，单球捕获率要高于这个数。'):'';
+  if(view.stop)return needTxt?'<p class="sub" data-wrescue516>'+esc(needTxt)+'</p>':'';
   const fmtList=list=>(list||[]).map(x=>esc(x.name)+'（'+esc(x.label)+(x.count&&info.timed?' · 需 '+x.count+' 颗':'')+'）').join('、');
   const qw=info.queuedWarn;
   const qAlert=qw?`<p class="sub" data-wqueue-warn556 style="color:#fca5a5"><b>⚠️ 预约 #${qw.idx+1} 必逃</b> · ${esc(qw.name)}（#${qw.at} 门槛 ${(qw.need*100).toFixed(1)}% · 当前 ${capTxt(qw.odds)}，第 ${(qw.shakes??0)+1} 摇脱${qw.impossible?' · 超90%上限':''}） <button type="button" class="chip" data-wq-del="${esc(qw.uid)}">移出</button></p>`:'';
@@ -7025,7 +7026,7 @@ function wildResults(front){
   }
   if(!found.length&&!f&&wildView.onlyHits&&(view.stop||!q&&blocked690||rawList.some(r=>!r.shot?.ok&&matchesFilter(r)))){
     const why=view.stop||(q?'第 '+(period+1)+' 期没有能直接抓到的匹配目标。':blocked690?'这次用金果也抓不到。':'本期暂无符合条件且能抓到的目标。');
-    const rescue=!view.stop&&!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,rawList):'';
+    const rescue=!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,rawList):'';
     const jump=!view.stop&&!q&&!wildEdit&&wildMode==='all'?nextFree():'';
     return present(tabs+bookedHtml+'<div class="ws-empty"><b>'+why+(wildEdit?'原预约保留。':'')+'</b>'+
       (blocked690&&!q&&!view.stop?'<p>换天气也不会降低这次的捕获门槛。'+(view.unlocked>=83?'留在巨人洞窟继续练级，等下一次。':'留在当前地图继续练级。')+'</p>':'')+
@@ -7845,8 +7846,18 @@ function previewFor(s,now,pace,timed,shIdx){
   const stamp=[owner,shIdx?.sig||'',s.wildN,s.story?.unlocked,Math.floor(now/60000),new Date(now).getTimezoneOffset(),
     timed,pace?.at,pace?.ms,active(s.buffs),active(s.roam?.at),s.patternZone].join('|');
   const m=previewMemo;
-  if(m?.s===s&&m.stamp===stamp&&m.w===D.wild&&m.sp===D.species&&m.wx===D.wx&&m.evo===D.evo&&m.capture===D.capture)return m;
-  return previewMemo={s,stamp,w:D.wild,sp:D.species,wx:D.wx,evo:D.evo,capture:D.capture,byPeriod:new Map(),ordered:new WeakMap(),nextGap:new Map()};
+  if(m?.stamp===stamp&&m.w===D.wild&&m.sp===D.species&&m.wx===D.wx&&m.evo===D.evo&&m.capture===D.capture&&m.teams===D.endgame565){
+    // The roster key skips in-level XP, but also omits capture settings,
+    // the current battle and temporary buffs. Check these before reusing.
+    const a=m.s;
+    if(a===s||s._calcSig&&a._calcSig===s._calcSig&&a.huntCapture===s.huntCapture&&
+       ['capture505','rst','buffs'].every(k=>a[k]===s[k]||JSON.stringify(a[k])===JSON.stringify(s[k]))){
+      if(m.rescue516&&a.items!==s.items&&JSON.stringify(a.items)!==JSON.stringify(s.items))m.rescue516.clear();
+      m.s=s;
+      return m;
+    }
+  }
+  return previewMemo={s,stamp,w:D.wild,sp:D.species,wx:D.wx,evo:D.evo,capture:D.capture,teams:D.endgame565,byPeriod:new Map(),ordered:new WeakMap(),nextGap:new Map()};
 }
 let delay312=0,change312='all',owner312=null;
 function waitTabs312(view){
@@ -8417,7 +8428,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const rescue516=(srcRows,filt)=>{
     // Delayed comparisons are a different departure and target list.
     if(delay312||!owner||PCP.ugOwner(SNAP)!==owner)return null;
-    const key='r516|'+WPERIOD+'|'+WREG+'|'+filt+'|'+rewind+'|'+(shIdx?.sig||'');
+    const key='r516|'+WPERIOD+'|'+WREG+'|'+filt+'|'+rewind+'|'+(shIdx?.sig||'')+'|'+qItems.map(x=>x.uid).join(',');
     if(memo.rescue516?.has(key))return memo.rescue516.get(key);
     memo.rescue516??=new Map();
     const openRegIds=openRegions.map(([rg])=>rg);
@@ -12028,7 +12039,8 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     JSON.stringify(SNAP.pen734?.aid)!==JSON.stringify(s.pen734?.aid)||
     JSON.stringify(SNAP.eggs||[])!==JSON.stringify(s.eggs||[]));
   const idlePanel583=Date.now()-lastPanelInput583>=180000;
-  const throttle590=src==='live572'&&(HEAVY_PLAN_TABS572.has(TAB)||idlePanel583);
+  // Wild encounters and catch settings remain live while the player waits.
+  const throttle590=src==='live572'&&TAB!=='wild'&&(HEAVY_PLAN_TABS572.has(TAB)||idlePanel583);
   const stable590=SNAP&&!resolverChanged749&&!breedChanged749&&!document.hidden&&src!=='manual'&&!checklistChanged638&&(!calcChanged||throttle590)&&!fundamentalChange572(SNAP,s,TAB);
   if(stable590&&TAB==='ug'&&!fullRun){
     // No separate five-minute timer for ordinary growth. Preserve the new
