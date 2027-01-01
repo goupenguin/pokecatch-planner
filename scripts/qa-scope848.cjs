@@ -38,6 +38,9 @@ const groups=[
    units:['away783','resume498'],browser:bothEngines('away783','hold847')},
   {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker)\.js$|^tests\/(?:wild|hunt)/,
    units:['wild842','wild690'],browser:bothEngines('wild690','wild849')},
+  {name:'feeding',files:/^chrome\/(?:game|calc|core|farm150|save-worker)\.js$|^tests\/(?:feed|candy|lines441|doses)/,
+   units:['feed759','feedcost554'],
+   browser:bothEngines('feed851')},
   {name:'sync',files:/^chrome\/(?:sync|bg|core|game|app|save-worker|idle416|drive-auto)\.js$|^tests\/(?:sync|plan664)/,
    units:['sync700-queue','plan664-sync'],browser:[['plan664-sync',{}]]}
 ];
@@ -55,7 +58,7 @@ function browser(plan){
     for(const k of ['ENGINE407','ENGINES','GROWTH82','FLIGHT762','COLD709','BRIDGE848','DISPATCH848','RECOVER612','EXT517'])
       delete env[k];
     Object.assign(env,opts);
-    if(name.startsWith('ug')){
+    if(name.startsWith('ug')||name.startsWith('feed')){
       env.PCP_CLIENT??='0640';
       if(!fs.existsSync(path.join(env.PCP_DIST633||path.join(root,'dist'),'public-'+env.PCP_CLIENT+'-app.js')))
         throw Error('Missing pinned public client for '+name+'. Set PCP_DIST633 and PCP_CLIENT.');
