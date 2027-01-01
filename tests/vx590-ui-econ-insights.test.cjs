@@ -50,10 +50,15 @@ try {
   console.log('PASS underground: day-only EV, shard remainder, shop states, no goal changes or duplicate notes');
 
   assert.match(advisor(),/暂占 2 · 已扣 1 · 自然到期退费/);
-  assert.match(advisor(),/皮卡丘 120 分钟高需求承诺 · 小火龙 30 分钟高需求承诺 · 杰尼龟 未知需求/);
+  const orders=html=>html.split('<div data-trade-order>').slice(1).map(row=>row.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim());
+  const labels=orders(advisor());
+  assert.equal(labels.length,3);
+  assert.match(labels[0],/^异色皮卡丘 → 随机 120 分钟高需求承诺/);
+  assert.match(labels[1],/^异色小火龙 → 随机 30 分钟高需求承诺/);
+  assert.match(labels[2],/^异色杰尼龟 → 随机 未知需求/);
   assert.doesNotMatch(advisor(),/PRIVATE|必成|onclick|<button/);
   const offer=snap.trade107.offers[0];
-  assert.match(advisor([{...offer,tt:30}]),/皮卡丘 30 分钟高需求承诺/);
+  assert.match(orders(advisor([{...offer,tt:30}]))[0],/^异色皮卡丘 → 随机 30 分钟高需求承诺/);
   for (const o of [{...offer,at:0},{...offer,at:now+1},{...offer,dem:null},{...offer,dem:4}]) {
     const html=advisor([o],[]);
     assert.match(html,/未知需求/);
@@ -63,6 +68,11 @@ try {
   assert.match(expired,/暂占 0 · 已扣 1 · 到期退费待核对/);
   assert.doesNotMatch(expired,/承诺/);
   assert.match(advisor([{...offer,dem:1}],[]),/低需求/);
+  // Older snapshots can carry a game day without all three debit counters.
+  for(const used of [undefined,[],[1,0],[0,null,0],[0,-1,0],[0,1.5,0]]){
+    const old={...snap,trade107:{...snap.trade107,used}};
+    assert.match(PCP_UI570.tradeListingAdvisor(old,{species}),/已扣 待核/);
+  }
   const ledger=PCP.tradeLedger107, demand=PCP.tradeDemand107;
   PCP.tradeLedger107=undefined;
   PCP.tradeDemand107=undefined;
@@ -120,13 +130,14 @@ async function checkUI(engine){
       document.querySelector('#advisor').innerHTML=PCP_UI570.tradeListingAdvisor(snap,{species});
       // Leave one concurrent slot free for the native pre-listing preview.
       snap.trade107.offers.pop();
+      window.testSnap844=snap;
       PCPD.swallow('worker.candy.connect',new TypeError('PRIVATE'));
       document.querySelector('#hub').innerHTML=PCP_UI570.settingsQuickHub(snap);
       window.submits=0;
       document.querySelector('.primary').onclick=()=>window.submits++;
       window.dialog=PCP.tradeDialog428({
         Observer:MutationObserver,idOf:n=>n.classList.contains('give')?25:4,
-        shiny:()=>true,snapshot:()=>snap,active:()=>true,request:async()=>[[25,5,true,.5]],
+        shiny:()=>true,snapshot:()=>testSnap844,active:()=>true,request:async()=>[[25,5,true,.5]],
         load:async()=>[species,{score:{},shinyScore:{25:3,4:1}}]
       });
       dialog.bind(true);
@@ -176,6 +187,14 @@ async function checkUI(engine){
     assert.doesNotMatch(await tip.innerText(),/承诺|%/);
     await page.context().setOffline(false);
     await page.evaluate(()=>{
+      testSnap844.trade107.used=[];
+      window.testSnap844={...testSnap844};
+      dialog.refresh();
+    });
+    assert.doesNotMatch(await tip.innerText(),/已扣 \d/);
+    await page.evaluate(()=>{
+      testSnap844.trade107.used=[1,0,0];
+      window.testSnap844={...testSnap844};
       PCP.tradeLedger107=PCP.tradeDemand107=undefined;
       dialog.refresh();
     });

@@ -77,8 +77,10 @@ function pcpRunPage(){
 }
 function pcpEvery(fn,period,active){
   const now=Date.now();
-  pcpPeriodicJobs.push({fn,period,active,next:now-now%period+period});
+  const job={fn,period,active,next:now-now%period+period};
+  pcpPeriodicJobs.push(job);
   pcpWakePage();
+  return job;
 }
 pcpAppBus588.on(document,'visibilitychange',pcpWakePage);
 (function(){
@@ -10900,52 +10902,77 @@ pcpAppBus588.on(window,'message',e=>{
 });
 
 function tradeGuide107(){
-  const state=SNAP.trade107&&PCP.tradeState107?.(SNAP,D.species);
+  const now=Date.now(),state=SNAP.trade107&&PCP.tradeState107?.(SNAP,D.species,now);
+  const notes=state?PCP.tradeNotes221(SNAP.trade107.offers,now):[];
+  timeTrade759(now,notes);
   const names=a=>a.map(x=>esc(D.species.sp[x.id??x]?.n||('#'+(x.id??x)))).join('、');
   const row=(label,items)=>'<p>'+label+' '+items.length+'/5　'+(names(items)||'暂无')+'</p>';
   const fold=(key,title,content)=>panelFold699(key,title,content,'');
-  const advice=window.PCP_UI570?.tradeListingAdvisor?.(SNAP,D,sprImg,state,fold)||'';
+  const advice=window.PCP_UI570?.tradeListingAdvisor?.(SNAP,D,sprImg,state,fold,now,notes)||'';
   const guide=state?`<details class="card" data-fold="trade107"><summary>心愿与额度 · 普通 ${state.normal.length}/5 · 异色 ${state.shiny.length}/5</summary>
-    ${SNAP.trade107.day?'<p>'+PCP.tradeQuota221(state).join('<br>')+'</p>':'<p>今日异色额度待同步。</p>'}
+    ${window.PCTradeView590?.quotaKnown(SNAP.trade107)?'<p>'+PCP.tradeQuota221(state).join('<br>')+'</p>':'<p>今日异色额度待同步。</p>'}
     ${row('普通',state.normal)}${row('异色',state.shiny)}
     ${state.patterns.length?'<p>彩粉蝶指定花纹 · '+names(state.patterns)+'</p>':''}
     <small>${PCP.tradeRule221}</small><p class="sub">打开游戏「交换 → 异色」可查看挂单时段与未来 48 小时的 NPC 预告。</p>
   </details>`:'<p>打开游戏「交换」页同步心愿单和今日额度。</p>';
-  const notices=!state?'':PCP.tradeNotes221(SNAP.trade107.offers).map((n,i)=>
-    '<p class="'+(n.late?'warn':'sub')+'" data-trade-note759="'+i+'">'+names([n.id])+' · '+esc(n.text)+'</p>').join('')+
-    (state.check.length?'<p class="warn">核对退回 · '+names(state.check)+'，等游戏结算后再使用。</p>':'');
+  const notices=state?.check.length?'<p class="warn">核对退回 · '+names(state.check)+'，等游戏结算后再使用。</p>':'';
   return `<section class="card trade699" data-order="异色交换">
     <h3>异色交换${state?'<small>在途 '+state.concurrentUsed+'/'+state.concurrentMax+'</small>':''}</h3>
     ${notices}${advice||'<p class="sub">没有可推荐的重复个体。</p>'}
   </section>${guide}`;
 }
+// Share the panel clock. An order without a ticking forecast only needs a
+// wake at its commitment or expiry. The existing day switch updates quota.
+let tradeAt759=Infinity,tradeRead759=0,tradeExpiry759=Infinity;
+const tradeJob759=pcpEvery(refreshTradeNotes759,1000,()=>TAB==='trade'&&!!SNAP?.trade107&&Number.isFinite(tradeAt759));
+function timeTrade759(now,notes){
+  let next=Infinity,expiry=Infinity;
+  const t=SNAP?.trade107;
+  for(const [i,o] of (t?.offers||[]).entries()){
+    if(o.expires>now)expiry=Math.min(expiry,o.expires);
+    if(notes[i]?.checkAt>now)next=Math.min(next,notes[i].checkAt);
+    if(o.npc409?.state==='match'&&o.npc409.at>now)next=Math.min(next,now+1000-now%1000);
+  }
+  for(const o of t?.normalOffers||[])if(o.expires>now)expiry=Math.min(expiry,o.expires);
+  tradeRead759=now;tradeExpiry759=expiry;tradeAt759=Math.min(next,expiry);
+  tradeJob759.period=Number.isFinite(tradeAt759)?Math.max(1000,tradeAt759-now):1000;
+  tradeJob759.next=tradeAt759;
+  pcpWakePage();
+}
 function refreshTradeNotes759(){
-  if(TAB!=='trade'||!SNAP?.trade107?.offers?.length)return false;
-  const card=document.querySelector('#main > section.trade699');
-  if(!card)return false;
-  const notes=PCP.tradeNotes221(SNAP.trade107.offers,Date.now());
-  const nodes=card.querySelectorAll(':scope > p[data-trade-note759]');
-  if(nodes.length!==notes.length)return false;
-  for(let i=0;i<notes.length;i++){
-    const n=notes[i],el=nodes[i],cls=n.late?'warn':'sub';
-    const txt=BJTXT(D.species?.sp?.[n.id]?.n||('#'+n.id))+' · '+BJTXT(n.text);
+  if(TAB!=='trade'||!SNAP?.trade107)return;
+  const now=Date.now();
+  if(now>=tradeRead759&&now<tradeAt759)return;
+  const notes=PCP.tradeNotes221(SNAP.trade107.offers,now);
+  if(now<tradeRead759||now>=tradeExpiry759){
+    // A clock boundary changes the bill, never the actual in-flight roster.
+    // Keep the user's open controls, focus and pointer target attached.
+    const status=document.querySelector('#main .trade699 [data-trade-status590]');
+    if(status){
+      const state=PCP.tradeState107(SNAP,D.species,now);
+      const t=document.createElement('template');
+      t.innerHTML=BJTXT(PCP_UI570.tradeStatus590(SNAP,D.species,now,state,notes));
+      const next=t.content.firstElementChild;
+      if(next&&!status.isEqualNode(next))status.replaceWith(next);
+    }
+  }else for(const el of document.querySelectorAll('#main .trade699 [data-trade-note759]')){
+    const n=notes[+el.dataset.tradeNote759];
+    if(!n)continue;
+    const cls=n.late?'warn':'sub',txt=BJTXT(n.text);
     if(el.className!==cls)el.className=cls;
     if(el.textContent!==txt)el.textContent=txt;
   }
-  return true;
+  timeTrade759(now,notes);
 }
-pcpEvery(refreshTradeNotes759,1000,()=>TAB==='trade'&&!!SNAP?.trade107?.offers?.some(o=>o?.npc409));
 function patchTradeCard759(oldEl,freshEl){
-  if(oldEl.childElementCount!==freshEl.childElementCount)return false;
   const a=oldEl.children,b=freshEl.children;
+  if(a.length!==b.length)return false;
+  let status=-1;
   for(let i=0;i<a.length;i++){
-    if(a[i].hasAttribute('data-trade-note759')&&b[i].hasAttribute('data-trade-note759'))continue;
-    if(!a[i].isEqualNode(b[i]))return false;
+    if(a[i].hasAttribute('data-trade-status590')&&b[i].hasAttribute('data-trade-status590'))status=i;
+    else if(!a[i].isEqualNode(b[i]))return false;
   }
-  for(let i=0;i<a.length;i++)if(a[i].hasAttribute('data-trade-note759')){
-    if(a[i].className!==b[i].className)a[i].className=b[i].className;
-    if(a[i].textContent!==b[i].textContent)a[i].textContent=b[i].textContent;
-  }
+  if(status>=0&&!a[status].isEqualNode(b[status]))a[status].replaceWith(b[status]);
   return true;
 }
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=globalThis.browser?B0.storage.local.get('pcpTradeAnno'):B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f,()=>{})}catch(e){report588('trade.read',e)}}
