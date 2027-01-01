@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|IDLE853|长时间 闲置 漏读 控制权 标签页 唤醒 电量 充电 监听器 save stalled|chrome/game.js chrome/hud-health.js scripts/qa-scope848.cjs|tests/owner441.test.cjs tests/away783.test.cjs tests/power492.test.cjs tests/vx600-soak-cdp.test.cjs QA-IDLE853.md|
 |REL93|6.5.93 搜索 预约 闪光狙击 首领减算 喂糖 常用入口|chrome/app.js chrome/core.js chrome/calc.js chrome/game.js|tests/perf850.ui.cjs tests/perf778-engine.test.cjs tests/feed851.ui.cjs tests/candy429.ui.cjs QA-REL93.md|
 |QA851|一键喂糖 经验差 黄线 橙线 红线 库存补回 工坊 停帧|chrome/game.js scripts/qa-scope848.cjs|tests/feed851.ui.cjs tests/qa-scope848.test.cjs QA-FEED851.md|
 |REL92-FEED-SAFE|6.5.92 紧急修复 一键喂糖库存不足时禁用并在首颗糖前复核|chrome/game.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feedthumb551.ui.cjs QA-REL92.md|
