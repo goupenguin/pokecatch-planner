@@ -111,7 +111,8 @@ async function rapidReturn(context){
       }finally{clearTimeout(limit);owner.leave()}
     });
     assert.deepEqual(events,[true,false,true]);
-    console.log('PASS',engine,'return during native Web Lock release, no polling',events);
+    // qa-ui443 expects exactly one terminal PASS per engine.
+    console.log('CHECK',engine,'return during native Web Lock release, no polling',events);
   }finally{await p.close()}
 }
 async function reconnect723(context){
@@ -153,7 +154,7 @@ async function reconnect723(context){
   await Promise.all([a,b].map(p=>p.goto('about:blank')));
   await Promise.all([a,b].map(p=>p.close()));
   assert.deepEqual(errors,[]);
-  console.log('PASS',engine,'offline, foreground handoff, reconnect and userscript reload',after);
+  console.log('CHECK',engine,'offline, foreground handoff, reconnect and userscript reload',after);
 }
 (async()=>{
   const browser=await play[engine].launch({headless:true});
