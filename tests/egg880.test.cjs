@@ -1,6 +1,7 @@
 'use strict';
 // Each synthetic serial has a separate form roll, parent pick and colour.
 const assert=require('node:assert/strict'),{test}=require('node:test'),fs=require('node:fs'),vm=require('node:vm');
+global.self=global;require('../chrome/core');
 function fixture(){
   const colours=[.14,.145,.070,.003,.14,.2,.06,.05,.04,.06,.06,.06,.06,.06,.06];
   const roll=(domain,k,slot)=>{
@@ -9,7 +10,7 @@ function fixture(){
     if(slot===1)return [0,1,4].includes(k)?.75:.25;
     return colours[k]??.9;
   };
-  const PCP={mkRoll:()=>roll,eggRoll105:(_,seed,k)=>k<colours.length?k:null};
+  const PCP={dittoCompare880:global.PCP.dittoCompare880,mkRoll:()=>roll,eggRoll105:(_,seed,k)=>k<colours.length?k:null};
   vm.runInNewContext(fs.readFileSync(require.resolve('../chrome/pichu.js'),'utf8'),{PCP});
   const parent=(i,s=true)=>({w:'pension',i,s});
   const s={seed:{id:'synthetic',since:1},mons:[parent(26)],eggLaid:0,eggs:[],incubators:4,johtoEgg183:true,belue:0,
@@ -87,4 +88,36 @@ test('EGG880 the egg slot keeps the multiplier recorded when it was laid',()=>{
     s.pen734.mult=mult;
     assert.deepEqual(Array.from(p.eggForecast520(s,key),x=>x.expect),[false,true]);
   }
+});
+test('EGG880 compare the first possible shiny with the same family and berry use',()=>{
+  const {s,render}=fixture();
+  const info=()=>render().match(/data-ditto880[^>]*>([^<]+)/)?.[1]||'';
+  assert.match(info(),/#3 提前到 #1，少等 2 颗/);
+  s.pen734={aid:[],open:1,lay:{shiny:false},mult:1};
+  assert.equal(info(),'');
+  const ditto={i:132,s:1,w:'box',u:'d',r:5};
+  s.mons=[...s.mons,ditto];
+  assert.match(info(),/×1\.25.*#3 提前到 #1，少等 2 颗/);
+  assert.match(info(),/要用靛莓果/);
+  s.belue=1;assert.match(info(),/已含靛莓果/);assert.doesNotMatch(info(),/要用靛莓果/);s.belue=0;
+  s.pen734.autoBelueFrom=1;s.items={'belue-berry':1};
+  assert.match(info(),/等谢米喂靛莓果/);delete s.pen734.autoBelueFrom;
+  s.team=['d'];assert.equal(info(),'');s.team=[];
+  s.pen734.aid=[{id:494}];assert.equal(info(),'');
+  s.pen734.open=2;assert.match(info(),/×1\.3/);
+  s.pen734.aid=[];
+  s.mons=[s.mons[0],{...ditto,r:0}];
+  assert.match(info(),/×1\.05.*仍是 #3/);
+  s.mons=[s.mons[0],{...ditto,r:3}];
+  s.eggLaid=2;
+  assert.match(info(),/仍是 #3.*不用靛莓果/);
+  s.eggLaid=0;
+  for(const extra of [{borrowed:true},{lent:true},{w:'under0'},{w:'candy'},{s:false},{link89:true}]){
+    s.mons=[s.mons[0],{...ditto,...extra}];assert.equal(info(),'');
+  }
+  s.pen734.lay={shiny:true};
+  s.mons=[s.mons[0],{...ditto,w:'pension',penSupport:true,penLay:true}];
+  assert.match(info(),/×1\.25.*少等 2 颗/);
+  for(const extra of [{client641:false},{eggServer:true},{johtoEgg183:false},{eggWait165:1},{eggEstimated165:true},{lockOnly:true}])
+    assert.equal(global.PCP.dittoCompare880({...s,...extra}),0);
 });

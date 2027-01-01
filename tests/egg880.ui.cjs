@@ -72,20 +72,25 @@ async function run(b,engine,w,h){
      const txt=sel=>el.querySelector(sel)?.textContent;
      const row=el.querySelector('[data-spiky457]'),r=row.getBoundingClientRect();
      return {msg:txt('[data-spiky880]'),k:Number(txt('[data-spiky457]')?.match(/#(\d+)/)?.[1]),
-       kind:row.dataset.spiky457,alternate:txt('[data-alt880]'),wide:el.scrollWidth-el.clientWidth,
+       kind:row.dataset.spiky457,alternate:txt('[data-alt880]'),comparison:txt('[data-ditto880]'),wide:el.scrollWidth-el.clientWidth,
        left:r.left,right:r.right,width:innerWidth,helpers:el.querySelectorAll('[data-spiky880]').length};
    });
    assert.equal(info.helpers,1);
    assert(info.wide<=2&&info.left>=-1&&info.right<=info.width+1,JSON.stringify(info));
    if(mode==='lay'){assert.match(info.msg,/产蛋位不加成/);assert(info.k>first)}
    else assert.match(info.msg,/×1\.25/);
+   if(mode!=='mixed'){
+     assert.match(info.comparison,new RegExp('提前到 #'+first+'，少等 [1-9]'));
+     assert.match(info.comparison,mode==='lay'?/加入异色百变怪辅助（×1\.25）/:/当前辅助/);
+     assert.match(info.comparison,mode==='active'?/已含靛莓果/:/要用靛莓果/);
+   }
    if(mode==='mixed'){
      assert(info.k>first);assert(info.alternate.includes('#'+first+' '));
    }else if(mode!=='lay'){
      assert.equal(info.k,first);assert.equal(info.kind,needs?'needed':'active');
      assert.equal(!!info.alternate,mode==='reverse','only mixed rosters offer a second projection');
    }
-   if(mode==='helper'||mode==='mixed'){
+   if(mode==='helper'||mode==='mixed'||mode==='lay'){
     await helper.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
     await p.waitForTimeout(130);
     await photo(screen+'-'+mode);

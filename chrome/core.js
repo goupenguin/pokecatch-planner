@@ -5607,6 +5607,27 @@ const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,ber
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 G.PCP.penUntil836=penUntil836;
+// A comparison must leave the other helpers (including twins) in place.
+// Cache only the shortlist. Recheck the team and free slots on every view.
+const shinyDittos880=new WeakMap();
+G.PCP.dittoCompare880=s=>{
+  const x=s?.pen734;
+  if(!s?.client641||!x||x.returning||s.lockOnly||s.eggEstimated165||s.eggWait165||s.eggServer||s.johtoEgg183===false)return 0;
+  if(x.mult>1)return 1;
+  if(!x.lay||!(x.aid.length<x.open)||!s.mons)return 0;
+  let batch=shinyDittos880.get(s.mons);
+  if(!batch){
+    batch=s.mons.filter(m=>+m.i===132&&m.s);
+    shinyDittos880.set(s.mons,batch);
+  }
+  let rank=-1;
+  for(const m of batch){
+    if(m.u==null||m.link89||m.lent||m.borrowed||String(m.u).startsWith('f:')||
+       !(m.w==='box'||m.w==='pension'&&m.penLay&&x.lay.shiny)||s.team?.includes(m.u))continue;
+    rank=Math.max(rank,Math.min(5,Math.max(0,Math.floor(+m.r||0))));
+  }
+  return rank<0?0:penBoost836.eggs[rank+Number(x.aid.some(a=>a.id===494))];
+};
 // Only the visible nursery needs the best Jirachi. A stable roster can
 // reuse it while the game day or the wish receipt changes independently.
 const wishes836=new WeakMap();

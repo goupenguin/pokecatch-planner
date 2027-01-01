@@ -8,7 +8,7 @@ const key=require('../chrome/data/wild.json').key;
 const base=execFileSync('git',['show','7f2b221a:chrome/pichu.js'],{encoding:'utf8',windowsHide:true});
 function load(code){
   let calls=0;
-  const ctx={PCP:{mkRoll(...args){const r=PCP.mkRoll(...args);return (...a)=>{calls++;return r(...a)}}}};
+  const ctx={PCP:{dittoCompare880:PCP.dittoCompare880,mkRoll(...args){const r=PCP.mkRoll(...args);return (...a)=>{calls++;return r(...a)}}}};
   vm.runInNewContext(code.replace('PCP.pichu={','PCP.pichu={spiky183,'),ctx);
   return s=>{
     const before=calls;
@@ -21,12 +21,14 @@ function load(code){
 const f=[load(base),load(fs.readFileSync('chrome/pichu.js','utf8'))];
 const count={cold:[0,0],again:[0,0],change:[0,0],advance:[0,0]},wall=[0,0];
 for(let id=1;id<=48;id++){
- const s={seed:{id,since:10001},eggLaid:17,belue:1,eggProgress:.3,eggs:[],incubators:2,
+ const s={client641:true,seed:{id,since:10001},eggLaid:17,belue:1,eggProgress:.3,eggs:[],incubators:2,
    mons:[{i:26,w:'pension',s:true}],pen734:{mult:1.25,aid:[{id:132,shiny:true,rank:5}],hatch:270,twin:0}};
  if(id%3===1)s.mons.push({i:25,w:'pension',s:false});
  if(id%3===2)s.pen734.twin=20;
  for(const stage of Object.keys(count)){
-   if(stage==='change'){s.belue=3;s.pen734={...s.pen734,mult:1,lay:{shiny:true},aid:[]}}
+   if(stage==='change'){s.belue=3;s.pen734={...s.pen734,open:2,mult:1,lay:{shiny:true},aid:[]};
+     s.mons=[...s.mons,{i:132,w:'pension',s:true,u:'d',r:5,penSupport:true,penLay:true}];
+   }
    if(stage==='advance')s.eggLaid+=5;
    const res=[];
    for(const j of id%2?[1,0]:[0,1]){
