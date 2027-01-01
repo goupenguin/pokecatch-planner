@@ -63,28 +63,44 @@ async function load(){
 }
 // 0.2.9.6：存档快照变了但提醒时刻没变，就不再把几百个闹钟全删了重建
 // P-14：删除 1 分钟轮询 pcp|tick（省下每天 1,440 次无意义后台唤醒），事件本身已按精确时刻 pcp|ev| 调度。
-let RSIG=null,RDEP=null;async function reschedule(){
-  try{await scheduleAlarms588()}catch(e){RDEP=RSIG=null;bgSwallow588('alarms.schedule',e)}
+let RSIG=null,RDEP=null,remRevision884=0,notifyIssue884='';
+async function notifyAccess884(){
+  if(!B.notifications?.create||!B.alarms||B.runtime?.id==='pcplanner-userscript')return 'unavailable';
+  if(B.notifications.getPermissionLevel)try{
+    if(await B.notifications.getPermissionLevel()!=='granted')return 'denied';
+  }catch(e){bgSwallow588('notify.permission',e);return 'unavailable'}
+  return '';
 }
-async function scheduleAlarms588(){if(!B.notifications||!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
+async function reschedule(){
+  try{await scheduleAlarms588()}catch(e){RDEP=RSIG=null;notifyIssue884='schedule';bgSwallow588('alarms.schedule',e)}
+}
+async function scheduleAlarms588(){if(!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
   // Only inputs used by PCR.events affect an alarm. A battle or an
   // underground dispatch never changes a timer by itself.
   const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs),!!data?.mega,Math.floor(now/3600000)]);
   if(dep===RDEP&&RSIG!==null)return;
+  const revision=++remRevision884,stale=()=>BG_PAUSED||rev!==BG_REV||revision!==remRevision884;
+  const access=prefs.notify?await notifyAccess884():'off';
+  if(stale())return;
   // One wakeup serves every event at that instant. An October week in
   // Paris can last 169 hours, so include that next Tuesday as well.
   const want=[];
-  if(prefs.notify)for(const e of PCR.events(snap,prefs,data,now)){
+  if(!access)for(const e of PCR.events(snap,prefs,data,now)){
     if(!(e.at>now)||e.at>now+169*3600000||want.at(-1)?.at===e.at)continue;
     want.push(e);if(want.length===200)break;
   }
-  const sig=rev+'|'+want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(BG_PAUSED||rev!==BG_REV)return;
+  const sig=rev+'|'+want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(stale())return;
   if(all.some(a=>a.name==='pcp|tick'))await B.alarms.clear('pcp|tick');
-  RDEP=dep;
-  if(sig===RSIG)return;RSIG=sig;
-  const keep=new Set(want.map(e=>'pcp|ev|'+e.key));for(const a of all)if(!BG_PAUSED&&rev===BG_REV&&a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
-  if(BG_PAUSED||rev!==BG_REV)return;
-  const have=new Map(all.map(a=>[a.name,a.scheduledTime]));for(const e of want){const n='pcp|ev|'+e.key;if(have.get(n)!==e.at)B.alarms.create(n,{when:e.at})?.catch?.(e=>{RDEP=RSIG=null;bgSwallow588('alarms.event',e)})}}
+  const keep=new Set(want.map(e=>'pcp|ev|'+e.key));
+  for(const a of all)if(!stale()&&a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
+  if(stale())return;
+  const have=new Map(all.map(a=>[a.name,a.scheduledTime])),pending=[];
+  for(const e of want){const name='pcp|ev|'+e.key;if(have.get(name)!==e.at)pending.push(B.alarms.create(name,{when:e.at}))}
+  if(pending.length)await Promise.all(pending);
+  if(stale())return;
+  RDEP=dep;RSIG=sig;
+  if(notifyIssue884==='schedule')notifyIssue884='';
+}
 async function bgNotify(id,opts,rev,snap,kind){
   // Firefox may reject requireInteraction. Keep the same notification id
   // on fallback, and never save a receipt for a rejected request.
@@ -116,15 +132,16 @@ async function fireDue705(job){
   const rev=BG_REV,o=await P('pcpSent');
   if(BG_PAUSED||rev!==BG_REV)return;
   const {snap,prefs,data}=await load();
-  if(BG_PAUSED||rev!==BG_REV||!prefs.notify||!snap)return;
+  if(BG_PAUSED||rev!==BG_REV||!prefs.notify||!snap||await notifyAccess884())return;
+  if(BG_PAUSED||rev!==BG_REV)return;
   const sent=o.pcpSent||{},pending=[];let ch=false;
   const now=Date.now();job.again=false;
   for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){
     if(sent[e.key]||(e.legacyKey&&sent[e.legacyKey])||now-e.at>20*60000)continue;
     const opts={type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent};
-    pending.push(bgNotify('pcp-'+e.key,opts,rev,snap,e.kind).then(ok=>{if(ok){sent[e.key]=now;ch=true}}));
+    pending.push(bgNotify('pcp-'+e.key,opts,rev,snap,e.kind).then(ok=>{if(ok){sent[e.key]=now;ch=true}return ok}));
   }
-  if(pending.length)await Promise.all(pending);
+  if(pending.length){const results=await Promise.all(pending);if(!BG_PAUSED&&rev===BG_REV)notifyIssue884=results.every(Boolean)?'':'failed'}
   for(const k of Object.keys(sent))if(now-sent[k]>3*864e5){delete sent[k];ch=true}
   if(ch)await B.storage.local.set({pcpSent:sent})}
 if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire().catch(e=>bgSwallow588('alarms.fire',e))});
@@ -199,9 +216,37 @@ async function reinject(){if(!await bgActive())return;try{const o=await P('pcpRe
   await ensureAll();bgTimer(ensureAll,4000);bgTimer(ensureAll,15000)}catch(e){bgSwallow588('tabs.reinject',e)}}
 try{B.tabs.onActivated.addListener(i=>{if(BG_PAUSED)return;B.tabs.get(i.tabId).then(ensureTab).catch(e=>bgSwallow588('tabs.get',e))})}catch(e){bgSwallow588('tabs.activate',e)}
 try{B.runtime.onInstalled.addListener(()=>{reinject()})}catch(e){bgSwallow588('install.reinject',e)}
-try{B.runtime.onInstalled.addListener(reschedule);B.runtime.onStartup&&B.runtime.onStartup.addListener(reschedule)}catch(e){bgSwallow588('install.alarms',e)}
-// 规划器里点「发一条测试通知」才会发（用户点的）
-try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='test'&&B.notifications?.create){B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'能看到这条，说明 Windows 右下角通知是通的。',priority:2})}})}catch(e){bgSwallow588('notify.test',e)}
+function resetReminders884(){RDEP=RSIG=null;remRevision884++;return reschedule()}
+try{
+  B.runtime.onInstalled.addListener(resetReminders884);
+  B.runtime.onStartup?.addListener(resetReminders884);
+  B.notifications?.onPermissionLevelChanged?.addListener(resetReminders884);
+  for(const ev of [B.permissions?.onAdded,B.permissions?.onRemoved])
+    ev?.addListener(change=>{if(change?.permissions?.includes('notifications'))resetReminders884()});
+}catch(e){bgSwallow588('install.alarms',e)}
+async function notifyTest884(m){
+  if(!await bgActive())return 'paused';
+  const rev=BG_REV,access=await notifyAccess884();
+  if(access)return access;
+  const {prefs}=await load();
+  if(BG_PAUSED||rev!==BG_REV)return 'paused';
+  if(!prefs.notify)return 'off';
+  if(m.pcp==='test'&&B.notifications?.create){
+    const id='pcp-test-'+Date.now();
+    try{
+      const ack=await B.notifications.create(id,{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'你可以收到规划器的系统通知了。'});
+      if(ack===id){if(notifyIssue884==='failed')notifyIssue884='';return 'accepted'}
+    }catch(e){bgSwallow588('notify.test',e)}
+    notifyIssue884='failed';
+  }
+  return notifyIssue884||'ready';
+}
+try{B.runtime.onMessage.addListener((m,s,send)=>{
+  if((m?.pcp!=='test'&&m?.pcp!=='notify-status')||s?.id!==B.runtime.id||
+    s?.url?.split(/[?#]/,1)[0]!==B.runtime.getURL('planner.html'))return;
+  notifyTest884(m).then(status=>send({status}),e=>{bgSwallow588('notify.status',e);send({status:'failed'})});
+  return true;
+})}catch(e){bgSwallow588('notify.test',e)}
 // Initial scheduling occurs after BG_READY.
 
 // 解压版只能重新载入已替换的本地目录。磁盘版本和当前运行版分开核对。

@@ -5,6 +5,7 @@
   "description": "团战页可直接试算阿尔宙斯。普通捕获能提前配队，当期三种属性揭晓后可比较精英 I 到 V 和异色捕获的胜率，点选任一档，带着原队调整。每球捕获率单列。",
   "permissions": [
     "alarms",
+    "notifications",
     "storage",
     "tabs",
     "scripting",
