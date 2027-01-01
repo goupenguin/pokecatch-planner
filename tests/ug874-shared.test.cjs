@@ -154,3 +154,30 @@ for(const [scope,mode,tier] of [['open','obtainable',eg],['allMega','all',eg.all
   assert.equal(C.bossWin(249,dupTeam,bsh,1000).invalid,true);
   console.log('PASS boss 600/1000 divergence, zone slot-order invariance and invalid team reasons');
 }
+
+{
+  // Use the panel key with real tier state and real form classification.
+  const src=require('node:fs').readFileSync(require.resolve('../chrome/app.js'),'utf8');
+  const key=new Function('C','PCP',src.slice(src.indexOf('function altKey874('),
+    src.indexOf('function bossTrialText874('))+';return altKey874')(C,P);
+  const [a,b]=faces.map(m=>m.i);
+  assert(a&&b&&a!==b);
+  const one=[a,130,149,248,382,144],two=[a,b,149,248,382,144];
+  const k=(party,foe=249,kind='boss')=>key(kind,foe,party.join(','));
+  const reverse=party=>party.slice().reverse();
+  assert(C.isZoneBoss671(249)&&!C.isZoneBoss671(1));
+  C.setTiers(client);
+  assert.equal(k(one),k(reverse(one)));
+  assert.notEqual(k(two),k(reverse(two)),'first active form depends on slot order');
+  assert.notEqual(k(one,1),k(reverse(one),1),'non-zone battle order');
+  assert.notEqual(k(one,'dark','ug'),k(reverse(one),'dark','ug'));
+  const modes=new Set([k(one)]);
+  for(const [tier,chroma] of [[1,false],[5,false],[5,true]]){
+    assert(C.setBattleMode(249,tier,chroma));
+    modes.add(k(one));
+    assert.equal(k(one),k(reverse(one)));
+  }
+  assert.equal(modes.size,4,'ordinary, elite I, elite V, shiny capture have different keys');
+  C.setTiers(client);
+  console.log('PASS zone-only reuse, two distinct forms, tier and capture boundaries');
+}
