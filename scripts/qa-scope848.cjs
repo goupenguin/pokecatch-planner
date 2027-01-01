@@ -33,10 +33,10 @@ const groups=[
      ['ug689-dispatch',{},'quickDenied','cancelAfter','normal','quick4','stop','owner','partial','expiry'],
      ['ug-unify568',{}],['ug689-support',{}]
    ]},
-  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565|elite-earnings|boss-calc584|candy-engine|candy-worker|giant(?:-engine|-worker)?|outcomes|tower(?:-engine)?|training140|turn-order)\.js$|^tests\/(?:league|combat|boss|elite876|opt640|team846)|^scripts\/(?:precompute-endgame|team-)/,
+  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|legend-pace|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565|elite-earnings|boss-calc584|candy-engine|candy-worker|giant(?:-engine|-worker)?|outcomes|tower(?:-engine)?|training140|turn-order)\.js$|^tests\/(?:league|combat|boss|elite876|pad881|opt640|team846)|^scripts\/(?:precompute-endgame|team-)/,
    units:['league848','league541','combat614','boss845','boss863-pair','boss863-render','opt640-view-cache','team846-bloc','team846-candy','team846-live',
-     'tower721-weeks','tower736','outcomes520','night689-candy','arc736-calculator','arc873','elite876'],
-   browser:bothEngines('arc873','elite876')},
+     'tower721-weeks','tower736','outcomes520','night689-candy','arc736-calculator','arc873','elite876','pad881'],
+   browser:bothEngines('arc873','elite876','pad881')},
   {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425|hud-health|grad-view403|render-mode|glue|reminders|wake-lock|diag569|hud-style|action-guard569)\.js$|^tests\/(?:away|hidden|resume|hold847|owner441|control855|receipts485|power492|idle707|vx584-overnight|vx600-soak)/,
    units:['away783','control855','receipts485','resume498','power492','idle707-rest','vx584-overnight-load',
      'wake492','wake693-clock','scheduler492','panel704-start','night723-events'],

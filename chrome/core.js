@@ -240,6 +240,19 @@ function doorFlags445(doors){
   return {377:solved(doors.regirock),378:solved(doors.regice),379:solved(doors.registeel),
     486:solved(doors.regigigas),645:solved(doors.landorus),647:solved(doors.keldeo)};
 }
+// Capture gates missing from the usual battle snapshot. Keep only flags,
+// unlocked key items and Deoxys form numbers. No inventory or battle log.
+function legendFlags881(s){
+  const held=k=>(+s.items?.[k]||0)+(+s.link?.stash?.items?.[k]||0);
+  const items=['auroraticket','adamant-orb','lustrous-orb','griseous-orb','light-stone','dark-stone',
+    'douse-drive','shock-drive','burn-drive','chill-drive','reveal-glass','prison-bottle','gracidea'].filter(k=>held(k)>0);
+  const forms=[386,38601,38602,38603],records=s.elite?.[386]?.cxf;
+  const start=s.adv?.questFrom?.['legend:716'];
+  return {items,cells:held('zygarde-cell')>=100,trainers:s.stats?.byReg?.sinnoh?.trainers>=1000,ko:s.stats?.ko>=30000,
+    eggs:Number.isFinite(start)&&s.stats?.hatched-start>=50,
+    caught:forms.filter(id=>records?.[id]?.caught),won:forms.filter(id=>records?.[id]?.won),
+    aurora:forms.includes(s.aurora?.id)&&/^\d{4}-\d\d-\d\d$/.test(s.aurora?.week)?[s.aurora.week,s.aurora.id]:null};
+}
 // 0.6.40 uses separate guest and support places. Older running tabs keep
 // the old layout until the game has actually migrated the pension.
 const penLevels734=[[60,'slots'],[800,'eggs'],[2500,'support'],[6000,'slots'],[13000,'eggs'],[25000,'slots'],[44000,'eggs']];
@@ -692,7 +705,7 @@ function slim(raw,meta,reuse174=null){
     eggTick:S.pension?.tick||S.updatedAt||S.lastTick||null,
     eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:pen734?.eggs??Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(posted214.includes(S.tradeOut)&&Number.isFinite(+S.tradeOut?.expires)&&+S.tradeOut.expires>0)?Math.round(+S.tradeOut.expires):null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({uid:e.uid,id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,...(e.sd>0?{sd:+e.sd}:{}),...(e.hl>0?{hl:+e.hl}:{}),...(e.two&&Number.isSafeInteger(e.two.k)?{two:{k:e.two.k,bx:!!e.two.bx}}:{}),known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
     story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():Object.keys(S.adv.badges||{}).filter(k=>S.adv.badges[k]),paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k]),
-      doors445:doorFlags445(S.zoneDoors)}:null,
+      ...(client640?{legend881:legendFlags881(S)}:{}),doors445:doorFlags445(S.zoneDoors)}:null,
     training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
     league89:{link:S.link?.to||null,active:S.adv?.league?.reg||null,tiers:Object.fromEntries(['kanto','johto','hoenn','sinnoh','unova','kalos'].map(k=>[k,+S.eliteLeague?.[k]?.t||0]))},

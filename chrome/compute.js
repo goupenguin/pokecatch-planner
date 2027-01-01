@@ -3869,5 +3869,57 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
       if(r.alt){r.alt.bossModel=r.bossModel;r.alt.bossNight=r.bossNight;r.alt.bossWeather=r.bossWeather}
     }
     if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){remember211(slot,jk,r)}return r}finally{DL=0}};
+// A saved helper can only be recovered from this encounter's active loan.
+// Never use the "when they return" team for a pace prediction.
+J.padTeam881=(s,{bid,shiny},ids)=>{
+  const c=C(),rule=shiny?c.BOSSRULE.elite:c.BOSSRULE.legend;
+  if(!Array.isArray(ids)||!ids.length||ids.length>6||new Set(ids.map(String)).size!==ids.length)return [];
+  const allowed=c.bossRoster670(s,bid).byUid;
+  const guest=ids.some(uid=>!allowed.has(String(uid)))?
+    c.zoneTeam164(s,c.raidIds417(s,bid),bid,+shiny).find(m=>m.borrowed):null;
+  const team=ids.map(uid=>allowed.get(String(uid))||(guest&&guest.u===uid?guest:null));
+  return team.every(Boolean)&&c.teamLegal(team,rule)?team:[];
+};
+J.padTrial881=(s,entry,base)=>{
+  const {bid,shiny}=entry,c=C(),sh=sharedShiny(s),mode575={tier:shiny?5:0,chroma:shiny};
+  const rule=shiny?c.BOSSRULE.elite:c.BOSSRULE.legend;
+  const setup=()=>{
+    c.setTiers(s);
+    if(!c.setBattleMode(bid,mode575.tier,shiny))throw Error('当前阶段没有战斗资料');
+  };
+  setup();
+  try{
+    if(base){
+      const team=J.padTeam881(s,entry,base.team);
+      if(team.length!==6)throw Error('请先核对六人队');
+      const sizes=c.bossSizes667(bid,team,sh);
+      if(!sizes)throw Error('精简队复核未完成');
+      let best=base;
+      for(const r of sizes.rows){
+        if(!r.omit.length||!(r.cost>0)||best.ms!=null&&r.cost*1000>=best.ms)continue;
+        best={team:base.team.filter((u,i)=>!r.omit.includes(i)),wins:r.wins,n:4000,ms:r.cost*1000,saved:base.saved};
+      }
+      return best;
+    }
+    // Reuse the interactive boss encounter shortlist and its ordered team.
+    const job={k:'boss',bid,size:6,rule,elite:+shiny,mode575,noUps:1,splitAlt:true};
+    const p=J.run(job,available671(job,s),'pad881');
+    if(p?.quick||p?.partial||p?.budgetLimited||p?.err||p?.invalid)throw Error('配队未算完');
+    setup();
+    const teams=[J.padTeam881(s,entry,p?.team),c.zoneTeam164(s,c.raidIds417(s,bid),bid,+shiny)];
+    let best=null;
+    for(const [i,team] of teams.entries()){
+      if(!team.length||team.length>6||!c.teamLegal(team,rule)||new Set(team.map(m=>String(m.u))).size!==team.length)continue;
+      if(i&&team.length===teams[0].length&&team.every((m,k)=>m.u===teams[0][k].u))continue;
+      const r=c.bossTrials661(bid,team,sh,4000,{lossSteps667:true});
+      const steps=c.throwSteps845(r),t=c.bossTrial674(r);
+      if(t?.n!==4000||t.wins&&!steps)throw Error('计时样本不完整');
+      const ms=steps?c.bossTime514({trial:{wins:t.wins,meanWinSteps:steps}},4):null;
+      if(!best||ms!=null&&(best.ms==null||ms<best.ms))best={team:team.map(m=>m.u),wins:t.wins,n:t.n,ms,saved:!!i};
+    }
+    if(!best)throw Error('暂无可用队伍');
+    return best;
+  }finally{c.setTiers(s)}
+};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);
