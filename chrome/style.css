@@ -1673,6 +1673,7 @@ body #main .home105 button[data-t]:active{filter:brightness(1.35)}
 #wildcard #query506{min-width:0;flex:1;min-height:38px}
 #main #ordinary506 .wild-tabs button{min-height:38px}
 #main #ordinary506 #search506 button{flex:0 0 66px}
+#ordinary506 .ordinary-wait{min-height:6em}
 #main #ordinary506 [data-normal506=book]:enabled{color:#10392e;background:#a0ebc4;border-color:#a0ebc4;font-weight:700}
 #wildcard .switch105 button{min-height:38px}
 #wildcard .wq-list:empty{display:none}

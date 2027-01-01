@@ -8004,14 +8004,16 @@ function canCompare312(view,now){
 // planner. Never scroll the surrounding game or follow subsequent typing.
 function revealWait312(){
   const row=document.querySelector('#wild-results :is(.wild-grid .wild-row summary,.wild-none,.ws-empty)');
-  if(!row)return;
+  revealWildChoice(row,document.querySelector('#hunt-periods [data-hour312]'));
+}
+function revealWildChoice(row,control){
+  if(!row||!control)return;
   const below=Math.ceil(row.getBoundingClientRect().bottom-innerHeight);
   if(below<=0)return;
-  const hour=document.querySelector('#hunt-periods [data-hour312]'),tabs=document.getElementById('tabs');
-  if(!hour)return;
+  const tabs=document.getElementById('tabs');
   const top=tabs&&getComputedStyle(tabs).position==='sticky'?tabs.getBoundingClientRect().bottom:0;
-  // Leave the time controls in reach, even at large text sizes.
-  const move=Math.min(below,Math.floor(hour.getBoundingClientRect().top-top));
+  // Leave the controls in reach, even at large text sizes.
+  const move=Math.min(below,Math.floor(control.getBoundingClientRect().top-top));
   if(move>0)window.scrollBy({top:move,behavior:'instant'});
 }
 function waitClock312(t,now){
@@ -8075,14 +8077,14 @@ function ordinaryPanel506(owner){
   h+='<div class="wild-tabs" role="group" aria-label="普通目标"><button data-normal506="new" aria-pressed="'+(v.mode==='new')+'">首次收录</button><button data-normal506="add" aria-pressed="'+(v.mode==='add')+'">数量 +1</button></div>'+
     '<form id="search506" class="wild-tabs"><input id="query506" aria-label="普通目标" type="search" maxlength="40" enterkeyhint="search" placeholder="名字或编号，留空查全部" value="'+esc0(v.draft)+'"><button type="submit">查找</button></form>'+
     '<small class="sub">普通捕捉看单球概率。'+(v.mode==='add'?'转成经验糖不算新增。':'已有的选「数量 +1」。')+'异色、活动和原预约优先。</small>';
-  if(v.pending||v.worker)return h+'<p role="status">'+(v.pending?'输入完成后自动查找':'正在核对地点和捕捉条件…')+'</p></div>';
+  if(v.pending||v.worker)return h+'<p class="ordinary-wait" role="status">'+(v.pending?'输入完成后自动查找':'正在核对地点和捕捉条件…')+'</p></div>';
   let rows='',count=0;
   for(const [i,r] of v.rows.entries()){
     if(r.at<SNAP.wildN)continue;
     const id=r.formId,clash=WQUEUE.items.find(it=>PCP.ordinaryOverlap506(r,it,D.wild));
     const selected=clash?.normal506&&clash.at===r.at&&clash.formId===id;
     count++;
-    rows+='<article class="wild-row" data-normal-id="'+id+'">'+sprImg(id,false)+'<div><b>'+esc(wildName(id))+'</b>'+
+    rows+='<article class="wild-row" data-normal-id="'+id+'">'+wildFace(id,false,'sm')+'<div><b>'+esc(wildName(id))+'</b>'+
       '<span class="wild-meta">还差 '+(r.at-SNAP.wildN+1)+' 只 · 单球 '+capTxt(r.odds)+'</span>'+
       '<span class="wild-place">'+esc(r.label)+' · 第'+r.part+'段</span>'+
       (r.stage<1?'<small>出现此形态约 '+Math.round(r.stage*100)+'%</small>':'')+
@@ -8112,14 +8114,16 @@ function searchOrdinary506(mode,raw,wait=0,changed=false){
   stopOrdinary506();
   const v=ordinary506={owner,mode,query,draft,rows:[],changed};
   if(wait){
-    v.pending=true;
+    v.pending=true;v.composing=wait<0;
     if(wait>0)v.timer=setTimeout(()=>{
-      if(v===ordinary506&&owner===PCP.ugOwner(SNAP)&&!document.hidden&&document.getElementById('query506')?.value===draft)
-        searchOrdinary506(mode,draft);
+      if(v!==ordinary506||owner!==PCP.ugOwner(SNAP)||document.getElementById('query506')?.value!==draft)return;
+      if(document.hidden){v.pending=false;v.why='查找已暂停。点「查找」继续。';paintOrdinary506();return}
+      searchOrdinary506(mode,draft);
     },wait);
     if(!prev?.pending)paintOrdinary506();
     return;
   }
+  const reveal=!prev||prev.mode!==mode?window.scrollY:null;
   v.snapshot=s;v.queue=WQUEUE;v.started=now;v.until=wildSearchUntil(s,now);
   const done=result=>{
     if(v!==ordinary506)return;
@@ -8131,6 +8135,8 @@ function searchOrdinary506(mode,raw,wait=0,changed=false){
       v.finished=Number.isInteger(result?.scanned);
     }
     paintOrdinary506();
+    if(reveal===window.scrollY&&!document.hidden)revealWildChoice(
+      document.querySelector('#ordinary506 :is(.wild-row,.wild-none)'),document.querySelector('[data-normal506=open]'));
   };
   try{
     if(PCP.manualHunt506(WQUEUE,s,now))return done({why:'已指定异色目标，完成后可再预约普通个体。'});
@@ -8150,7 +8156,7 @@ pcpAppBus588.on(document,'compositionend',editOrdinary506);
 pcpAppBus588.on(document,'submit',e=>{
   if(e.target.id!=='search506')return;
   e.preventDefault();
-  if(ordinary506)searchOrdinary506(ordinary506.mode,document.getElementById('query506')?.value);
+  if(ordinary506&&!ordinary506.composing)searchOrdinary506(ordinary506.mode,document.getElementById('query506')?.value);
 });
 pcpAppBus588.on(document,'click',e=>{
   const el=e.target.closest?.('[data-normal506]');
