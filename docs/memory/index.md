@@ -135,6 +135,7 @@
 |FEED711|FEED680 RANK691 喂糖 升阶 详情 读档延迟 结算 打断 拖动|chrome/game.js|tests/feed711.ui.cjs tests/feed698.ui.cjs tests/frontend-e2e680.ui.cjs QA-FEED711.md|
 |PEN710|培育屋 饲育屋 升级 等级 等阶 靛莓果 产蛋 连点 长按 闪光|chrome/pichu.js chrome/game.js chrome/core.js|tests/pen710-level.test.cjs tests/pen710-feed.ui.cjs tests/plan678-pension.ui.cjs QA-PEN710.md|
 |FR709|好友 借宠 首领 地下 冷启动 预览 超时 更新 刷新捕获 重载 注入|chrome/game.js chrome/core.js chrome/worker.js chrome/bg.js chrome/app.js|tests/fr709-mv3.ui.cjs tests/fr709-picker.ui.cjs tests/fr709-background.test.cjs tests/ug-turbo566.ui.cjs tests/away685.ui.cjs QA-FR709.md|
+|REL869|同号换包 版本倒退 预推送 三端固定下载地址|scripts/release-window.py scripts/classic-build.cjs|tests/release-window.test.py tests/qa-release443.test.cjs QA-REL869.md|
 |REL709|发版 间隔 紧急修复|scripts/release-window.py|tests/release-window.test.py QA-PEN710.md|
 |UG689-P|UG689 地下 换队 好友 支援 联盟 首领 每日团战 箱子 性能|chrome/core.js chrome/game.js|tests/ug689-members.test.cjs tests/ug689-switch.ui.cjs tests/ug-unify568.ui.cjs QA-UG689-P.md|
 |UG689-O|UG689 地下 四队 起层 后续路线 好友 撤回 借宠 单队 性能|chrome/game.js|tests/ug-unify568.ui.cjs QA-UG689-O.md|
