@@ -21,10 +21,13 @@ const DOMAINS = [
     ['node', ['tests/towercf566.official.cjs']]
   ] },
   { id: 'underground', name: '地下极速换队与合排', cmds: [
+    ['node', ['tests/ug-batch848.test.cjs']],
+    ['node', ['tests/ug689-joint.test.cjs']],
     ['node', ['tests/autoswitch565.ui.cjs', 'chromium']],
     ['node', ['tests/joint535.test.cjs']]
   ] },
   { id: 'boss-raid', name: '首领/团战/超级石规则', cmds: [
+    ['node', ['tests/league848.test.cjs', '--all']],
     ['node', ['tests/v06332_565.test.cjs']],
     ['node', ['tests/mega510.official.cjs']]
   ] },
@@ -64,7 +67,7 @@ const DOMAINS = [
 function runOne(cmd, args) {
   return new Promise(resolve => {
     const t0 = Date.now();
-    const child = spawn(cmd, args, { cwd: ROOT, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, { cwd: ROOT, env: process.env, windowsHide:true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { out += d; });
@@ -80,6 +83,7 @@ async function main() {
   const filter = dIdx >= 0 ? new Set(argv[dIdx + 1].split(',').map(s => s.trim()).filter(Boolean)) : null;
 
   const selected = DOMAINS.filter(d => !filter || filter.has(d.id));
+  if(!selected.length||filter&&selected.length!==filter.size)throw Error('Unknown or empty QA domain');
   const queue = [];
   for (const d of selected) for (const [cmd, args] of d.cmds) queue.push({ domain: d.id, name: d.name, cmd, args });
 

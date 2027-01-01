@@ -3328,8 +3328,12 @@ C.theoBossIds=(bid,ids)=>{
 // Compare legal pairs against the actual boss. Other trainers are not ours.
 const dailyPairs=new WeakMap(),recentPairs=new Map();
 C.dailyPair=(snap,bid,locked=new Set())=>{
-  if(!snap?.mons||!D.species||!canEngSim(bid))return null;
-  const key=bid+'|'+JSON.stringify([[...locked].sort(),snap.under?.slots?.map(x=>x.mons),snap.candy?.run?.mons,snap.bossWeather?.[bid]]);
+  if(!snap?.mons||!D.species)return null;
+  // A hit still feeds the four ally simulations. Restore the right moves
+  // before the lookup, even if the chosen pair has not changed.
+  C.ensureTiers(snap);
+  if(!canEngSim(bid))return null;
+  const key=bid+'|'+JSON.stringify([C.bossModel677(snap),[...locked].sort(),snap.under?.slots?.map(x=>x.mons),snap.candy?.run?.mons,snap.bossWeather?.[bid]]);
   let cache=dailyPairs.get(snap);
   if(!cache)dailyPairs.set(snap,cache=new Map());
   if(cache.has(key))return cache.get(key);
@@ -6938,9 +6942,12 @@ function storyBetter(a,b){
 // including bans, transformations and the effective borrowed shiny bonus.
 let leagueMemo689=null;
 C.league89=(s,gyms,tier,region,offers=[])=>{
+  // Both worker entry points share this solver with the panel. Select the
+  // request's rules before compiling either side or consulting the round memo.
+  C.setTiers(s);
   const sh=C.shinyCtx(s),rule=C.BOSSRULE.league,start=Date.now();
   const owner=G.PCP?.ugOwner?.(s),day=G.PCP?.ugDate?.();
-  const scope=JSON.stringify([owner,day,region,tier,!!s.bossNight,s.autoSwitch!==false,C.compat,gyms]);
+  const scope=JSON.stringify([owner,day,C.bossModel677(s),region,tier,!!s.bossNight,s.autoSwitch!==false,C.compat,gyms]);
   if(!owner||!day||leagueMemo689?.scope!==scope||leagueMemo689.profiles.size>512){
     const profiles=new Map(),keys=new WeakMap();
     const profile=unit=>{

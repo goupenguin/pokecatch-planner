@@ -57,7 +57,7 @@ const fixture = `(() => {
   const snap={under:{best:150,slots:[],day:PCP.ugDate(),used:{},regionBlocked:[]},ugStart:150,
     mons:[1,2,3].map(i=>({u:i,i,r:5,s:i===1}))}, ugStartPref602=150;
   const ugGem745='',ugRead709=null,savedRows689=null,historical=false,reviewPlan739=null,wave689=null;
-  const ticket8=null,busy8=false,ready=true,ugUnified568=null,ugUnifiedTask568=null;
+  const ugBatch={job:null,busy:false},ready=true,ugUnified568=null,ugUnifiedTask568=null;
   const mount8=noop, previewUnified568=null, state35=null, saveApplied=0, saveSequence=1;
   const goal='legend', ugPreference=goal, roster=PCP.ugRoster(snap), names={ice:'冰雪洞穴'};
   const species=raidData8.species.sp;

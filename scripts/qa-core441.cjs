@@ -10,6 +10,10 @@ const suite=[
  'nursery422','slot423','aim427'
 ];
 if(new Set(suite).size!==36||suite.length!==36)throw Error('Core test list changed');
+const scope=require('./qa-scope848.cjs');
+const affected=scope.select(scope.changes());
+for(const name of affected.units)if(!suite.includes(name))suite.push(name);
+console.log('Core 36 +',suite.length-36,'regressions for',affected.groups.join(',')||'test selection');
 const limit=Math.max(1,Math.min(6,Math.floor((os.availableParallelism?.()||os.cpus().length)/2)));
 const args=process.argv.slice(2);
 if(args.length>1||args.length===1&&!/^(?:[1-9]|[12]\d|3[0-2])$/.test(args[0])){

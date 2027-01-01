@@ -7,7 +7,7 @@ const path=require('node:path');
 const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-const root=process.cwd(),ext=path.join(root,'chrome');
+const root=process.cwd(),ext=path.resolve(process.env.EXT517||path.join(root,'chrome'));
 const {selected:client,expose}=require('./client673.cjs');
 const prefix='public-'+(client?.id||'0635b'),input=prefix+'-app.js';
 const dist=[process.env.PCP_DIST633,path.join(root,'dist'),
@@ -111,7 +111,7 @@ async function inject(page,transform=source=>source){
         offer8={rows,stamp:roster.stamp(),day:PCP.ugDate(),preference:ugPreference,owner:PCP.ugOwner(s),
           goal:PCP.ugGoal(s),sent:0,done:0};
         await batch8('prepare');
-        return [ticket8?.prepared,note8];
+        return [ugBatch.job?.prepared,note8];
       };
       async function batch8(action){`)
     .replace('function solve161(pk){',`

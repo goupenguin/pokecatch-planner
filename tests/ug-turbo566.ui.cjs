@@ -263,6 +263,24 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   for (const f of JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).content_scripts[0].js) {
     await page.addScriptTag({ path: path.join(extDir, f) });
   }
+  await page.evaluate(()=>{
+    const bays=new WeakMap();
+    for(const key of ['loanTurns689','loanOptions535']){
+      const solve=PCP[key];
+      PCP[key]=(row,...args)=>{
+        bays.set(row.team,row.bay);
+        return solve(row,...args);
+      };
+    }
+    const choose=PCP.jointDepartures689;
+    PCP.jointDepartures689=(...args)=>{
+      const best=choose(...args);
+      if(best)__t566.plan={borrow:best.borrow,teams:best.picks.map((p,i)=>({
+        bay:bays.get(args[2].bases689[i]),team:p.team.map(String)
+      }))};
+      return best;
+    };
+  });
   await page.locator('[data-pcp-ug-toggle]').waitFor({ state: 'visible' });
   await page.locator('[data-pcp-ug-toggle]').tap();
   await page.waitForFunction(() => /路线详情|收起详情/.test(document.querySelector('[data-pcp-ug-toggle]')?.innerText), null, { timeout: 20000 });
@@ -389,9 +407,66 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   assert.equal(flat.length, 3*bays, name + ': all 4 bays filled');
   assert.equal(new Set(flat).size, 3*bays, name + ': no duplicate mons');
   if (kind === 'priorLoan') assert.ok(!flat.includes('f:fA:z1'), name + ': weak prior loan replaced');
-  if (kind !== 'empty') assert.ok(flat.filter(u => u.startsWith('f:')).length >= Math.min(3,bays), name + ': borrowed friends');
+  // A fixed route no longer favours using three loans. Check the actual
+  // proposal against every saved trio, and require real loans for loan tests.
+  const borrowed=flat.filter(u=>u.startsWith('f:'));
+  assert.equal(borrowed.length,st.t.plan.borrow,name+': saved loan count');
+  assert.equal(new Set(st.t.plan.teams.map(r=>r.bay)).size,bays);
+  for(const {bay,team} of st.t.plan.teams){
+    assert.ok(Number.isInteger(bay),name+': missing bay in proposal');
+    assert.deepEqual(st.teams['under:'+bay],team,name+': proposed trio saved in bay '+bay);
+  }
+  if(kind==='empty')assert.equal(borrowed.length,0);
+  if(kind==='clean'||kind==='priorLoan'||doSend==='withdrawAtReady'||doSend==='withdrawBeforeSend')
+    assert.ok(borrowed.length>0,name+': must exercise live loans');
 
-  if (doSend === 'withdrawBeforeSend') {
+  if (doSend === 'staleBridge'||doSend === 'lostBridge'||doSend==='liveBridge') {
+    assert.ok(borrowed.length>0,name+': needs a borrowed card');
+    const reads=await page.evaluate(kind=>{
+      const log=window.__t566;
+      log.clicks=[];
+      document.addEventListener('click',e=>{
+        const btn=e.target.closest('[data-ug-go]');
+        if(btn)log.clicks.push(btn.dataset.ugGo);
+      },true);
+      if(kind!=='liveBridge')real440.Cloud.friends.list.forEach(f=>{f.lend=[]});
+      if(kind==='lostBridge')browser.runtime.sendMessage=async()=>({ok:false,status:'loading'});
+      return window.reads709;
+    },doSend);
+    await send.tap();
+    await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:25000});
+    const state=await page.evaluate(()=>({...window.__t566,reads:reads709,sent:real440.Game.S.under.sent}));
+    if(doSend==='liveBridge'){
+      assert.equal(state.sent,st.sent+bays);
+      assert.equal(state.clicks.length,bays);
+    }else{
+      assert.deepEqual(state.clicks,[],name+': unverified guest must prevent the first click');
+      assert.equal(state.sent,st.sent);
+    }
+    if(doSend!=='lostBridge')assert.ok(state.reads>reads,name+': must read the native roster again');
+  } else if (doSend === 'withdrawAtReady') {
+    await page.evaluate(()=>{
+      const log=window.__t566;
+      log.clicks=[];
+      document.addEventListener('click',e=>{
+        const btn=e.target.closest('[data-ug-go]');
+        if(btn)log.clicks.push(btn.dataset.ugGo);
+      },true);
+      const watch=new MutationObserver(()=>{
+        if(!/已派 0\/4/.test(document.querySelector('[data-pcp-batch8]')?.textContent))return;
+        watch.disconnect();
+        log.faulted=true;
+        window.real440.Cloud.friends.list.forEach(f=>{f.lend=[]});
+      });
+      watch.observe(document.body,{childList:true,subtree:true});
+    });
+    await send.tap();
+    await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:25000});
+    const state=await page.evaluate(()=>({...window.__t566,sent:real440.Game.S.under.sent}));
+    assert.equal(state.faulted,true);
+    assert.deepEqual(state.clicks,[],'a stale guest must stop even the first native click');
+    assert.equal(state.sent,0);
+  } else if (doSend === 'withdrawBeforeSend') {
     await page.evaluate(() => {
       window.__t566.inSend = true;
       window.real440.Cloud.friends.list.forEach(f => { f.lend = []; });
@@ -422,6 +497,15 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   for (const engine of engines) {
     const browser = await pw[engine].launch({ headless: true });
     try {
+      if(process.env.BRIDGE848||process.env.DISPATCH848==='all'){
+        for(const mode of (process.env.BRIDGE848||'staleBridge,lostBridge,liveBridge').split(','))
+          await runScenario(browser,{name:engine+'-'+mode,isolated:true,kind:'cold1',doSend:mode});
+        if(process.env.BRIDGE848)continue;
+      }
+      if(process.env.DISPATCH848){
+        await runScenario(browser,{name:engine+'-withdraw-at-ready',isolated:false,kind:'clean',doSend:'withdrawAtReady'});
+        continue;
+      }
       if(process.env.GROWTH82){
         for(const kind of process.env.GROWTH82.split(','))await runScenario(browser,{name:engine+'-'+kind,isolated:false,kind,doSend:kind==='otherXp'?'dispatch':undefined});
         continue;

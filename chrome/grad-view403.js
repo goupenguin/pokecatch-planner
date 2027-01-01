@@ -2286,7 +2286,11 @@ function controller(makeWorker,url,name,portrait){
     const sameAttempt572=job.kind==='candy'
       ?context?.snap?.candy?.last?.at===job.snap.candy?.last?.at&&!job.snap.candy?.run
       :job.kind==='bloc'&&context?.snap?.bloc?.last?.at===job.snap.bloc?.last?.at&&!job.snap.bloc?.run;
+    // Reserve changes may keep a finished card readable. A different battle
+    // ruleset or Arceus bonus cannot share even a frozen comparison.
     if(el===node&&(job.kind==='candy'||job.kind==='bloc')&&context?.kind===job.kind&&
+       !!context.snap.client640===!!job.snap.client640&&
+       (!job.snap.client640||Number(context.snap.god736?.bonus||0)===Number(job.snap.god736?.bonus||0))&&
        scopeKey(context)===scopeKey(job)&&context.left===job.left&&context.used===job.used&&
        sameAttempt572&&PCP.ugOwner(job.snap)&&!job.snap.lockOnly){
       if(changedKey450===key){

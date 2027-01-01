@@ -24,10 +24,11 @@ function create(before){
     `+towerCode+'return {live,snap,error}').bind(null,PCP,owner);
   const allyCode=part(game,'function allies472(region,bid){','function normPri633(');
   const raid=new Function('PCP','rawSave',allyCode+'const SP={1:1,2:1,3:1,4:1};return allies472("r",17)').bind(null,PCP);
-  const ugCode=part(game,'let prev=before;\n          await wait8(job,()=>{',"},16000,'未收到出发回执")
-    .split('await wait8(job,()=>{')[1];
+  if(!before)new Function("PCP",source("ug-batch"))(PCP);
+  const ugCode=before?part(game,'let prev=before;\n          await wait8(job,()=>{',"},16000,'未收到出发回执")
+    .split('await wait8(job,()=>{')[1]:'return PCP.ugBatch.receipt(job,r,JSON.parse(rawSave()));';
   const ug=new Function('PCP','owner','rawSave','borrow',
-    part(game,'const same8=','const bay8=')+`
+    (before?part(game,'const same8=','const bay8='):'')+`
     const job={owner,day:'day',sent:4,done:1},r={bay:2,team:[12,13,borrow?'f:a:b':14],start:3,guest:borrow?{u:'f:a:b',bonus:5,i:30}:null};
     let prev='';try{`+ugCode+'}catch(e){return e.message}').bind(null,PCP,owner);
   return {counts,PCP,checkpoint,raid,ug,borrowed:fn=>ug(fn,true)};

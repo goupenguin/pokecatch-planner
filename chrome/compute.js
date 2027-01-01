@@ -3272,7 +3272,11 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
       return out;
     };
-    if(!turns)return forTurn(offset,before,prior);
+    // Include losing alternatives: levelling up during a replay can change
+    // which one wins. The replay memo only contains shortlisted actors.
+    const withActors=result=>fixed689?{...result,actors82:[...identities.keys()]
+      .filter(m=>!m.borrowed&&m.l<100).map(m=>String(m.u))}:result;
+    if(!turns)return withActors(forTurn(offset,before,prior));
     const departures689=[];
     for(let turn=0;turn<turns;turn++){
       if(late())return {none:1,budgetLimited:true};
@@ -3307,7 +3311,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
       departures689.push(result);
     }
-    return {...departures689[offset],departures689,...(supply689?{supply689}:{})};
+    return withActors({...departures689[offset],departures689,...(supply689?{supply689}:{})});
   }
   const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
   // The live borrow tab may contain hundreds of cards. A reserve score

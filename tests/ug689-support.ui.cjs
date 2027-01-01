@@ -176,12 +176,12 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
         "const rows=['dark','ancient','crystal','flooded'].map":"const rows=['dark','crystal','volcanic','ancient'].map")
       .replace('return {b,bay,start:1,team',transfer?'return {b,bay,start:150,team':'return {b,bay,start:1,team')
       .replace("await batch8('prepare');",`
-        window.status689=()=>({busy:busy8,note:note8});
+        window.status689=()=>({busy:ugBatch.busy,note:note8});
         window.offer689={pcp:'readSupport689',owner:offer8.owner,day:offer8.day,stamp:offer8.stamp,goal:offer8.goal,rows};
         // A native repaint may clear the injected preview during the async
         // oracle replay. Supply the same synthetic offer at the prepare event.
         const fixture689=offer8;
-        window.prepare689=async()=>{offer8=fixture689;await batch8('prepare');return {ok:ticket8?.prepared,note:note8,picks:ticket8?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
+        window.prepare689=async()=>{offer8=fixture689;await batch8('prepare');return {ok:ugBatch.job?.prepared,note:note8,picks:ugBatch.job?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
         window.current689=()=>({snapshot:snapshot20(),stamp:PCP.ugRoster(undergroundSnap106(snapshot20())).stamp(),fl:snapshot20()?.ugLend440,owner:PCP.ugOwner(snapshot20())});
         return offer689;`)
       );
@@ -274,6 +274,7 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
     }
     const all=prepared.picks.flatMap(r=>r.team);
     assert.equal(new Set(all).size,12);
+    assert.equal(all.filter(u=>u.startsWith('f:')).length,result.borrow);
     if(arceus)assert.equal(all.filter(u=>['m10','m35','m36','m37','m38'].includes(u)).length,1);
     assert(!all.includes('f:guest3:p0')&&!all.includes('f:guest1:p0'));
     assert(all.filter(u=>u.startsWith('f:guest3:')).length<=1);
