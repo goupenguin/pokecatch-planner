@@ -10,8 +10,8 @@ async function run(browser,width,height){
     await page.addScriptTag({url:'http://localhost/save-worker.js'});
     const t=await page.evaluate(()=>{
       const worker={PCP};__pcpCreateSaveProcessor(worker);
-      window.count850={regions:0,picks:0,shots:0};
-      for(const [fn,key] of [['predictWildRegions','regions'],['wildPicks690','picks'],['wildCatcher505','shots']]){
+      window.count850={regions:0,picks:0,shots:0,dex:0,index:0,find:0};
+      for(const [fn,key] of [['predictWildRegions','regions'],['wildPicks690','picks'],['wildCatcher505','shots'],['wildRegistered','dex'],['wildShinyIndex','index'],['wildFind842','find']]){
         const orig=PCP[fn];PCP[fn]=function(...args){count850[key]++;return orig.apply(this,args)};
       }
       const first=structuredClone(current690);
@@ -63,12 +63,23 @@ async function run(browser,width,height){
     await tap('[data-ws-follow] [data-wq-add]');await loc('.ws-board [data-wperiod="1"][data-state=booked]').waitFor();
     const two=await queue();assert.equal(two[0].uid,one.uid);assert.equal(two[1].at,6021);
     assert.equal(two[1].formId,20101);
+    if(!measure){
+      const progress=await page.evaluate(()=>({wildPace:{...current690.wildPace,at:Date.now()-70000}}));
+      // Buff and pace expire within a single minute. Neither expiry changes the save signature.
+      for(const [expiry,patch] of [[10000,{buffs:{shiny:{until:t+10000,key:'starf-berry'}}}],[20001,progress]]){
+        await page.clock.setFixedTime(t+expiry-1);await send(30+expiry,patch);
+        await reset();await page.clock.setFixedTime(t+expiry);await send(31+expiry,patch);
+        assert((await read()).regions>0,'stale forecast at '+expiry);
+        const live=await current();await send(32+expiry,patch,'cold');
+        assert.deepEqual(await current(),live,'expiry differs from a cold forecast');
+      }
+    }
     await page.clock.setFixedTime(t+183000);
     await send(18,{wildN:5011});
     const idle=await current();
     console.log(engine,width,JSON.stringify({stable,repeat,idleDeferred:idle.deferred}));
     if(measure)return;
-    assert.deepEqual(stable,{regions:0,picks:0,shots:0});
+    assert.deepEqual(stable,{regions:0,picks:0,shots:0,dex:0,index:0,find:0});
     assert.deepEqual(repeat,stable);
     assert.equal(idle.deferred,false,'hidden cooldown held live wild progress');
     assert.match(await loc('.wq-row.active').innerText(),/还差 24 只/);
@@ -91,6 +102,60 @@ async function run(browser,width,height){
       await send(serial++,patch,'manual');
     }
     assert.equal((await current()).booked.length,0);
+    // Verify that a fresh search survives live saves without losing composition or its explanation.
+    const notify=now=>page.evaluate(now=>{
+      const newValue=PCP.wildLockQueueClear({now});
+      for(const f of storageListeners690)f({pcpWildLockQueue:{newValue}},'local');
+    },now);
+    await notify(t-1000);await send(serial++,{},'manual');
+    assert.equal(await loc('[data-wq-count]').innerText(),'2','a stale tab cleared newer bookings');
+    await tap('[data-ws-toggle=ws-queue]');await loc('#ws-queue .wq-row').waitFor();
+    assert.deepEqual(await page.locator('#ws-queue .wq-row').evaluateAll(nodes=>nodes.map(n=>+n.dataset.wqAt)),[5034,6021]);
+    await tap('[data-ws-toggle=ws-queue]');
+    await notify(t+183000);
+    await page.evaluate(()=>testStore.pcpWildLockQueue=PCP.wildLockQueueClear());
+    await page.clock.setFixedTime(t+190000);
+    const snap=await page.evaluate(()=>({wildPace:{...current690.wildPace,at:Date.now()}}));
+    await send(serial++,snap,'manual');await loc(first).waitFor();
+    const track=async(selector,query)=>{
+      await loc(selector).fill(query);
+      await page.waitForTimeout(120);
+      return loc(selector).evaluateHandle(input=>{
+        input.focus();input.setSelectionRange(1,2);
+        const state={input,blur:0};input.addEventListener('blur',()=>state.blur++);return state;
+      });
+    };
+    const checkFocus=async ref=>assert.deepEqual(await ref.evaluate(({input,blur})=>[input.isConnected,
+      input===document.activeElement,blur,input.selectionStart,input.selectionEnd]),[true,true,0,1,2]);
+    for(const query of ['阿尔宙斯','喷火驼']){
+      const ref=await track('#wild-search',query);
+      const result=loc('#wild-nearest842 .ws-match842');await result.waitFor();
+      const text=await result.innerText(),btn=await loc('#wild-nearest842 button').elementHandle();
+      assert.match(text,query==='阿尔宙斯'?/已解锁的野生路线里没有/:/还差 30 只/);
+      await reset();for(let i=0;i<5;i++)await send(serial++,snap);
+      assert.equal(await result.innerText(),text);assert.equal((await read()).find,0);
+      assert(await btn.evaluate(n=>n.isConnected));await checkFocus(ref);
+      if(query==='喷火驼'){
+        const move={wildN:5006,wildPace:{...snap.wildPace,n:5006}};
+        await send(serial++,move);await send(serial++,move);
+        assert.equal((await read()).find,1);
+        assert.match(await result.innerText(),/还差 29 只/);await checkFocus(ref);
+        await tap('[data-book842]');await loc('.wq-row.active').waitFor();
+        assert((await read()).find>=2,'booking skipped a final check');
+        const [booked]=await queue();
+        assert.deepEqual([booked.startN,booked.at,booked.formId],[5006,5034,322]);
+      }
+    }
+    for(const [tab,selector] of [['dex','#dex-find'],['box','#q']]){
+      await page.evaluate(to=>postMessage({pcp:'jump',to},location.origin),tab);
+      await loc(selector).waitFor();const ref=await track(selector,'呆火');
+      for(let i=1;i<=3;i++){
+        const mons=await page.evaluate(()=>structuredClone(current690.mons));mons[0].l+=i;
+        await send(serial++,{dexCaught:[i],mons});
+        await checkFocus(ref);assert.equal(await loc(selector).inputValue(),'呆火');
+      }
+    }
+    console.log(engine,width,'expiry, input, live booking, dex and box passed');
     assert.equal(await page.evaluate(()=>saveWrites),0);
     assert.deepEqual(errors,[]);
   }finally{await page.close()}

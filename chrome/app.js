@@ -6203,6 +6203,13 @@ function wildBadge(id,myth=false){
 }
 const WILD_PAGE_SIZE=12;
 let wildView=null,wildQuery='',wildPage=0;
+// The worker key covers roster, dex and trainer. Encounter and capture
+// settings may change independently, even when no monster changed level.
+function sameWildInputs850(a,s){
+  return a===s||!!(s?._calcSig&&a?._calcSig===s._calcSig&&a.wildN===s.wildN&&
+    a.huntCapture===s.huntCapture&&a.story?.unlocked===s.story?.unlocked&&PCP.ugOwner(a)===PCP.ugOwner(s)&&
+    ['capture505','rst','buffs','wildPace'].every(k=>a[k]===s[k]||JSON.stringify(a[k])===JSON.stringify(s[k])));
+}
 let nearest842=null;
 function stopFind842(){
   clearTimeout(nearest842?.timer);nearest842?.worker?.terminate();nearest842=null;
@@ -6217,8 +6224,10 @@ function findText842(){
   const now=Date.now(),first=v.result.rows?.[0];
   // A battle can advance while the player is reading the result. Recheck
   // just this encounter, never the entire horizon on a passive update.
-  if(first&&v.until>now&&(v.snapshot!==SNAP||v.queue!==WQUEUE)&&v.checked!==SNAP&&SNAP.wildN>=v.snapshot.wildN){
-    v.checked=SNAP;
+  if(v.snapshot!==SNAP&&sameWildInputs850(v.snapshot,SNAP))v.snapshot=SNAP;
+  if(first&&v.until>now&&(v.snapshot!==SNAP||v.queue!==WQUEUE)&&
+     (v.checked!==SNAP||v.checkedQueue!==WQUEUE)&&SNAP.wildN>=v.snapshot.wildN){
+    v.checked=SNAP;v.checkedQueue=WQUEUE;
     const live=PCP.wildFind842(SNAP,D.wild,D.species,D.wx,D.capture,D.evo,WQUEUE,{id:v.id,only:first,now});
     if(live.rows[0]){
       v.result=live;v.snapshot=SNAP;v.queue=WQUEUE;v.rechecked=true;
@@ -6274,7 +6283,9 @@ function searchWild842(id=0,extend=false,wait=0){
     const current=v.snapshot=SNAP;
     v.queue=WQUEUE;
     const now=Date.now();
-    v.until=Math.min(now+60000,...Object.values(current.buffs||{}).map(b=>b?.until).filter(t=>t>now));
+    const expires=[...Object.values(current.buffs||{}),...Object.values(current.roam?.at||{})].map(b=>b?.until);
+    if(current.wildPace)expires.push(current.wildPace.at+90001);
+    v.until=Math.min(now+60000,(Math.floor(now/3600000)+1)*3600000,...expires.filter(t=>t>now));
     const done=result=>{
       if(v!==nearest842)return;
       v.worker?.terminate();v.worker=null;
@@ -7848,17 +7859,14 @@ function previewFor(s,now,pace,timed,shIdx){
     timed,pace?.at,pace?.ms,active(s.buffs),active(s.roam?.at),s.patternZone].join('|');
   const m=previewMemo;
   if(m?.stamp===stamp&&m.w===D.wild&&m.sp===D.species&&m.wx===D.wx&&m.evo===D.evo&&m.capture===D.capture&&m.teams===D.endgame565){
-    // The roster key skips in-level XP, but also omits capture settings,
-    // the current battle and temporary buffs. Check these before reusing.
     const a=m.s;
-    if(a===s||s._calcSig&&a._calcSig===s._calcSig&&a.huntCapture===s.huntCapture&&
-       ['capture505','rst','buffs'].every(k=>a[k]===s[k]||JSON.stringify(a[k])===JSON.stringify(s[k]))){
+    if(sameWildInputs850(a,s)){
       if(m.rescue516&&a.items!==s.items&&JSON.stringify(a.items)!==JSON.stringify(s.items))m.rescue516.clear();
       m.s=s;
       return m;
     }
   }
-  return previewMemo={s,stamp,w:D.wild,sp:D.species,wx:D.wx,evo:D.evo,capture:D.capture,teams:D.endgame565,byPeriod:new Map(),ordered:new WeakMap(),nextGap:new Map()};
+  return previewMemo={s,stamp,owner,shIdx,w:D.wild,sp:D.species,wx:D.wx,evo:D.evo,capture:D.capture,teams:D.endgame565,byPeriod:new Map(),ordered:new WeakMap(),nextGap:new Map()};
 }
 let delay312=0,change312='all',owner312=null;
 function waitTabs312(view){
@@ -8001,8 +8009,9 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     return estimates.get(n);
   };
   const etaLabel=n=>etaFor(n)?.text||'测速中';
-  const shIdx=PCP.wildShinyIndex?PCP.wildShinyIndex(SNAP):null;
-  const ownC=new Set((SNAP.dexCaught||[]).map(Number));
+  const prior=SNAP._calcSig&&previewMemo?.s._calcSig===SNAP._calcSig&&
+    previewMemo.owner===PCP.ugOwner(SNAP)&&previewMemo.sp===D.species?previewMemo:null;
+  const shIdx=prior?.shIdx??PCP.wildShinyIndex?.(SNAP);
   const now=Date.now(),buff=PCP.wildShinyBuff(SNAP,now);
   const n0=SNAP.wildN;
   if(!Number.isSafeInteger(n0)||n0<0){
@@ -8021,8 +8030,9 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const wantRegs=new Set(WREG==='all'?openRegions.map(x=>x[0]):[WREG]);
   if(C&&C.reg)wantRegs.add(C.reg);
   const wxFn=(ci,nm,indoor,t=now)=>PCP.wildSky(ci,nm,indoor,t,SNAP.roam,D.wx);
-  const registered=PCP.wildRegistered(D.species,SNAP);
   const forecast=PCP.wildForecast(R,n0,W,SNAP,pace,now);
+  const memo=previewFor(SNAP,now,pace,forecast.timed,shIdx);
+  const registered=memo.registered=prior?.registered??PCP.wildRegistered(D.species,SNAP);
   const regRate=reg=>PCP.wildRate(W.shinyRate||1/2048,PCP.wildRegionDone(D.species.regions?.[reg],registered),buff);
   const viewQ=normQueueUi(WQUEUE,WLOCK),queueOwner=SNAP.seed.since+':'+SNAP.seed.id;
   const qItems=viewQ.items=viewQ.items.filter(it=>!it.seed||it.seed===queueOwner);
@@ -8033,7 +8043,6 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     else WPERIOD=0;
   }else wildEdit=null;
   const buffCache=new Map();
-  const memo=previewFor(SNAP,now,pace,forecast.timed,shIdx);
   const shot=memo.shot??=PCP.wildCatcher505(SNAP,W,D.species,D.capture,{R});
   // The game can still throw under its normal rules when shiny priority is off.
   // Sniping requires both switches, including when an older snapshot lacks huntCapture.
@@ -8504,7 +8513,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   ${eggHints()}
   ${specialIndex()}${questProgress(SNAP)}
   <details id="shine-atlas" data-fold="shine-atlas"><summary>闪光难度表 · 全形态</summary><div class="atlas-body"></div></details>
-  <details data-fold="rotom-extra"><summary>洛托姆时段详情</summary>${rotomPreview(R,W,now)}${rotomWindows(chList,ph,wxFn,new Set([...ownC,...(SNAP.dexLost||[])]))}</details>
+  <details data-fold="rotom-extra"><summary>洛托姆时段详情</summary>${rotomPreview(R,W,now)}${rotomWindows(chList,ph,wxFn,new Set([...(SNAP.dexCaught||[]).map(Number),...(SNAP.dexLost||[])]))}</details>
   <details class="why" data-fold="wild-help"><summary>预测和锁定规则</summary>
   <p>期数按当前地区显示。各地剩余只数以列表为准，图鉴集齐后该地区闪光率翻倍。点名字看进章时机和进化概率。</p>
   <p>时间按北京时间显示。按最近遇怪速度预测昼夜、天气和轮换。换图、变速或续吃树果会改变预计时间。默认只看按野生序号和预计到达时的加成能抓到的目标。进化形态、时间和捕捉设置变化会影响结果。未测速时按当前条件估算，金果概率仅供比较。</p>
@@ -9468,9 +9477,9 @@ function box(){
     const line=mvChip+(roles.length?roles.map(x=>`<span class="rchip ok">✔ ${esc(x)}</span>`).join(''):'<span class="rchip idle">未入选推荐队</span>')+lk.map(x=>`<span class="rchip need">⬆ ${esc(x)}</span>`).join('');
     return `<div class="bcard" data-name="${esc(nm(m.i))}">${monTag(m)}<strong class="box-score">${scoreLabel(scores.get(m.u))}</strong><div class="bline">${line}</div>${PCP.skills98.rows[m.i]?'<details style="grid-column:1/-1"><summary>技能方案</summary>'+stored94(m)+'</details>':''}<details data-box-care="${esc(m.u)}"><summary>培养详情</summary></details></div>`};
   return `<section class="card" data-order="我的宝可梦"><h3>我的宝可梦 · ${SNAP.mons.length}</h3>
-    <div class="boxctl"><label>筛选 <select id="boxf">${boxSource699?'<option value="source699" selected>进化前身 · '+(boxSource699.shiny?'异色':'普通')+esc(nm(boxSource699.id))+'</option>':''}<option value="all"${BOXF==='all'?' selected':''}>全部</option><option value="grow"${BOXF==='grow'?' selected':''}>还能变强的</option><option value="used"${BOXF==='used'?' selected':''}>被配队用到的</option><option value="idle"${BOXF==='idle'?' selected':''}>闲置的</option><option value="surplus679"${BOXF==='surplus679'?' selected':''}>多余重复闪</option></select></label>
+    <div class="boxctl"><input id="q" placeholder="搜索名字、编号或招式名"><label>筛选 <select id="boxf">${boxSource699?'<option value="source699" selected>进化前身 · '+(boxSource699.shiny?'异色':'普通')+esc(nm(boxSource699.id))+'</option>':''}<option value="all"${BOXF==='all'?' selected':''}>全部</option><option value="grow"${BOXF==='grow'?' selected':''}>还能变强的</option><option value="used"${BOXF==='used'?' selected':''}>被配队用到的</option><option value="idle"${BOXF==='idle'?' selected':''}>闲置的</option><option value="surplus679"${BOXF==='surplus679'?' selected':''}>多余重复闪</option></select></label>
     <label>排序 <select id="boxsort"><option value="base"${BOXSORT==='base'?' selected':''}>基础分</option><option value="training"${BOXSORT==='training'?' selected':''}>培养分</option><option value="fav"${BOXSORT==='fav'?' selected':''}>收藏优先</option><option value="level"${BOXSORT==='level'?' selected':''}>等级</option><option value="rank"${BOXSORT==='rank'?' selected':''}>等阶</option><option value="dex"${BOXSORT==='dex'?' selected':''}>图鉴编号</option><option value="family"${BOXSORT==='family'?' selected':''}>进化家族归拢</option><option value="recent"${BOXSORT==='recent'?' selected':''}>最近获得</option><option value="shiny"${BOXSORT==='shiny'?' selected':''}>异色</option><option value="name"${BOXSORT==='name'?' selected':''}>名字</option><option value="rarity"${BOXSORT==='rarity'?' selected':''}>稀有度</option></select></label>
-    <input id="q" placeholder="搜索名字、编号或招式名"></div>
+    </div>
     <div class="bgrid" id="boxg"></div><div id="box-pages" class="score-pages"></div></section>`}
 
 // ---------- 新捉到 / 新石头提示 ----------
@@ -11236,7 +11245,7 @@ function compact91(main){
   }
   if(TAB==='wild'){
     const q=one('[data-wq-panel]');
-    if(q&&q.parentElement)q.parentElement.prepend(q);
+    if(q&&q.parentElement?.firstElementChild!==q)q.parentElement.prepend(q);
   }
 }
 // Keep the actual card elements registered by arrangeCards. Replacing a
@@ -11335,8 +11344,40 @@ function keepImages503(host,fresh){
     if(old&&old.isEqualNode(img))img.replaceWith(old);
   }
 }
+// Refocusing a replacement input can dismiss the IME. Keep its ancestors
+// attached while updating their siblings. A changed layout uses normal paint.
+function keepSearch850(old,fresh,input){
+  if(!input||!old.contains(input))return false;
+  const next=fresh.querySelector('#'+input.id);
+  if(!next||next.placeholder!==input.placeholder||next.type!==input.type||
+     (input.id==='wild-search'&&next.value!==input.value))return false;
+  const pairs=[];
+  for(let a=input,b=next;a!==old||b!==fresh;a=a.parentElement,b=b.parentElement){
+    const p=a.parentElement,q=b.parentElement;
+    if(!p||!q||!p.cloneNode(false).isEqualNode(q.cloneNode(false)))return false;
+    pairs.push([a,b]);
+  }
+  for(const [a,b] of pairs){
+    for(const side of ['previousSibling','nextSibling']){
+      let prev=a[side],node=b[side];
+      while(prev||node){
+        const x=prev?.[side],y=node?.[side];
+        if(!node)prev.remove();
+        else if(!prev)a.parentNode[side==='previousSibling'?'prepend':'append'](node);
+        else if(!prev.isEqualNode(node)){
+          if(prev.nodeType===1&&node.nodeType===1)keepImages503(prev,node);
+          prev.replaceWith(node);
+        }
+        prev=x;node=y;
+      }
+    }
+  }
+  return true;
+}
 function paintPage503(main,html,sameContext){
-  if(!sameContext||!MAINHTML||!main.firstChild){
+  const active=document.activeElement;
+  const search=sameContext&&(TAB==='wild'&&active?.id==='wild-search'||TAB==='dex'&&active?.id==='dex-find')?active:null;
+  if(!sameContext||!MAINHTML&&!search||!main.firstChild){
     main.innerHTML=html;
     for(const n of main.children)n._raw578=n.outerHTML;
     return;
@@ -11376,7 +11417,8 @@ function paintPage503(main,html,sameContext){
     if(fresh===next&&retained)node=retained;
     else if(old&&!taken.has(old)){
       if(old.tagName==='DETAILS'&&fresh.tagName==='DETAILS'&&k&&fresh.dataset.fold!=='daily86')fresh.open=old.open;
-      if(k==='fold:checks520'||k==='fold:forecast558'||(raw578&&old._raw578===raw578)||old.isEqualNode(fresh)||
+      if(k==='fold:checks520'||k==='fold:forecast558'||(MAINHTML&&raw578&&old._raw578===raw578)||old.isEqualNode(fresh)||
+         (search&&old.nodeType===1&&fresh.nodeType===1&&keepSearch850(old,fresh,search))||
          (TAB==='trade'&&k==='ord:异色交换'&&patchTradeCard759(old,fresh))){
         node=old;
         if(k==='fold:forecast558'&&old.open)drawForecast558(old.querySelector('[data-forecast558]'));
@@ -11485,7 +11527,7 @@ function paintMain(html,same){
   if(raidActions)main.querySelector('#actions440')?.replaceWith(raidActions);
   if(TAB==='ug'||TAB==='rem'||TAB==='home')loadLocalSummary(main);
   if(TAB==='dex'){const input=main.querySelector('#dex-find');if(input)input.value=dexQuery}
-  if(TAB==='box'){fillBox();const q=main.querySelector('#q');if(q)q.parentElement.prepend(q)}
+  if(TAB==='box')fillBox();
   if(TAB==='lv'){
     const card=main.querySelector('#score-card'),egCard=main.querySelector('#endgame565-card');
     if(shown)fillSuggestions(main.querySelector('[data-fold="suggestions"] .lvlist'),shown);
@@ -11567,7 +11609,7 @@ function paintMain(html,same){
   foldStaticHelp();
   rtify(main);
   if(key600)rememberView600(main,html,key600);
-  if(search){
+  if(search&&document.activeElement!==search){
     const input=main.querySelector('#'+search.id);
     input?.focus({preventScroll:true});
     input?.setSelectionRange(...cursor);
