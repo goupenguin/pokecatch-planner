@@ -33,12 +33,13 @@ async function check(browser,kind,width){
     const result=await p.evaluate(async kind=>{
       const [cls,body]={
         save:['cl-modal','<div class="cl-saves"></div>'],confirm:['cl-modal cl-warn',''],
+        cloud:['cl-modal',''],cloudClose:['cl-modal','<button class="dc-x">×</button>'],
         otherTab:['tab-modal',''],gift:['tab-modal merge-dlg','']
       }[kind];
       const root=document.querySelector('#modal-root'),before=__pcpDiagnostics20().session;
       if(root.classList.contains('open'))throw Error('fixture started with a dialog');
       real440.UI.modal({className:'dexcard-modal '+cls,dismissable:false,body,
-        actions:[{label:'Demo',cls:'primary'}]});
+        actions:[{label:kind==='cloud'?'取消':'Demo',cls:kind==='cloud'?'ghost':'primary'}]});
       await new Promise(resolve=>setTimeout(resolve,120));
       const after=__pcpDiagnostics20().session;
       return {open:root.classList.contains('open'),native:!!root.querySelector('.modal .modal-actions button'),
@@ -65,6 +66,6 @@ async function check(browser,kind,width){
 (async()=>{
   const browser=await pw[engine].launch({headless:true});
   try{
-    for(const [k,w] of [['save',390],['confirm',820],['otherTab',1280],['gift',390]])await check(browser,k,w);
+    for(const [k,w] of [['save',390],['confirm',820],['cloud',390],['cloudClose',820],['otherTab',1280],['gift',390]])await check(browser,k,w);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

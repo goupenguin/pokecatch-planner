@@ -205,6 +205,8 @@ const cases={
       const result={};
       for(const [k,cls,body] of [
         ['saves','cl-modal','<div class="cl-saves"></div>'],['warn','cl-modal cl-warn',''],
+        ['cloudClose','cl-modal','<button class="dc-x">×</button>'],
+        ['cloudCancel','cl-modal','<div class="modal-actions"><button class="btn ghost">取消</button></div>'],
         ['otherTab','tab-modal',''],['gift','tab-modal merge-dlg',''],['normal','normal','']]){
         night723.idle();
         const lease=night723.take(),start=night723.session().epoch;
