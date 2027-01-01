@@ -61,7 +61,12 @@ async function probe(p,b,k){
    await p.evaluate(()=>{PCC.YELLOW=[...PCC.YELLOW];PCC.YELLOW[3]=80;window.dispatchEvent(new Event('pcp-candy-settings'))});
    await p.waitForFunction(()=>document.querySelector('[data-pcp=candy-green]').textContent==='黄线 80 级');
  }
- if(k==='partial')assert.match(await row.innerText(),/经验糖不足 · 不用神奇糖/);
+ if(k==='partial'){
+   assert.match(await row.innerText(),/经验糖不足 · 暂不喂糖/);
+   assert.equal(await btn.isDisabled(),true,'partial XP stock must not start one-click feeding');
+   assert.deepEqual(await state(),book,'insufficient stock must leave every candy untouched');
+   return;
+ }
  if(k==='above')assert.match(await row.innerText(),/至多 12 颗/);
  if(k==='largest'||k==='smallest')assert.match(await row.innerText(),/至多 21 颗/);
  assert.ok(await btn.isEnabled(),await row.innerText());await btn.tap();
