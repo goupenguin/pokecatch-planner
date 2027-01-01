@@ -14,9 +14,11 @@
 - `node --check chrome/game.js`
 - `node --check tests/shop760-native.ui.cjs`
 - `node tests/sellqa505.test.cjs`，7/7 通过
+- `python "$HOME/.t3/tools/qa-lifecycle/qa_run.py" -- node tests/shop760-native.ui.cjs chromium`，390×844、820×1180、1280×800 通过
+- 同一回归在 Firefox 通过，三种尺寸均通过。目录样本 56 个可售项、140 件，全部按原生回执完成，合计 `+6,387,500 ₽`
 - `git diff --check` 通过
 
 ## 尚未跑
 
-- `node tests/shop760-native.ui.cjs chromium ...` 无法启动，当前工作区没有 `playwright` 模块。因此 Chromium/Firefox 三尺寸截图和真实页面回执尚未重新运行。
 - 未使用真实账号、真实存档或实体安卓设备。
+- 未做线上下载地址回读，正式包仍需在发布后再核对版本、哈希和固定链接。

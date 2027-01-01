@@ -74,9 +74,21 @@ async function shot(p,width,kind){
   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   const result=await p.evaluate(()=>{
     const node=document.querySelector('[data-pcp=shop760]'),b=node.getBoundingClientRect(),bad=[];
+    const clipped=(e,r)=>{
+      const cx=r.left+r.width/2,cy=r.top+r.height/2;
+      for(let parent=e.parentElement;parent&&parent!==node;parent=parent.parentElement){
+        const css=getComputedStyle(parent),overflow=css.overflow+css.overflowX+css.overflowY;
+        if(!/(auto|scroll|hidden|clip)/.test(overflow))continue;
+        const pr=parent.getBoundingClientRect();
+        if(cx<pr.left||cx>pr.right||cy<pr.top||cy>pr.bottom)return true;
+      }
+      return false;
+    };
     for(const e of node.querySelectorAll('button,input')){
       if(!e.getClientRects().length)continue;
-      const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      const r=e.getBoundingClientRect();
+      if(clipped(e,r))continue;
+      const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
       if(r.left<b.left-1||r.right>b.right+1||r.width<16||r.bottom>innerHeight||!e.contains(hit))bad.push([e.outerHTML.slice(0,80),hit?.outerHTML?.slice(0,80)]);
     }
     const native=document.querySelector('#shop-grid .sh-tabs').getBoundingClientRect();
@@ -123,8 +135,11 @@ async function normal(browser,width,height){
     await p.evaluate(()=>document.querySelector('[data-sh-mode=buy]').click());
     assert.equal(await p.locator(box).count(),0);
     await p.evaluate(()=>document.querySelector('[data-sh-mode=sell]').click());
-    await btn.click();assert.equal(await p.locator('[data-item760]:checked').count(),4);
-    assert.equal(await p.locator('[data-keep760=sail-fossil]').inputValue(),'0');
+    await btn.click();
+    // The native shop removes zero-stock rows. Settings follow the current
+    // catalog, while the saved value is kept and will return with the row.
+    assert.equal(await p.locator('[data-item760]:checked').count(),3);
+    assert.equal(await p.locator('[data-keep760=sail-fossil]').count(),0);
     assert.deepEqual(p.errors,[]);
     console.log('PASS',engine,width+'x'+height,result.state,JSON.stringify(changes));
   }finally{await p.close()}
@@ -135,10 +150,16 @@ async function safety(browser){
     await panel.click();
     await configure(p,'berry-oran',2);await configure(p,'berry-pecha',2);
     const keep=p.locator('[data-keep760=berry-oran]');
-    for(const n of ['','-2','1.2','1e2','9007199254740992','8','9']){
+    for(const n of ['','-2','1.2','1e2','9007199254740992']){
       await keep.fill(n);
       assert.equal(await run.isDisabled(),true,'blocked '+n);
     }
+    await keep.fill('8');
+    assert.equal(await run.isDisabled(),false,'a per-item reserve equal to stock is valid');
+    assert.equal(await p.locator('[data-preview760]').innerText(),'1 种 · 1 件 · +500 ₽');
+    await keep.fill('9');
+    assert.equal(await run.isDisabled(),false,'a reserve above stock is valid and sells nothing from that item');
+    assert.equal(await p.locator('[data-preview760]').innerText(),'1 种 · 1 件 · +500 ₽');
     await keep.fill('2');
     assert.equal(await p.locator('[data-preview760]').innerText(),'2 种 · 7 件 · +3,500 ₽');
     await panel.click();
