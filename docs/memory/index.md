@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL100|6.5.100 3df9e374 cd0b9da2 闪光狙击 普通预约 搜索 中文输入 重复同步 浮窗 缩放角 误约 安卓 chrome/style.css|chrome/app.js chrome/core.js chrome/hud-style.js scripts/qa-scope848.cjs|tests/ordinary506.ui.cjs tests/ordinary871.perf.cjs tests/wild771.ui.cjs tests/wild842-script.ui.cjs tests/perf850.ui.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/world736-picker.ui.cjs scripts/qa-release443.cjs QA-REL100.md|
 |REL99|6.5.99 阿尔宙斯 团体战 晶洞规划 地下探险 时长 18 属性 商店全卖 版本校验 安卓 闪光狙击 预约|chrome/core.js chrome/game.js chrome/view140.js chrome/app.js scripts/release-window.py|tests/plan867-packed.ui.cjs tests/geo867.ui.cjs tests/world736.ui.cjs scripts/qa-release443.cjs QA-REL99.md|
 |GEO867|地下通道 晶洞规划 开洞顺序 至尊 传说 18 属性 培养天数 库存|chrome/core.js chrome/view140.js chrome/app.js chrome/game.js|tests/geo867-plan.test.cjs tests/geo867.official.cjs tests/geo867.ui.cjs QA-GEO867.md|
 |ARC866|阿尔宙斯 期号 预排 第一面护盾 第二面护盾 精英 官方推荐|chrome/core.js chrome/game.js chrome/app.js chrome/calc.js chrome/planner-store569.js|tests/arc866-world.test.cjs tests/arc866.official.cjs tests/world736.ui.cjs QA-ARC866.md|
@@ -12,6 +13,8 @@
 |UX862|闪光狙击 晚出发 手机 小浮窗 预览 用户脚本|chrome/app.js scripts/qa-scope848.cjs|tests/wild858.ui.cjs tests/wild842-script.ui.cjs tests/qa-scope848.test.cjs QA-UX862.md|
 |UX864|闪光狙击 战报 按需展开 同步回执 局部更新|chrome/app.js scripts/qa-scope848.cjs|tests/wild480.test.cjs tests/wild864.ui.cjs tests/qa-scope848.test.cjs QA-UX864.md|
 |UX870|闪光狙击 搜索 前身 形态 小窗 预约 连约 未命中 chrome/style.css|chrome/app.js scripts/qa-scope848.cjs|tests/wild842.ui.cjs tests/wild842-script.ui.cjs tests/qa-scope848.test.cjs QA-UX870.md|
+|UX871|普通狙击 改词 误约 数量 +1 搜索 输入法 借用 复核 小窗 chrome/style.css|chrome/app.js chrome/core.js scripts/qa-scope848.cjs|tests/ordinary506.test.cjs tests/ordinary506.ui.cjs tests/ordinary871.perf.cjs tests/wild842-script.ui.cjs tests/qa-scope848.test.cjs QA-UX871.md|
+|UX872|闪光 普通 狙击 同步 撤单 预约 失焦 弱网 备用图 缩放 浮窗 chrome/style.css|chrome/app.js chrome/hud-style.js scripts/qa-scope848.cjs|tests/wild771.ui.cjs tests/ordinary506.ui.cjs tests/wild842-script.ui.cjs tests/perf850.ui.cjs tests/npc759-app.ui.cjs tests/qa-scope848.test.cjs QA-UX872.md|
 |REL96|6.5.96 PENFUN860 UX861 饲育屋 彩蛋 头像框 生动的宝可梦 狙击 晚出发 搜索|chrome/pen-fun.js chrome/game.js chrome/app.js chrome/core.js chrome/save-worker.js scripts/qa-scope848.cjs|tests/pen-fun860-native.ui.cjs tests/pen-fun860-tap.ui.cjs tests/wild858.ui.cjs QA-REL96.md|
 |BOSS863|首领配队 quick/partial 误填、一键配对胜率不一致、BOSS 卡片同帧重绘合并|chrome/boss-calc584.js chrome/app.js|tests/boss863-pair.test.cjs tests/boss863-render.test.cjs QA-BOSS863.md|
 |PENFUN860|培育屋 饲育屋 公园 50 种 互动彩蛋 开心果 头像框 特效 生动的宝可梦 动画|chrome/pen-fun.js chrome/core.js chrome/game.js chrome/app.js chrome/save-worker.js|tests/pen-fun860.test.cjs tests/pen-fun860.ui.cjs tests/pen-fun860-native.ui.cjs tests/pen-fun860-tap.ui.cjs tests/pen-fun860.bench.cjs QA-PENFUN860.md|

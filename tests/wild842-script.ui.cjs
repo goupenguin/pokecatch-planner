@@ -71,6 +71,47 @@ async function main(){
     assert.deepEqual(await queue(),[]);
     assert.deepEqual(await Promise.all(p.frames().map(x=>x.evaluate(()=>gameWrites842))),[0,0]);
 
+    await f.locator('[data-normal506=open]').tap();
+    const ordinary=f.locator('[data-normal506=book]:enabled').first();
+    await ordinary.waitFor();
+    const id=await ordinary.evaluate(el=>+el.closest('[data-normal-id]').dataset.normalId);
+    const normal=f.locator('#query506');
+    await normal.fill('不存在的名字');
+    assert.equal(await ordinary.isVisible(),false,'do not offer a stale target');
+    await normal.fill('＃'+id);
+    const choice=f.locator('[data-normal-id="'+id+'"] [data-normal506=book]:enabled');
+    await choice.waitFor();
+    assert.deepEqual(await queue(),[]);
+    const at=await choice.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return {bottom:r.bottom,height:innerHeight,hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
+    });
+    console.log('ORDINARY',engine,at);
+    assert(at.hit&&at.bottom<=at.height);
+    // A frame-local hit can still be intercepted by the host resize grip.
+    const box=await choice.boundingBox();
+    assert(box);
+    const touch={x:Math.floor(box.x+box.width/2),y:Math.floor(box.y+box.height/2)};
+    const cross=await p.evaluate(({x,y})=>{
+      const frame=document.querySelector('iframe[data-pcp=panel]');
+      const grip=document.querySelector('[data-pcp=grip-r]'),g=grip.getBoundingClientRect();
+      const hit=(x,y)=>document.elementFromPoint(x,y);
+      return {center:hit(x,y)===frame,corner:grip.contains(hit(g.right-10,g.bottom-10)),
+        clear:hit(g.left+6,g.top+6)===frame,top:g.top};
+    },touch);
+    console.log('OUTER',engine,cross,'bottom',box.y+box.height);
+    assert(cross.center&&cross.corner&&cross.clear&&box.y+box.height<=cross.top,'keep the button above the resize corner');
+    await p.touchscreen.tap(touch.x,touch.y);
+    await f.locator('.wq-row.active').first().waitFor();
+    const normalQueue=await queue();
+    assert.equal(normalQueue.length,1);assert.equal(normalQueue[0].normal506,'new');
+    assert.equal(normalQueue[0].formId,id);
+    await f.locator('[data-wq-del]').first().tap();
+    await f.locator('.wq-row.active').waitFor({state:'detached'});
+    assert.deepEqual(await queue(),[]);
+    assert.equal(await p.evaluate(()=>scrollY),0);
+    assert.deepEqual(await Promise.all(p.frames().map(x=>x.evaluate(()=>gameWrites842))),[0,0]);
+
     // The actual floating panel has less room than a 390 × 844 planner tab.
     await p.clock.setFixedTime(Date.UTC(2026,11,31,15,30));
     const panel=await launch();

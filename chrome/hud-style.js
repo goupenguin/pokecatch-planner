@@ -38,7 +38,7 @@ html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=p
 [data-pcp=afk][aria-checked=true] i:before{left:16px;background:#14202a}
 [data-pcp=fbar][data-edge=snap]{box-shadow:inset 0 3px #74e2c6}
 [data-pcp=fbar][data-edge=fold]{box-shadow:inset 0 3px #ffda99}
-[data-pcp=grip-r]{position:fixed;z-index:2147483647;width:42px;height:42px;touch-action:none;cursor:nwse-resize;border-bottom-right-radius:14px;background:linear-gradient(135deg,transparent 52%,#1e3047 54%)}
+[data-pcp=grip-r]{position:fixed;z-index:2147483647;width:42px;height:42px;clip-path:polygon(100% 0,100% 100%,0 100%);touch-action:none;cursor:nwse-resize;border-bottom-right-radius:14px;background:linear-gradient(135deg,transparent 52%,#1e3047 54%)}
 [data-pcp=grip-r] i{position:absolute;bottom:4px;right:4px;width:15px;height:15px;border:solid #98cbee;border-width:0 4px 4px 0;border-radius:0 0 11px 0;pointer-events:none}
 [data-pcp=grip-r]:is(:active,:focus-visible) i{border-color:#74e2c6}
 [data-pcp=minbar][data-afk="1"] :is(.pcp-lv,.pcp-foot,.pcp-wildmod,.pcp-wgrid,[data-pcp=perfline]){display:none!important}
