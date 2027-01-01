@@ -7770,30 +7770,37 @@ pcpAppBus588.on(document,'click',e=>{
   wildQuery=input.value=b.dataset.routeName;wildPage=0;updateWildResults();
   input.scrollIntoView({block:'nearest'});
 });
-let snipeSync='正在检查同步状态…';
+let snipeRead=0;
 async function readSnipeSync(){
   const owner=PCP.ugOwner(SNAP),api=globalThis.browser||globalThis.chrome;
-  if(!owner||!api?.storage)return;
-  const key='pcpTrace_'+owner;
+  const host=TAB==='wild'&&document.querySelector('#main [data-fold="snipe-book"][open] [data-snipe-sync]');
+  if(!host||!owner||snipeKey!=='pcpSnipeLog_'+owner||!api?.storage)return;
+  const key='pcpTrace_'+owner,rev=++snipeRead;
+  const show=html=>{
+    if(rev!==snipeRead||TAB!=='wild'||!host.isConnected||owner!==PCP.ugOwner(SNAP))return;
+    if(host._sync!==html){host.innerHTML=BJTXT(html);host._sync=html}
+  };
   try{
     const keys=['pcpSync','pcpPaused',key,'pcpTraceLast_'+owner];
     const o=globalThis.browser?await api.storage.local.get(keys):await new Promise(res=>api.storage.local.get(keys,res));
-    if(owner!==PCP.ugOwner(SNAP))return;
     const c=o.pcpSync,paired=c?.on&&(c.token||c.relay),last=o['pcpTraceLast_'+owner];
-    snipeSync=paired?`<label><input type="checkbox" data-trace-sync ${o[key]===true?'checked':''}> 随本账号存档同步最近 10 场狙击诊断</label>
-      <div>发往 ${c.relay?'已配对的同步端':'已配置的私有仓库'}，包含时间、章节、步数、野生序号、物种和自动操作状态。${o.pcpPaused?'插件已暂停。':o[key]!==true?'诊断只存在本机。':last?'上次发送成功 '+esc(dateCN(last))+' '+PCR.HM(last):'等待首次发送。'}</div>`:'诊断只存在本机。存档同步未开启，连点版本号 5 次可查看同步设置。';
-    if(TAB==='wild')render();
-  }catch(e){report588('snipe.sync',e);snipeSync='无法读取同步状态'}
+    show(paired?`<label><input type="checkbox" data-trace-sync ${o[key]===true?'checked':''}> 随本账号存档同步最近 10 场狙击诊断</label>
+      <div>发往 ${c.relay?'已配对的同步端':'已配置的私有仓库'}，包含时间、章节、步数、野生序号、物种和自动操作状态。${o.pcpPaused?'插件已暂停。':o[key]!==true?'诊断只存在本机。':last?'上次发送成功 '+esc(dateCN(last))+' '+PCR.HM(last):'等待首次发送。'}</div>`:'诊断只存在本机。存档同步未开启，连点版本号 5 次可查看同步设置。');
+  }catch(e){report588('snipe.sync',e);show('无法读取同步状态')}
 }
 pcpAppBus588.on(document,'change',async e=>{
   if(!e.target.matches?.('[data-trace-sync]')||!e.isTrusted)return;
   const owner=PCP.ugOwner(SNAP),api=globalThis.browser||globalThis.chrome;
   if(!owner||snipeKey!=='pcpSnipeLog_'+owner)return;
-  const checked=e.target.checked;
+  const box=e.target,checked=box.checked,rev=++snipeRead;
   try{
     await api.storage.local.set({['pcpTrace_'+owner]:checked});
-    if(checked)api.runtime.sendMessage({pcp:'syncnow'})?.catch?.(e=>report588('bridge.sync',e));
-  }finally{readSnipeSync()}
+    if(checked&&owner===PCP.ugOwner(SNAP)&&box.checked)
+      api.runtime.sendMessage({pcp:'syncnow'})?.catch?.(e=>report588('bridge.sync',e));
+  }catch(error){
+    report588('snipe.consent',error);
+    if(rev===snipeRead)box.checked=!checked;
+  }finally{if(rev===snipeRead&&owner===PCP.ugOwner(SNAP))readSnipeSync()}
 });
 pcpAppBus588.on(document,'click',async e=>{
   const btn=e.target.closest?.('[data-copy-snipe]');
@@ -7806,13 +7813,13 @@ let snipeKey='',snipeLog=[],snipeRevision=0;
 function syncSnipeLog(){
   const owner=PCP.ugOwner(SNAP),key=owner?'pcpSnipeLog_'+owner:'';
   if(snipeKey===key)return;
-  snipeKey=key;snipeLog=[];snipeSync='正在检查同步状态…';readSnipeSync();
-  if(!key)return;
+  snipeKey=key;snipeLog=[];snipeRead++;
   const api=globalThis.browser||globalThis.chrome,rev=++snipeRevision;
+  if(!key||!api?.storage)return;
   const accept=data=>{
     if(rev!==snipeRevision||key!==snipeKey||!Array.isArray(data?.[key]))return;
     snipeLog=data[key];
-    if(TAB==='wild')render();
+    refreshSnipeBook();
   };
   try{
     if(globalThis.browser)api.storage.local.get(key).then(accept).catch(e=>report588('snipe.read',e));
@@ -7831,14 +7838,57 @@ try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((chang
     priorityUI633.changed(changes.pcpPriorityFriends633.newValue);
     if(TAB==='bosscalc')window.PCBossCalc584?.reloadFriends?.(bossCalcCtx584(),document.getElementById('bc584-root'));
   }
-  if(area==='local'&&snipeKey&&(changes.pcpSync||changes.pcpPaused||changes['pcpTraceLast_'+PCP.ugOwner(SNAP)]))readSnipeSync();
-  if(area!=='local'||!snipeKey||!changes[snipeKey])return;
-  snipeRevision++;
-  const rows=changes[snipeKey].newValue;
-  snipeLog=Array.isArray(rows)?rows:[];
-  if(TAB==='wild')render();
+  if(area!=='local'||!snipeKey)return;
+  if(changes[snipeKey]){
+    snipeRevision++;
+    const rows=changes[snipeKey].newValue;
+    snipeLog=Array.isArray(rows)?rows:[];
+    refreshSnipeBook();
+  }
+  const owner=PCP.ugOwner(SNAP);
+  if(changes.pcpSync||changes.pcpPaused||changes['pcpTrace_'+owner]||changes['pcpTraceLast_'+owner])readSnipeSync();
 })}catch(e){report588('snipe.listen',e)}
-function snipeBook(snap,log){
+
+// Keep asynchronous receipts inside the book. Never rebuild the routes or
+// replace the search field when only the log or its sync status has changed.
+function refreshSnipeBook(expand=false){
+  const slot=TAB==='wild'&&document.querySelector('#main [data-snipe-slot]');
+  if(!slot||!SNAP)return;
+  const owner=PCP.ugOwner(SNAP);
+  if(snipeKey!==(owner?'pcpSnipeLog_'+owner:''))return;
+  const book=slot.querySelector('details'),open=book.open||expand,body=book.querySelector('[data-snipe-sync]');
+  if(slot._snap===SNAP&&slot._rows===snipeLog&&(!open||body))return;
+  const html=BJTXT(snipeBook(SNAP,snipeLog,open));
+  slot._snap=SNAP;slot._rows=snipeLog;
+  if(slot._html===html)return;
+  const t=document.createElement('template');t.innerHTML=html;
+  const fresh=t.content.querySelector('details');
+  const past=fresh.querySelector('[data-fold="snipe-past"]');
+  if(past)past.open=!!book.querySelector('[data-fold="snipe-past"][open]');
+  const extra=fresh.previousElementSibling;
+  slot.querySelector(':scope > .sub')?.remove();
+  if(extra)slot.prepend(extra);
+  // The browser still needs the original summary to perform its default action.
+  const title=book.firstElementChild;
+  if(title){
+    if(!title.isEqualNode(fresh.firstElementChild))title.textContent=fresh.firstElementChild.textContent;
+    fresh.firstElementChild.remove();
+    while(title.nextSibling)title.nextSibling.remove();
+  }
+  book.append(...fresh.childNodes);slot._html=html;
+  if(book.open)readSnipeSync();
+}
+pcpAppBus588.on(document,'click',e=>{
+  if(e.target.closest?.('[data-fold="snipe-book"]:not([open]) > summary'))refreshSnipeBook(true);
+});
+pcpAppBus588.on(document,'toggle',e=>{
+  const book=e.target;
+  if(book.dataset?.fold!=='snipe-book'||!book.isConnected||TAB!=='wild')return;
+  if(!book.open){snipeRead++;return}
+  if(book.querySelector('[data-snipe-sync]'))readSnipeSync();
+  else refreshSnipeBook();
+},true);
+function snipeBook(snap,log,expanded=true){
   const held=(snap.mons||[]).filter(m=>m.s&&!m.o&&!m.ot&&Number.isInteger(m.wk)&&m.wk>=0);
   const seen=new Set(held.map(m=>m.wk+'/'+m.i));
   const rows=log.filter(r=>r&&Number.isInteger(r.id)&&Number.isInteger(r.at)&&Number.isFinite(r.when)&&r.when>0&&r.when<8640000000000000).slice(0,50)
@@ -7871,10 +7921,12 @@ function snipeBook(snap,log){
   const past=held.filter(m=>!known.has(m.wk+'/'+m.i)).sort((a,b)=>b.wk-a.wk).slice(0,20);
   const recent=past[0];
   const extra=recent?`<div class="sub">✨ 预约记录外的野生异色 · ${esc(nm(recent.i))} · #${recent.wk}（按野生序号）</div>`:'';
-  return `${extra}<details class="pcp-book" data-fold="snipe-book"><summary>📒 狙击战报 · ${rows.length?status[rows[0].status]+' '+esc(nm(rows[0].id)):'等待首次记录'}</summary>
+  const head=`${extra}<details class="pcp-book" data-fold="snipe-book"><summary>📒 狙击战报 · ${rows.length?status[rows[0].status]+' '+esc(nm(rows[0].id)):'等待首次记录'}</summary>`;
+  if(!expanded)return head+'</details>';
+  return `${head}
   <p>最近 ${rows.length} 条 · 捕获 ${count('caught')+count('landed')} · 未抓到 ${count('escaped')} · 换经验糖 ${count('converted')} · 未投球 ${count('disabled')} · 记录不足 ${count('pending')} · 错过或解除 ${count('missed')}</p>
   <p class="sub">北京时间，按记录时间排列。按同一野生序号与形态核对，普通和异色分开记。每位训练家在本机保留最近 50 条。</p>
-  <div class="sub">${typeof snipeSync==='string'?snipeSync:''}</div>
+  <div class="sub" data-snipe-sync>正在检查同步状态…</div>
   ${rows.map(one).join('')}
   ${past.length?`<details data-fold="snipe-past"><summary>✨ 存档中的其他野生异色 · ${past.length} 只</summary><p class="sub">按野生序号倒序，最多 20 只。仅能确认当前持有，无法追溯是否来自狙击。</p>${past.map(m=>`<div class="pcp-result">${esc(nm(m.i))} · 第 ${m.wk} 只</div>`).join('')}</details>`:''}</details>`;
 }
@@ -8056,7 +8108,9 @@ pcpAppBus588.on(document,'click',e=>{
   else WLOCK_TOAST=res.reason;
   render();
 });
-function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
+function wildPanel(){
+  const bookSlot='<div data-snipe-slot><details class="pcp-book" data-fold="snipe-book"></details></div>';
+  const W=D.wild;if(!W||!SNAP)return '';const seed=megaSeed();const R=seed&&W.key&&window.PCP?PCP.mkRoll(W.key,seed.since,seed.id):null;
   if(!R)return `<section class="card wild-card" id="wildcard"><h3>✨ 下一只野生异色去哪刷</h3><p class="sub">打开游戏页，同步训练家进度。</p></section>`;
   const pace=SNAP.wildPace?.owner===PCP.ugOwner(SNAP)&&SNAP.wildPace?.n===SNAP.wildN?SNAP.wildPace:null;
   const estimates=new Map();
@@ -8072,7 +8126,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const n0=SNAP.wildN;
   if(!Number.isSafeInteger(n0)||n0<0){
     wildView=null;WCHOICES=[];
-    return '<section class="card wild-card" id="wildcard"><h3>野生异色</h3><p class="sub">等待野生序号同步，已有预约保留。</p>'+snipeBook(SNAP,snipeLog)+'</section>';
+    return '<section class="card wild-card" id="wildcard"><h3>野生异色</h3><p class="sub">等待野生序号同步，已有预约保留。</p>'+bookSlot+'</section>';
   }
   const ph=wildPhaseAt(now);const tierOf=id=>{const s=D.species&&D.species.sp&&D.species.sp[id];return s?(+s.y||0):0};const bctx=t=>PCP.wildBuffCtx?PCP.wildBuffCtx({buffs:SNAP.buffs||{},dexHere:SNAP.dexHere||{},tierOf,now:t,linkSide:SNAP.linkSide,W}):null;const WB=bctx(now);if(PCP.setWildBuff)PCP.setWildBuff(WB);if(PCP.setWildMeta)PCP.setWildMeta(W,SNAP.wildGifts);
   const unlocked=SNAP.story?.unlocked;
@@ -8569,7 +8623,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     <div id="wild-results" class="${boardOpen&&(wildQuery.trim()||more690)?'ws-browsing':''}">${boardOpen?
       '<div data-ws-first>'+front.html+'</div>'+modes+periodHtml+'<div data-ws-items>'+results+'</div>':results}</div>
   </div>`;
-  if(guide105)h=`<div data-order="狙击记录与获取条件">${wildRoutes(rows)}${flashCard7()}${snipeBook(SNAP,snipeLog)}
+  if(guide105)h=`<div data-order="狙击记录与获取条件">${wildRoutes(rows)}${flashCard7()}${bookSlot}
   ${eggHints()}
   ${specialIndex()}${questProgress(SNAP)}
   <details id="shine-atlas" data-fold="shine-atlas"><summary>闪光难度表 · 全形态</summary><div class="atlas-body"></div></details>
@@ -8578,7 +8632,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   <p>期数按当前地区显示。各地剩余只数以列表为准，图鉴集齐后该地区闪光率翻倍。点名字看进章时机和进化概率。</p>
   <p>时间按北京时间显示。按最近遇怪速度预测昼夜、天气和轮换。换图、变速或续吃树果会改变预计时间。默认只看按野生序号和预计到达时的加成能抓到的目标。进化形态、时间和捕捉设置变化会影响结果。未测速时按当前条件估算，金果概率仅供比较。</p>
   <p>队列按野生序号自动切图，只替换野生序号相同的目标。游走、活动、传说区域和训练家战不消耗普通野生序号。</p></details></div>`;
-  const book=!guide105&&!editing?snipeBook(SNAP,snipeLog):'';
+  const book=!guide105&&!editing?bookSlot:'';
   const pickHtml=(boardOpen?'':modes)+h+book;
   return queueHtml+'</div><div data-order="挑选目标">'+pickHtml+(editing||guide105?'':ordinaryPanel506(owner)+livingCard679)+'</div></section>';
 }
@@ -11902,6 +11956,7 @@ function render(){
     if(!bcKeep584&&!megaKeep630){
       const page=(TAB==='box'?shelf94():'')+f();let tip='';try{if(!parkGuide860&&TAB!=='candy'&&TAB!=='bloc'){if(TAB!=='raids'&&TAB!=='bosscalc'&&TAB!=='megashiny630'&&!(TAB==='lv'&&trainingView==='endgame'))tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='home'&&homeParts212?.token!==painted212?.token&&main.querySelector('[data-fold="todo164"][open],[data-fold="goals164"][open]')||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP||TAB==='lv'&&trainingView==='endgame'&&$('#endgame565-card')?._snap!==SNAP||TAB==='box'&&$('#boxg')?._snap!==SNAP){if(preserve)restore=anchor218(main);paintMain(html,same)}
       if(TAB==='breed'&&parkGuide860)PCP.penFun860.mount(main.querySelector('#park-guide860'),SNAP,D.species.sp,sprImg,esc);
+      if(TAB==='wild'&&main.querySelector('[data-snipe-slot]')){syncSnipeLog();refreshSnipeBook()}
       if(TAB==='casino')refreshCasino2111();
       if(TAB==='megashiny630')mountMega630(document.getElementById('megashiny630-root'));
       if(TAB==='bosscalc'&&window.PCBossCalc584){const bcEl=document.getElementById('bc584-root');if(bcEl)window.PCBossCalc584.bindEvents(bcEl,bossCalcCtx584())}
