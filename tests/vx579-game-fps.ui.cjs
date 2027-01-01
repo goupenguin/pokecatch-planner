@@ -180,7 +180,7 @@ async function measureOne(browser, withBoost, engine) {
   await page.goto('https://pokecatch-online.app/', { waitUntil: 'domcontentloaded' });
 
   if (withBoost) {
-    // First boot: inject VX579 render-mode.js (syncs pokecatch-perf + CSS + :has() + async imgs)
+    // Exercise the optional decoration setting explicitly. Default boost is page-only.
     await page.evaluate(src => {
       window.PCP = {};
       (0, eval)(src);
@@ -190,6 +190,8 @@ async function measureOne(browser, withBoost, engine) {
         dead: () => false, onVis: () => {}, syncWatch: () => {},
         state: { paused: false, pureAFK: false, waiting: false, synced: true }
       });
+      if(localStorage.getItem('pokecatch-perf')!==null)throw Error('unsolicited native change');
+      window.__rm.changeNative(true);
       window.__rm.enhanceImages(true);
     }, renderSrc);
 
