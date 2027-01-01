@@ -2694,7 +2694,9 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #main #wildcard .ws-quick button[aria-pressed=true]{color:#b3ffe7;border-color:#50c8ad;background:#214a4c}
 #main #wildcard .ws-sort button{max-width:50%;overflow-wrap:anywhere}
 #wildcard .ws-booked{justify-content:flex-start;background:#153836;border-radius:10px;padding:8px}
-#wildcard .ws-booked img{width:40px;height:40px}
+#wildcard .ws-booked img{width:40px;height:40px;object-fit:contain}
+#wildcard .ws-booked .wq-main{overflow-wrap:anywhere}
+#wildcard .ws-booked .wq-left{color:#a1ded2;font-weight:600}
 #wildcard .ws-booked button{margin-left:auto;flex:none}
 #wildcard .ws-booked small{display:block;color:#a1ded2}
 #wildcard .ws-queue-title{font-size:14px;color:#bcd8e5;font-weight:650}

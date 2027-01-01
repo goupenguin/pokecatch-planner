@@ -72,8 +72,28 @@ async function check(browser,width,height){
     assert.equal(after.regions,initial.regions);assert(after.ranks-before.ranks<=1);
     assert.equal(+await loc(follow).getAttribute('data-hit-period'),5,'skip non-catchable periods');
     assert.equal(await page.locator('[data-wq-toast]').count(),0,'duplicated receipt');
-    assert.match(await loc('[data-ws-booked]').innerText(),/已排/);
+    const bookedCard=loc('[data-ws-booked] .ws-booked');
+    assert.match(await bookedCard.innerText(),/已排.*未知图腾 B/);
+    const fields=card=>card.locator('.wq-left,.wq-loc').allTextContents();
+    const details=await fields(bookedCard);
+    assert.equal(details.length,2,'check distance, arrival and chapter without opening the queue');
+    assert.match(details[0],/还差 1017 只.*约.*\d\d:\d\d/);
+    assert(details[1].includes(booked[1].label)&&details[1].includes('第'+booked[1].part+'段'));
+    assert.equal(await bookedCard.locator('[data-edit-uid]').getAttribute('data-edit-uid'),booked[1].uid);
+    assert.match(await loc(follow+' b').innerText(),/第 6 期可约/);
+    assert(await bookedCard.evaluate(el=>{
+      const b=el.querySelector('button'),r=b.getBoundingClientRect();
+      return el.scrollWidth<=el.clientWidth+1&&r.bottom<=innerHeight&&r.right<=innerWidth&&
+        b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }),'booking details or control outside the screen');
+    assert.equal(await bookedCard.locator('.ws-face').getAttribute('data-number'),'#201');
     await pic('two');
+    await tap('[data-ws-toggle=ws-queue]');await wait('#ws-queue .wq-row');
+    const queued=loc('#ws-queue [data-wq-at="6021"]');
+    assert.deepEqual(await fields(queued),details,'summary and queue disagree');
+    await tap('[data-ws-toggle=ws-queue]');await wait(follow);
+    assert.deepEqual(await q(),booked,'checking the receipt changed the queue');
+    assert.equal((await counts()).regions,initial.regions,'checking the receipt recalculated previews');
     await tap(follow+' [data-wperiod]');await wait('#ws-sort');
     assert.equal(await loc('.ws-period [aria-pressed=true]').getAttribute('data-wperiod'),'5');
     assert.equal(await page.locator(follow).count(),0);
@@ -88,6 +108,18 @@ async function check(browser,width,height){
     await page.fill('#wild-search','大葱鸭');await page.waitForTimeout(330);
     assert.equal(await page.locator(follow).count(),0,'recommendation covered search');
     await page.fill('#wild-search','');
+    await page.evaluate(()=>{
+      PCP_APP.setSnap({...current690,wildN:5011,wildPace:null},'manual');
+    });
+    await page.waitForFunction(()=>document.querySelector('.wq-row.active .wq-left')?.innerText.includes('还差 24 只'));
+    const second=page.locator('[data-ws-booked] .ws-booked .wq-left');
+    if(!await second.count()){
+      await tap('.ws-board [data-wperiod="1"]');await wait('[data-ws-booked]');
+    }
+    assert.match(await second.innerText(),/还差 1011 只.*测速中/);
+    assert.deepEqual(await q(),booked);
+    if(await loc('[data-ws-home]').isVisible())await tap('[data-ws-home]');
+    await wait('.wq-row.active');
     await page.evaluate(()=>{
       const s={...current690,capture505:{...current690.capture505,shiny:false},huntCapture:false};
       PCP_APP.setSnap(s,'manual');
@@ -109,6 +141,6 @@ async function check(browser,width,height){
 }
 (async()=>{
   const browser=await pw[engine].launch({headless:true});
-  try{for(const pair of [[390,844],[820,1180],[1280,800]])await check(browser,...pair)}
+  try{for(const pair of [[390,844],[820,1180],[1280,800],[320,680]])await check(browser,...pair)}
   finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

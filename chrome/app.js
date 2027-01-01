@@ -6571,6 +6571,9 @@ function wildAnalyzeRows479(rows,shIdx,patternZone){
   return {missRows,goneRows,haveRows,unknownRows};
 }
 function wildDex722(id){return +D.species.sp[id]?.b||id}
+function wildFace(id,shiny=true,size){
+  return `<span class="ws-face" data-number="#${wildDex722(id)}" aria-hidden="true">${sprImg(id,shiny,size)}</span>`;
+}
 function wildChance722(row){
   return row.best>0?row.best:row.entry?.share>0?row.entry.share:1;
 }
@@ -6748,7 +6751,7 @@ function wildRow(row,view){
     const when=view.timed?' · 预计 '+view.clock(rr.next.left):'';
     const why=state==='have'?'可留 +1':row.reason;
     return `<div class="ws-follow" data-ws-follow="${at}" data-wid="${id}" data-hit-period="${period}">
-      ${sprImg(id,true,'sm')}<div><b>第 ${period+1} 期${esc(when)}</b>
+      ${wildFace(id,true,'sm')}<div><b>第 ${period+1} 期可约${esc(when)}</b>
       <small>${esc(why)} · 还差 ${rr.next.left} 只</small><small>${route}</small></div>${action}
       <button type="button" data-wperiod="${period}" aria-label="第 ${period+1} 期自选">自选</button></div>`;
   }
@@ -6774,7 +6777,7 @@ function wildRow(row,view){
     const timing=when&&when!=='当前环境'?' · 预计 '+when:'';
     const warning=uncertain?'此形态约 '+Math.round(prob*100)+'%'+(row.safe<.999999?'，其他形态可能抓不到或换成经验糖':''):'';
     return `<article class="wild-row ws-pick${lead?' ws-lead':''}" data-wid="${id}" data-wstate="${state}" data-hit-period="${period}" data-ws-pick="${lead?'first':'alt'}">
-      <span class="ws-face" data-number="#${wildDex722(id)}" aria-hidden="true">${sprImg(id,true)}</span><details data-fold="wp-${m.ci}-${part}-${at}">
+      ${wildFace(id)}<details data-fold="wp-${m.ci}-${part}-${at}">
       <summary><span class="wild-title"><b>${esc(name)}</b><small class="${state}">${esc(state==='have'?'可留 +1':row.reason)}</small></span>
         <span class="ws-context842">${tags842}<span class="ws-sky">${esc(wildConditions(m.phase,m.wx,m.indoor))}</span></span>${reasons.length?'<span class="ws-reason">'+esc(reasons.join(' · '))+'</span>':''}
         <span class="wild-place">${route}</span>
@@ -6975,7 +6978,7 @@ function wildResults(front){
   const bookedHtml=visibleBooked.length?'<div data-ws-booked role="status">'+visibleBooked.map(it=>{
     const other=view.sharedPeriod722(it,period);
     const note=other?'<small>与第 '+other+' 期是同一次遇怪</small>':'';
-    return '<div class="ws-booked">'+sprImg(it.formId||it.id,!it.normal506)+'<div><b>已排 '+esc(wildName(it.formId||it.id))+'</b>'+note+'</div>'+view.periodButton719(it)+'</div>';
+    return '<div class="ws-booked">'+wildFace(it.formId||it.id,!it.normal506)+'<div class="wq-main"><b>已排 '+esc(wildName(it.formId||it.id))+'</b>'+view.bookingInfo(it)+note+'</div>'+view.periodButton719(it)+'</div>';
   }).join('')+'</div>':'';
   const nextFree=()=>{const i=wildView.nextFree719?.();return i>=0?'<button data-wperiod="'+i+'">'+(i<period?'前面可排':'下个可排')+' · 第 '+(i+1)+' 期</button>':''};
   if(showBooked&&view.allBooked719&&!blocked690&&(!wildNav719.list||!found.length)){
@@ -8148,27 +8151,28 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     if(current)h+=`<div class="ws-tracking">${sprImg(current.id,true)}<div><b>${running?'正在追踪':'已指定'} · ${esc(PCP.huntNames.get(current.id))}</b><small data-hunt-live>${esc(running?[huntPanelState.msg,huntPanelState.detail].filter(Boolean).join(' · '):'等路线和时段合适再出发')}</small></div><button class="chip" data-wish-remove="${current.created}">移出</button></div>`;
     else h+='<small data-hunt-live class="ws-live">'+esc(huntPanelState.msg||'正在核对特殊目标的出现条件')+'</small>';
   }
+  function bookingInfo(it,ch=chByIdx.get(it.ci)){
+    const left=it.at-n0+1;
+    const place=(ch?.label||it.label||'目标章节')+' · 第'+(it.part||1)+'段';
+    const when=left>0?'还差 '+left+' 只 · '+etaLabel(left):it.uid!==activeLock?.uid?'已走过':
+      ({free:'已预约',handoff:'准备切图',takeover:'切图中',guard:'守候中',encountered:'结算中',drift_pause:'待核对',hold:'同步中'})[activeRec?.status]||'已锁定';
+    return '<span class="wq-left">'+esc(when)+'</span><small class="wq-loc">'+esc(place)+'</small>';
+  }
   if(total){
-    const activeStatusTag=({free:'已预约',handoff:'准备切图',takeover:'切图中',guard:'守候中',encountered:'结算中',drift_pause:'待核对',hold:'同步中'})[activeRec?.status]||'已锁定';
     queue690=`<div class="wq-list">`;
     for(let qi=0;qi<qItems.length&&(queueOpen||qi===0);qi++){
       const it=qItems[qi];
       const itCh=chByIdx.get(it.ci),hint=it===activeLock&&activeHint103?activeHint103:queueHint(it);
-      const itPlace=(itCh?.label||it.label||'目标章节')+' · 第'+(it.part||1)+'段';
-      const itLeft=it.at-n0+1;
       const itFid=it.formId!=null?it.formId:it.id;
       const isAct=qi===0;
-      const stCls=isAct?'act':(itLeft<=0?'exp':'wait');
-      const stTxt=isAct?activeStatusTag:(itLeft<=0?'已走过':'待激活');
       const itIsMyth=!!((itCh?.myth&&+itCh.myth.id===+itFid)||(W?.myth?.[itCh?.reg||it.reg]?.id===+itFid));
       const use=it.smart690?uses690(itFid):null;
       const support=!it.normal506&&PCP.wildSupport753(SNAP,itFid);
       const type=it.normal506?'普通':it.smart690?'全自动':isAct?'下一只':'已预约';
       const row=`<div class="wq-row${isAct?' active':''}" data-wq-uid="${esc(it.uid)}" data-wq-at="${it.at}">
-        <span class="ws-face" data-number="#${wildDex722(itFid)}" aria-hidden="true">${sprImg(itFid||25,!it.normal506)}</span>
+        ${wildFace(itFid||25,!it.normal506)}
         <div class="wq-main"><div class="wq-top"${isAct?' role="status"':''}><b>${esc(wildName(itFid))}</b><small class="ws-tag">${byUid.has(it.uid)?'第 '+(byUid.get(it.uid)+1)+' 期 · ':''}${type}</small>${it.normal506?'':wildBadge(itFid,itIsMyth)}</div>
-        <span class="wq-left">${itLeft>0?`还差 ${itLeft} 只 · ${etaLabel(itLeft)}`:esc(stTxt)}</span>
-        <small class="wq-loc">${esc(itPlace)}</small>
+        ${bookingInfo(it,itCh)}
         ${support?'<small class="ws-reason">培育屋 · '+esc(support)+'</small>':use?.reasons.length?'<small class="ws-reason">'+esc(use.reasons.slice(0,2).join(' · '))+'</small>':''}
         ${isAct?status690:''}
         ${hint?hint.includes('⚠️')?'<small class="condition103">'+esc(hint)+'</small>':'<details class="ws-note" data-fold="queue-'+esc(it.uid)+'"><summary>路线与捕获条件</summary><small>'+esc(hint)+'</small></details>':''}
@@ -8448,6 +8452,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     wildView.booked719=current.booked;
     wildView.sharedPeriod722=sharedPeriod722;
     wildView.periodButton719=periodButton;
+    wildView.bookingInfo=bookingInfo;
     wildView.allBooked719=!current.stop&&current.booked.length>0&&(!current.free.length||!current.samples.length);
     wildView.nextFree719=nextFree719;
     wildView.follow849=follow849;
