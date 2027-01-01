@@ -66,17 +66,23 @@ renders=0;
 for(let i=0;i<100;i++)ctx.updateStamp442(element,{savedAt435:Date.parse('2026-12-25T16:00Z')+i});
 assert.equal(renders,1);
 let lookups=0;
-const q={rock105:t=>{lookups++;return new Map([[t,true]])},D:{mega:require('../chrome/data/mega.json')}};
+const q={rock105:t=>{lookups++;return new Map([[t,true]])},PCP,SNAP:{},D:{mega:require('../chrome/data/mega.json'),route:require('../chrome/data/route.json'),wx:null}};
 vm.runInNewContext(part(src,'function ranksForView442()', '// ---------- 刷钱')+
- part(src,'const stoneSegments=','// 超级石刷取进度'),q);
+ part(src,'function stoneSchedule(','function stoneChips(')+part(src,'function stoneForecast(','// 超级石刷取进度'),q);
 const route=q.ranksForView442();
 for(let i=0;i<42;i++)assert.equal(route(123).get(123),true);
 assert.equal(lookups,1);route(124);q.ranksForView442()(123);assert.equal(lookups,3);
-const forecast=vm.runInNewContext(part(before,'const stoneSegments=','// 超级石刷取进度')+';stoneForecast',q.D?{D:q.D}:{});
+const now=Date.parse('2027-01-02T00:15:00+08:00');
+const calendar=q.stoneSchedule(now);
+assert.equal(calendar.end,Date.parse('2027-01-09T00:00:00+08:00'));
+assert.equal(calendar.byKey.size,42);
 for(const s of q.D.mega.stones){
- assert.equal(JSON.stringify(q.stoneForecast(s.zh)),JSON.stringify(forecast(s.zh)));
- assert.equal(q.stoneForecast(s.zh),q.stoneForecast(s.zh));
+ const result=q.stoneForecast(s.k,now);
+ assert.deepEqual(result,calendar.slots.filter(x=>x.stone===s));
+ assert.equal(result,q.stoneForecast(s.k,now+60000));
+ for(const x of result)assert(x.s<x.e&&x.e>now);
 }
-const name=q.D.mega.windows[0].st[0];
-q.D.mega={...q.D.mega,windows:[]};assert.equal(q.stoneForecast(name).length,0);
+assert(q.stoneForecast('swampertite',now).length);
+q.D.route={r:{}};
+assert.equal(q.stoneForecast('swampertite',now).length,0);
 console.log('PASS five-minute timer wakes 300 -> 30, visible seconds, day, hide/resume, rollback, notice, countdown, stamps, 42 forecasts');

@@ -98,7 +98,7 @@ if(process.argv[2]){
   const src=execFileSync('git',['show',process.argv[2]+':chrome/reminders.js'],{encoding:'utf8'});
   const load=code=>{const ctx={PCP};ctx.self=ctx;vm.runInNewContext(code,ctx);return ctx.PCR};
   const old=load(src),latest=load(fs.readFileSync('chrome/reminders.js','utf8'));
-  const mega=require('../chrome/data/mega.json'),data={mega},sample={...make(),mega:{g:{},s:{}}};
+  const mega=require('./legacy-weather.cjs')('mega'),data={mega},sample={...make(),mega:{g:{},s:{}}};
   const win=x=>Date.parse(x.replace(' ','T')+':00+08:00');
   const pick=(p,t)=>JSON.stringify(p.todo(sample,data,t).filter(r=>r.stones));
   let n=0;

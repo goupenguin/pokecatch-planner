@@ -5921,11 +5921,11 @@ async function dispatch83(p,now){
     let pick,live;
     if(windowOpen&&stoneGap301(now)&&!p.resume&&saveSnapshot.story?.unlocked>=83&&!PCP.stoneCheck(null,"",saveSnapshot).block){
       try{
-        const [data,wx,rt]=await Promise.all(['live','wx','route'].map(loadDataOnce));
+        const [data,rt]=await Promise.all(['live','route'].map(loadDataOnce));
         if(p!==pilot7||!pilotReady7()||!gap83(p)||!stoneGap301(Date.now())||Date.now()>=finish)return;
         live=data;
         const s=saveSnapshot;
-        const options=routes87(s,data,wx,Date.now(),rt);
+        const options=routes87(s,data,window.__pcpWX,Date.now(),rt);
         const best=options.find(x=>x.ci<=s.story.unlocked&&x.ci>0&&(x.score>0||x.per100>0));
         if(best&&(!p.plan||p.plan.task!=='mega'||p.plan.slot!==slot||
            best.ci===p.plan.ci&&best.keys?.includes(p.plan.key301)))pick=best;
@@ -5945,7 +5945,8 @@ async function dispatch83(p,now){
   const {tasks}=PCP.schedule83(p.tasks,p.minutes);
   const needDex=tasks.includes('dex')&&saveSnapshot.huntCapture!==false;
   const needStone=tasks.includes('mega');
-  const [live,wx,capture,species]=await Promise.all([needStone&&loadDataOnce('live'),(needStone||needDex)&&loadDataOnce('wx'),needDex&&loadDataOnce('capture'),needDex&&loadDataOnce('species')]);
+  const wx=window.__pcpWX;
+  const [live,capture,species]=await Promise.all([needStone&&loadDataOnce('live'),needDex&&loadDataOnce('capture'),needDex&&loadDataOnce('species')]);
   if(p!==pilot7||!pilotReady7()||!gap83(p))return;
   const s=saveSnapshot;
   const stones=()=>needStone?routes87(s,live,wx,now):[];
@@ -6738,8 +6739,8 @@ async function manualRaid90(k,slot,owner,feedback){
       if(fr!==panel||dead()||paused||pureAFK||document.hidden||navigator.onLine===false)return '请保持游戏前台在线';
       if(!control20.valid(lease20))return '当前操作已失效';
       if(!saveSnapshot||PCP.ugOwner(saveSnapshot)!==owner)return '存档已切换';
-      const now=Date.now(),curSlot=Math.floor(now/3600000)*3600000,end90=PCP.raidEnd445?.(k,slot,saveSnapshot)||(slot+3600000);
-      if(now<slot||now>=end90||PCP.nextMegaHour(k,now,saveSnapshot)!==curSlot)return '该场团战未开放或已结束，请刷新日程';
+      const now=Date.now(),end90=PCP.raidEnd445?.(k,slot,saveSnapshot)||(slot+3600000);
+      if(now<slot||now>=end90||!PCP.raidHour445(k,now,saveSnapshot))return '该场团战未开放或已结束，请刷新日程';
       if(hunt||wildNav||wildLock&&wildLockRec?.status!=='free')return '闪光接管中，已保留当前路线';
       if(document.querySelector('#modal-root.open')||document.querySelector('#evt-pick.open')!==(picker?.nodeType?picker:null))return '请先处理游戏弹窗';
       let a=parsedSave()?.adv;
@@ -7180,7 +7181,13 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
 });
 
 let XPT=null;loadDataOnce('xp').then(j=>{XPT=j;window.__pcpXPT=j}).catch(()=>{});
-let MEGA=null;Promise.all([loadDataOnce('mega'),loadDataOnce('species').catch(()=>null)]).then(([j,sj])=>{MEGA={mega:j,species:sj?{sp:Object.fromEntries(Object.entries(sj.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}:null};window.__pcpMEGA=MEGA;syncBanner494()}).catch(()=>{});
+let MEGA=null;
+Promise.all(['mega','route','species'].map(k=>loadDataOnce(k).catch(()=>null))).then(([mega,route,species])=>{
+  if(!mega)return;
+  const sp=species&&Object.fromEntries(Object.entries(species.sp||{}).map(([k,v])=>[k,{n:v?.n}]));
+  window.__pcpMEGA=MEGA={mega,route,species:sp?{sp}:null};
+  syncBanner494();
+}).catch(e=>swallow588('reminders.data',e));
 function dexMegaRows(id,save,mega,live,routes,now){
   const state=save.mega||{},trainer=save.trainer;
   const roll=trainer?.since!=null&&trainer.id!=null?PCP.mkRoll(live.key,trainer.since,trainer.id):null;
@@ -7237,9 +7244,9 @@ function dexMegaRows(id,save,mega,live,routes,now){
       const start=PCP.nextMegaHour(key,now,save),end=start!=null?(PCP.raidEnd445?.(key,start,save)||start+3600000):0;
       lines.push(start==null?'未来 7 天未预测到窗口':`${start<=now?'开放时段':'下次开放'} · ${format(start)}–${format(end).slice(-5)}`);
     }else if(rule.when&&!['day','night'].includes(rule.when)){
-      const parse=value=>Date.parse(value.replace(' ','T')+':00+08:00');
-      const win=mega.windows.find(entry=>entry.st.includes(stone.zh)&&parse(entry.e)>now&&sources.some(source=>source.ch===entry.ch));
-      if(win)lines.push(`预报 · ${win.ch} ${win.s.slice(5)}–${win.e.slice(11)}`);
+      const calendar=PCP.stoneCalendar({mega,route:routes,wx:window.__pcpWX},save,now);
+      const win=calendar?.byKey.get(key)?.find(x=>!x.raid&&x.e>now);
+      if(win)lines.push(`预报 · ${win.ch} ${format(win.s)}–${format(win.e).slice(-5)}`);
     }
     row.progress=raid?'已打 '+count+' 场（含战败）':`已累计 ${count} ${unit}`+(drop?` · 连续未掉 ${wildDry} 次`:'');
     if(spot&&(key in (state.wait||{})||state.spot?.key===key)){
@@ -7433,7 +7440,7 @@ onWin('pcp-panel-change',()=>{
 let catalogKey104,catalogRows104,catalogData672;
 function stoneCatalog104(L,pin){
   const s=saveSnapshot,W=wildData,wx=window.__pcpWX,M=window.__pcpMegaD,now=Date.now();
-  if(!s?.story||!W?.ch||!L||!wx||!M||PCP.stoneCheck(null,'',s).block)return [];
+  if(!s?.story||!W?.ch||!L||!M||PCP.stoneCheck(null,'',s).block)return [];
   const box=!pin&&PCP.resetBox672(s.mons);
   const key=!pin&&JSON.stringify([Math.floor(now/60000),new Date(now).getTimezoneOffset(),Object.values(s.roam?.at||{}).map(v=>v?.until>now),
     s.seed,s.story.unlocked,s.mega?.g,s.mega?.s,L.drops?.map(d=>PCP.wildGemChance(d.rate,PCP.wildGemDry(s.mega,d.tag||d.gem,[d.gem].flat(),s.mega?.n?.[d.tag||d.gem]||0))),
@@ -7469,7 +7476,7 @@ function stoneCatalog104(L,pin){
       if(c.i>s.story.unlocked)continue;
       const r=c.routes.find(r=>c.reg+':'+r.nm===p.at&&PCP.wildRouteActive(r,now));
       if(!r)continue;
-      if(!check.waiting&&p.when&&p.when!==(['day','night'].includes(p.when)?(PCP.wildPhaseAt(now)==='night'?'night':'day'):(PCP.stoneSky(c.i,r.nm,now,s.roam)??PCP.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx))))continue;
+      if(!check.waiting&&!PCP.stoneMatches(p.when,c.i,r.nm,r.indoor,now,s.roam,wx))continue;
       rows.push({k:p.gem,ci:c.i,kind:'spot',when:p.when});
     }
   }
@@ -20362,7 +20369,7 @@ const now=Date.now();
     if(AR.on||arBusy||AR.moving)return false;
     const S=arReadSave(false),X=window.__pcpFarmNow?.();
     if(!S?.adv||S!==saveObject||saveApplied!==saveSequence||!X?.F||X.F.ci!==S.adv.chapter||X.F.mode||
-       !X.LIVE?.routes105||!window.__pcpWX||!window.__pcpMegaD||arCheckHandoff(S).yield||isShinyBattleNow(S))return false;
+       !X.LIVE?.routes105||!window.__pcpMegaD||arCheckHandoff(S).yield||isShinyBattleNow(S))return false;
     if(detail?.queued&&!QCACHE.some(q=>q.k===key))return 'cancel';
     if(detail?.base?.some(([g,n,sh])=>cnt(S,g,false)>n||cnt(S,g,true)>sh)){
       if(!detail.queued)return 'finished';
@@ -20556,48 +20563,14 @@ const now=Date.now();
   let WILD=null,WP=null;const loadWild=()=>WP||(WP=loadDataOnce('wild').then(d=>{WILD=d;try{if(LIVE)tick()}catch(err){swallow588('farm.tick',err)}return d}).catch(()=>{WP=null;return null}));
 
 
-  const windows107=new Map();
   function stoneCondition(x,F,now=Date.now()){
-    const w=x&&x.when;if(!w)return {ok:true};
-    const phase=t=>{const h=new Date(t).getHours();return h>=8&&h<20?'day':'night'};
-    const wx=window.__pcpWX, rec=wx&&wx.ch&&wx.ch[String(F.ci)]&&wx.ch[String(F.ci)].nodes&&wx.ch[String(F.ci)].nodes[(x.here?F.cur:(F.nodeNames||[])[x.idx[0]])||F.cur];
-    const t0=wx&&w!=='day'&&w!=='night'?(typeof PCP!=='undefined'&&PCP.wxEpoch739?PCP.wxEpoch739(wx.t0):Date.parse(String(wx.t0).replace(' ','T')+':00+08:00')):NaN;
-    let usedTable107=false;
-    const match=t=>{if(w==='day'||w==='night')return phase(t)===w;
-      const name=F.nodeNames?.[x.idx[0]]||F.cur;
-      if(typeof PCP!=='undefined'&&PCP.stoneSky&&name){
-        const sky=PCP.stoneSky(F.ci,name,t,typeof saveSnapshot!=='undefined'?saveSnapshot?.roam:null);
-        if(sky!=null)return sky===w;
-      }
-      usedTable107=true;
-      const i=Math.floor((t-t0)/3600000);return rec&&i>=0&&i<rec.eff.length?rec.eff[i]===w:null};
-    const ok=match(now);if(ok===true)return {ok:true};let next=null;
-    // The live check above is never cached. Only future whole-hour samples
-    // repeat across battle saves. The last sample differs at an exact hour.
-    const hour=3600000,start=(Math.floor(now/hour)+1)*hour,end=now+691200000;
-    const weather=w!=='day'&&w!=='night';
-    if(!weather){
-      for(let t=start;t<end;t+=hour)if(match(t)===true){next=t;break}
-    }else{
-      const roam=typeof saveSnapshot!=='undefined'?saveSnapshot?.roam:null;
-      const sky=typeof PCP!=='undefined'?PCP.stoneSky:null;
-      const route=F.nodeNames?.[x.idx[0]]||F.cur;
-      const key=JSON.stringify([F.ci,route,w,start,Math.ceil(end/hour),
-        new Date(now).getTimezoneOffset(),new Date(end).getTimezoneOffset(),
-        roam?.at,roam?.caught]);
-      const saved=windows107.get(key);
-      if(saved&&saved.sky===sky&&saved.wx===wx&&saved.base===wx?.t0&&saved.eff===rec?.eff){
-        next=saved.next;
-      }else{
-        for(let t=start;t<end;t+=hour)if(match(t)===true){next=t;break}
-        if(!usedTable107){
-          if(windows107.size>=32)windows107.delete(windows107.keys().next().value);
-          windows107.set(key,{next,sky,wx,base:wx?.t0,eff:rec?.eff});
-        }
-      }
-    }
-    const bj=next==null?'\u5929\u6c14\u9884\u62a5\u6682\u65e0\u53ef\u5237\u65f6\u6bb5':new Date(next+28800000).toISOString().slice(5,16).replace('T',' ');
-    return {ok:false,next,known:ok!=null,text:(ok==null?'\u5f53\u524d\u5929\u6c14\u672a\u77e5\uff0c\u65e0\u6cd5\u786e\u8ba4\u4f1a\u51fa\uff01':'\u5f53\u524d'+(w==='day'?'\u9ed1\u5929':w==='night'?'\u767d\u5929':'\u5929\u6c14\u4e0d\u5bf9')+'\uff0c\u4e0d\u4f1a\u51fa\uff01')+' \u4e0b\u6b21\u53ef\u5237\uff1a\u5317\u4eac\u65f6\u95f4 '+bj};
+    const name=(x?.here?F.cur:F.nodeNames?.[x?.idx?.[0]])||F.cur;
+    const check=PCP.stoneTiming(x?.when,F.ci,name,now,saveSnapshot?.roam,window.__pcpWX);
+    if(check.ok)return check;
+    const why=!check.known?'当前天气未知':x.when==='day'?'白天才会掉落':x.when==='night'?'夜间才会掉落':'当前天气不符';
+    const next=check.next;
+    const hint=next==null?(check.known?'，未来 8 天暂无合适时段':''):'，下次可刷时间为北京时间 '+new Date(next+28800000).toISOString().slice(5,16).replace('T',' ');
+    return {...check,text:why+hint};
   }
   window.__pcpStoneCondition=stoneCondition;
 
@@ -22580,7 +22553,6 @@ const now=Date.now();
   // species names for HUD (local package)
   loadDataOnce('species').then(j=>{window.__pcpSP=j}).catch(()=>{});
   loadDataOnce('mega').then(j=>{window.__pcpMegaD=j;window.__pcpRouteReady?.()}).catch(()=>{});
-  loadDataOnce('wx').then(j=>{window.__pcpWX=j;window.__pcpRouteReady?.()}).catch(()=>{});
   hudInterval(()=>tick(),60000);
   // 0.4.15：开局要连着几次（读 live.json、读野生表、算超级石）才有结果，只等 15 秒一轮会让悬浮条的超级石行半分钟后才出现
   for(const ms of [700,1800,3500,7000])setTimeout(()=>{try{tick()}catch(err){swallow588('farm.tick',err)}},ms);

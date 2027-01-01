@@ -5,6 +5,7 @@
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
 |SAFE889|暂停 控制权 多标签 配对 借宠 账号隔离 云备份|chrome/game.js chrome/sync.js chrome/app.js|tests/safe889.test.cjs tests/safe889.ui.cjs tests/fix884-sync.test.cjs QA-SAFE889.md|
+|WX887|天气 雨天 巨沼怪石 雷暴 团战 预报 合并提醒|chrome/core.js chrome/app.js chrome/game.js chrome/reminders.js chrome/bg.js|tests/wx887.official.cjs tests/wx887.test.cjs tests/wx887.perf.cjs tests/wx887.ui.cjs QA-WX887.md|
 |REL104|6.5.104 首领投球 换队 逐件出售 同队胜率 并发缓存 发布|chrome/app.js chrome/core.js chrome/bg.js chrome/game.js|scripts/qa-release443.cjs tests/project-preflight.test.cjs QA-REL104.md|
 |PERF879-2|自动换队 取消 换号 首领投球 垫球 权限方块 共算|chrome/team-switch630.js chrome/game.js chrome/core.js chrome/app.js chrome/bg.js chrome/reminders.js chrome/bloc.js chrome/glue.js|tests/switch879.test.cjs tests/ball879.official.cjs tests/fix884-notifications.test.cjs tests/boss845.ui.cjs tests/mega510.official.cjs tests/planner879-data.test.cjs QA-PERF879.md|
 |UG874-B|首领同队 千场胜率 形态顺序 精英异色 展开刷新|chrome/app.js chrome/calc.js|tests/ug874-shared.test.cjs tests/ug874-shared.ui.cjs tests/ug874-shared-boss-perf.cjs tests/perf739-boss.test.cjs QA-UG874.md|

@@ -5,7 +5,9 @@ const assert=require('node:assert/strict'),path=require('node:path');
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),setup=require('./heat515.ui.cjs');
 const engine=process.env.ENGINE407||'chromium',script=process.env.PCP_USER723;
 process.env.REF515=script?'off':'working';
-assert.equal(require('./client673.cjs').selected?.id,'06354');
+const client=require('./client673.cjs').selected;
+assert(client&&['06354','0640'].includes(client.id),'select a supported, hash-verified client');
+console.log('public offline client',client.version,client.build);
 async function prepare(page){
   await page.evaluate(()=>{
     document.querySelectorAll('.title-fx,#title-screen').forEach(n=>n.remove());
