@@ -17,14 +17,15 @@ test('nursery ability belongs to this exact form and to the current player',()=>
  assert(!role(132,snap({client640:false})));
  assert(role(132,snap({client640:undefined,pen734:{open:1}})));
 });
-test('manual and automatic recommend available helpers ahead of other shinies, keeping eligibility checks',()=>{
+test('manual and automatic label eligible helpers without moving them ahead of collection gaps',()=>{
  for(const auto of [false,true]){
   const s=snap({seenShiny:[120]});
   const rows=[row(149),row(123),row(120),row(151),row(108),row(25),row(120)];
   const all=pick(s,rows,auto);
   assert.equal(all.length,6);
-  assert.deepEqual(new Set(all.slice(0,3).map(p=>p.id)),new Set([120,151,108]));
-  assert(all.slice(0,3).every(p=>p.info.reasons[0].includes('培育屋')));
+  assert.deepEqual(new Set(all.filter(p=>p.support).map(p=>p.id)),new Set([120,151,108]));
+  assert(all.filter(p=>p.support).every(p=>p.info.reasons[0].includes('培育屋')));
+  assert.deepEqual(all.map(x=>x.id),pick(snap({client640:false}),rows,auto).map(x=>x.id));
   assert.deepEqual(pick(s,rows,auto,empty,3),all.slice(0,3));
   assert(!pick(snap({client640:false}),rows,auto).some(p=>p.info.reasons.join('').includes('培育屋')));
   const late=row(108);late.entry.wildBefore=20;
@@ -39,11 +40,12 @@ test('auto rechecks a real predicted route and leaves a reservation alone',()=>{
  const s=snap({wildN:5005,rst:{ch:0,node:0,nodes:[{type:'wild',name:'Route 1'}]}});
  const q=P.setAutoPref({items:[]},s,{autoPriority441:true});
  const n=P.nearWild690(s,D,q,now);
- assert(n?.lock.smart690&&P.wildSupport753(s,n.lock.formId));
+ assert(n?.lock.smart690&&n.pick.miss);
+ assert.equal(n.lock.formId,P.nearWild690({...s,client640:false},D,q,now)?.lock.formId);
  assert.equal(P.wildPreflight505(n.lock,s,D.wild,D.species,D.capture,now),'');
  const booked=P.wildLockQueueAdd(q,{...n.lock,smart690:false},D.wild,s,{now});
  assert(booked.added);
  assert.equal(P.nearWild690(s,D,booked.queue,now),null);
  assert(!booked.queue.items[0].smart690);
- console.log('safe automatic helper',n.lock.formId,n.lock.at);
+ console.log('safe automatic target',n.lock.formId,n.lock.at);
 });

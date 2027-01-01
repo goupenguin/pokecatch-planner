@@ -20,6 +20,15 @@ function setup(chapter=44){
  return {e,s,moves,depart,finish,go,step,user,screen:next=>{screen=next}};
 }
 (async()=>{
+ // Missed shiny trips go back to the cave only if the planner actually
+ // travelled and the trainer is still on the same trip.
+ for(const [start,to,unlocked,manual,want] of [[72,55,101,false,[83]],[83,55,101,false,[83]],
+    [72,83,101,false,[]],[72,55,80,false,[72]],[72,55,101,true,[]],[55,55,101,false,[]]]){
+   const t=setup(start);t.s.story.unlocked=unlocked;const trip=t.depart(to);
+   if(manual)t.user();
+   t.e.captureReturn441('闪光未能入包',trip,true);await t.step();await t.step();
+   assert.deepEqual(t.moves,want,'failed shiny trip '+[start,to,unlocked,manual]);
+ }
  for(const [start,want] of [[72,72],[83,83],[55,83],[0,0]]){
   const t=setup(start);const trip=t.depart(55,true);t.finish(trip);assert(t.e.stoneBusy106());
   await t.step();await t.step();assert.deepEqual(t.moves,[want]);assert(!t.e.stoneBusy106());

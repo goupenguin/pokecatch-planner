@@ -898,7 +898,9 @@ async function main() {
     assert.deepEqual([u.base[metric],u.current[metric],m.base[metric],m.current[metric]],[20,0,27,7],metric);
   }
   assert.equal(u.base.offers,52);
-  assert.equal(u.current.offers,17);
+  // Visibility still checks all 15 times. Both unchanged online events use
+  // the route session's existing read, without a second offer to the parser.
+  assert.equal(u.current.offers,15);
   console.log(JSON.stringify({baseline:BASE_REV,payloadKB,bench},null,2));
   console.log('PASS foreground 8 scenario groups, wild probe, receipt and clock boundaries');
 }
