@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|SHOP886|商店 逐件出售 经验糖 清空 保留 钱包|chrome/game.js chrome/core.js|tests/shop760-native.ui.cjs tests/sellqa505.test.cjs QA-SHOP886.md|
 |REL103|6.5.103 PERF850 连续预约 滚动 垫层|chrome/app.js chrome/legend-pace.js|tests/perf850.ui.cjs tests/wild849.ui.cjs tests/wild858.ui.cjs tests/pad881.ui.cjs QA-REL103.md|
 |FIX884-E|多标签 缓存 并发 写入失败 配额 pcpCalcCache026 IndexedDB classic-user.template|chrome/cache.js chrome/bg.js|tests/fix884-cache.test.cjs tests/fix884-cache.ui.cjs tests/plan671-native.ui.cjs tests/world736-picker.ui.cjs QA-FIX884.md|
 |FIX884-D|巨人榜 巨人洞窟 异色单车头 缓存 续算 阿尔宙斯|chrome/giant.js chrome/giant-worker.js chrome/app.js|tests/fix884-giant.test.cjs tests/fix884-giant-parity.test.cjs tests/fix884-giant.ui.cjs tests/giant736.official.cjs QA-FIX884.md|

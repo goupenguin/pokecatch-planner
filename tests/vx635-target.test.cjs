@@ -14,10 +14,12 @@ const k=PCInvestView.towerKey577(snap,job);
 assert.notEqual(k,PCInvestView.towerKey577(snap,{...job,target635:222}));
 assert.equal(PCF.experiment414(snap,snap.mons,week,'rock').autoSwitch,true);
 assert.equal(snap.autoSwitch,false);
-for(const key of ['exp-candy-s','exp-candy-m']){
+for(const key of ['exp-candy-s','exp-candy-m','exp-candy-xl','exp-candy-big','exp-candy-future']){
   assert.equal(PCP.pushItemEconomy570('it:'+key).sellMoney,0);
+  assert.equal(PCP.pushItemEconomy570(key).kind,'training');
   assert.equal(PCP.farmSale160(key),0);
 }
+assert.equal(PCP.pushItemEconomy570('rare-candy').sellMoney,5000);
 assert.equal(PCP.pushItemEconomy570('it:fire-stone').sellMoney,25000);
 // Two equally strong candidates can have very different odds of reaching the chosen floor.
 const mons=[{u:1,i:1,l:55,r:4},{u:2,i:2,l:50,r:5}];

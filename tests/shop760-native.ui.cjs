@@ -64,7 +64,12 @@ async function pageFor(browser,width,height,zh=true){
 async function configure(p,key,n){
   const check=p.locator('[data-item760='+key+']');
   const keep=p.locator('[data-keep760='+key+']');
-  await keep.fill(String(n));await check.check();
+  await check.check();
+  if(n===0)await p.locator('[data-clear760='+key+']').check();
+  else{
+    await p.locator('[data-reserve760='+key+']').check();
+    await keep.fill(String(n));
+  }
 }
 const audit=p=>p.evaluate(()=>({calls:audit760.calls,clicks:audit760.clicks,writes:audit760.writes,
   bag:client633.Game.S.items,money:client633.Game.S.money,sales:client633.Game.S.stats.sold,
@@ -150,7 +155,7 @@ async function safety(browser){
     await panel.click();
     await configure(p,'berry-oran',2);await configure(p,'berry-pecha',2);
     const keep=p.locator('[data-keep760=berry-oran]');
-    for(const n of ['','-2','1.2','1e2','9007199254740992']){
+    for(const n of ['','0','-2','1.2','1e2','9007199254740992']){
       await keep.fill(n);
       assert.equal(await run.isDisabled(),true,'blocked '+n);
     }
@@ -285,6 +290,29 @@ async function receipts(browser){
       console.log('PASS',engine,kind,'no retry, clicks',result.clicks,result.state);
     }finally{await p.close()}
   }
+  for(const kind of ['midstop','midaccount']){
+    const p=await pageFor(browser,390,844,false);
+    try{
+      await p.locator(settings).click();
+      await configure(p,'berry-oran',2);await configure(p,'berry-pecha',2);
+      await p.locator(settings).click();
+      await p.locator(start).click();
+      await p.waitForFunction(()=>audit760.calls.length===1&&document.querySelector('[data-pcp=shop760] [role=status]')?.textContent.includes('已确认 1 / 2'));
+      if(kind==='midstop')await p.locator(start).click();
+      else await p.evaluate(()=>{const G=client633.Game;G.S.trainer.id++;G.save();audit760.writes=0});
+      await p.waitForFunction(()=>document.querySelector('[data-sell760]')?.textContent==='一键卖垃圾');
+      await p.waitForTimeout(350);
+      const result=await audit(p);
+      assert.deepEqual(result.calls,[['berry-oran',6]],kind+' must stop before second item');
+      assert.equal(result.clicks,1,kind);
+      assert.equal(result.bag['berry-oran'],2,kind);
+      assert.equal(result.bag['berry-pecha'],3,kind+' second item untouched');
+      assert.equal(result.money,cash+3000,kind);
+      assert.equal(result.writes,0,kind);
+      assert.deepEqual(result.errors,[],kind);assert.deepEqual(p.errors,[],kind);
+      console.log('PASS',engine,kind,'stopped after 1st confirmed item, 2nd untouched',result.state);
+    }finally{await p.close()}
+  }
 }
 const settingKey=()=>Object.keys(localStorage).find(k=>k.startsWith('pcp-shop760-'));
 async function remount(p,data){
@@ -299,51 +327,61 @@ async function remount(p,data){
   await p.locator(settings).click();
 }
 async function scope(browser,width,height){
-  const p=await pageFor(browser,width,height),run=p.locator(start),all=p.locator('[data-all760]');
+  const p=await pageFor(browser,width,height),run=p.locator(start);
   try{
     const btn=p.locator(settings),note=p.locator('[data-preview760]');
-    await btn.click();await configure(p,'berry-oran',2);
-    const before=await note.innerText();
-    await all.check();
-    const label=await all.evaluate(n=>n.closest('label').innerText);
+    const check=p.locator('[data-item760=berry-oran]'),keep=p.locator('[data-keep760=berry-oran]');
+    const clear=p.locator('[data-clear760=berry-oran]'),retain=p.locator('[data-reserve760=berry-oran]');
     await btn.click();
-    const collapsed=[await run.innerText(),await note.innerText()];
-    console.log('SCOPE',engine,width,label,...collapsed);
-    assert.match(label,/全部可售/);
-    assert.match(collapsed[0],/全部卖光/);
-    assert.match(collapsed[1],/不保留|忽略.*保留/);
-    assert.match(collapsed[1],/\d+ 种 · [\d,]+ 件 · \+[\d,]+ ₽/);
-    await shot(p,width,'all');
-    await btn.click();
-    assert.equal(await p.locator('[data-keep760=berry-oran]').isDisabled(),true);
-    assert.equal(await p.locator('[data-rows760]').isVisible(),false);
+    assert.equal(await p.locator('[data-all760],[data-item760^=exp-candy-]').count(),0);
+    assert.equal(await p.locator('[data-keep760]:visible,[data-clear760]:visible,[data-reserve760]:visible').count(),0);
+    assert.match(await check.evaluate(n=>n.closest('label').innerText),/生效/);
+    await shot(p,width,'off');
+    await check.check();
+    assert(await retain.isChecked()&&await keep.isVisible()&&await clear.isVisible());
+    assert.equal(await keep.inputValue(),'1');
+    await keep.fill('2');
+    assert.equal(await note.innerText(),'1 种 · 6 件 · +3,000 ₽');
+    await clear.check();
+    assert.equal(await keep.isVisible(),false);
+    assert.equal(await note.innerText(),'1 种 · 8 件 · +4,000 ₽');
+    await check.uncheck();
+    assert(await run.isDisabled()&&await clear.isHidden()&&await keep.isHidden());
+    await remount(p);
+    assert.equal(await check.isChecked(),false);
+    await check.check();
+    assert(await retain.isChecked()&&await keep.isVisible());
+    assert.equal(await keep.inputValue(),'2','re-enabling after remount never reactivates clearing');
+    await retain.focus();
+    await p.keyboard.press('ArrowRight');
+    assert(await clear.isChecked()&&await keep.isHidden(),'keyboard radio switch persists clear mode');
+    await p.keyboard.press('ArrowLeft');
+    assert(await retain.isChecked()&&await keep.isVisible(),'keyboard radio switch returns to reserve mode');
+    assert.equal(await keep.inputValue(),'2');
+    await configure(p,'berry-pecha',0);
+    await remount(p);
+    assert(await p.locator('[data-clear760=berry-pecha]').isChecked());
+    assert.equal(await note.innerText(),'2 种 · 9 件 · +4,500 ₽');
+    await check.scrollIntoViewIfNeeded();
     const panel=await p.locator('[data-detail760]').boundingBox();
-    assert(panel&&panel.y+panel.height<=height-62,'full-sale detail visible above navigation');
-    await shot(p,width,'all-settings');
-    await all.uncheck();
-    assert.equal(await note.innerText(),before);
-    assert.equal(await p.locator('[data-keep760=berry-oran]').inputValue(),'2');
-    assert.equal(await p.locator('[data-item760=berry-oran]').isChecked(),true);
-    assert.equal(await p.locator('[data-item760=berry-pecha]').isChecked(),false);
-    await all.check();await remount(p);
-    assert.equal(await all.isChecked(),true);
-    assert.match(await run.innerText(),/全部卖光/);
+    assert(panel&&panel.y+panel.height<=height-62,'detail visible above navigation');
+    await shot(p,width,'keep-clear');
     const quote=await note.innerText();
     await p.evaluate(()=>{
       const native=document.querySelector('.sh-item[data-id=berry-oran]');
-      for(const id of ['it:berry-oran','unknown-berry','__proto__','exp-candy-s','exp-candy-m']){
+      for(const id of ['it:berry-oran','unknown-berry','__proto__','exp-candy-s','exp-candy-m','exp-candy-xl','exp-candy-big']){
         const clone=native.cloneNode(true);clone.dataset.id=id;native.after(clone);
       }
       window.dispatchEvent(new Event('pcp-save-ready'));
     });
-    await all.uncheck();await all.check();
-    assert.equal(await note.innerText(),quote,'unlisted keys do not participate in a sell-all quote');
+    await clear.check();await retain.check();
+    assert.equal(await note.innerText(),quote,'unlisted keys do not participate');
     await btn.click();await run.click();
-    assert.equal(await all.isDisabled(),true);
+    assert.equal(await check.isDisabled(),true);
     await run.click();
     assert.deepEqual((await audit(p)).calls,[]);
     assert.deepEqual(p.errors,[]);
-    console.log('PASS',engine,'scope',width,'explicit all, restores individual reserves, aliases excluded, safe stop');
+    console.log('PASS',engine,'scope',width,'per-item opt-in, clear or reserve, aliases excluded, safe stop');
   }finally{await p.close()}
 }
 async function persistence(browser){
@@ -357,26 +395,30 @@ async function persistence(browser){
     await btn.click();await configure(p,'berry-pecha',2);
     const saved=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     console.log('RESTOCK',engine,saved.items['sail-fossil']);
-    assert.deepEqual(saved.items['sail-fossil'],{on:true,keep:0},'other edits must not drop sold-out items');
+    assert.deepEqual(saved.items['sail-fossil'],{on:true,keep:1,clear:true},'other edits must not drop sold-out items');
     await p.evaluate(()=>{
       const {Game:G,App}=client633;
       G.S.items['sail-fossil']=3;G.save();App.refresh();audit760.writes=0;
     });
-    await p.waitForFunction(()=>document.querySelector('[data-keep760=sail-fossil]')?.value==='0');
+    await p.waitForFunction(()=>document.querySelector('[data-clear760=sail-fossil]')?.checked);
     assert.equal(await p.locator('[data-item760=sail-fossil]').isChecked(),true);
     await p.waitForFunction(()=>!document.querySelector('[data-sell760]').disabled);
     await run.click();
     await p.waitForFunction(()=>document.querySelector('[data-sell760]').textContent!=='停止出售');
     assert.deepEqual((await audit(p)).calls.slice(2),[['berry-pecha',1],['sail-fossil',3]]);
-    const legacy={stone:{on:true,keep:2}};
-    await remount(p,legacy);
-    assert.equal(await p.locator('[data-keep760=fire-stone]').inputValue(),'2');
-    assert.equal(await p.locator('[data-item760=fire-stone]').isChecked(),true);
-    assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),legacy,'loading must not write');
+    const items={'fire-stone':{on:true,keep:2},'berry-pecha':{on:true,keep:0},'exp-candy-xl':{on:true,keep:0}};
+    for(const legacy of [{stone:{on:true,keep:2}},{all:false,items},{all:true,items},{version:2,all:true,items}]){
+      await remount(p,legacy);
+      assert.equal(await p.locator('[data-item760]:checked').count(),0);
+      assert(await run.isDisabled());
+      assert.equal(await p.locator('[data-keep760=fire-stone]').inputValue(),'2');
+      assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),legacy,'loading must not write');
+    }
+    await p.locator('[data-item760=fire-stone]').check();
     await p.waitForFunction(()=>!document.querySelector('[data-sell760]').disabled);
     await run.click();
     await p.waitForFunction(()=>document.querySelector('[data-sell760]').textContent!=='停止出售');
-    assert.deepEqual((await audit(p)).calls.slice(4),[['fire-stone',3]],'legacy rule is immediately usable');
+    assert.deepEqual((await audit(p)).calls.slice(4),[['fire-stone',3]],'only a fresh opt-in can use the old reserve');
     assert.equal((await audit(p)).writes,0);
     assert.deepEqual(p.errors,[]);
     console.log('PASS',engine,'restock, sold out, migration, raw token and exact native receipts');
@@ -387,7 +429,7 @@ async function edits(browser){
   try{
     await btn.click();await configure(p,'berry-oran',2);
     const key=await p.evaluate(settingKey);
-    const other={all:false,items:{'berry-pecha':{on:true,keep:2}}};
+    const other={version:2,items:{'berry-pecha':{on:true,keep:2,clear:false}}};
     await p.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[key,other]);
     await p.locator('[data-item760=fire-stone]').click();
     assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key),other,'stale edit cannot overwrite another tab');
@@ -402,10 +444,13 @@ async function edits(browser){
       };
       window.restoreShopWrite=()=>Storage.prototype.setItem=write;
     });
-    await p.locator('[data-all760]').click();
-    assert.equal(await p.locator('[data-all760]').isChecked(),false,'failed write cannot enable sell-all');
+    await p.locator('[data-clear760=berry-pecha]').click();
+    assert.equal(await p.locator('[data-item760]:checked').count(),0,'failed write pauses sales');
+    assert(await run.isDisabled());
     assert.match(await p.locator(status).innerText(),/设置未保存/);
-    await p.evaluate(()=>{restoreShopWrite();document.querySelector('[data-all760]').checked=true});
+    await p.evaluate(()=>restoreShopWrite());
+    await p.locator('[data-item760=berry-pecha]').check();
+    await p.evaluate(()=>document.querySelector('[data-clear760=berry-pecha]').checked=true);
     await run.click();await p.waitForTimeout(350);
     assert.deepEqual((await audit(p)).calls,[],'scripted toggle cannot expand the sale');
     await remount(p,other);
@@ -436,7 +481,7 @@ async function measures(browser){
       for(const key of ['value','checked']){
         const desc=Object.getOwnPropertyDescriptor(input,key);
         Object.defineProperty(input,key,{...desc,get(){
-          if(this.hasAttribute('data-keep760')||this.hasAttribute('data-item760'))work760.reads++;
+          if(this.matches('[data-keep760],[data-item760],[data-clear760],[data-reserve760]'))work760.reads++;
           return desc.get.call(this);
         }});
       }
@@ -491,20 +536,21 @@ async function catalog(browser){
       const rows=ids.map((key,i)=>[key,i%4+1]);
       s.items={...Object.fromEntries(rows),coin:20,'unknown-berry':99};
       s.stats.shop760=1;G.save();a.App.refresh();audit760.writes=0;
-      const sold=rows.filter(([key])=>!['exp-candy-s','exp-candy-m'].includes(key));
+      const sold=rows.filter(([key])=>!key.startsWith('exp-candy-'));
       for(const [key] of sold){
         if(PCP.pushItemEconomy570(key,{client640:true,dex:s.dex,travelTo:['hoenn','sinnoh','unova']}).sellMoney!==G.sellPrice(key))
           throw new Error('price mismatch: '+key);
       }
-      return {items:rows.length,rows:sold,total:sold.reduce((n,[,v])=>n+v,0),cash:sold.reduce((n,[k,v])=>n+G.sellPrice(k)*v,0)};
+      return {items:rows.length,rows:sold,locked:rows.filter(([key])=>key.startsWith('exp-candy-')),total:sold.reduce((n,[,v])=>n+v,0),cash:sold.reduce((n,[k,v])=>n+G.sellPrice(k)*v,0)};
     });
     await p.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats?.shop760===1,null,{timeout:15000});
     await p.locator(settings).click();
     const ids=await p.locator('[data-item760]').evaluateAll(nodes=>nodes.map(n=>n.dataset.item760));
-    assert(ids.length>=expected.rows.length,'each sellable item has its own setting');
-    await p.locator('[data-all760]').check();
+    assert.deepEqual(ids.sort(),expected.rows.map(([k])=>k).sort(),'each sellable item has its own setting');
+    assert.equal(expected.locked.length,4);
+    for(const id of ids)await configure(p,id,0);
     const info=await p.locator('[data-preview760]').textContent();
-    assert.equal(info,'全部可售商品，忽略勾选和保留数\n'+expected.rows.length+' 种 · '+expected.total+' 件 · +'+expected.cash.toLocaleString('zh-CN')+' ₽');
+    assert.equal(info,expected.rows.length+' 种 · '+expected.total+' 件 · +'+expected.cash.toLocaleString('zh-CN')+' ₽');
     const reads=await p.evaluate(()=>{
       const old=Element.prototype.getClientRects;
       let work=0;
@@ -521,11 +567,11 @@ async function catalog(browser){
     assert.deepEqual(result.calls.sort(),expected.rows.sort());
     assert.equal(result.sales,expected.cash);assert.equal(result.money,cash+expected.cash);
     assert.equal(result.clicks,expected.rows.length);assert.equal(result.writes,0);
-    assert.equal(result.bag['exp-candy-s'],1);assert.equal(result.bag['exp-candy-m'],2);
+    for(const [key,n] of expected.locked)assert.equal(result.bag[key],n,key+' remains locked');
     assert.equal(result.bag['unknown-berry'],99);assert.equal(result.bag.coin,20);
     for(const [key] of expected.rows)assert.equal(result.bag[key],0,key);
     assert.deepEqual(result.errors,[]);assert.deepEqual(p.errors,[]);
-    console.log('PASS',engine,'sell all, native prices, exact receipts',expected.rows.length,result.state);
+    console.log('PASS',engine,'individually authorized catalog, native prices, exact receipts',expected.rows.length,result.state);
   }finally{await p.close()}
 }
 (async()=>{

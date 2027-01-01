@@ -5,7 +5,7 @@ require('./page407.cjs')(async(page,errors)=>{
   const result=await page.evaluate(()=>{
     const shop=document.createElement('div');shop.id='screen-shop';shop.className='active';
     shop.style.cssText='background:#192132;color:white;margin:8px;padding:16px';
-    const ids=['exp-candy-s','exp-candy-m','exp-candy-xl','fire-stone'];
+    const ids=['exp-candy-s','exp-candy-m','exp-candy-xl','exp-candy-big','exp-candy-future','fire-stone'];
     const log=[];
     shop.innerHTML=ids.map(k=>'<div class="sh-item sh-sell" data-id="'+k+'"><h4>'+k+'</h4><div class="sh-price">普通价格</div><div class="sh-buy"><input class="sh-qty" value="1"><button class="btn sell">出售</button></div></div>').join('')+
       '<div class="sh-item" data-id="exp-candy-s"><button class="buy">购买 S 糖</button></div>';
@@ -21,8 +21,8 @@ require('./page407.cjs')(async(page,errors)=>{
     const buy=shop.querySelector('.buy');buy.onclick=()=>log.push('buy');buy.click();
     return {log,locked};
   });
-  assert.deepEqual(result,{locked:['exp-candy-s','exp-candy-m'],log:['exp-candy-xl','exp-candy-xl','fire-stone','fire-stone','buy']});
+  assert.deepEqual(result,{locked:['exp-candy-s','exp-candy-m','exp-candy-xl','exp-candy-big','exp-candy-future'],log:['fire-stone','fire-stone','buy']});
   assert.deepEqual(errors,[]);
   await page.screenshot({path:'dist/vx635-'+(process.env.ENGINE407||'chromium')+'-'+width+'-shop.png'});
-  console.log('PASS shop',width,'S/M sale protected, Enter blocked, other rows and purchases intact');
+  console.log('PASS shop',width,'all XP candy protected, Enter blocked, other rows and purchases intact');
 },{width,height,mini:width<1200}).catch(e=>{console.error(e);process.exitCode=1});
