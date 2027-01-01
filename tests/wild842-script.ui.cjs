@@ -37,12 +37,24 @@ async function main(){
     await f.fill('#wild-search','喷火驼');
     await row.waitFor();
     assert.match(await row.innerText(),/呆火驼 → 进化成 喷火驼.*预计北京时间 10:01:00.*还差 30 只/s);
+    assert.doesNotMatch(await f.locator('#wildcard').innerText(),/没有能直接抓到的匹配目标|0 处匹配且预计可抓/);
     assert.deepEqual(await queue(),[]);
     await row.locator('[data-book842="5034"]').click();
     await f.locator('.wq-row.active').first().waitFor();
     const items=await queue();
     assert.equal(items.length,1);assert.equal(items[0].formId,322);
     assert.equal(items[0].at,5034);assert(items[0].requireCatch505&&!items[0].candy561);
+    await f.fill('#wild-search','大钳蟹');
+    const next=f.locator('[data-result842="98"] [data-book842]');
+    await next.waitFor();
+    const pos=await next.evaluate(btn=>{
+      const r=btn.getBoundingClientRect();
+      return {top:r.top,bottom:r.bottom,height:innerHeight,hit:btn.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
+    });
+    console.log('SECOND',engine,pos);
+    assert(pos.top>=0&&pos.bottom<=pos.height&&pos.hit,'second reservation must fit the floating panel');
+    assert.deepEqual(await queue(),items);
+    await f.fill('#wild-search','');
     await f.locator('[data-wq-del]').first().click();
     await f.locator('.wq-row.active').waitFor({state:'detached'});
     assert.deepEqual(await queue(),[]);

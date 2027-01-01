@@ -2423,11 +2423,17 @@ body :is(button,summary,select,input):focus-visible{
 #wildcard :is(.ws-reason,.ws-time,.ws-risk,.ws-pick .wild-place){display:block;font-size:13px;line-height:1.5}
 #wildcard .ws-reason{color:#ffdc8c}
 #wildcard #wild-nearest842:empty{display:none}
+#wildcard #wild-nearest842:not(:empty) ~ #wild-results [data-empty842]{display:none}
+#wildcard .ws-target842{display:flex;gap:9px;align-items:center}
+#wildcard .ws-target842 .ws-face{flex:0 0 40px}
+#wildcard .ws-target842 img{width:40px;height:40px}
+#wildcard .ws-target842 b{display:block}
+#wildcard .ws-match842 .ws-links{margin:0}
 #wildcard .ws-match842{display:grid;gap:5px;padding:10px 12px;margin:6px 0 10px;border:1px solid #387368;border-radius:12px;background:#123431;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 #wildcard .ws-match842 b{color:#99f2d3}
 #wildcard .ws-match842 small{color:#c2d9db;font-size:12px}
 #wildcard .ws-match842 button{min-height:38px;justify-self:start}
-#main #wildcard .ws-match842 [data-book842]{color:#10392e;background:#a0ebc4;border-color:#a0ebc4;font-weight:700;min-height:42px}
+#main #wildcard .ws-match842 [data-book842]{flex:1;color:#10392e;background:#a0ebc4;border-color:#a0ebc4;font-weight:700;min-height:42px}
 #wildcard .ws-context842{display:flex;align-items:center;gap:0 7px;flex-wrap:wrap}
 #wildcard .ws-tags842{display:flex;gap:3px 5px;flex-wrap:wrap;margin:3px 0}
 #wildcard .ws-tags842 small{display:inline-block;max-width:100%;box-sizing:border-box;font-size:12px;line-height:1.4;padding:1px 6px;border-radius:5px;color:#ffdf94;background:#ffdc5614;white-space:normal}
