@@ -72,14 +72,54 @@ async function check(browser,width,height,timed){
   const query=loc('#wild-search');
   await query.fill('未知图腾');await loc('.wild-grid .wild-row').waitFor();
   assert.match(await loc('.wild-grid .wild-row').innerText(),/未知图腾/);
-  await query.fill('');assert.deepEqual(await rows(),all);
+  const labels=()=>page.locator('[data-diff312]').allTextContents();
+  const sizes=async()=>Array.from(await labels(),s=>Number(s.match(/(\d+) 种/)[1]));
+  const unique=items=>new Set(items.rows.map(r=>r[0])).size;
+  const filtered=await rows();
+  assert.ok(unique(filtered)>1&&unique(filtered)<12);
+  assert.equal((await sizes())[0],unique(filtered),'name search must count the displayed forms');
+  assert.ok(await query.evaluate(el=>el===document.activeElement));
+  assert.doesNotMatch(await query.getAttribute('placeholder'),/最近可抓/);
+  await shot('search');
+  const regionCalls=await count();
+  const sample=String(filtered.rows[0][0]);
+  for(const q of ['#'+sample,'＃'+sample.replace(/\d/g,n=>String.fromCharCode(n.charCodeAt(0)+65248))]){
+    await query.fill(q);
+    const result=await rows();
+    assert.equal(unique(result),1);assert.equal(result.rows[0][0],sample);
+    assert.equal((await sizes())[0],1);
+  }
+  await query.fill('不存在的目标');
+  assert.deepEqual(await sizes(),[0,0,0]);assert.equal((await rows()).rows.length,0);
+  assert.ok(await query.evaluate(el=>el===document.activeElement));
+  await shot('empty');
+  for(const [key,index,source] of [['add',1,added],['lost',2,lost]]){
+    await query.fill('#'+source.rows[0][0]);
+    const counts=await sizes();assert.ok(counts[index]>0);
+    await tap(diff(key));
+    const selected=await rows();
+    assert.equal(unique(selected),counts[index]);
+    assert.deepEqual(await sizes(),counts);
+    assert.equal(await page.locator('#wild-results [data-wq-add],#wild-results [data-wq-del]').count(),0);
+  }
+  await tap(diff('all'));await query.fill('');assert.deepEqual(await rows(),all);
+  const restored=await sizes();assert.ok(restored[0]>12&&restored[1]>0&&restored[2]>0);
+  assert.equal(await count(),regionCalls);
+  await choose(1);
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  assert.equal(await count(),regionCalls,'same departure should not request another forecast');
+  assert.deepEqual(await rows(),all);
+  assert.deepEqual(await sizes(),restored);
   await tap('.wild-result-head [data-wpage="1"]');
   await page.waitForFunction(()=>document.querySelector('.wild-result-head')?.textContent.includes('2 /'));
   await tap(diff('all'));assert.deepEqual(await rows(),all);
   const beforeChange=await count();
   await page.clock.setFixedTime(start+120000);
-  await tap(diff('add'));await page.waitForFunction(n=>regions858>n,beforeChange);assert.ok(await count()>beforeChange);
-  assert.match(await loc(hour(1)).innerText(),/明天 00:32/);
+  await choose(1);await page.waitForFunction(n=>regions858>n,beforeChange);assert.ok(await count()>beforeChange);
+  const afterTime=await count();
+  await page.clock.setFixedTime(start+180000);
+  await tap(diff('add'));await page.waitForFunction(n=>regions858>n,afterTime);assert.ok(await count()>afterTime);
+  assert.match(await loc(hour(1)).innerText(),/明天 00:33/);
   assert.doesNotMatch(await cell.innerText(),/\d\d:\d\d/,'stale pace must not show an ETA');
   await tap(hour(0));await loc('.ws-board').waitFor();
   assert.equal(await page.locator('[data-diff312]').count(),0);
