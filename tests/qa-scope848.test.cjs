@@ -46,10 +46,10 @@ for(const file of ['chrome/app.js','chrome/boss-calc584.js','tests/boss863-pair.
   for(const name of ['boss863-pair','boss863-render'])
     assert.equal(units.filter(t=>t===name).length,1,file+' '+name);
 }
-for(const file of ['chrome/app.js','tests/wild858.ui.cjs','tests/wild842.ui.cjs','tests/wild842-script.ui.cjs','tests/wild480.ui.cjs','tests/wild864.ui.cjs','tests/ordinary506.ui.cjs','tests/ordinary506.test.cjs']){
+for(const file of ['chrome/app.js','tests/wild858.ui.cjs','tests/wild842.ui.cjs','tests/wild842-script.ui.cjs','tests/wild480.ui.cjs','tests/wild864.ui.cjs','tests/wild771.ui.cjs','tests/ordinary506.ui.cjs','tests/ordinary506.test.cjs']){
   const {browser,units}=select([file]);
   assert(units.includes('wild480')&&units.includes('ordinary506'),file);
-  for(const test of ['wild858','wild842','wild842-script','wild480','wild864','ordinary506'])
+  for(const test of ['wild858','wild842','wild842-script','wild480','wild864','wild771','ordinary506'])
     assert.deepEqual(browser.filter(([n])=>n===test).map(([,env])=>env.ENGINE407),['chromium','firefox'],file+' '+test);
 }
 for(const f of ['chrome/compute.js','chrome/core.js','chrome/game.js','chrome/worker.js','chrome/joint-loans.js','chrome/ug-batch.js']){

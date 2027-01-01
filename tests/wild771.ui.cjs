@@ -95,11 +95,48 @@ async function checkSync(browser) {
     assert.deepEqual(focus,[true,1,2]);assert(same,'search button replaced');
     assert.equal(status,'准备切换章节');
     assert.deepEqual([composing,after],[0,1],'wait for completed IME input');
+    // An edit can share a timestamp with an earlier message. Compare the
+    // full normalized queue and never commit a status-only update to disk.
+    const next=await page.evaluate(()=>{
+      const queue=PCP.setAutoPref(queue872(),current690,{off:false,autoPriority441:true});
+      receive872({pcp:'wild-lock-status',queue,msg:'已切换模式'});
+      return PCP.wildLockQueueNormalize(queue,PCP_APP.data().wild,current690);
+    });
+    await loc('[data-hunt-priority=auto][aria-pressed=true]').waitFor({state:'attached'});
+    assert.deepEqual(await page.evaluate(()=>queue872()),booked);
+    const restored=await page.evaluate(queue=>{
+      const sync=()=>receive872({pcp:'wild-lock-sync',queue});
+      window.fail872='pcp-wild-lock-queue';sync();
+      const first=queue872();sync();
+      localStorage.removeItem('pcp-wild-lock');reset872();sync();
+      const lock=JSON.parse(localStorage.getItem('pcp-wild-lock'));
+      return {first,second:queue872(),lock,writes:work872.writes};
+    },next);
+    assert.deepEqual(restored,{first:booked,second:next,lock:next.items[0],writes:1});
+    const still=await page.evaluate(queue=>{
+      const late={...queue,edit31:queue.edit31-1,updatedAt:queue.updatedAt+100,items:[]};
+      reset872();round872(late);
+      receive872({pcp:'wild-lock-status',done:true});
+      receive872({pcp:'wild-lock-sync',queue:{...late,edit31:queue.edit31+1}},null);
+      return [queue872(),work872.writes];
+    },next);
+    assert.deepEqual(still,[next,0],'late, old-format or foreign cancellation');
+    const closed=await page.evaluate(queue=>{
+      const clear={...queue,closed31:queue.edit31+1,items:[]};
+      for(const f of storageListeners690)f({pcpWildLockQueue:{newValue:clear}},'local');
+      round872(queue);
+      return queue872();
+    },next);
+    await loc('.wq-row.active').waitFor({state:'detached'});
+    assert.equal(closed.items.length,0,'stale queue revived a cleared booking');
+    assert.equal(closed.closed31,next.edit31+1);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pcp-wild-lock')),null);
     assert.equal(await page.evaluate(()=>saveWrites),0);
     assert.deepEqual(errors,[]);
+    return booked.items[0];
   } finally {await page.close()}
 }
-async function check(browser, w, h) {
+async function check(browser, w, h, legacy) {
   const {page, fixture, tap, loc, errors} = await openWild(browser,w,h);
   try {
     const notice = loc('[data-wlock-notice]');
@@ -112,6 +149,15 @@ async function check(browser, w, h) {
     await tap('[data-t=wild]:visible');
     await loc('#wildcard').waitFor();
     const started=Date.now();
+    if(w===390){
+      await page.evaluate(lock=>{
+        dispatchEvent(new MessageEvent('message',{source:window,data:{pcp:'wild-lock-sync',lock}}));
+      },legacy);
+      await loc('.wq-row.active').waitFor();
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('pcp-wild-lock')).uid),legacy.uid);
+      await page.evaluate(()=>dispatchEvent(new MessageEvent('message',{source:window,data:{pcp:'wild-lock-status',done:true}})));
+      await loc('.wq-row.active').waitFor({state:'detached'});
+    }
     await send('42:offline','离线样本甲');
     await notice.waitFor();
     assert.match(await notice.innerText(),/离线样本甲/);
@@ -154,6 +200,6 @@ async function check(browser, w, h) {
 }
 (async()=>{
   const browser=await pw[engine].launch({headless:true});
-  try { await checkSync(browser); for(const [w,h] of [[390,844],[820,1180],[1280,800]]) await check(browser,w,h); }
+  try { const legacy=await checkSync(browser); for(const [w,h] of [[390,844],[820,1180],[1280,800]]) await check(browser,w,h,legacy); }
   finally { await browser.close(); }
 })().catch(e=>{ console.error(e);process.exitCode=1; });

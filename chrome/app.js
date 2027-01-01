@@ -6053,24 +6053,36 @@ function normQueueUi(rawQ,fallbackLock){
 function activeOfQueueUi(q){
   return (window.PCP&&PCP.wildLockQueueActive)?PCP.wildLockQueueActive(q):(q&&Array.isArray(q.items)&&q.items[0]||null);
 }
+// Storage and the game can report the same queue in either order. Keep
+// the identity used by in-flight searches when the normalized data matches.
+function mirrorWildUi(key,value){
+  try{
+    if(localStorage.getItem(key)===value)return;
+    if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);
+  }catch(e){report588('lock.mirror',e)}
+}
+function applyWildUi(queue,notice,persist){
+  const q=JSON.stringify(queue),n=notice?JSON.stringify(notice):null;
+  const changed=queue!==WQUEUE&&q!==JSON.stringify(WQUEUE);
+  const notify=notice!==WLOCK_NOTICE&&n!==(WLOCK_NOTICE?JSON.stringify(WLOCK_NOTICE):null);
+  if(changed){
+    WQUEUE=queue;
+    WLOCK=activeOfQueueUi(queue);
+  }
+  if(notify)WLOCK_NOTICE=notice;
+  // A status can arrive before the durable update. Check each mirror even
+  // if memory already matches, including after an interrupted write.
+  if(persist){
+    mirrorWildUi(WL_QUEUE_LS,q);
+    mirrorWildUi(WL_LS,WLOCK?JSON.stringify(WLOCK):null);
+    mirrorWildUi(WL_NOTICE_LS,n);
+  }
+  if((changed||notify)&&typeof TAB!=='undefined'&&(TAB==='wild'||changed&&TAB==='home'))render();
+}
 (function initWildLockSync(){
   try{
     const B0=globalThis.browser||globalThis.chrome;
-    const apply=(nq,nn)=>{
-      const normQ=normQueueUi(nq,null);
-      const nl=activeOfQueueUi(normQ);
-      const cleanN=nn?.msg?PCP.captureNotice(nn,SNAP):null;
-      const changed=JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE])!==JSON.stringify([normQ,nl||null,cleanN]);
-      WQUEUE=normQ;
-      WLOCK=nl;
-      WLOCK_NOTICE=cleanN;
-      try{
-        localStorage.setItem(WL_QUEUE_LS,JSON.stringify(WQUEUE));
-        if(WLOCK)localStorage.setItem(WL_LS,JSON.stringify(WLOCK));else localStorage.removeItem(WL_LS);
-      }catch(e){report588('lock.restore',e)}
-      try{if(WLOCK_NOTICE)localStorage.setItem(WL_NOTICE_LS,JSON.stringify(WLOCK_NOTICE));else localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.restore',e)}
-      if(changed&&typeof TAB!=='undefined'&&TAB==='wild'&&typeof render==='function')render();
-    };
+    const apply=(q,n)=>applyWildUi(q===WQUEUE?normQueueUi(q,null):q,n?.msg?PCP.captureNotice(n,SNAP):null,true);
     if(B0&&B0.storage&&B0.storage.local){
       const onGot=o=>{o=o||{};const hasQ=Object.prototype.hasOwnProperty.call(o,'pcpWildLockQueue')&&o.pcpWildLockQueue&&typeof o.pcpWildLockQueue==='object';const hasL=Object.prototype.hasOwnProperty.call(o,'pcpWildLock');const hasN=Object.prototype.hasOwnProperty.call(o,'pcpWildLockNotice');
         const sl=o.pcpWildLock&&Number.isInteger(+o.pcpWildLock.ci)&&Number.isInteger(+o.pcpWildLock.at)&&typeof o.pcpWildLock.nm==='string'?o.pcpWildLock:null;
@@ -6189,23 +6201,17 @@ pcpAppBus588.on(window,'message',e=>{
   if(e.data.queue?PCP.wildQueueOrder31(e.data.queue,WQUEUE)<0:WQUEUE.edit31)return;
   const incoming=e.data.notice?.msg?PCP.captureNotice(e.data.notice,SNAP):null;
   const message=e.data.notice?.msg&&!incoming?'':e.data.msg||'';
-  if(e.data.pcp==='wild-lock-sync'){
-    const nl=e.data.lock&&Number.isInteger(+e.data.lock.ci)&&Number.isInteger(+e.data.lock.at)&&typeof e.data.lock.nm==='string'?e.data.lock:null;
-    const nq=e.data.queue&&typeof e.data.queue==='object'?normQueueUi(e.data.queue,nl):normQueueUi(null,nl);
-    const prev=JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE]);
-    WQUEUE=nq;WLOCK=activeOfQueueUi(nq);WLOCK_NOTICE=incoming;WLOCK_MSG=message;
-    try{localStorage.setItem(WL_QUEUE_LS,JSON.stringify(WQUEUE));if(WLOCK)localStorage.setItem(WL_LS,JSON.stringify(WLOCK));else localStorage.removeItem(WL_LS)}catch(e){report588('lock.receive',e)}
-    try{if(WLOCK_NOTICE)localStorage.setItem(WL_NOTICE_LS,JSON.stringify(WLOCK_NOTICE));else localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.receive',e)}
-    const el=document.querySelector('[data-wlock-status]');if(el)el.textContent=WLOCK_MSG;
-    if(prev!==JSON.stringify([WQUEUE,WLOCK,WLOCK_NOTICE])&&['wild','home'].includes(TAB))render();
-    return;
-  }
-  if(e.data.queue&&typeof e.data.queue==='object'){WQUEUE=normQueueUi(e.data.queue,null);WLOCK=activeOfQueueUi(WQUEUE)}
-  else if(e.data.done){WLOCK=null;WQUEUE={v:1,updatedAt:Date.now(),items:[]}}
-  if(e.data.done&&incoming)WLOCK_NOTICE=incoming;
+  const sync=e.data.pcp==='wild-lock-sync';
+  const lock=e.data.lock,hasQueue=e.data.queue&&typeof e.data.queue==='object';
+  let queue=WQUEUE;
+  if(sync||hasQueue){
+    const fallback=sync&&lock&&Number.isInteger(+lock.ci)&&Number.isInteger(+lock.at)&&typeof lock.nm==='string'?lock:null;
+    queue=normQueueUi(hasQueue?e.data.queue:null,fallback);
+  }else if(e.data.done)queue={v:1,updatedAt:Date.now(),items:[]};
   WLOCK_MSG=message;
-  const el=document.querySelector('[data-wlock-status]');if(el)el.textContent=WLOCK_MSG;
-  if((e.data.done||e.data.queue)&&TAB==='wild')render();
+  applyWildUi(queue,sync||e.data.done&&incoming?incoming:WLOCK_NOTICE,sync);
+  const el=document.querySelector('[data-wlock-status]');
+  if(el&&el.textContent!==message)el.textContent=message;
 });
 function wildLockText(g){switch(g.state){
   case 'done':return '异色已出现，请留在本章；引导已解除。';
@@ -11017,11 +11023,17 @@ pcpAppBus588.on(document,'change',e=>{
   else return;
   wildPage=0;MSCROLL=false;render();
 });
-pcpAppBus588.on(document,'input',e=>{
+function editWild842(e){
   if(e.target.id!=='wild-search')return;
-  if(wildView?.species717){wildView.species717=null;wildView.more690=false}
-  wildQuery=e.target.value;wildPage=0;updateWildResults();searchWild842(0,false,280);
-});
+  if(wildView?.species717||wildQuery!==e.target.value){
+    if(wildView?.species717){wildView.species717=null;wildView.more690=false}
+    wildQuery=e.target.value;wildPage=0;updateWildResults();
+  }
+  if(e.isComposing){stopFind842();paintFind842();return}
+  searchWild842(0,false,280);
+}
+pcpAppBus588.on(document,'input',editWild842);
+pcpAppBus588.on(document,'compositionend',editWild842);
 pcpAppBus588.document.addEventListener('click',e=>{
   const catchBtn=e.target.closest?.('[data-wcatch505]');
   if(catchBtn&&wildView){
