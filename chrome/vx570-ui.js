@@ -544,42 +544,50 @@ function dexChannelHtml(id, D, snap, dexMode, routes){
 }
 
 /* ---------- 4. Read-Only Smart World Trade Listing Advisor Top 5 (0.6.332 shinyScore) ---------- */
-function tradeStatus590(snap,data,now){
+function tradeStatus590(snap,data,now,state,notes){
   const t=snap?.trade107;
-  if(!Array.isArray(t?.offers))return '';
+  if(!Array.isArray(t?.offers)||!t.day&&!t.offers.length&&!t.normalOffers?.length)return '';
   const ledger=G.PCTradeView590?.ledger(snap,data,now);
   const total=values=>values.reduce((sum,n)=>sum+n,0);
   const known=ledger&&ledger.offers.length===t.offers.length&&ledger.offers.every(o=>o.tier>=0);
-  const held=known&&t.day?total(ledger.active):'待核';
+  // The live planner has the game's pending counts. Expiry alone does not
+  // remove an order from worldOuts or restore a free slot.
+  const held=known&&t.day?total(state?.pending||ledger.active):'待核';
   const used=ledger&&t.day&&ledger.used.length===3?total(ledger.used):'待核';
-  if(!t.day&&!t.offers.length&&!t.normalOffers?.length)return '';
   const quota=ledger?'今日异色 · 暂占 '+held+' · 已扣 '+used:'异色挂单暂占 · 成交后才计入已扣';
   const expiry=ledger&&total(ledger.expired)?'到期退费待核对':'自然到期退费';
-  const offers=t.offers.map((o,i)=>{
-    if(!o||ledger&&ledger.offers[i]?.status!=='active'||o.expires>0&&o.expires<=now)return '';
-    const demand=G.PCP?.tradeDemand107?.(o.dem,o.at,now);
-    let label=({none:'无需求',low:'低需求',demand:'有需求'})[demand?.demand]||'未知需求';
-    if(demand?.known&&Number.isSafeInteger(o.at)&&o.at>0&&o.at<=now){
-      const mins=o.tt??demand.commitMin;
-      if(mins===30||mins===120)label=mins+' 分钟高需求承诺';
+  const name=id=>data.sp[id]?.n||'#'+id;
+  function order(o,i,shiny){
+    if(!o)return '';
+    const status=shiny&&ledger?.offers[i]?.status;
+    if(status&&status!=='active'&&status!=='expired')return '';
+    const expired=status==='expired'||o.expires>0&&o.expires<=now;
+    const from=(shiny?'异色':'普通')+name(o.id),to=o.want?name(o.want):'随机';
+    const note=shiny&&notes?.[i];
+    const fee=!expired&&(!shiny||status==='active')&&G.PCP?.tradeCancelNote611?.(o);
+    let label='';
+    if(shiny&&!expired){
+      const demand=G.PCP?.tradeDemand107?.(o.dem,o.at,now);
+      label=({none:'无需求',low:'低需求',demand:'有需求'})[demand?.demand]||'未知需求';
+      if(demand?.known&&Number.isSafeInteger(o.at)&&o.at>0&&o.at<=now){
+        const mins=o.tt??demand.commitMin;
+        if(mins===30||mins===120)label=mins+' 分钟高需求承诺';
+      }
     }
-    return esc(data.sp[o.id]?.n||'挂单')+' '+label;
-  }).filter(Boolean);
-  const fees=[];
-  function addFee(o,kind){
-    if(!o||o.expires>0&&o.expires<=now||!G.PCP?.tradeCancelNote611)return;
-    const from=data.sp[o.id]?.n||'#'+o.id,to=o.want?(data.sp[o.want]?.n||'#'+o.want):'随机';
-    fees.push(esc(kind+from+' → '+to+' · '+G.PCP.tradeCancelNote611(o)));
+    const line=note?'<span data-trade-note759="'+i+'" class="'+(note.late?'warn':'sub')+'">'+esc(note.text)+'</span>':
+      expired?'<span class="sub">已到期，等游戏结算</span>':'';
+    return '<div data-trade-order><div><strong>'+esc(from+' → '+to)+'</strong>'+
+      (label&&(!note||o.npc409)?'<small>'+esc(label)+'</small>':'')+'</div>'+
+      line+(fee?'<small>'+esc(fee)+'</small>':'')+'</div>';
   }
-  t.offers.forEach((o,i)=>{if(ledger?.offers[i]?.status==='active')addFee(o,'异色')});
-  t.normalOffers?.forEach(o=>addFee(o,'普通'));
-  return `<small data-trade-status590 style="display:block;overflow-wrap:anywhere">${quota} · ${expiry}${offers.length?'<br>'+offers.join(' · '):''}${fees.length?'<br>'+fees.join('<br>'):''}</small>`;
+  const shiny=t.offers.map((o,i)=>order(o,i,true)).join('');
+  const plain=t.normalOffers?.map((o,i)=>order(o,i,false)).join('')||'';
+  return '<div data-trade-status590><small>'+quota+' · '+expiry+'</small>'+shiny+plain+'</div>';
 }
 function tradeListingAdvisor(snap, D, sprite=()=>'',state=null,fold=(key,title,content)=>
-  `<details data-fold="${key}"><summary>${title}</summary>${content()}</details>`){
+  `<details data-fold="${key}"><summary>${title}</summary>${content()}</details>`,now=Date.now(),notes){
   if(!D?.species?.sp) return '';
-  const now = Date.now();
-  const status = tradeStatus590(snap,D.species,now);
+  const status = tradeStatus590(snap,D.species,now,state,notes);
   if(!snap?.mons?.length) return status;
   const prefs=readShinyGoal679(snap);
   // A small, read-only status view can load before the evolution and catch tables.
@@ -587,10 +595,7 @@ function tradeListingAdvisor(snap, D, sprite=()=>'',state=null,fold=(key,title,c
   const match=G.PCP?.surplusShinyTrade679?.(snap,D,{...prefs,now,allowance:state,surplusOnly:!ready});
   const revHtml=ready?surplusShinyReverseHtml679(snap,D,now,match,prefs,sprite,state,fold):'';
   const stock=fold('trade-stock699','推荐挂单 · 普通与异色余量',()=>tradeStock699(snap,D,now,match,sprite));
-  return `<div class="trade-adv570" data-trade-adv570="1">
-    ${revHtml}${stock}
-    ${status?'<div class="ta570-h">'+status+'</div>':''}
-  </div>`;
+  return status+`<div class="trade-adv570" data-trade-adv570="1">${revHtml}${stock}</div>`;
 }
 function tradeStock699(snap,D,now,match,sprite){
   const spare=match&&new Set(match.surplusMons.map(m=>m.uid));

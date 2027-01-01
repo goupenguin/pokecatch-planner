@@ -50,10 +50,15 @@ try {
   console.log('PASS underground: day-only EV, shard remainder, shop states, no goal changes or duplicate notes');
 
   assert.match(advisor(),/暂占 2 · 已扣 1 · 自然到期退费/);
-  assert.match(advisor(),/皮卡丘 120 分钟高需求承诺 · 小火龙 30 分钟高需求承诺 · 杰尼龟 未知需求/);
+  const orders=html=>html.split('<div data-trade-order>').slice(1).map(row=>row.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim());
+  const labels=orders(advisor());
+  assert.equal(labels.length,3);
+  assert.match(labels[0],/^异色皮卡丘 → 随机 120 分钟高需求承诺/);
+  assert.match(labels[1],/^异色小火龙 → 随机 30 分钟高需求承诺/);
+  assert.match(labels[2],/^异色杰尼龟 → 随机 未知需求/);
   assert.doesNotMatch(advisor(),/PRIVATE|必成|onclick|<button/);
   const offer=snap.trade107.offers[0];
-  assert.match(advisor([{...offer,tt:30}]),/皮卡丘 30 分钟高需求承诺/);
+  assert.match(orders(advisor([{...offer,tt:30}]))[0],/^异色皮卡丘 → 随机 30 分钟高需求承诺/);
   for (const o of [{...offer,at:0},{...offer,at:now+1},{...offer,dem:null},{...offer,dem:4}]) {
     const html=advisor([o],[]);
     assert.match(html,/未知需求/);

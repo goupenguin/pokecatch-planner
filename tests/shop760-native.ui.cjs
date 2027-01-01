@@ -1,11 +1,12 @@
 'use strict';
-// Offline 0.6.401, fresh synthetic trainers only. The shared fixture intercepts
+// Offline 0.6.401 and 0.6.41, fresh synthetic trainers only. The shared fixture intercepts
 // every request, serves local CSS/JS and substitutes 1 px artwork.
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 process.env.PCP_CLIENT||='0640';
 const {selected}=require('./client673.cjs'),{open}=require('./vx633-all-teamswitch-matrix.test.cjs');
-assert.equal(selected.version,'0.6.401');
+assert(['0.6.401','0.6.41'].includes(selected.version),'unexpected pinned shop client '+selected.version);
+console.log('SHOP760',selected.version,selected.build);
 const engine=process.argv[2]||'chromium',shots=process.env.SHOTS760||'dist/shop760';
 const box='[data-pcp=shop760]',start='[data-sell760]',settings='[data-settings760]',status=box+' [role=status]';
 const basics={'exp-candy-s':9,'exp-candy-m':7,'exp-candy-xl':2,'exp-candy-big':4,'rare-candy':2,
