@@ -23,6 +23,7 @@ vm.runInNewContext([
   section('function teamLvCard(','function levelStrip('),
   section('function availableBoss674(','function winText('),
   section('const pcW=','const wOrD='),
+  section('function trainingOpen874(','function targetMember874('),
   section('function trainingTheory(','// ---------- 0.4.19'),
   section('function regionProgress(','function sourceInfo('),
   section('let formIndex441','function collectionChecklist(')
