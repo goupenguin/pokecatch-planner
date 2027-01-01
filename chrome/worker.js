@@ -370,6 +370,18 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     }catch(e){reply({error:e.message})}
     return;
   }
+  if(m.t==='elite876'){
+    try{
+      if(m.snap){
+        await ensure(m.base,false,true);
+        snapshot=m.snap;
+        PCC.setTiers(snapshot);
+      }
+      const result=PCC.eliteTrial876(snapshot,m.cell,m.n,m.gyms);
+      postMessage({key:m.cell.key,result});
+    }catch(e){postMessage({key:m.cell.key,error:e.message||'本关未算完'})}
+    return;
+  }
   if(m.t==='league89'){
     try{await ensure(m.base,false,true);postMessage({result:PCC.league89(m.snap,m.gyms,m.tier,m.region)})}
     catch(e){postMessage({error:e.message||'无法模拟联盟'})}
