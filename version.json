@@ -2,11 +2,10 @@
   "version": "6.5.99",
   "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。阿尔宙斯团战新增开场预排、双盾进度和当期推荐。地下通道与规划器新增晶洞规划，可查接下来 10 个的顺序和 18 属性培养所需天数。",
   "releaseNotes": "阿尔宙斯团战新增开场预排、双盾进度和当期推荐。地下通道与规划器新增晶洞规划，可查接下来 10 个的顺序和 18 属性培养所需天数。",
-  "sha256": "29cd0331e148c80139a152e30f0b8c843fccb999cf561267c28baf2dea9a7106",
-  "firefoxSha256": "d3aaa7a43d31bf77fd89dfa821aee57b5cd42e2447ab434f64fb01939dfad8d6",
-  "userscriptSha256": "299501ee5338951a24ce4318855da530651b93800a76738773975d1087a0f0dd",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0be4927cae3fcf66b929c8d2d3d5aa7fd7e7e359/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0be4927cae3fcf66b929c8d2d3d5aa7fd7e7e359/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0be4927cae3fcf66b929c8d2d3d5aa7fd7e7e359/pcplanner.user.js",
-  "revision": "0be4927cae3fcf66b929c8d2d3d5aa7fd7e7e359"
+  "sha256": "068919dc4ebe6f1df6772fbd1772f97a14c957fa598b5ebe66e286e96d2f252e",
+  "firefoxSha256": "912db837e69f367b81b7921ab39b05f5367cc28e9eee2b49af835a3eef036e8b",
+  "userscriptSha256": "22d2aab9a62a3d8b57bcb619e33cd0e0833dcb57520599ce195a3a2b15f5ed52",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

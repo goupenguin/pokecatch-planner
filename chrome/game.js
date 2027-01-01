@@ -11194,7 +11194,9 @@ function undergroundProgress(data){
           '<button type="button" data-ug-recheck739 hidden>重算</button>'+
           '<button type="button" data-pcp-ug-toggle="1" style="flex:none;min-height:42px;touch-action:manipulation;border:1px solid #839df0;background:linear-gradient(180deg,#394e88,#2b3965);box-shadow:inset 0 1px 0 #ffffff1a;color:#f6f8ff;border-radius:10px;padding:2px 12px;font:600 13px/1.4 sans-serif;cursor:pointer"></button></div>'+
           '<div data-ug-gem-note745 hidden></div><div data-ug-teams></div><div data-ug-details hidden><div data-ug-odds441 hidden style="white-space:pre-line;margin:5px 0;color:#bcdff7;line-height:1.65"></div><div data-ug-itinerary></div><details data-ug-training><summary style="line-height:40px;cursor:pointer;color:#9beada">培养建议</summary><div></div></details><details data-ug-history><summary style="line-height:40px;cursor:pointer;color:#9beada">历史核对</summary></details></div>';
-        if(window.PCInvestView?.geodeView867){
+        // Firefox content scripts expose the shared view on the extension
+        // global. The page's window can be a different object on Android.
+        if(globalThis.PCInvestView?.geodeView867){
           const dispatch=document.createElement('div'),pane=document.createElement('div');
           dispatch.dataset.ugDispatch867='1';pane.dataset.pcpGeodes867='1';
           dispatch.append(...Array.from(list.children).slice(1));
