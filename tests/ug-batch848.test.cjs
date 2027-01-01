@@ -4,6 +4,21 @@ global.self=global;
 require('../chrome/core.js');
 require('../chrome/ug-batch.js');
 const B=PCP.ugBatch,trainer={id:'case',since:27},owner=PCP.ugOwner({seed:trainer}),day='2027-01-01';
+{
+  const members=[{i:7,l:100,x:3},{i:8,l:91,x:9},{i:9,l:85,x:2}];
+  const row={bay:1,team:['a','b','c'],ids:members.map(m=>m.i),labels:['A','B','C'],
+    stats514:members.map(B.stats),xp689:members.map(B.xp)};
+  const roster={byUid:new Map(row.team.map((u,i)=>[u,members[i]])),reason:()=>'',valid:()=>true};
+  members[0].x++;
+  B.checkMembers(row,roster);
+  members[1].x++;
+  assert.throws(()=>B.checkMembers(row,roster),/2 号位第 2 只（B）经验已变化/);
+  members[1].x--;
+  members[2].l++;
+  assert.throws(()=>B.checkMembers(row,roster),/第 3 只（C）等级/);
+  roster.reason=u=>u==='c'?'在培育屋':'';
+  assert.throws(()=>B.checkMembers(row,roster),/第 3 只（C）在培育屋/);
+}
 const rows=Array.from({length:4},(_,bay)=>({bay,start:bay+1,b:'dark',team:[0,1,2].map(i=>'m'+(3*bay+i))}));
 const offer={owner,day,sent:2,quick:true,rows};
 const state=n=>({trainer,under:{day,sent:offer.sent+n,slots:rows.slice(0,n).map(r=>({

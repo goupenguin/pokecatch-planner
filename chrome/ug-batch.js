@@ -6,6 +6,22 @@ function sameTrio(a,b){
   return Array.isArray(a)&&Array.isArray(b)&&a.length===3&&b.length===3&&
     a.every((u,i)=>u!=null&&b[i]!=null&&String(u)===String(b[i]));
 }
+const stats=m=>JSON.stringify([m.i,m.l,m.r,!!m.s,m.taste,m.b]);
+const xp=m=>m&&!m.borrowed&&!m.lent&&m.l<100?(m.x||0):null;
+function checkMembers(row,roster){
+  for(const [i,u] of row.team.entries()){
+    const guest=row.guest?.u===u,rowMember=guest?row.guest:roster.byUid.get(String(u));
+    const change=!guest&&roster.reason(u,row.bay)||
+      (!rowMember||rowMember.i!==row.ids[i])&&'成员已更换'||
+      !guest&&row.stats514&&row.stats514[i]!==stats(rowMember)&&'等级、阶位或能力已变化'||
+      row.xp689?.[i]!=null&&row.xp689[i]!==xp(rowMember)&&'经验已变化';
+    if(change){
+      const label=row.labels?.[i];
+      throw Error((row.bay+1)+' 号位第 '+(i+1)+' 只'+(label?'（'+label+'）':'')+change+'，请重新配队');
+    }
+  }
+  if(!row.guest&&!roster.valid(row.team,row.bay))throw Error((row.bay+1)+' 号位的组合已不可用，请重新配队');
+}
 function receipt(job,r,state){
   const u=state?.under;
   if(!u||P.ugOwner({seed:state.trainer})!==job.owner||u.day!==job.day||
@@ -158,5 +174,5 @@ function actors(infos,results){
   }
   return [...ids];
 }
-P.ugBatch=Object.freeze({createBatch,receipt,sameTrio,inspect,fixedSupport,picker,actors});
+P.ugBatch=Object.freeze({createBatch,receipt,sameTrio,checkMembers,stats,xp,inspect,fixedSupport,picker,actors});
 })(PCP);

@@ -10551,12 +10551,9 @@ function undergroundProgress(data){
     }
     for(const r of currentOnly?remaining.slice(0,1):remaining){
       const bay=bay8(r),from=bay?.querySelector('[data-ug-from]');
-      if(!bay||!ugThemeOk565(bay.querySelector('.ug-theme'),r.b)||
-         !roster.canPick(r.b,r.bay)||(!r.guest&&!roster.valid(r.team,r.bay))||
-         r.xp689&&r.team.some((u,i)=>r.xp689[i]!=null&&r.xp689[i]!==tripXp689(roster.byUid.get(String(u))))||
-         r.team.some((u,i)=>r.guest&&r.guest.u===u?r.guest.i!==r.ids[i]:
-           roster.reason(u,r.bay)||roster.byUid.get(String(u))?.i!==r.ids[i]||
-           r.stats514&&r.stats514[i]!==ugStats514(roster.byUid.get(String(u)))))throw Error((r.bay+1)+' 号位或队员已变化');
+      if(!bay||!ugThemeOk565(bay.querySelector('.ug-theme'),r.b)||!roster.canPick(r.b,r.bay))
+        throw Error((r.bay+1)+' 号位已被占用或地图已变化，请重新配队');
+      PCP.ugBatch.checkMembers(r,roster);
       if(requireTeams&&(!same8(s.eventTeams?.['under:'+r.bay],r.team)||+(from?.value||1)!==r.start||
          !bay.querySelector('[data-ug-go="'+r.bay+'"]:enabled')))throw Error((r.bay+1)+' 号位的队伍、层数或出发按钮已变化');
     }
@@ -10574,8 +10571,7 @@ function undergroundProgress(data){
     }while(Date.now()<end);
     throw Error(message);
   }
-  const ugStats514=m=>JSON.stringify([m.i,m.l,m.r,!!m.s,m.taste,m.b]);
-  const tripXp689=m=>m&&!m.borrowed&&!m.lent&&m.l<100?(m.x||0):null;
+  const {stats:ugStats514,xp:tripXp689}=PCP.ugBatch;
   // The save can arrive while the game still has its dispatch lock.
   // Wait for both the old idle bay to disappear and the new button to settle.
   async function readyBay83(job,r){
