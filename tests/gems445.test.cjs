@@ -3,7 +3,7 @@ process.env.TZ='Asia/Shanghai';
 const assert=require('node:assert/strict'),test=require('node:test');
 global.self=global;
 require('../chrome/core.js');
-const [L,W,wx,rt]=['live','wild','wx','route'].map(k=>require('../chrome/data/'+k+'.json'));
+const wx=null,[L,W,rt]=['live','wild','route'].map(k=>require('../chrome/data/'+k+'.json'));
 L.routes105=rt;
 const night=Date.parse('2026-12-01T22:00:00+08:00'),day=night-12*3600000;
 const x='charizardite-x',y='charizardite-y',spot='gengarite';

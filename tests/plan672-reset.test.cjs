@@ -28,7 +28,7 @@ const menuFn=Function('PCP','x','L',
  'let saveSnapshot,saveObject,QCACHE=[],AR={tgt:"loop"};const parsedSave=()=>x.live;'+
  'const window={__pcpFarmNow:()=>({F:x.F,LIVE:L})},mapActions={catalog:()=>x.rows},esc2=String;'+
  part('const cnt=(S,g,sh)=>','let QCACHE=[]')+part('function blockWhy(a)','const vis=e=>')+
- part('  const windows107=','  window.__pcpStoneCondition=stoneCondition;')+
+ part('  function stoneCondition(','  window.__pcpStoneCondition=stoneCondition;')+
  'window.__pcpStoneCondition=stoneCondition;'+
  part('let menu185;','  // Independent of the route worker')+
  'return (preview=false,chosen="loop")=>{saveSnapshot=x.snap;saveObject=x.live;AR.tgt=chosen;const ts=tgts();if(!preview)return ts;const v=preview304(ts,x.live,L,x.now);return {v,html:resetOptions(v)}}');

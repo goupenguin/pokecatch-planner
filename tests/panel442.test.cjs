@@ -66,15 +66,15 @@ renders=0;
 for(let i=0;i<100;i++)ctx.updateStamp442(element,{savedAt435:Date.parse('2026-12-25T16:00Z')+i});
 assert.equal(renders,1);
 let lookups=0;
-const q={rock105:t=>{lookups++;return new Map([[t,true]])},PCP,SNAP:{},D:{mega:require('../chrome/data/mega.json'),route:require('../chrome/data/route.json'),wx:require('../chrome/data/wx.json')}};
+const q={rock105:t=>{lookups++;return new Map([[t,true]])},PCP,SNAP:{},D:{mega:require('../chrome/data/mega.json'),route:require('../chrome/data/route.json'),wx:null}};
 vm.runInNewContext(part(src,'function ranksForView442()', '// ---------- 刷钱')+
- part(src,'function stoneSchedule(','function stoneChips(')+part(src,'function megaForecastEnd(','// 超级石刷取进度'),q);
+ part(src,'function stoneSchedule(','function stoneChips(')+part(src,'function stoneForecast(','// 超级石刷取进度'),q);
 const route=q.ranksForView442();
 for(let i=0;i<42;i++)assert.equal(route(123).get(123),true);
 assert.equal(lookups,1);route(124);q.ranksForView442()(123);assert.equal(lookups,3);
 const now=Date.parse('2027-01-02T00:15:00+08:00');
 const calendar=q.stoneSchedule(now);
-assert.equal(q.megaForecastEnd(now),Date.parse('2027-01-09T00:00:00+08:00'));
+assert.equal(calendar.end,Date.parse('2027-01-09T00:00:00+08:00'));
 assert.equal(calendar.byKey.size,42);
 for(const s of q.D.mega.stones){
  const result=q.stoneForecast(s.k,now);

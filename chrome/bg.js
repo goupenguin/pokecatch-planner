@@ -53,11 +53,11 @@ async function megaData(){
     try{return await (await fetch(B.runtime.getURL('data/'+name+'.json'))).json()}
     catch(e){bgSwallow588('data.'+name,e);return null}
   };
-  const [mega,route,wx,species]=await Promise.all(['mega','route','wx','species'].map(json));
+  const [mega,route,species]=await Promise.all(['mega','route','species'].map(json));
   if(!mega)return null;
   const sp=species&&Object.fromEntries(Object.entries(species.sp||{}).map(([k,v])=>[k,{n:v?.n}]));
-  const data={mega,route,wx,species:sp?{sp}:null};
-  if(route&&wx)MEGA=data;
+  const data={mega,route,species:sp?{sp}:null};
+  if(route)MEGA=data;
   return data;
 }
 // Read the initial snapshot once. Storage events own subsequent updates.
@@ -91,7 +91,7 @@ async function reschedule(){
 async function scheduleAlarms588(){if(!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
   // Only inputs used by PCR.events affect an alarm. A battle or an
   // underground dispatch never changes a timer by itself.
-  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs,true),!!data?.mega,Math.floor(now/3600000)]);
+  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs,true),!!data?.mega,!!data?.route,Math.floor(now/3600000)]);
   if(dep===RDEP&&RSIG!==null)return;
   const revision=++remRevision884,stale=()=>BG_PAUSED||rev!==BG_REV||revision!==remRevision884;
   const access=prefs.notify?await notifyAccess884():'off';

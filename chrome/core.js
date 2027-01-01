@@ -5057,13 +5057,13 @@ function wildSky(ci,name,indoor,t,roam,table){
     const i=slot-Math.floor(wxEpoch739(table.t0)/3600000);
     if(i>=0&&i<series.length)return calm(series[i]||null);
   }
-  return calm(routeSky(ci,key,slot));
+  return calm(routeSky(ci,key,slot,t));
 }
 const skyTranslations={rain:['snow'],storm:['rain','snow'],snow:['rain','blizzard'],blizzard:['snow','rain']};
-function routeSky(ci,key,slot){
+function routeSky(ci,key,slot,time=slot*3600000){
   const climate=zoneClimates[ci],allowed=routeClimate[key]??'rain sun storm';
   if(!climate||!allowed)return null;
-  const raw=chapterSky(ci,slot,wildIsNight(slot*3600000),climate);
+  const raw=chapterSky(ci,slot,wildIsNight(time),climate);
   if(!raw)return null;
   const types=allowed.split(' ');
   return types.includes(raw)?raw:skyTranslations[raw]?.find(x=>types.includes(x))||null;
@@ -5723,15 +5723,15 @@ const weatherRaidRoutes565={
   sharpedonite:{ci:39,name:'Route 124',when:'rain'},
   glalitite:{ci:38,name:'Sommet du Mont Mémoria',when:'snow'}
 };
-function naturalRaidSlot565(key,slot){
+function naturalRaidSlot565(key,slot,time){
   const cfg=weatherRaidRoutes565[key];
   if(!cfg)return false;
-  return routeSky(cfg.ci,cfg.ci+'|'+cfg.name,slot)===cfg.when;
+  return routeSky(cfg.ci,cfg.ci+'|'+cfg.name,slot,time)===cfg.when;
 }
-function rawRaidSlot559(key,slot){
+function rawRaidSlot559(key,slot,time){
   let n=0;
   while(n<16&&zoneChance('mraid:'+key+'|'+(slot-n))<0.075)n++;
-  return n%2===1||naturalRaidSlot565(key,slot);
+  return n%2===1||naturalRaidSlot565(key,slot,time);
 }
 function extractRoamBuff559(x){
   if(!x||typeof x!=='object')return null;
@@ -5759,14 +5759,25 @@ function roamBuffSig559(roamOrSnap){
 }
 function raidHour(key,time,roamOrSnap){
   const slot=Math.floor(time/3600000);
-  return rawRaidSlot559(key,slot)||(!!roamOrSnap&&rawRaidSlot559(key,slot-1)&&roamBuffSlot559(roamOrSnap,slot-1));
+  const raw=rawRaidSlot559(key,slot,time);
+  const buff=extractRoamBuff559(roamOrSnap);
+  if(!buff)return raw;
+  // An extension consumes the following slot. If the next scheduled raid
+  // follows that extension immediately, the client skips it. Consecutive
+  // alternating slots therefore depend on the parity of prior extensions.
+  let extended=false;
+  for(let end=raw?slot-1:slot;roamBuffSlot559(buff,end-1);end-=2){
+    if((end!==slot&&rawRaidSlot559(key,end))||!rawRaidSlot559(key,end-1))break;
+    extended=!extended;
+  }
+  return raw!==extended;
 }
-// A chapter's event roll is public and fixed for the whole hour. In v0.6.332,
-// slowbronite/sharpedonite (rain) and glalitite (snow) also open on natural
-// route weather, rowap-berry (buffs.roam) extends by 1h, and contiguous slots merge.
+// Public hourly event plus rain/snow on three routes. A non-integral
+// timezone can change daylight within the same UTC weather slot.
+const raidPhaseKey=(key,time,s)=>roamBuffSig559(s)+(weatherRaidRoutes565[key]&&wildIsNight(time)?'|night':'');
 let hour445,key445,roamSig445,active445;
 G.PCP.raidHour445=function(key,time,roamOrSnap){
-  const hour=Math.floor(time/3600000),sig=roamBuffSig559(roamOrSnap);
+  const hour=Math.floor(time/3600000),sig=raidPhaseKey(key,time,roamOrSnap);
   if(hour!==hour445||key!==key445||sig!==roamSig445){
     hour445=hour;key445=key;roamSig445=sig;active445=raidHour(key,time,roamOrSnap);
   }
@@ -5816,6 +5827,49 @@ function skyInputs(s){
   return [r?.megaThrough,r?.at,r?.caught,roamBuffSig559(s)];
 }
 G.PCP.skyInputs=skyInputs;
+function skyChanges(start,end,roam){
+  const H=3600000;
+  const changes=new Set();
+  // Phase changes follow device time. Preserve half-hour offsets, DST and
+  // mid-hour roaming expiries in addition to the game's hourly weather.
+  for(let t=start;t<=end;t+=H)changes.add(t);
+  for(let d=0;d<=Math.ceil((end-start)/(24*H));d++){
+    const date=new Date(start);date.setDate(date.getDate()+d);
+    for(const h of [8,20]){
+      const at=date.setHours(h,0,0,0);
+      if(at>start&&at<end)changes.add(at);
+    }
+  }
+  for(const item of Object.values(roam?.at||{})){
+    const at=+item?.until;
+    if(at>start&&at<end)changes.add(at);
+  }
+  return [...changes].sort((a,b)=>a-b);
+}
+const nextStoneTimes=new Map();
+G.PCP.stoneTiming=function(when,ci,name,now,roam,table){
+  if(!when)return {ok:true};
+  const weather=when!=='day'&&when!=='night';
+  if(weather&&(!name||!zoneClimates[ci]&&ci!==40))return {ok:false,known:false,next:null};
+  if(stoneMatches(when,ci,name,false,now,roam,table))return {ok:true};
+  const H=3600000,hour=Math.floor(now/H)*H;
+  const key=JSON.stringify([when,ci,name,hour,new Date(now).getTimezoneOffset(),roam?.at,
+    roam?.caught,roam?.megaThrough,roamBuffSig559(roam)]);
+  const cached=nextStoneTimes.get(key);
+  if(cached&&cached.table===table&&cached.from<=now&&now<cached.until)return cached.result;
+  let next=null;
+  const times=skyChanges(hour,hour+193*H,roam);
+  for(const t of times){
+    if(t<=now||t>=now+192*H)continue;
+    if(stoneMatches(when,ci,name,false,t,roam,table)){next=t;break}
+  }
+  const result={ok:false,known:true,next};
+  if(nextStoneTimes.size>=32)nextStoneTimes.delete(nextStoneTimes.keys().next().value);
+  // With no result, a previously out-of-range phase change may enter the
+  // eight-day horizon between two scans inside the same weather slot.
+  if(next!=null)nextStoneTimes.set(key,{from:now,until:next,table,result});
+  return result;
+};
 G.PCP.stoneCalendar=function(data,snap,now=Date.now()){
   const source=data?.route?.r,stones=data?.mega?.stones,table=data?.wx;
   if(!source||!stones?.length||!Number.isFinite(now))return null;
@@ -5824,22 +5878,7 @@ G.PCP.stoneCalendar=function(data,snap,now=Date.now()){
   const old=stoneCalendars.get(source);
   if(old?.hour===hour&&old.stones===stones&&old.table===table&&old.sig===sig&&old.tz===tz)return old;
   const slots=[],byKey=new Map(),roam=snap?.roam;
-  const changes=new Set();
-  // Phase changes follow device time. Preserve half-hour offsets, DST and
-  // mid-hour roaming expiries in addition to the game's hourly weather.
-  for(let t=hour-14*H;t<=end;t+=H)changes.add(t);
-  for(let d=-1;d<=8;d++){
-    const date=new Date(hour);date.setDate(date.getDate()+d);
-    for(const h of [8,20]){
-      const at=date.setHours(h,0,0,0);
-      if(at>hour-14*H&&at<end)changes.add(at);
-    }
-  }
-  for(const item of Object.values(roam?.at||{})){
-    const at=+item?.until;
-    if(at>hour-14*H&&at<end)changes.add(at);
-  }
-  const times=[...changes].sort((a,b)=>a-b);
+  const times=skyChanges(hour-14*H,end,roam);
   for(const stone of stones){
     const list=[];
     for(const route of source[stone.k]||[]){
@@ -5858,10 +5897,9 @@ G.PCP.stoneCalendar=function(data,snap,now=Date.now()){
         list.push(prev);
       };
       if(raid){
-        for(let t=hour;t<end;t+=H){
-          if(!raidHour(stone.k,t,snap))continue;
-          const start=t===hour?G.PCP.raidSpanStart565(stone.k,t,snap)??t:t;
-          add(start,t+H);
+        for(let i=0;i<times.length-1;i++){
+          const t=times[i];
+          if(raidHour(stone.k,t,snap))add(t,times[i+1]);
         }
       }else{
         for(let i=0;i<times.length-1;i++){
@@ -5908,11 +5946,11 @@ G.PCP.nextMegaHour=function(key,now,roamOrSnap){
   const hour=Math.floor(now/3600000);
   if(!Number.isSafeInteger(hour)||!Number.isSafeInteger(hour+168))return null;
   if(hour!==hour472){hour472=hour;next472.clear()}
-  const cKey=key+'|'+roamBuffSig559(roamOrSnap);
+  const cKey=key+'|'+raidPhaseKey(key,now,roamOrSnap);
   if(next472.has(cKey))return next472.get(cKey);
   let result=null;
   for(let slot=hour;slot<hour+168;slot++){
-    if(raidHour(key,slot*3600000,roamOrSnap)){result=slot*3600000;break}
+    if(raidHour(key,slot===hour?now:slot*3600000,roamOrSnap)){result=slot*3600000;break}
   }
   if(next472.size>=128)next472.clear();
   next472.set(cKey,result);
@@ -8221,7 +8259,7 @@ function selfCheck558(data,snap,health){
     ['bloc',!!(d.bloc&&(d.bloc.bosses||d.bloc.steps)&&d.bloc.sp&&Object.keys(d.bloc.sp).length>=721)],
     ['ug',expected.every(b=>Object.hasOwn(biomes,b))],
     ['wild',!!(Array.isArray(d.wild?.ch)&&d.wild.ch.length>=40)],
-    ['wx',!!(d.wx&&typeof d.wx==='object'&&Object.keys(d.wx).length>0)],
+    ['wx',typeof P.wildSky==='function'&&typeof P.stoneCalendar==='function'&&(!d.wx||!!d.wx.ch)],
     ['taste',!!(d.taste?.rules?.stats&&Object.keys(d.taste.rules.stats).length>=5)],
     ['meta',!!(d.meta?.game&&Array.isArray(d.meta?.sources))]
   ];
@@ -8371,7 +8409,7 @@ function weekForecast558(snap,data,weekMap,now=Date.now()){
     days.push({offset:i,date,wd,wdLabel,tag:['今天','明天','后天'][i]||wdLabel,confirmed,unknown,syncedCandy:sy.candy});
   }
   let weatherHint='地区每小时天气与野生超级石窗口可按本地时钟确定推算（详见超级石与地图页）。';
-  if(data?.wild?.ch&&data?.wx&&snap?.story?.unlocked!=null){
+  if(data?.wild?.ch&&snap?.story?.unlocked!=null){
     const ch=data.wild.ch.find(c=>c.i===(snap.story.chapter??0))||data.wild.ch[0];
     const r=ch?.routes?.find(x=>x.wild);
     if(ch&&r){

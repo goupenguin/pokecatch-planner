@@ -77,7 +77,7 @@ console.log('PASS no forecast without pace, owner, storage or capture permission
 
 // Check offer receipts against the regular forecast, using production map,
 // weather and capture tables. The synthetic account never leaves this process.
-const [W,SP,WX,CAP]=['wild','species','wx','capture'].map(k=>require('../chrome/data/'+k+'.json'));
+const WX=null,[W,SP,CAP]=['wild','species','capture'].map(k=>require('../chrome/data/'+k+'.json'));
 let checked=0,charges=0,changed=0;
 for(let i=0;i<24;i++){
   const now=noon+i*19*M;

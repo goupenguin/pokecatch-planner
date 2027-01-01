@@ -29,7 +29,6 @@ const D={
   live:loadJson('chrome/data/live.json'),
   ug:loadJson('chrome/data/ug.json'),
   wild:loadJson('chrome/data/wild.json'),
-  wx:loadJson('chrome/data/wx.json'),
   taste:loadJson('chrome/data/taste.json'),
   meta:loadJson('chrome/data/meta.json')
 };
@@ -282,7 +281,7 @@ PCC.setData(D);
     execFileSync('python',['-c',`import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])`,zipPath,tmp]);
     const unpackedManifest=JSON.parse(fs.readFileSync(path.join(tmp,'manifest.json'),'utf8'));
     assert.ok(/^\d+\.\d+\.\d+$/.test(unpackedManifest.version));
-    for(const f of ['species.json','moves.json','bloc.json','ug.json','wild.json','wx.json','taste.json','meta.json']){
+    for(const f of ['species.json','moves.json','bloc.json','ug.json','wild.json','route.json','mega.json','taste.json','meta.json']){
       assert.ok(fs.statSync(path.join(tmp,'data',f)).size>100,`unpacked data/${f}`);
     }
   }finally{

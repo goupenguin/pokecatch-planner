@@ -7,7 +7,7 @@ const a=require('../scripts/audit-official569.cjs').loadOfficialBundle(file).win
 const {Game:G,Adventure:B,STORY:S,Mega:M,MegaChapters:Ch,WEATHER:W}=a;
 global.self=global;
 require('../chrome/core.js');require('../chrome/reminders.js');
-const data=Object.fromEntries(['route','mega','wx','live','wild'].map(k=>[k,require('../chrome/data/'+k+'.json')]));
+const data=Object.fromEntries(['route','mega','live','wild'].map(k=>[k,require('../chrome/data/'+k+'.json')]));
 const H=3600000,roam={megaThrough:100};
 const snap={client640:true,client641:true,roam,story:{chapter:31,unlocked:100},mega:{g:{},s:{}}};
 let now;G.now=a.Clock.now=()=>now;
@@ -37,16 +37,17 @@ now=Date.parse('2027-01-02T00:00:00+08:00');
 for(const sky of kinds)for(const region of ['hoenn','kanto']){
   const cond=B.condsNow({name:'Route 104',bg:'prairie',weather:sky});
   const drop=M.dropsHere([258,259,260],'Route 104',region,cond).find(x=>x.key==='swampertite');
-  assert.equal(drop?.chance,sky==='rain'&&region==='hoenn'?.01:undefined);
+  assert.equal(drop?.chance,sky==='rain'&&region==='hoenn' ? .01 : undefined);
 }
 let wild=0,stone=0,raid=0,win=0;
 for(const from of ['2027-01-02','2027-06-29','2027-03-26','2027-10-29']){
   const start=Date.parse(from+'T00:00:00+08:00');
   const cal=PCP.stoneCalendar(data,snap,start);
   assert.equal(cal.end,start+168*H);
-  for(let i=0;i<168;i++){
+  const step=new Date(start).getTimezoneOffset()%60 ? 0.25 : 1;
+  for(let i=0;i<168;i+=step){
     now=start+i*H;
-    assert.equal(W.slot(),now/H);
+    assert.equal(W.slot(),Math.floor(now/H));
     assert.equal(PCP.wildPhaseAt(now)==='night'?'night':'day',phase());
     for(const {node,stone:key} of nodes){
       const {ch,name}=node;
@@ -75,6 +76,7 @@ for(const from of ['2027-01-02','2027-06-29','2027-03-26','2027-10-29']){
       const expected=Ch.active(r.key);
       const listed=cal.byKey.get(r.key).some(w=>w.raid&&w.s<=now&&now<w.e);
       assert.equal(PCP.raidHour445(r.key,now,snap),expected,from+' '+i+' '+r.key);
+      assert.equal(PCP.nextMegaHour(r.key,now,snap)===Math.floor(now/H)*H,expected,from+' '+i+' '+r.key+' next slot');
       assert.equal(listed,expected,from+' '+i+' '+r.key+' timetable');
       raid++;
     }
@@ -83,3 +85,35 @@ for(const from of ['2027-01-02','2027-06-29','2027-03-26','2027-10-29']){
 }
 for(const ci of [31,36])for(const w of ['rain','storm','clear'])assert(found.has(ci+'|'+w));
 console.log('PASS',build.version,Intl.DateTimeFormat().resolvedOptions().timeZone,{wild,stone,win,raid});
+
+// Test the actual client with live and previous buff windows. A one-hour
+// extension can occupy the hour before a natural raid, which must then skip.
+const base=Date.parse('2027-01-02T00:00Z');
+let checked=0,corrected=0;
+const active0=new Map();
+for(let i=-1;i<168;i++){
+  now=base+i*H;
+  for(const r of Ch.RAIDS)active0.set(r.key+'|'+i,Ch.active(r.key));
+}
+for(let i=0;i<168;i+=8){
+  const at=base+(i-1)*H+1000,until=at+8*H;
+  for(const side of ['main','to']){
+    G.S.link={side};
+    const buff={at,until,was:[at-6*H,at-1],side:'from'};
+    G.S.buffs={roam:buff};
+    const boosted={...snap,buffs:G.S.buffs,linkSide:side};
+    const cal=PCP.stoneCalendar(data,boosted,base+i*H);
+    for(let j=i;j<i+8;j++){
+      now=base+j*H;
+      for(const r of Ch.RAIDS){
+        const key=r.key,want=Ch.active(key);
+        if(!want&&active0.get(key+'|'+j))corrected++;
+        assert.equal(PCP.raidHour445(key,now,boosted),want,'berry '+side+' '+j+' '+key);
+        assert.equal(cal.byKey.get(key).some(w=>w.raid&&w.s<=now&&now<w.e),want,'calendar berry '+side+' '+j+' '+key);
+        checked++;
+      }
+    }
+  }
+}
+assert(corrected>0);
+console.log('PASS',checked,'raid checks with berry and recipient link',corrected,'overlaps');

@@ -7,7 +7,7 @@ const dir=path.resolve(process.env.PCP_RESET672||'chrome');
 global.self=global;
 require(path.join(dir,'core.js'));
 const get=k=>require(path.join(dir,'data',k+'.json'));
-const L=get('live'),W=get('wild'),wx=get('wx'),mega=get('mega');
+const L=get('live'),W=get('wild'),wx=null,mega=get('mega');
 L.routes105=get('route');
 const game=fs.readFileSync(path.join(dir,'game.js'),'utf8');
 const take=(a,b)=>{const i=game.indexOf(a),j=game.indexOf(b,i+a.length);assert(i>=0&&j>i);return game.slice(i,j)};
@@ -16,7 +16,7 @@ const setup=Function('PCP','L','wildData','window','x',
  take('function chapterRaid90','async function recommend88')+take('let catalogKey104','// Only a completed planner')+
  'const mapActions={catalog:stoneCatalog104};'+
  take('const cnt=(S,g,sh)=>','let QCACHE=[]')+take('function blockWhy(a)','const vis=e=>')+
- take('  const windows107=','  window.__pcpStoneCondition=stoneCondition;')+
+ take('  function stoneCondition(','  window.__pcpStoneCondition=stoneCondition;')+
  'window.__pcpStoneCondition=stoneCondition;'+take('let menu185;','  // Independent of the route worker')+
  'return ()=>{saveSnapshot=x.snap;saveObject=x.live;const t=tgts(),v=preview304(t,x.live,L,Date.now());return {t,v,html:resetOptions(v)}}');
 let now=Date.parse('2026-12-01T22:00:01+08:00');Date.now=()=>now;

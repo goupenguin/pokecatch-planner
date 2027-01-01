@@ -1168,17 +1168,20 @@ function stoneChips(stones){
 const stoneClock=t=>{const d=new Date(t+8*3600e3);const z=n=>String(n).padStart(2,'0');return `${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`};
 function homeStones(){
   const now=Date.now(),minute=Math.floor(now/60000);
-  const hot=homeStoneCache;
+  const hot=homeStoneCache,calendar=stoneSchedule(now);
+  const reusable=hot?.calendar===calendar&&now>=hot?.at&&now<hot?.until;
   const rare=SNAP.buffs?.rare?.until>now,dex=SNAP.buffs?.dex?.until>now;
-  if(hot?.snap===SNAP&&hot.view===homeStoneView&&hot.data===D.mega&&hot.minute===minute&&hot.rare===rare&&hot.dex===dex)return hot.html;
+  if(reusable&&hot.snap===SNAP&&hot.view===homeStoneView&&hot.data===D.mega&&hot.minute===minute&&hot.rare===rare&&hot.dex===dex)return hot.html;
   const key=JSON.stringify([minute,homeStoneView,SNAP.story?.chapter,SNAP.stonePace108,SNAP.linkSide,SNAP.buffs?.rare?.until>now,SNAP.buffs?.dex?.until>now?SNAP.dexHere:null,SNAP.seed,SNAP.roam,SNAP.buffs,SNAP.wildGifts,SNAP.mega?.n,SNAP.mega?.q,SNAP.mega?.r,SNAP.story?.unlocked,SNAP.mega?.g,SNAP.mega?.s]);
-  if(homeStoneCache?.key===key&&homeStoneCache.data===D.mega)return homeStoneCache.html;
+  if(reusable&&hot.key===key&&hot.data===D.mega)return hot.html;
   const stones=(D.mega?.stones||[]).map(s=>{
     const g=!!PCP.ownCnt(SNAP.mega,s.k,false),sh=!!PCP.ownCnt(SNAP.mega,s.k,true);
     return {s,g,sh,done:g&&sh};
   });
-  const more=new Map(),html=timetable84(stones,now,stoneClock,homeStoneView,more);
-  homeStoneCache={key,minute,rare,dex,html,data:D.mega,more,at:now,snap:SNAP,view:homeStoneView};
+  const more=new Map(),html=timetable84(stones,now,stoneClock,homeStoneView,more,undefined,calendar);
+  let until=(minute+1)*60000;
+  for(const v of Object.values(SNAP.roam?.at||{}))if(v?.until>now)until=Math.min(until,+v.until);
+  homeStoneCache={key,minute,rare,dex,html,calendar,until,data:D.mega,more,at:now,snap:SNAP,view:homeStoneView};
   return html;
 }
 function forecastCard(){
@@ -1192,8 +1195,12 @@ function refreshHomeStones(){
   if(!host?.open)return;
   const opened=new Set([...host.querySelectorAll('details[open]')].map(d=>d.dataset.fold));
   const agenda=homeStones();
-  host.querySelector('section')?.remove();
+  const previous=host.querySelector('section');
+  if(previous&&previous.__homeStones===agenda)return;
+  previous?.remove();
   host.insertAdjacentHTML('beforeend',agenda);
+  const section=host.querySelector('section');
+  if(section)section.__homeStones=agenda;
   for(const d of host.querySelectorAll('details'))d.open=opened.has(d.dataset.fold);
 }
 pcpEvery(()=>{
@@ -5816,6 +5823,8 @@ function wildPhase(h){const p=phaseAt(h);return p==='morning'?'day':p}
 function tagsOfStone(s){
   // A species can appear in additional weather without dropping its stone.
   if(s.when)return new Set([s.when]);
+  const spots=D.route?.r?.[s.k]?.filter(r=>r.kind==='spot');
+  if(spots?.length&&spots.every(r=>r.when))return new Set(spots.map(r=>r.when));
   const t=new Set();for(const sp of s.spots||[])for(const f of sp.f||[])for(const w of (f.w||[])||[])t.add(w);return t}
 // 把一天里能刷的小时并成连续段；跨午夜的夜晚（20:00 到第二天 08:00）并成一段，不再从 00:00 起写成两段
 function todRanges(on,want){const night=want.has('night')&&!want.has('day'),day=want.has('day')&&!want.has('night');
@@ -5827,7 +5836,7 @@ function availRanges(s,hour){const tags=tagsOfStone(s);const times=[...tags].fil
   const weather=[...tags].filter(x=>x!=='day'&&x!=='night');
   if(s.cat?.includes('chapter_raid')&&!s.spots?.length)return {kind:'raid',ranges:[],weather,note:'只靠团体战掉落'};
   // 有的地点不看天气（夜里就行，或者任何时候都行）时，不算“要等天气”
-  const freeSpot=(s.spots||[]).some(sp=>(sp.f||[]).some(f=>{const w=f.w||[];return !w.some(x=>x!=='day'&&x!=='night')}));
+  const freeSpot=!s.when&&(s.spots||[]).some(sp=>(sp.f||[]).some(f=>{const w=f.w||[];return !w.some(x=>x!=='day'&&x!=='night')}));
   if(weather.length&&freeSpot){const times2=times.length?times:['day','night'];
     const want2=new Set(times2.map(x=>x==='morning'?'day':x));const on2=Array.from({length:24},(_,h)=>want2.has(wildPhase(h)));
     const ranges2=todRanges(on2,want2);
@@ -5840,8 +5849,7 @@ function availRanges(s,hour){const tags=tagsOfStone(s);const times=[...tags].fil
   const on=Array.from({length:24},(_,h)=>want.has(wildPhase(h)));
   const ranges=todRanges(on,want);
   return {kind:'tod',ranges,weather,live:on[hour],hour}}
-function megaForecastEnd(now=Date.now()){return stoneSchedule(now)?.end||now}
-function stoneForecast(key,now=Date.now()){return stoneSchedule(now)?.byKey.get(key)||[]}
+function stoneForecast(key,now=Date.now(),calendar=stoneSchedule(now)){return calendar?.byKey.get(key)||[]}
 // 超级石刷取进度（只读存档里的次数）。n=打倒对应家族的次数，q=地点拾取的次数。
 
 
@@ -5972,8 +5980,8 @@ function megaQueueSave(q){try{localStorage.setItem('pcp-mega-q',JSON.stringify(q
     if(window.PCP_MEGAQ_SAVE)window.PCP_MEGAQ_SAVE(q);
     else (globalThis.browser||globalThis.chrome)?.storage?.local?.set({pcpMegaQ:q})?.catch?.(e=>report588('mega.sync',e));
   }catch(e){report588('mega.bridge',e)}}
-function windows90(key,now=Date.now()){
-  return stoneForecast(key,now).filter(x=>x.raid&&x.e>now);
+function windows90(key,now=Date.now(),calendar){
+  return stoneForecast(key,now,calendar).filter(x=>x.raid&&x.e>now);
 }
 function raidButton90(key,slot=windows90(key)[0]?.s){
   const now=Date.now(),end=slot!=null?(PCP.raidEnd445?.(key,slot,SNAP)||slot+3600000):0;
@@ -5986,8 +5994,8 @@ pcpAppBus588.on(document,'click',e=>{
   if(pendingTravel)return travelNotice('正在处理上一次操作');
   if(window.parent===window||!window.PCP_TK)return travelNotice('请从游戏内的规划面板开战');
   const key=b.dataset.raid90,slot=Number(b.dataset.slot90),now90=Date.now();
-  const curSlot=Math.floor(now90/3600000)*3600000,end90=Number.isSafeInteger(slot)?(PCP.raidEnd445?.(key,slot,SNAP)||slot+3600000):0;
-  if(!Number.isSafeInteger(slot)||now90<slot||now90>=end90||PCP.nextMegaHour(key,now90,SNAP)!==curSlot)return travelNotice('该场已结束，请刷新日程');
+  const end90=Number.isSafeInteger(slot)?(PCP.raidEnd445?.(key,slot,SNAP)||slot+3600000):0;
+  if(!Number.isSafeInteger(slot)||now90<slot||now90>=end90||!PCP.raidHour445(key,now90,SNAP))return travelNotice('该场已结束，请刷新日程');
   pendingTravel=setTimeout(()=>{pendingTravel=null;travelNotice('未确认团战结果，请查看游戏')},66000);
   travelNotice('正在核对开放时间和首领…',true);
   window.parent.postMessage({pcp:'raid-go90',key,slot,owner:PCP.ugOwner(SNAP),tk:window.PCP_TK},'*');
@@ -5997,16 +6005,17 @@ function raidDrop699(key){
   if(!r||!M||!R)return null;
   return PCP.predictRaid(R,key,M.r?.[key]??0,r.gem??D.live.raidGem??.03,D.live.raidShiny??.1,M,r.shiny,r.gem!=null)?.stone;
 }
-function raidWinInfo(key,now=Date.now()){
-  const ws=windows90(key,now);
-  const live=ws.find(w=>w.s<=now&&now<w.e);const next=ws.filter(w=>w.s>now).sort((x,y)=>x.s-y.s)[0];
-  const bj=t=>{const d=new Date(t+8*3600e3);const z=n=>String(n).padStart(2,'0');return `${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`};
+function raidWinInfo(key,now=Date.now(),calendar){
+  const ws=windows90(key,now,calendar);
+  const live=ws[0]?.s<=now?ws[0]:null,next=ws.find(w=>w.s>now);
+  const bj=stoneClock;
   if(live)return {live:true,key:live.e,txt:`🟢 正在开放 · 到${bj(live.e).slice(6)} 结束`};
   if(next)return {live:false,key:next.s,txt:`🕒 下次开放：${bj(next.s)}`};
   return {live:false,key:Infinity,txt:'时间表里暂时没有接下来的开放时间'}}
 function megaRaidOverview(){const L=D.live||{},M=(SNAP&&SNAP.mega)||{},R=megaRoll();const raids=L.raids||[];
   if(!raids.length)return '';
-  const list=raids.filter(r=>(!r.shiny&&!PCP.ownCnt(M,r.key,false))||!PCP.ownCnt(M,r.key,true)).map(raid=>({raid,w:raidWinInfo(raid.key)}));
+  const now=Date.now(),calendar=stoneSchedule(now);
+  const list=raids.filter(r=>(!r.shiny&&!PCP.ownCnt(M,r.key,false))||!PCP.ownCnt(M,r.key,true)).map(raid=>({raid,w:raidWinInfo(raid.key,now,calendar)}));
   if(!list.length)return '';
   for(const x of list){
     const r=x.raid;
@@ -6053,20 +6062,20 @@ function teamIds(){return (SNAP.team||[]).map(monBy).filter(Boolean).map(m=>D.sp
 function stoneOf(k){return (D.mega.stones||[]).find(s=>s.k===k)}
 function missCol(k){const M=(SNAP&&SNAP.mega)||{};return {n:!PCP.ownCnt(M,k,false),s:!PCP.ownCnt(M,k,true)}}
 function colTxt(k){const m=missCol(k);return m.n&&m.s?'普通或异色':m.n?'普通':m.s?'异色':''}
-// 一条路线在第 i 小时、按当前这一轮能打到的范围，期望掉出几颗这颗石头（只算还缺的颜色；团体战不算在同一轮里）
+// 一条路线在指定时刻、按当前这一轮能打到的范围，期望掉出几颗这颗石头（只算还缺的颜色；团体战不算在同一轮里）
 function rock105(t=Date.now()){return PCP.stoneRanks105(SNAP,D.wild,D.live,D.wx,D.route,t)}
-function routeP(o,i){if(o.kind==='raid')return 0;const last=o.nodes[o.nodes.length-1];
+function routeP(o,time){if(o.kind==='raid')return 0;const last=o.nodes[o.nodes.length-1];
   if(o.kind==='spot'){const team=teamIds();
     if(!o.team.every(id=>team.includes(+id)))return 0;
     if(o.shadow){
       const first=D.route.r[o.shadow]?.[0],missing=missCol(o.shadow);
-      if(first&&(missing.n||missing.s)&&!Object.hasOwn(SNAP.mega?.wait||{},o.shadow)&&first.team.every(id=>team.includes(+id))&&condAt(first.when,o.ci,last.nm,i,last.indoor))return 0;
+      if(first&&(missing.n||missing.s)&&!Object.hasOwn(SNAP.mega?.wait||{},o.shadow)&&first.team.every(id=>team.includes(+id))&&condAt(first.when,o.ci,last.nm,time,last.indoor))return 0;
     }
-    if(!condAt(o.when,o.ci,last.nm,i,last.indoor))return 0;
+    if(!condAt(o.when,o.ci,last.nm,time,last.indoor))return 0;
     return D.route.spotRate||.01;
   }
-  return PCP.stoneRouteChance(o,i,SNAP.roam,D.wx)}
-// 某一章在第 i 小时，同一轮里能掉的、还缺颜色的石头（野生 + 拾取；团体战不算）
+  return PCP.stoneRouteChance(o,time,SNAP.roam,D.wx)}
+// 某一章在指定时刻，同一轮里能掉的、还缺颜色的石头（野生 + 拾取；团体战不算）
 let routeIndex;
 function chapterRoutes(){
   const source=D.route?.r;
@@ -6081,11 +6090,11 @@ function chapterRoutes(){
   }
   routeIndex={source,rows};return rows;
 }
-function chapterDrops(ci,i,upto){const out=[];
+function chapterDrops(ci,time,upto){const out=[];
   for(const [k,arr] of chapterRoutes().get(ci)||[]){const mc=missCol(k);if(!mc.n&&!mc.s)continue;
-    for(const o of arr){if(o.ci!==ci||o.kind==='raid')continue;if(upto!=null&&o.nodes[o.nodes.length-1].pos>upto)continue;const p=routeP(o,i);if(p>0){out.push({k,o,p});break}}}
+    for(const o of arr){if(o.ci!==ci||o.kind==='raid')continue;if(upto!=null&&o.nodes[o.nodes.length-1].pos>upto)continue;const p=routeP(o,time);if(p>0){out.push({k,o,p});break}}}
   return out}
-function extraTxt(ci,i,upto,except){const xs=chapterDrops(ci,i,upto).filter(x=>x.k!==except);if(!xs.length)return '';
+function extraTxt(ci,time,upto,except){const xs=chapterDrops(ci,time,upto).filter(x=>x.k!==except);if(!xs.length)return '';
   return `<div class="rt-x">顺便还能掉：${xs.map(x=>esc((stoneOf(x.k)||{}).megaZh||x.k)+'（'+colTxt(x.k)+'）').join('、')}</div>`}
 function stoneRate108(r){
   if(!r)return '';
@@ -6133,24 +6142,24 @@ pcpAppBus588.on(window,'message',e=>{
   clearTimeout(pendingTravel);pendingTravel=null;travelNotice(e.data.msg);
 });
 function routeBlock(s0){const R0=(D.route&&D.route.r&&D.route.r[s0.k])||[];if(!R0.length)return '';const M=(SNAP&&SNAP.mega)||{};const hasN=!!PCP.ownCnt(M,s0.k,false),hasS=!!PCP.ownCnt(M,s0.k,true);
-  const m=megaGroupOpen(s0);const ps=paceSec();const i=Date.now();
+  const m=megaGroupOpen(s0);const ps=paceSec();const time=Date.now();
   const colour=R0.some(x=>x.kind==='raid')?'石头颜色跟首领相同':hasN?'下一颗一定是异色':hasS?'下一颗一定是普通':'掉出来 9 成普通、1 成异色';
   const loopTxt=(p,B)=>{const pp=p/m;return `按当前掉率每轮期望 <b>${+pp.toFixed(3)} 颗</b>（${B} 场），掉率随后随未掉次数变化`};
   const where=n=>`第 ${n.pos} 个地点${n.zh?'「'+esc(n.zh)+'」':''}（这一章第 ${n.from}${n.to>n.from?'–'+n.to:''} 场${n.tr?`，其中 ${n.tr} 场训练家随机插在中间`:''}）`;
   // 效率 = 每场期望掉出这颗石头的数量；同效率时优先可兼刷的路线
-  const exact=megaNextOf(s0);const exactText=o=>{if(!exact||exact.u!==o.kind)return '';const p=active105?.find(x=>x.ci===o.ci)?.expected??(active105?0:routeP(o,i));const per=o.kind==='wild'&&o.rate?p/(active105?.find(x=>x.ci===o.ci)?.chance||o.rate):o.kind==='spot'?1/Math.ceil((D.route.spotGap||15)/Math.max(1,o.loopB)):0;if(!(per>0))return '<br><b>当前条件下无法估算</b>';const rounds=Math.ceil(exact.left/per), battles=rounds*Math.max(1,active105?.find(r=>r.ci===o.ci)?.cost||o.loopB);return `<br><b>按当前存档预计 ${fmtB(rounds)} 轮，约 ${fmtB(battles)} 场，${stoneTime108(active105?.find(r=>r.ci===o.ci),battles)}；还需 ${exact.left} 次判定掉${exact.sh?'异色':'普通'}石。</b><small>按当前条件与自动重置路线估算。</small>`};
+  const exact=megaNextOf(s0);const exactText=o=>{if(!exact||exact.u!==o.kind)return '';const p=active105?.find(x=>x.ci===o.ci)?.expected??(active105?0:routeP(o,time));const per=o.kind==='wild'&&o.rate?p/(active105?.find(x=>x.ci===o.ci)?.chance||o.rate):o.kind==='spot'?1/Math.ceil((D.route.spotGap||15)/Math.max(1,o.loopB)):0;if(!(per>0))return '<br><b>当前条件下无法估算</b>';const rounds=Math.ceil(exact.left/per), battles=rounds*Math.max(1,active105?.find(r=>r.ci===o.ci)?.cost||o.loopB);return `<br><b>按当前存档预计 ${fmtB(rounds)} 轮，约 ${fmtB(battles)} 场，${stoneTime108(active105?.find(r=>r.ci===o.ci),battles)}；还需 ${exact.left} 次判定掉${exact.sh?'异色':'普通'}石。</b><small>按当前条件与自动重置路线估算。</small>`};
   const active105=rock105().get(s0.k);
   const loops=R0.filter(o=>o.kind!=='raid').map(o=>{
     const rate=active105?.find(x=>x.ci===o.ci);
-    const eff=active105?(rate?.score||0):routeP(o,i)/m/Math.max(1,o.loopB);
+    const eff=active105?(rate?.score||0):routeP(o,time)/m/Math.max(1,o.loopB);
     return {o,eff,order:rate?active105.indexOf(rate):Infinity};
   }).sort((a,b)=>a.order-b.order||b.eff-a.eff||a.o.ci-b.o.ci);
   const raids=R0.filter(o=>o.kind==='raid');
   const rows=loops.map(({o,eff})=>{
-    const plan=active105?.find(r=>r.ci===o.ci),last=o.nodes.find(x=>x.pos===plan?.upto)||o.nodes.at(-1);const tag=eff>0?(plan===active105?.[0]?'<span class="pill ok">单刷首选</span>':'可刷'):'当前不可刷';const extra=plan?(plan.extra.length?'<div class="rt-x">顺带补 '+plan.extra.map(k=>esc(D.live.gz[k]||k)).join('、')+'</div>':''):i>=0?extraTxt(o.ci,i,last.pos,s0.k):'';
+    const plan=active105?.find(r=>r.ci===o.ci),last=o.nodes.find(x=>x.pos===plan?.upto)||o.nodes.at(-1);const tag=eff>0?(plan===active105?.[0]?'<span class="pill ok">单刷首选</span>':'可刷'):'当前不可刷';const extra=plan?(plan.extra.length?'<div class="rt-x">顺带补 '+plan.extra.map(k=>esc(D.live.gz[k]||k)).join('、')+'</div>':''):extraTxt(o.ci,time,last.pos,s0.k);
     if(o.kind==='spot'){
       const check=PCP.stoneCheck(D.live,s0.k,SNAP);
-      const timing=condAt(o.when,o.ci,last.nm,i,last.indoor);
+      const timing=condAt(o.when,o.ci,last.nm,time,last.indoor);
       const req=o.team.map(id=>sprImg(id,false,'ag-face')+esc(nm(id))).join(' 和 ');
       const wait=check.waiting?'':check.left?'距下次判定还需打 '+check.left+' 场'+(ps?'，约 '+fmtDur(check.left*ps):'')+'。':'';
       const estimate=!check.block&&!check.waiting&&timing?'刷到下一颗石头，'+esc(spotCard2111(s0.k).title)+'。':'';
@@ -9031,29 +9040,25 @@ pcpAppBus588.on(document,'toggle',e=>{
   if(focused)document.querySelector('#main details[data-fold="'+key+'"]>summary')?.focus({preventScroll:true});
 },true);
 let stoneView84='need',stoneMinute84=0;
-function timetable84(st,now,sd,view=stoneView84,more=null,rankAt=ranksForView442()){
+// A faster route in a different chapter can have a different end time.
+function scheduledChapter(slot,now,rankAt){
+  if(slot.raid)return raidPlaceOf(slot.stone);
+  const ranks=rankAt(Math.max(slot.s,now)).get(slot.stone.k);
+  return ranks?ranks.find(row=>row.ci===slot.ci)?.label:slot.ch;
+}
+function timetable84(st,now,sd,view=stoneView84,more=null,rankAt=ranksForView442(),calendar=stoneSchedule(now)){
   if(TAB==='mega')stoneMinute84=Math.floor(now/60000);
   const H=3600000,day=Math.floor((now+8*H)/(24*H))*24*H-8*H;
   const rows=[],byKey=new Map(st.map(r=>[r.s.k,r]));
   const matches=({r,kind,s})=>view==='need'?!r.done:view==='raid'?kind==='团战':view==='now'?s<=now:true;
-  function push(stone,s,e,ch,kind){
-    if(!(s<=now+24*H&&e>now&&s<e))return;
-    const r=byKey.get(stone.k);
-    if(TAB!=='mega'&&!matches({r,kind,s}))return;
-    if(kind==='野外'){
-      const ranks=rankAt(Math.max(s,now)).get(stone.k);
-      if(ranks){
-        if(!ranks.length)return;
-        ch=ranks[0].label;
-        if(rows.some(x=>x.kind===kind&&x.r===r&&x.s===s&&x.ch===ch))return;
-      }
-    }
-    rows.push({s,e,ch,kind,r});
-  }
-  for(const x of stoneSchedule(now)?.slots||[]){
+  for(const x of calendar?.slots||[]){
     if(x.s>now+24*H)break;
-    if(!byKey.has(x.stone.k))continue;
-    push(x.stone,x.s,x.e,x.raid?raidPlaceOf(x.stone):x.ch,x.raid?'团战':'野外');
+    if(x.e<=now)continue;
+    const r=byKey.get(x.stone.k);
+    const kind=x.raid?'团战':'野外';
+    if(!r||TAB!=='mega'&&!matches({r,kind,s:x.s}))continue;
+    const ch=scheduledChapter(x,now,rankAt);
+    if(ch)rows.push({s:x.s,e:x.e,ch,kind,r});
   }
   const byTime=(a,b)=>(a.s>now)-(b.s>now)||(a.s<=now?a.e-b.e:a.s-b.s)||Number(b.kind==='团战')-Number(a.kind==='团战')||a.e-b.e;
   rows.sort(byTime);
@@ -9080,7 +9085,7 @@ function timetable84(st,now,sd,view=stoneView84,more=null,rankAt=ranksForView442
   }
   const filters={need:'未集齐',now:'现在',raid:'团战',all:'全部'};
   const table=()=>{
-    const end=megaForecastEnd(),n=TAB==='home'?1:2;
+    const end=calendar?.end||now,n=TAB==='home'?1:2;
     return '<div class="filters84">'+Object.entries(filters).map(([k,v])=>'<button data-view84="'+k+'" aria-pressed="'+(k===view)+'">'+v+'</button>').join('')+'</div>'+
       block('正在开放',live,n)+block('接下来',future,n)+(!list.length?'<p>当前筛选下没有已知限时场次。</p>':'')+
       '<small>仅列限时场次 · '+(end>now?'团战按小时更新 · 天气预报至 '+sd(end):'团战按小时更新 · 天气预报待更新')+'</small>';
@@ -9136,7 +9141,7 @@ pcpAppBus588.on(document,'click',e=>{
 pcpEvery(()=>{if(TAB==='mega'&&SNAP&&!document.hidden&&stoneMinute84!==Math.floor(Date.now()/60000))render()},10000);
 
 function mega(){
-  const now=Date.now(),H=3600000,hh=new Date(now+8*H).getUTCHours();
+  const now=Date.now(),hh=new Date(now).getHours();
   const sd=stoneClock,rankAt=ranksForView442();
   const st=D.mega.stones.map(s=>{
     const g=PCP.ownCnt(SNAP.mega,s.k,false)>0,sh=PCP.ownCnt(SNAP.mega,s.k,true)>0;
@@ -9147,6 +9152,8 @@ function mega(){
   const complete=tot>0&&!active.length;
   const progress=`普通 ${ng}/${tot} · 异色 ${ns}/${tot}`;
   const selected=st.find(r=>r.s.k===MSEL);
+  const revealDone=!!(selected?.done&&MSCROLL);
+  const calendar=!complete||revealDone||panelOpen699('done441-stones')?stoneSchedule(now):null;
   // Keep the detail in the same grid as its selected tile, including deep links.
   function grid699(group,detailOnly=false){
   const cards=group.map(({s,g,sh})=>{
@@ -9154,30 +9161,29 @@ function mega(){
     
     const av=availRanges(s,hh);
     // windows90 already returns chronological millisecond timestamps.
-    const raids=windows90(s.k,now),r0=raids[0];
+    const raids=windows90(s.k,now,calendar),r0=raids[0];
     const live=!!(av.live||r0&&r0.s<=now&&r0.e>now);
     let soon=r0?.s??Infinity;
-    if(av.kind==='tod'&&!av.live)for(const rg of av.ranges){
-      const hours=rg.a-hh+(rg.a<=hh?24:0);
-      soon=Math.min(soon,(Math.floor(now/H)+hours)*H);
-    }
     if(av.kind==='always')soon=0;
-    const fc=stoneForecast(s.k,now).filter(x=>!x.raid&&x.e>now).map((x,i)=>{
-      if(av.kind!=='weather'||i>=6||!rankAt(now).has(s.k))return x;
-      const active=rankAt(Math.max(x.s,now)).get(s.k);
-      return active?active[0]?{...x,ch:active[0].label}:null:x;
-    }).filter(Boolean);const fcNow=fc.find(x=>x.s<=now);const fcNext=fc.find(x=>x.s>now);
+    const fc=[];
+    if(av.kind==='weather'||av.kind==='tod')for(const slot of stoneForecast(s.k,now,calendar)){
+      if(slot.raid||slot.e<=now)continue;
+      const ch=av.kind==='weather'?scheduledChapter(slot,now,rankAt):slot.ch;
+      if(ch)fc.push(ch===slot.ch?slot:{...slot,ch});
+      if(fc.length===(av.kind==='weather'?6:1))break;
+    }
+    const fcNow=fc.find(x=>x.s<=now);const fcNext=fc.find(x=>x.s>now);
     let live2=live;if(fcNow)live2=true;const routes108=rankAt(now).get(s.k);if(routes108)live2=!!routes108.length;
-    let soon2=soon;if(av.kind==='weather'){soon2=fcNow?0:(fcNext?fcNext.s:Infinity)}
+    const soon2=fcNow?0:fcNext?.s??soon;
     return {s,g,sh,av,raids,live:live2,soon:soon2,fc,fcNow,fcNext,done:g&&sh}});
   cards.sort((a,b)=>(b.live-a.live)||(a.soon-b.soon)||a.s.zh.localeCompare(b.s.zh,'zh'));
   const dropHint=r=>r.done?'':`<small class="dh">${!r.g&&!r.sh?'普通、异色都可能掉（9 成普通、1 成异色）':r.g?'下一颗掉的一定是异色':'下一颗掉的一定是普通'}</small>`;
   const card=r=>{const cls=r.done?'full'+(r.sh?' sh2':''):(r.g||r.sh)?'part':'none';
     let when='';if(r.done)when='<div class="when">已经集齐了</div>';
     else if(r.av.kind==='weather'){const shortCh=x=>{const t=place(x||'');const m=t.match(/^(.*?第\d+章「[^」]+」)/);return m?m[1]:t};
-      if(r.fcNow)when=`<div class="when now" title="${esc(place(r.fcNow.ch))}">🌧️ 现在可刷 · 到 ${esc(sd(r.fcNow.e).slice(6))}<br><small class="ch1">${esc(shortCh(r.fcNow.ch))}</small></div>`;
+      if(r.fcNow)when=`<div class="when now" title="${esc(place(r.fcNow.ch))}">${esc(r.fcNow.wx)} · 到 ${esc(sd(r.fcNow.e).slice(6))}<br><small class="ch1">${esc(shortCh(r.fcNow.ch))}</small></div>`;
       else if(r.fcNext)when=`<div class="when soon" title="${esc(place(r.fcNext.ch))}">下次 ${esc(sd(r.fcNext.s))}–${esc(sd(r.fcNext.e).slice(6))}<br><small class="ch1">${esc(shortCh(r.fcNext.ch))}</small></div>`;
-      else when=`<div class="when">天气预报只到 ${esc(sd(megaForecastEnd()))}</div>`}
+      else when=`<div class="when">${calendar?'未来 7 天暂无合适天气':'天气数据待加载'}</div>`}
     else if(r.live)when='<div class="when now">现在可刷</div>';
     else if(r.av.kind==='tod'&&r.av.ranges[0])when=`<div class="when soon">${esc(r.av.ranges[0].label)}</div>`;
     else if(r.raids[0]){const w0=r.raids[0];when=w0.s<=now?`<div class="when now">团体战进行中 · 到 ${esc(sd(w0.e).slice(6))}</div>`:`<div class="when soon">下次团体战 ${esc(sd(w0.s))}<br>${cd(w0.s-now)}</div>`}
@@ -9198,8 +9204,8 @@ function mega(){
     else if(r.av.kind==='weather'){const wz=esc((r.av.weather||[]).map(x=>({rain:'下雨',storm:'雷暴',sun:'烈日',fog:'雾',snow:'下雪'}[x]||x)).join('、'));
       const list=r.fc.slice(0,6);
       when=`🌦️ 要${wz}才能刷`+(r.fcNow?`，现在就可以（到 ${esc(sd(r.fcNow.e).slice(6))}）`:'');
-      if(list.length)when+=`<ol class="fc-list">${list.map(x=>`<li>${x.s<=now?'<b>现在</b> · ':''}${esc(sd(x.s))}–${esc(sd(x.e).slice(6))}　📍 ${esc(place(x.ch))} ${travelButton(place(x.ch))}${x.wx?'　'+esc(x.wx):''}</li>`).join('')}</ol><p class="sub">预报截至 ${esc(sd(megaForecastEnd()))}</p>`;
-      else when+=`<br>天气预报只到 ${esc(sd(megaForecastEnd()))}，这段时间里没有合适的天气。`}
+      if(list.length)when+=`<ol class="fc-list">${list.map(x=>`<li>${x.s<=now?'<b>现在</b> · ':''}${esc(sd(x.s))}–${esc(sd(x.e).slice(6))}　📍 ${esc(place(x.ch))} ${travelButton(place(x.ch))}${x.wx?'　'+esc(x.wx):''}</li>`).join('')}</ol><p class="sub">预报截至 ${esc(sd(calendar?.end||now))}</p>`;
+      else when+=calendar?'<br>未来 7 天暂无合适天气。':'<br>天气数据待加载。'}
     else when='⚔️ 只靠团体战';
     if(r.raids.length){const w0=r.raids[0];when+=w0.s<=now?`<br>⚔️ 团体战进行中，到 ${esc(sd(w0.e))}`:`<br>⚔️ 下次团体战 ${esc(sd(w0.s))}`}
     // 地点
@@ -9218,7 +9224,9 @@ function mega(){
   if(detailOnly)return det;
   return '<div class="mgrid">'+cards.map(card).join('')+'</div>'+det;
   }
-  const completed=done.length?`<details class="mdone done441" data-fold="done441-stones"><summary>已完成 · 超级石 ${done.length} 组</summary>${complete?'<p>'+progress+'</p>'+megaQueuePanel()+megaRoad7(true)+timetable84(st,now,sd,undefined,null,rankAt):''}${grid699(done)}</details>`:'';
+  const completed=done.length?panelFold699('done441-stones','已完成 · 超级石 '+done.length+' 组',()=>
+    (complete?'<p>'+progress+'</p>'+megaQueuePanel()+megaRoad7(true)+timetable84(st,now,sd,undefined,null,rankAt,calendar):'')+
+    grid699(done),'mdone done441',revealDone):'';
   if(complete)return completed;
   const joint=rankAt(now).joint?.[0],routes=rankAt(now).combos||[];
   const together=routes.length||joint?panelFold699('stone-routes699','同图补石'+(joint?' · '+esc(joint.ch)+' 可补 '+joint.ds.length+' 种':''),
@@ -9226,7 +9234,7 @@ function mega(){
   const inline=selected&&!selected.done&&active.length>1&&!panelOpen699('stone-grid699')?grid699([selected],true):'';
   const guide=panelFold699('stone-grid699','超级石图鉴　'+progress,()=>grid699(active),'card',active.length===1);
   const raids=(D.live?.raids||[]).filter(r=>(!r.shiny&&!PCP.ownCnt(SNAP.mega,r.key,false))||!PCP.ownCnt(SNAP.mega,r.key,true));
-  return timetable84(st,now,sd,undefined,null,rankAt)+inline+megaQueuePanel()+together+guide+
+  return timetable84(st,now,sd,undefined,null,rankAt,calendar)+inline+megaQueuePanel()+together+guide+
     (raids.length?panelFold699('stone-raids699','团战掉落进度 · '+raids.length+' 种',megaRaidOverview):'')+completed;
 }
 // Never carry a route across renders, owners, inventory or buff changes.
@@ -13127,7 +13135,7 @@ function progressFrames(update){
   showVer();if(window.PCP_ONREADY)window.PCP_ONREADY();
   if(!document.hidden)window.PCP_REFRESH?.();
   pcpAppBus588.on(document,'visibilitychange',()=>{if(!document.hidden)window.PCP_REFRESH?.()});if('Notification' in window&&Notification.permission==='default'&&!/Android/i.test(navigator.userAgent)){const b=$('#notif');if(b){b.hidden=false;b.onclick=()=>Notification.requestPermission().then(()=>b.hidden=true)}}})();
-pcpAppBus588.on(document,'click',e=>{const c=e.target.closest&&e.target.closest('[data-st-jump]');if(!c||e.target.closest('[data-travel]'))return;MSEL=c.dataset.stJump;TAB='mega';render();setTimeout(()=>{const d=document.querySelector('.mdet .route')||document.querySelector('.mdet');if(d){d.scrollIntoView({block:'start'});d.classList.add('jumpflash');setTimeout(()=>d.classList.remove('jumpflash'),4200)}},80)},true);
+pcpAppBus588.on(document,'click',e=>{const c=e.target.closest&&e.target.closest('[data-st-jump]');if(!c||e.target.closest('[data-travel]'))return;MSEL=c.dataset.stJump;MSCROLL=true;TAB='mega';render();setTimeout(()=>{const d=document.querySelector('.mdet .route')||document.querySelector('.mdet');if(d){d.scrollIntoView({block:'start'});d.classList.add('jumpflash');setTimeout(()=>d.classList.remove('jumpflash'),4200)}},80)},true);
 
 // ---- 0.4.1/0.4.25：糖果工厂与对战塔（P-19 合并监听、有限退避重试、每周重置；P-10 L2 对战塔真规则）----
 const CF_TZH=TYPEZ;

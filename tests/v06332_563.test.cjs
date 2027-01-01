@@ -20,7 +20,7 @@ const readJson = rel => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const live = readJson('chrome/data/live.json');
 const mega = readJson('chrome/data/mega.json');
 const wild = readJson('chrome/data/wild.json');
-const wx = readJson('chrome/data/wx.json');
+const wx = null;
 const route = readJson('chrome/data/route.json');
 const species = readJson('chrome/data/species.json');
 live.routes105 = route;
