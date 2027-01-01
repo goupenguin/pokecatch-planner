@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.95",
+  "version": "6.5.96",
   "description": "闪光狙击可对比晚出发会新增或错过哪些目标。跨日标明日期，未测速不猜到达时间。NPC 预报可直接选未来 48 小时内的时段，失败时收起旧报价，保留筛选。",
   "browser_specific_settings": {
     "gecko": {
