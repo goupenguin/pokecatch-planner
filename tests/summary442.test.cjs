@@ -75,6 +75,26 @@ for(const raw of ['?', '{}', 'null']){
   assert.deepEqual(f.run(base),[]);
   assert.deepEqual(f.run(next),['新捉到：精灵99✨']);
 }
+{
+  const f=fixture(),s=snapshot(2);
+  f.run(s);
+  s.mons.push({...mon(13),u:'new1'},{...mon(13),u:'new2'},
+    {...mon(13),u:'new3',s:0},{...mon(14),u:'new4'});
+  const expected='新捉到：精灵13✨ ×2、精灵13、精灵14';
+  assert.deepEqual(f.run(s),[expected]);
+  assert.equal(f.notices.at(-1)[1],expected);
+  assert.deepEqual(f.run(s),[]);
+}
+{
+  const f=fixture(),s=snapshot(2);
+  f.run(s);
+  for(let i=2;i<1499;i++)s.mons.push(mon(i));
+  s.mons.push({...mon(3),u:'again'});
+  const msg=f.run(s);
+  assert.match(msg[0],/^新捉到：精灵2、精灵3✨ ×2、.*精灵9✨ 等1498只$/);
+  assert.equal(msg[0].split('、').length,8);
+  assert.deepEqual(f.run(s),[]);
+}
 function measure(legacy,change){
   const f=fixture(legacy),x=snapshot(900);
   x.readAt-=3600000;

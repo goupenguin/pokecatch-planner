@@ -14492,7 +14492,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(pureAFK||paused||!f||f.waiting||ASKED[f.key])return;
     if(globalThis.__pcpEconomy110?.()){
       const manual=(f.k==='boss'||(f.k==='bloc'||f.k==='candy')&&opening?.target===f.k)&&manualBoss20(PKEL)&&!opening.done;
-      const preview=f.k==='boss'&&opening?.boss414?.key===f.key&&preview414(PKEL);
+      const preview=f.k==='boss'&&(opening?.boss414?.key===f.key&&preview414(PKEL)||
+        opening?.friend472?.preview894&&manualBoss20(PKEL));
       if(!manual&&!preview)return;
     }
     // An explicit edit needs the available lineup only. The general boss
@@ -16122,18 +16123,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }finally{checking=false}
     };
   }
-  function showFriend472(a){
-    pool.forEach(d=>d.style.display='none');
+  function showFriend472(a,local=false){
+    if(!local)pool.forEach(d=>d.style.display='none');
     if(opening?.friend472===a&&String(a?.text||'').startsWith('正在')&&active472!==a&&!a.filling617){
       a.text='合排已中断 · 请重试';
       if(opening?.friend472===a){opening.running=false;opening.done=true}
     }
     const canRetry560=opening&&(opening.friend472===a||opening.cancelled)&&opening.done&&!opening.running&&!a.confirmed&&!a.unverifiedLoan&&!String(a.text||'').includes('正在');
-    const btn560=canRetry560?' <button type="button" class="pm-tg" data-pcp-resume="1">继续换队</button>':'';
+    const btn560=canRetry560?' <button type="button" class="pm-tg" data-pcp-resume="1">'+(a.invalid894?'重新读取好友':'继续换队')+'</button>':'';
     const extra=a.confirmed&&!a.unverifiedLoan&&opening?.friend472===a&&opening.done&&!opening.running&&a.choice746;
     const choice=extra?'<div data-choice746>'+esc(extra.text)+'<br>'+esc(extra.trials)+
       (extra.same?' · 当前队已带上':' <button type="button" class="pm-tg" data-pcp-resume="friend746">确认换入星标队</button>')+'</div>':'';
-    setChip('<div role="status" data-friend472>'+(a.confirmed&&a.priority||'')+esc(a.text)+'</div>'+(a.confirmed&&a.diff640?'<div class="pm-plan640" data-plan640>'+esc(a.diff640)+'</div>':'')+choice+btn560);
+    setChip('<div role="status" data-friend472>'+(a.confirmed&&a.priority||'')+esc(a.text)+(local?' · 仅标自有队':'')+'</div>'+(a.confirmed&&a.diff640?'<div class="pm-plan640" data-plan640>'+esc(a.diff640)+'</div>':'')+choice+btn560);
   }
   // A probe may visit the native tab, but it never leaves the user there.
   // Keep one deadline across the initial MAIN read and any missing DOM rows.
@@ -16772,8 +16773,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const s=opening;
     if(s?.picker!==pk||s.cancelled||!s.manual20||!PREF.mark||!fillOpenPicker||!f||ugBatch.job)return false;
     if(s.friend472){
-      if(validEntry411(s)&&s.friend472.matches())showFriend472(s.friend472);
-      else{stopFriend472();s.cancelled=true;setChip(null)}
+      if(validEntry411(s)&&s.friend472.matches()){
+        // A failed comparison may display the local recommendation. It has
+        // no authority to edit the team, including when the plan arrives late.
+        if(s.friend472.preview894&&s.done&&!s.running&&f.k==='boss'&&!f.waiting&&snapshot20())return false;
+        showFriend472(s.friend472);
+      }else{stopFriend472();s.cancelled=true;setChip(null)}
       return true;
     }
     if(s.done||s.running||!['boss','league','ug','pair'].includes(f.k)||
@@ -16905,6 +16910,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       finish(daily&&rows.some(r=>r.selected&&r.tier<0)?'已选好友倍率无法核实 · 保留原队':'队伍或借用状态有变化 · 保留原队');return true;
     }
     s.running=true;active472=a;showFriend472(a);
+    if(f.k==='boss')s.loanKey894=f.key;
     const plain=f.k==='boss'&&recOf(f);
     // Avoid copying the display name and serialized signatures into the comparison.
     const view=friendView507(snap,anon);
@@ -16976,7 +16982,23 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }};
     }
     const key=friendKey507(owner,day,target,msg);
-    const fail=()=>{if(a===active472)finish('合排未完成 · 保留原队',true)};
+    const fail=reason=>{
+      if(a!==active472)return;
+      const why=reason==='short-team'?'可上场队员不足 6 人':reason==='invalid-team'?'自有队阵容已变化':'';
+      if(f.k==='boss'&&valid()){
+        a.preview894=true;
+        if(why){
+          a.invalid894=true;
+          s.rejected894={key,reason};
+        }
+      }
+      finish((why||'好友比较未完成')+' · 保留原队',true);
+      if(a.preview894)kick();
+    };
+    // Re-read visible loans on a deliberate retry. Only an actual change in
+    // owner, day, battle, slots, eligible roster or preferences needs a worker.
+    if(s.rejected894?.key===key){fail(s.rejected894.reason);return true}
+    s.rejected894=null;
     const timeout=()=>{
       if(a!==active472)return;
       if(a.retried709){finish('借宠比较超时 · 已保留原队',true);return}
@@ -17032,7 +17054,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         // A partial screen may include a six-member fallback. It is not a
         // completed comparison and must not replace the player's team.
         if(ug?data.res?.budgetLimited:data.limited676||data.result?.limited676){timeout();return}
-        if(data.error||data.t==='fail'||ug&&(data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
+        if(data.error||data.t==='fail'||ug&&(data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail(data.reason);return}
         if(ug&&data.t!=='done')return;
         a.filling617=true;
         const worker=a.worker;
@@ -17298,6 +17320,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const row640=cur.rec?pk.querySelectorAll('#evt-team > .slot'):null;
     const action=cur.f.k==='pair'?{}:null;
     const status=pickerStatus(pk,row640,action);
+    if(!cur.rec&&cur.f.k==='boss'&&status&&s?.cancelled)return status;
     if(cur.f.k==='boss'&&(HUDMIN||compactBoss414())){
       if(status.includes('已核对出战队伍')&&!status.includes('<button'))
         return chipHtml(pk,true,row640)+'<span class="pm-confirm" role="status">已核对出战队伍</span>';
@@ -17336,6 +17359,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const msg=s?.picker===pk&&s.target===cur.f.k&&!s.cancelled&&s.message;
       return '<span role="status">'+esc(msg||'自动换队已暂停')+'</span> <button type="button" class="pm-tg" data-pcp-resume="factory">继续换队</button>';
     }
+    // The loan worker can assemble its own baseline. A deliberate edit
+    // must not wait for the optional, separate six-owner recommendation.
+    if(s?.cancelled&&s.picker===pk&&s.manual20&&!s.running&&PREF.mark&&
+       cur?.f.k==='boss'&&!cur.f.waiting&&!cur.rec&&s.loanKey894===cur.f.key&&
+       s.day===PCP.ugDate()&&snapshot20()&&s.owner===PCP.ugOwner(saveSnapshot))
+      return '<span role="status">手动选队中</span> '+resume('继续换队');
     if(!s||s.viewOnly440||s.picker!==pk||!cur?.rec||s.key&&s.key!==cur.f.key){
       if(cur?.rec&&!cur.rec.stale&&!cur.rec.quick&&PREF.mark&&['ug','boss','pair','league','world'].includes(cur.f.k)){
         if(needsTeam633(pk,row640))
@@ -17450,6 +17479,15 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(duel91&&(!cur?.rec||!PREF.mark||!SNAP||duel91.key!==duelKey91(cur.f,cur.rec,bossCurrent678(cur.f,SNAP,friendSlots472(pk))))){
       stopDuel91();
       if(opening?.check91)opening.message='';
+    }
+    const fallback=opening?.friend472;
+    if(fallback?.preview894&&opening.picker===pk&&cur?.f.k==='boss'){
+      const rec=recOf(f);
+      cur.rec=rec&&!rec.stale?rec:null;
+      if(!cur.rec)askPlan(f,0,undefined,true);
+      showFriend472(fallback,!!cur.rec);
+      if(cur.rec)paint(pk);
+      return;
     }
     if(cur&&PREF.mark&&!(ugBatch.job&&cur.f.k==='ug'))preparePicker(pk);
     if(filling412(pk)){progress412(pk);return}
