@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|NIGHT843|静默 预热 闲置 夜算 断点 重开 次日 糖厂 方块 对战塔 地下|chrome/idle416.js chrome/grad-view403.js chrome/game.js chrome/worker.js chrome/vx570-ui.js chrome/app.js|tests/idle416.test.cjs tests/idle707-rest.test.cjs tests/night689.test.cjs tests/silent843.ui.cjs tests/night689-script.ui.cjs tests/silent843-reload.cjs tests/night843-storage.ui.cjs QA-NIGHT843.md|
 |BOSS845|首领 捕捉 还需几球 时间 倍速 败场 保底 莓果|chrome/core.js chrome/calc.js chrome/game.js chrome/save-worker.js|tests/boss845.test.cjs tests/boss845.ui.cjs tests/plan671-worker.test.cjs tests/leg758.ui.cjs QA-BOSS845.md|
 |UX844|交换 在途 异色挂单 手续费 保护设置 旧进度 走秒|chrome/app.js chrome/vx570-ui.js chrome/view140.js chrome/trade428.js|tests/trade844.ui.cjs tests/vx590-ui-econ-insights.test.cjs tests/vx611-official-06342.test.cjs QA-UX844.md|
 |REL89|6.5.89 闪光狙击 预约 前身 多标签 安装包|chrome/app.js chrome/core.js chrome/game.js scripts/classic-build.cjs|tests/wild842-script.ui.cjs tests/hidden441.test.cjs QA-REL89.md|

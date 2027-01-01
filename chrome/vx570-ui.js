@@ -956,10 +956,23 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
 function idleText575(idle){
   const idleAgeMin = idle?.at ? Math.max(0, Math.round((Date.now() - idle.at) / 60000)) : null;
   const idleMap = { ug:'地下', under:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔',
-    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-under':'明日地下','next-tower':'明日对战塔' };
+    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-bloc':'明日方块','next-candy':'明日糖厂','next-under':'明日地下','next-tower':'明日对战塔' };
   const done = Array.isArray(idle?.done) ? new Set(idle.done).size : Number(idle?.done)||0;
   const job = idleMap[idle?.kind] || '队伍';
   const finished = idle?.total > 0 ? '已预热 '+done+'/'+idle.total+' 项' : '已完成 '+done+' 项';
+  if(idle?.cards843){
+    if(!(idle.reset>Date.now()))return '已换日，打开时会核对今天的活动和队伍。';
+    const cards=[];
+    for(const [kind,label] of [['bloc','方块'],['candy','糖厂']]){
+      const c=idle.cards843[kind];
+      if(Number.isInteger(c?.count)&&Number.isInteger(c.total)&&c.count>0&&c.count<=c.total)
+        cards.push(label+' '+c.count+'/'+c.total);
+    }
+    if(cards.length){
+      const detail=idle.status==='running'?'正在算'+job:idle.status==='paused'||idle.status==='deferred'?'已暂停':finished;
+      return '明日'+cards.join(' · ')+' · '+detail;
+    }
+  }
   return !idle ? '连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'
     : idle.status==='running' ? '正在算'+job+' · '+finished
     : idle.status==='paused'||idle.status==='deferred' ? job+'已暂停 · '+finished
