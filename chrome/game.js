@@ -10407,6 +10407,7 @@ function undergroundProgress(data){
   })}catch(err){swallow588('ug.audit',err)}
   
   let ugRequested=false,ugExpanded=false,ugRouteSig='',focus161=null;
+  let ugGeodes867=false,geodePane867;
   let reviewPlan739=null,renew739=false;
   const escUg=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtUgDur=sec=>{const s=Math.max(0,Math.round(+sec||0)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}时${String(m).padStart(2,'0')}分`:`${Math.max(1,m)}分`};
@@ -11193,6 +11194,13 @@ function undergroundProgress(data){
           '<button type="button" data-ug-recheck739 hidden>重算</button>'+
           '<button type="button" data-pcp-ug-toggle="1" style="flex:none;min-height:42px;touch-action:manipulation;border:1px solid #839df0;background:linear-gradient(180deg,#394e88,#2b3965);box-shadow:inset 0 1px 0 #ffffff1a;color:#f6f8ff;border-radius:10px;padding:2px 12px;font:600 13px/1.4 sans-serif;cursor:pointer"></button></div>'+
           '<div data-ug-gem-note745 hidden></div><div data-ug-teams></div><div data-ug-details hidden><div data-ug-odds441 hidden style="white-space:pre-line;margin:5px 0;color:#bcdff7;line-height:1.65"></div><div data-ug-itinerary></div><details data-ug-training><summary style="line-height:40px;cursor:pointer;color:#9beada">培养建议</summary><div></div></details><details data-ug-history><summary style="line-height:40px;cursor:pointer;color:#9beada">历史核对</summary></details></div>';
+        if(window.PCInvestView?.geodeView867){
+          const dispatch=document.createElement('div'),pane=document.createElement('div');
+          dispatch.dataset.ugDispatch867='1';pane.dataset.pcpGeodes867='1';
+          dispatch.append(...Array.from(list.children).slice(1));
+          list.append(dispatch,pane);
+          list.insertAdjacentHTML('afterbegin',PCInvestView.geodeTabs867(ugGeodes867));
+        }
         grid.before(list);ugRouteSig='';
       }
       mount8(grid,snap,roster,wave689||trusted739);
@@ -11252,6 +11260,23 @@ function undergroundProgress(data){
       if(sorted689)unifiedRows568.sort((a,b)=>order689.indexOf(a.bay)-order689.indexOf(b.bay));
       const anyUnified568=unifiedRows568.some(r=>r.unified568);
       selected535=savedOnly689||(anyUnified568?unifiedRows568.map(r=>r.unified568?unified568.byBay.get(r.bay):r):null);
+      const geoHost=list.querySelector('[data-pcp-geodes867]');
+      if(geoHost){
+        const dispatch=list.querySelector('[data-ug-dispatch867]');
+        if(ugBatch.job||ugBatch.busy)ugGeodes867=false;
+        if(dispatch.hidden!==ugGeodes867)dispatch.hidden=ugGeodes867;
+        if(geoHost.hidden===ugGeodes867)geoHost.hidden=!ugGeodes867;
+        const tabs=list.querySelector('[data-geo-tabs867]');
+        if(tabs.querySelector('[aria-pressed=true]')?.dataset.geoPage867!==String(+ugGeodes867))
+          tabs.outerHTML=PCInvestView.geodeTabs867(ugGeodes867);
+        if(ugGeodes867){
+          const current=!savedOnly689&&trusted739?.res;
+          const route=current&&PCP.ugDisplay535(current.route,selected535);
+          const day=current&&route!==current.route?{...current,route}:current;
+          geodePane867??=PCInvestView.geodeView867();
+          geodePane867.mount(geoHost,snap,day,()=>loadDataOnce('rewards'));
+        }else geodePane867?.close();
+      }
       const gemNote=list.querySelector('[data-ug-gem-note745]');
       if(gemNote){
         const linked=anyUnified568&&unified568?.joint535?.bays689&&
@@ -11555,7 +11580,7 @@ function undergroundProgress(data){
   });
   function refreshBays(){
     if(dead()||paused||document.hidden||!ugActive()){
-      ugInvest150?.stop();if(!ugActive()){ugExpanded=ugRequested=renew739=false;reviewPlan739=null;manualStarts620.clear()}
+      ugInvest150?.stop();if(!ugActive()){ugGeodes867=false;geodePane867?.close();ugExpanded=ugRequested=renew739=false;reviewPlan739=null;manualStarts620.clear()}
       // Once all receipts are in, refilling the lead opens the native team
       // screen. A real interruption still cancels the party editor.
       if(!ugBatch.finishing||dead()||paused||document.hidden)invalidate8();
@@ -11684,6 +11709,14 @@ function undergroundProgress(data){
   onWin('change',goalEvent203,true);
   onWin('click',e=>{
     if(e.target?.tagName!=='BUTTON')return;
+    const page=e.target.closest('#screen-underground.active [data-pcp-ug-route] [data-geo-page867]');
+    if(page){
+      e.stopPropagation();
+      if(paused||pureAFK||document.hidden||ugBatch.job||ugBatch.busy)return;
+      ugGeodes867=page.dataset.geoPage867==='1';
+      if(ugGeodes867&&!ugShared8&&!reviewPlan739&&!bayTask)ugRequested=true;
+      paint().catch(err=>swallow588('underground.geodes',err));return;
+    }
     const btn=e.target.closest?.('[data-pcp-ug-toggle],[data-ug-recheck739]');
     if(!btn||!btn.isConnected||paused||pureAFK||document.hidden||ugBatch.job||ugBatch.busy)return;
     const list=btn.closest('#screen-underground.active [data-pcp-ug-route]');
@@ -11696,6 +11729,7 @@ function undergroundProgress(data){
       renew739=ugRequested=true;ugExpanded=false;ugRouteSig='';
       cancelUnified568(true);stopPreview();
     }else if(ugShared8||reviewPlan739){
+      ugGeodes867=false;
       ugExpanded=!ugExpanded;
     }else{
       ugRequested=retry||!bayTask;
@@ -11723,7 +11757,8 @@ function undergroundProgress(data){
     if(!route||!panel8?.isConnected||!root.querySelector('[data-pcp-maximize] select')||
        root.querySelector('[data-pcp-hold226]')){rendered522=null;return false}
     const detail=JSON.stringify([s.story?.chapter,s.story?.badges,s.items,s.buffs,
-      saveObject?.ugLend440,saveObject?.reward174?.opened?.[4]]);
+      saveObject?.ugLend440,saveObject?.reward174?.opened?.[4],
+      ugGeodes867&&[s.under?.opened3,s.under?.geodes,s.under?.gems,s.story?.unlocked,s.travelTo]]);
     const old=rendered522;
     if(old&&old.revision===boxRevision522&&old.signature===saveCalcSig&&old.detail===detail&&
        old.route===route&&old.goal===ugPreference&&old.gem745===ugGem745&&old.start602===ugStartPref602&&old.release===release106&&old.day===day20&&

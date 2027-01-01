@@ -4287,7 +4287,32 @@ pcpAppBus588.on(document,'click',e=>{
   const plan=btn.closest('[data-ug-support689]')?support689?.floorPlan:route?.res?.plan;
   PCP.ugFloors745.show(btn,ready?SNAP:null,plan,nm,esc);
 });
+let ugGeodes867=false,geodePane867;
+function showGeodes867(){
+  const host=document.querySelector('#main [data-pcp-geodes867]');
+  if(!host||!ugGeodes867||TAB!=='ug')return;
+  const roster=ugView(),plan=ugDemand89&&roster.current?cacheGet('ugday')?.res:null;
+  const display={};
+  if(plan)supportCard689(plan,roster,display);
+  geodePane867??=PCInvestView.geodeView867();
+  geodePane867.mount(host,SNAP,display.day||plan,async()=>{
+    const r=await fetch((window.PCP_DATA_BASE||'data/')+'rewards.json',{cache:'no-cache'});
+    if(!r.ok)throw Error('rewards');
+    return r.json();
+  },ugDelay());
+}
+pcpAppBus588.on(document,'click',e=>{
+  const btn=e.target.closest?.('#main [data-geo-page867]');
+  if(TAB!=='ug'||!btn||!btn.isConnected)return;
+  const open=btn.dataset.geoPage867==='1';
+  if(open===ugGeodes867)return;
+  ugGeodes867=open;
+  if(open)ugDemand89=true;else geodePane867?.close();
+  render();
+});
 function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
+  const tabs=PCInvestView.geodeTabs867(ugGeodes867);
+  if(ugGeodes867)return tabs+'<section data-pcp-geodes867></section>';
   const prog=window.PCP_CACHE?PCP_CACHE.progress():{running:false};
   ugCache={};for(const b of C.ugBiomes()){const result=cacheGet('ug|'+b)?.res;
     ugCache[b]={r100:result?.team?{team:result.team.map(monBy),floor:result.floor}:null}}
@@ -4476,7 +4501,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
     h+=`<details class="why"><summary>看详情</summary><p class="sub">层数按游戏真实战斗引擎逐回合模拟你存档里宝可梦的真实等级、阶数、异色、口味糖与禁用招式。规则：100 层起对手满级，每 50 层多 1 阶（最高 5 阶），350 层后每层再 +1% 能力；每 10 层守护者固定取高一档等阶且能力 ×2（战前有营地，战后无额外营地）；250～400 层逐层增加额外野生战；异常状态跨战保留至营地恢复。倒下层号 = 最高通过层 + 1，通过层数 = 最高通过层 - 起点 + 1。</p></details>`;
     h+='</details>'}
   if(ugDemand89)h+='<details data-fold="theory84" class="card"><summary>地下毕业配队 · '+C.ugBiomes().length+' 个主题，点开看各区能打到哪层</summary><div data-ug-compare301></div></details>';
-  return h}
+  return tabs+h}
 // 队伍下面最多一行培养建议：和队伍、层数出自同一次计算（今天地下全天计划），只在练他自己的宝可梦真的能多打时才写
 function trainLine(b,res){const d=res||((cacheGet('ugday')||{}).res);return trainOne(d&&d.train&&d.train[b])}
 function trainOne(t){if(!t||!(t.d>0.5))return '';const m=monBy(t.u);
@@ -10182,6 +10207,7 @@ function findTask218(training=false){
     bar.append(btn);
   }
   const source=[
+    ['培养','地下晶洞规划','ug:geodes','至尊 传说 宝石 属性 顺序 开洞 天数 预测'],
     ['培养','地下十队先练谁','ug:roster','晶洞 宝石 过渡 最终 闪光 彩虹'],['培养','对战塔先练谁','tower:train','爬塔'],['培养','练级与升阶顺序','lv','喂糖 潜力'],
     ['挑战','宝可方块 · 培养与配队','bloc','十人队 方块队伍 先练谁 能量方块 宝可梦块'],['挑战','糖果工厂 · 培养与配队','candy','糖工 糖厂 先练谁'],['挑战','对战塔配队','tower','爬塔 24只'],['挑战','阿尔宙斯世界首领','bosses:target-493','世界boss 世界BOSS'],['挑战','首领配队和培养','bosses','传说 boss'],['挑战','BOSS 胜率计算器（自有+借宠调队）','bosscalc','胜率 计算器 借宠 试算 boss 队伍'],['挑战','传说超级闪光攻略','megashiny630','异色捕获 传说超级团体战'],['挑战','团体战配队','raids','团战'],['挑战','地下派遣与收益','ug','探险'],['挑战','主线通关','story','推图'],['挑战','联盟精英','league',''],
     ['饲育屋','闪光亲本补图鉴','breed','生蛋 异色 繁殖'],['饲育屋','孵蛋闪光预测','breed:eggs','孵化器 蛋序 生蛋 闪光蛋'],['饲育屋','多久能喂糖和满级','breed:eta','寄养 黄线'],
@@ -11042,6 +11068,8 @@ function pcpJumpTo(to,paint=true){
   }
   lastJump=to;lastJumpAt=Date.now();PJUMP='';
   parkGuide860=page==='breed'&&key==='fun';
+  ugGeodes867=page==='ug'&&key==='geodes';
+  if(ugGeodes867)ugDemand89=true;
   if(page==='mega'){
     MSEL=D.mega?.stones?.find(s=>s.k===key)?.k||null;
     MSCROLL=!!MSEL;
@@ -11747,6 +11775,7 @@ function paintMain(html,same){
 }
 let ugDemand89=false,scope89='',changingScope674=false;
 function syncScope89(){
+  if(TAB!=='ug'&&ugGeodes867){ugGeodes867=false;geodePane867?.close()}
   if(TAB!=='ug')ugDemand89=false;else if(!scope89.startsWith('ug|'))ugDemand89=true;
   const next=TAB+'|'+(TAB==='ug'?(ugDemand89?'on:'+ugPreference+':'+ugStartPref602+':'+(ugPreference==='mega'?ugGem745:''):false):TAB==='raids'||TAB==='bosses'?BOPEN:'');
   if(next===scope89)return;
@@ -11947,6 +11976,7 @@ function render(){
     if(!bcKeep584&&!megaKeep630){
       const page=(TAB==='box'?shelf94():'')+f();let tip='';try{if(!parkGuide860&&TAB!=='candy'&&TAB!=='bloc'){if(TAB!=='raids'&&TAB!=='bosscalc'&&TAB!=='megashiny630'&&!(TAB==='lv'&&trainingView==='endgame'))tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='home'&&homeParts212?.token!==painted212?.token&&main.querySelector('[data-fold="todo164"][open],[data-fold="goals164"][open]')||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP||TAB==='lv'&&trainingView==='endgame'&&$('#endgame565-card')?._snap!==SNAP||TAB==='box'&&$('#boxg')?._snap!==SNAP){if(preserve)restore=anchor218(main);paintMain(html,same)}
       if(TAB==='breed'&&parkGuide860)PCP.penFun860.mount(main.querySelector('#park-guide860'),SNAP,D.species.sp,sprImg,esc);
+      if(TAB==='ug'&&ugGeodes867)showGeodes867();
       if(TAB==='casino')refreshCasino2111();
       if(TAB==='megashiny630')mountMega630(document.getElementById('megashiny630-root'));
       if(TAB==='bosscalc'&&window.PCBossCalc584){const bcEl=document.getElementById('bc584-root');if(bcEl)window.PCBossCalc584.bindEvents(bcEl,bossCalcCtx584())}
@@ -12240,6 +12270,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     if(!calcChanged)carryPanel638(SNAP,s);
     else{SH=C.shinyCtx(s);ugCache=null;LASTCSIG=csig}
     clearDeferred572();SNAPSIG=sig;SNAP=s;
+    if(ugGeodes867)showGeodes867();
     updateRouteNotice739(s,calcChanged);
     refreshStamp435(s);return;
   }

@@ -610,9 +610,14 @@ function slim(raw,meta,reuse174=null){
     const guest=s?.mons?.find(m=>m?.lent);
     const loan=guest&&guest.uid==='f:'+guest.lent.from+':'+guest.lent.u?
       {u:guest.uid,i:guest.id,l:guest.level,r:guest.rank||0,s:+!!guest.shiny,...cleanSb559(guest.shiny,guest.sb),taste:guest.taste||null}:null;
-    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},...(!client640?{}:Number.isSafeInteger(S.under.opened?.[4])&&S.under.opened[4]>=0?{opened4:S.under.opened[4]}:S.under.opened==null||Array.isArray(S.under.opened)&&S.under.opened.length<=4?{opened4:0}:{}),shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
+    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
   if(under){
     if(client640){
+      const opened=S.under.opened;
+      for(const t of [3,4]){
+        const n=opened==null||Array.isArray(opened)&&opened.length<=t?0:opened[t];
+        if(Number.isSafeInteger(n)&&n>=0)under['opened'+t]=n;
+      }
       under.rules640=true;
       under.lootMask640=ugGate640(S.travel?.to,S.adv?.unlocked);
     }
@@ -6440,9 +6445,102 @@ function gemNote745(s,result,nowCount){
     (Number.isSafeInteger(before)?'。本批预计 '+before+' 个'+(before>=gap?'，够开到目标。':before?'，还差 '+(gap-before)+' 个。':'。'):'。按开洞顺序计算。');
 }
 Object.assign(G.PCP,{gemKey745,gemTarget745,gemOptions745,gemNote745});
+function gemRegions174(s,d,{done,open}=regions174(s,d)){
+  return done.length?done:Object.keys(d.by).filter(k=>open.has(k)&&s.story.unlocked>=d.by[k].first);
+}
+const gemPool174=(d,regions,t)=>[...new Set(regions.flatMap(k=>d.by[k].gems[t]))];
+// Opening spends one position of the original tier, irrespective of the
+// expedition, the order of collections, or upgrades from a lower tier.
+// Keep only the numeric picks in the existing local cache. A new region can
+// change their interpretation without consuming a position.
+function geodeOrder867(s,t,start,pool){
+  const tag='geode'+t,hits=new Map(pool.map(k=>[k,[]])),next=[];
+  let missing=hits.size,i=0;
+  for(let count=32;count<=2048;count*=2){
+    const rolls=stream174(s,tag+':picks867',start,count,(R,n)=>R(tag,n,9)*2**53);
+    for(;i<count;i++){
+      const type=pool[Math.floor(rolls[i]/2**53*pool.length)],list=hits.get(type);
+      if(i<10)next.push(type);
+      if(list.length<3&&list.push(i+1)===3)missing--;
+      if(!missing&&i>=9)return {hits,next};
+    }
+  }
+  return {hits,next};
+}
+function geodeSupply867(s,t,result,options){
+  const u=s.under,now=options.now??Date.now(),day=ugDate(now),delay=options.delay||0;
+  const stock=Math.max(0,+u.geodes?.[t]||0),returns=new Map(),routes=new Map();
+  const dayOf=end=>end<=now?1:1+(Date.parse(ugDate(end))-Date.parse(day))/86400000;
+  const add=(map,when,n)=>{if(Number.isFinite(when)&&n>0)map.set(when,(map.get(when)||0)+n)};
+  const slots=(u.slots||[]).filter(r=>r?.rc==null&&r.trip&&r.loot&&Number.isFinite(r.end)&&r.end>0);
+  const order=slots.slice().sort((a,b)=>a.end-b.end).map(r=>r.bay);
+  const pending=G.PCP.ugKnownSettlement252({...s,under:{...u,slots}},order);
+  for(const r of pending.rows)add(returns,dayOf(r.end),r.geo[t]);
+  const perDay=8+Math.min(2,u.extra||0),limit=Math.max(0,perDay-(u.sent||0));
+  const step=t===4?'mega':'direct';
+  const valid=result?.goal===ugGoal(s)&&!result.over&&!result.budgetLimited&&
+    result.route?.length>0&&result.route.length<=limit&&
+    (!result.gem745||result.gem745.type===s.ugGem745)&&
+    result.route.every(r=>Number.isFinite(r?.[step])&&r[step]>=0&&Number.isFinite(r.floor)&&Number.isFinite(r.start));
+  const reset=valid&&ugReset479(result,u,now,delay);
+  let count=0,sum=0,duration=0;
+  if(reset)for(const [i,r] of result.route.entries()){
+    const dep=reset.departures[i];
+    if(dep.delay==null)continue;
+    if(dep.today)add(routes,dayOf(now+(dep.delay+r.seconds)*1000),r[step]);
+    // Future themes are unknown. Use ordinary floor rates, not a fortunate
+    // (or empty) fixed drop repeated over and over for every later day.
+    const ev=G.PCC?.ugLootEV?.(r.floor,r.start,u,true)?.['geode'+t];
+    if(Number.isFinite(ev)){
+      count++;sum+=ev;duration+=r.seconds+Math.min(60,Math.max(0,delay))*60;
+    }
+  }
+  const pace=count&&duration?Math.min(perDay,(1+(u.extra||0))*86400*count/duration):0;
+  const manual=Number.isFinite(options.daily)&&options.daily>0&&options.daily<=10000;
+  const daily=manual?options.daily:count?sum/count*pace:0;
+  const today=routes.get(1)||0,first=manual&&!reset?1:2;
+  const arrivals=[...new Set([...returns.keys(),...routes.keys()])].sort((a,b)=>a-b);
+  function estimate(at){
+    const need=Math.max(0,at-stock);
+    if(!need)return {at,need,day:0,source:'stock'};
+    let left=need;
+    const eta=()=>daily>0?first-1+Math.max(1,Math.ceil(left/daily-1e-10)):null;
+    for(const day of arrivals){
+      const earlier=eta();
+      if(earlier&&earlier<day)return {at,need,day:earlier,source:'daily'};
+      left-=returns.get(day)||0;
+      if(left<=1e-9)return {at,need,day,source:'return'};
+      left-=routes.get(day)||0;
+      if(left<=1e-9)return {at,need,day,source:'route'};
+      if(eta()&&eta()<=day)return {at,need,day,source:'daily'};
+    }
+    return {at,need,day:eta(),source:daily?'daily':'unknown'};
+  }
+  return {estimate,info:{stock,pending:pending.total.geo[t],returnToday:returns.get(1)||0,
+    today,carry:[...routes.values()].reduce((a,b)=>a+b,0)-today,daily,manual,pace,
+    planned:!!reset,perDay,sample:count,first,nextAt:reset?.nextAt??resetAt479(now,day)}};
+}
+G.PCP.geodePlan867=(s,d,t,result,options={})=>{
+  const fail=issue=>({tier:t,issue,next:[],rows:[]});
+  const u=s?.under,opened=u?.['opened'+t];
+  if(!s?.client640||s.localUnder689!==true||s.eggServer||s.lockOnly)
+    return fail('当前版本或服务器开洞顺序未核实，暂不预测。');
+  if(!u||![3,4].includes(t)||!counter174(opened)||!ugOwner(s)||
+    [s.seed.id,s.seed.since].some(v=>v==null||v==='')||!Array.isArray(u.geodes)||
+    (u.geodes[t]!=null&&!counter174(u.geodes[t])))
+    return fail('请打开地下通道，同步当前存档的晶洞库存和开洞次数。');
+  if(!d?.by||!d.top||t===3&&!Number.isFinite(s.story?.unlocked))return fail('等待地区进度和晶洞奖池。');
+  const keys=t===4?d.top:gemPool174(d,gemRegions174(s,d),t);
+  const pool=keys.map(k=>k.split(':')[0]);
+  if(!pool.length||pool.some(k=>!gemChoice745(k)))return fail('当前地区没有可核实的这档宝石。');
+  const {hits,next}=geodeOrder867(s,t,opened,pool),{estimate,info}=geodeSupply867(s,t,result,options);
+  const rows=CS_GEM_TYPES.map(type=>({type,name:CS_TYPE_ZH[type],available:hits.has(type),
+    stock:Math.max(0,+u.gems?.[type+':'+t]||0),hits:(hits.get(type)||[]).map(estimate)}));
+  return {tier:t,opened,next,rows,...info};
+};
 function rewardUnderground174(s,p,d){
-  const {done,open}=regions174(s,d),regions=done.length?done:Object.keys(d.by).filter(k=>open.has(k)&&s.story.unlocked>=d.by[k].first);
-  const pool=[0,1,2,3].map(t=>[...new Set(regions.flatMap(k=>d.by[k].gems[t]))]);
+  const info=regions174(s,d),{done}=info,regions=gemRegions174(s,d,info);
+  const pool=[0,1,2,3].map(t=>gemPool174(d,regions,t));
   pool.push(d.top);
   if(!s.client640)for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
   const bits=d.stones.map(k=>Number(!!s.mega?.g?.[k])+2*Number(!!s.mega?.s?.[k]));

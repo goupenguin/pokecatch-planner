@@ -908,5 +908,145 @@ function readGoals642(snap,info){
   return plans;
 }
 
-G.PCInvestView={listenGoals645,eventGoals642,towerGoals642,readGoals642,warmGoals642,track150,controller,request,items,paint,towerKey577,selected635,switchAdvice635};
+// Both Underground surfaces use the same read-only projection. The controls
+// below never write a queue objective, dispatch a team or spend a geode.
+function geodeTabs867(open){
+  return '<div data-geo-tabs867 style="display:flex;gap:6px;margin:0 0 8px">'+
+    ['派遣计划','晶洞规划'].map((name,i)=>'<button type="button" data-geo-page867="'+i+'" aria-pressed="'+(+open===i)+
+      '" style="flex:1;min-width:0;min-height:40px;margin:0;padding:5px;border:1px solid '+(+open===i?'#75ded1':'#7083ab')+
+      ';border-radius:10px;font:600 13px/1.4 system-ui;cursor:pointer;color:'+(+open===i?'#0a3338;background:#96e7dc':'#e1eaff;background:#253553')+'">'+name+'</button>').join('')+'</div>';
+}
+function geodeView867(){
+  let owner=null,tier=4,total=false,manual={},facts,loading,failed=false,active,signature='',cached;
+  const num=v=>v>0&&v<.01?'<0.01':String(Math.round(v*100)/100);
+  const button=(action,value,label,on)=>`<button type="button" data-geo-${action}="${value}" aria-pressed="${on}">${label}</button>`;
+  const style=`<style>
+    [data-pcp-geodes867],.pcp-geo867 :is(button,input,summary){scroll-margin-block:116px 80px}
+    .pcp-geo867{box-sizing:border-box;width:100%;max-width:760px;min-width:0;margin:0 auto;color:#edf3ff;background:#151e34;border-radius:12px;padding:10px;font:500 13px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:left}
+    .pcp-geo867 *{box-sizing:border-box;letter-spacing:normal}
+    .pcp-geo867 .gg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+    .pcp-geo867 button,.pcp-geo867 input{width:100%;min-width:0;height:auto;min-height:38px;margin:0;padding:5px 3px;background:#222f4b;color:#dce7ff;border:1px solid #475d87;border-radius:8px;box-shadow:none;font:600 13px/1.35 system-ui;cursor:pointer;text-align:center;white-space:normal}
+    .pcp-geo867 button[aria-pressed=true]{color:#fff3d1;border-color:#edbe70;background:#493825}
+    .pcp-geo867 b,.pcp-geo867 strong{color:inherit;line-height:1.35}
+    .pcp-geo867 small,.pcp-geo867 .muted{font-size:12px;line-height:1.5;color:#b8cae6}
+    .pcp-geo867 .lead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 6px;margin:12px 0 6px}
+    .pcp-geo867 .lead b{font-size:14px}
+    .pcp-geo867 .sequence{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;text-align:center}
+    .pcp-geo867 .sequence span,.pcp-geo867 .figures span{display:grid;gap:1px;align-content:center;padding:5px 0;border-radius:8px;background:#22304e}
+    .pcp-geo867 .sequence span:first-child,.pcp-geo867 .sequence .focus{box-shadow:inset 0 0 0 1px #83e1d3;color:#99f2df;background:#1a3947}
+    .pcp-geo867 .figures{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin:8px 0}
+    .pcp-geo867 .figures b{font-size:16px;color:#ffe3a1}
+    .pcp-geo867 details{background:none;border:0;padding:0;margin:6px 0 0}
+    .pcp-geo867 summary{min-height:36px;line-height:1.6;padding:7px 0;cursor:pointer;color:#9cebdc}
+    .pcp-geo867 .rate{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0}
+    .pcp-geo867 .rate input{width:6em;cursor:text;color-scheme:dark}
+    .pcp-geo867 .rate button{width:auto;padding:5px 10px}
+    .pcp-geo867 table{display:table;table-layout:fixed;border-collapse:collapse;width:100%;min-width:0;margin:8px 0 0;border:0;background:transparent;color:inherit}
+    .pcp-geo867 th,.pcp-geo867 td{border:0;border-bottom:1px solid #344461;text-align:center;white-space:normal;padding:7px 1px;background:transparent;color:inherit;font-size:12px;line-height:1.5}
+    .pcp-geo867 th{font-weight:600}
+    .pcp-geo867 thead th{background:#293856;color:#d9e7ff}
+    .pcp-geo867 tr>:first-child{width:20%}
+    .pcp-geo867 tr.focus{background:#1e3c4c;color:#aef7ea}
+    .pcp-geo867 td b,.pcp-geo867 td small,.pcp-geo867 th small{display:block;font-variant-numeric:tabular-nums}
+    .pcp-geo867 td small,.pcp-geo867 th small{font-weight:400;font-size:11px}
+    .pcp-geo867 .ready{color:#90edce}
+    .pcp-geo867 .outside{color:#adbedc}
+    .pcp-geo867 .foot{margin:8px 0 1px}
+  </style>`;
+  function cell(r,n){
+    const j=total?n-r.stock:n;
+    if(j<=0)return '<td class="ready">已够</td>';
+    if(!r.available)return '<td class="outside">池外</td>';
+    const h=r.hits[j-1];
+    if(!h)return '<td>前 2048 个未见</td>';
+    const label=h.day===0?'现在可开':h.day==null?'待估算':h.source==='return'&&h.day===1?'今天领回':h.day===1?'预计今天':'约 '+h.day+' 天';
+    return `<td data-geo-at="${h.at}" data-geo-need="${h.need}" data-geo-day="${h.day??''}"><b class="${!h.need?'ready':''}">${label}</b><small>第 ${h.at} 个</small>${h.need&&h.need!==h.at?'<small>还缺 '+h.need+' 个</small>':''}</td>`;
+  }
+  function body(p,s){
+    if(p.issue)return '<div class="foot" role="status">'+p.issue+'</div>';
+    const goal=PCP.ugGoal(s),focus=goal==='mega'&&tier===4?s.ugGem745:'';
+    const names=Object.fromEntries(p.rows.map(r=>[r.type,r.name]));
+    const name=tier===4?'至尊':'传说',mode=PCP.ugGoals[goal]+(goal==='mega'&&names[s.ugGem745]?' · 优先'+names[s.ugGem745]:'');
+    const rows=p.rows.slice().sort((a,b)=>Number(b.type===focus)-Number(a.type===focus)||(a.hits[0]?.at??Infinity)-(b.hits[0]?.at??Infinity));
+    const order=p.next.map((type,i)=>`<span data-geo-next="${i+1}" class="${type===focus?'focus':''}"><small>${i+1}</small><b>${names[type]}</b></span>`).join('');
+    const count=rows.filter(r=>r.available).length;
+    const auto=p.sample?'按当前 '+p.sample+' 趟的起点、层数和耗时，折算每天约 '+num(p.pace)+' 趟。':'当前没有可用的新路线，可按平时一天拿到的数量试算。';
+    const rate=p.daily?(p.manual?'自定':'预计')+'日均 '+num(p.daily)+' 个':'暂无日均产量';
+    const asOf=PCP.saveLabel435(s);
+    return `<div class="lead"><b>接下来 10 个</b><small>已开 ${p.opened} 个 · 本池 ${count} 种</small></div>
+      <div class="gg sequence">${order}</div>
+      <div class="lead"><b>${name}晶洞</b><small>当前目标 · ${mode}</small></div>
+      <div class="gg figures"><span><small>未开库存</small><b>${p.stock}</b></span><span><small>在途及待领</small><b>${p.pending}</b></span><span><small>今天另可得</small><b>${p.planned?'≈ '+num(p.today):'待排队'}</b></span></div>
+      <div class="muted">换队和优先属性会影响能拿到几个晶洞，同档开洞顺序不变。${tier===3?'地区奖池变动后会重算。低档升出的传说宝石另计。':'传说和至尊分开计数。'}</div>
+      <details data-geo-details><summary>${rate} · ${p.daily?'查看或调整天数估算':'填写日均产量'}</summary>
+        <div class="muted">${auto}${p.manual?' 已采用自定日均。':''}${p.planned?' 今天按剩余路线单算，日均从明天起算。':' 自定日均从今天按完整探险日算。'}${p.pending?' 已派出的按预计回队日计入，今天可领 '+p.returnToday+' 个。':''}${p.carry>0?' 新路线约有 '+num(p.carry)+' 个要跨日领取。':''} 地图和队伍会变，天数只作估算。</div>
+        <div class="rate"><label>日均 <input data-geo-rate aria-label="日均${name}晶洞" type="number" inputmode="decimal" min="0.01" max="10000" step="any" value="${manual[tier]??''}" placeholder="自动"> 个</label><button type="button" data-geo-apply>试算</button><button type="button" data-geo-auto>自动</button></div>
+      </details>
+      <div class="lead"><b>18 属性培养表</b><small>按${name}宝石数量算</small></div>
+      <div class="gg">${button('total',0,'再获得',!total)}${button('total',1,'凑到总数',total)}</div>
+      <div class="muted foot">${total?'扣除现有宝石。':'只看新增宝石。'}第几个从下一颗未开晶洞算起，天数已扣库存，今天算第 1 天。</div>
+      <table aria-label="${name}宝石培养计划"><thead><tr><th scope="col">属性<small>已有</small></th>${[1,2,3].map(n=>'<th scope="col">'+(total?'凑到':'再得')+' '+n+' 颗</th>').join('')}</tr></thead>
+        <tbody>${rows.map(r=>`<tr data-geo-type="${r.type}" class="${r.type===focus?'focus':r.available?'':'outside'}"><th scope="row">${r.name}<small>${r.stock} 颗</small></th>${!r.available&&(!total||!r.stock)?'<td colspan="3">当前奖池开不到</td>':[1,2,3].map(n=>cell(r,n)).join('')}</tr>`).join('')}</tbody></table>
+      <div class="foot muted">${tier===4?'池外属性可查精英首领奖励，阿尔宙斯限当期可选属性。':'仅统计传说晶洞直掉，商店、合成和其他来源未计入。'}<div data-geo-time>${asOf}</div></div>`;
+  }
+  function draw(force=false){
+    if(!active?.host.isConnected)return;
+    const {host,s,result,delay}=active;
+    if(!facts){
+      const text=failed?'晶洞资料暂时无法读取。<button type="button" data-geo-retry>重试</button>':'正在读取晶洞奖池…';
+      if(host._geoMessage!==text){host.innerHTML=text;host._geoMessage=text}
+      return;
+    }
+    const u=s.under,now=Date.now(),day=PCP.ugDate(now);
+    const key=JSON.stringify([tier,manual[tier],s.client640,s.localUnder689,s.eggServer,s.lockOnly,
+      u?.['opened'+tier],u?.geodes?.[tier],u?.gems,u?.sent,u?.day,u?.extra,u?.slots,u?.lootMask640,
+      u?.plateOpen,u?.plateRemaining252,u?.megaReady,s.story?.unlocked,s.story?.badges,s.travelTo,
+      s.ugGoal,s.ugGem745,s.ugStart,day,delay,result?.goal,result?.over,result?.budgetLimited,
+      result?.fixedPlan252!=null,result?.search?.reset?.at,result?.gem745?.type,
+      result?.route?.map(r=>[r.bay,r.team,r.start,r.floor,r.seconds,r.direct,r.mega,r.value])]);
+    if(key!==signature||!cached||now>=cached.until){
+      const plan=PCP.geodePlan867(s,facts,tier,result,{now,delay,daily:manual[tier]});
+      signature=key;cached={plan,until:plan.nextAt||Infinity};force=true;
+    }
+    if(!force&&host._geoPainted===cached&&host._geoTotal===total){
+      const label=host.querySelector('[data-geo-time]'),stamp=PCP.saveLabel435(s);
+      if(label&&label.textContent!==stamp)label.textContent=stamp;
+      return;
+    }
+    const wasOpen=host.querySelector('[data-geo-details]')?.open;
+    host.innerHTML=style+'<div class="pcp-geo867"><div class="gg">'+button('tier',4,'至尊晶洞',tier===4)+button('tier',3,'传说晶洞',tier===3)+'</div>'+body(cached.plan,s)+'</div>';
+    host._geoPainted=cached;host._geoTotal=total;
+    const details=host.querySelector('[data-geo-details]');
+    if(details)details.open=!!wasOpen;
+  }
+  function read(){
+    if(loading||facts||failed)return;
+    loading=active.load().then(d=>{if(!d?.top||!d.by)throw Error('rewards');facts=d},()=>{failed=true})
+      .catch(()=>{failed=true}).finally(()=>{loading=null;draw()});
+  }
+  function click(e){
+    const btn=e.target.closest('button'),host=active?.host;
+    if(!btn||!host?.contains(btn))return;
+    if(btn.hasAttribute('data-geo-tier'))tier=+btn.dataset.geoTier;
+    else if(btn.hasAttribute('data-geo-total'))total=!!+btn.dataset.geoTotal;
+    else if(btn.hasAttribute('data-geo-auto'))delete manual[tier];
+    else if(btn.hasAttribute('data-geo-apply')){
+      const field=host.querySelector('[data-geo-rate]');
+      if(!field.reportValidity())return;
+      if(field.value)manual[tier]=field.valueAsNumber;else delete manual[tier];
+    }else if(btn.hasAttribute('data-geo-retry')){failed=false;read()}
+    else return;
+    draw();
+  }
+  function mount(host,s,result,load,delay=0){
+    if(!host)return;
+    const id=PCP.ugOwner(s);
+    if(owner!==id){owner=id;cached=null;manual={};tier=4;total=false}
+    active={host,s,result,load,delay};
+    if(host.onclick!==click)host.onclick=click;
+    read();draw();
+  }
+  return {mount,close(){active=null},refresh:()=>draw()};
+}
+G.PCInvestView={geodeTabs867,geodeView867,listenGoals645,eventGoals642,towerGoals642,readGoals642,warmGoals642,track150,controller,request,items,paint,towerKey577,selected635,switchAdvice635};
 })(globalThis);
