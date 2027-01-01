@@ -265,9 +265,17 @@ const penBoost734={
   twin:[5,7,10,13,16,20,25],level:[10,15,20,30,40,60,70],
   xp:[.05,.10,.15,.25,.35,.5,.65],typexp:[.08,.16,.25,.4,.55,.8,1]
 };
+// Only the public discovery keys cross from the game into the local panel.
+// A group is stored under its first species, even when that member was absent.
+const penFunKeys860=new Set([
+  'normal','fire','water','electric','grass','ice','fighting','poison','ground',
+  'flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy',
+  39,54,79,100,129,132,143,175,202,225,235,272,351,352,401,425,439,446,
+  529,554,568,613,672,701,707,710,383,52,335,380,631,243
+]);
 function pensionState734(S,noMegaSupport,client641,now){
   const p=S.pension;
-  if(!p||!(p.supIn||p.lvSeen||Number.isFinite(p.pts)||p.open?.support||p.mons?.some?.(x=>x?.sup)))return null;
+  if(!p||!(p.supIn||p.lvSeen||Number.isFinite(p.pts)||p.open?.support||p.mons?.some?.(x=>x?.sup)||Array.isArray(p.fun)))return null;
   const residents=Array.isArray(p.mons)?p.mons:[],slots=residents.filter(r=>r?.sup&&r.mon);
   // The client returns these four formerly eligible forms on its first tick.
   // Until its receipt arrives, keep them unavailable and omit their effects.
@@ -293,7 +301,13 @@ function pensionState734(S,noMegaSupport,client641,now){
   const result={lv,pts,next:penLevels734[lv-1]?.[0]??null,unlock:penLevels734[lv-1]?.[1]||'',
     open:places('support',helpers.length),slots:places('slots',residents.length-slots.length),eggs:places('eggs',p.eggs?.length||0),
     aid,mult:1,hatch:270,born:5,twin:0,juice:Math.max(0,Math.floor(+p.prep?.juice||0)),jv:+p.prep?.jv||.15,
-    xp:[],fun:Array.isArray(p.fun)?p.fun.length:0};
+    xp:[],fun:null};
+  // The game creates fun lazily on the first tap. Keep corrupt/unknown saves
+  // distinct from an untouched park and never pass through arbitrary strings.
+  if(p.fun===undefined||Array.isArray(p.fun)&&p.fun.length<=50&&p.fun.every(k=>penFunKeys860.has(k))){
+    result.found860=p.fun?.length?[...new Set(p.fun)]:[];
+    result.fun=result.found860.length;
+  }
   if(lay)result.lay={shiny:!!lay.mon.shiny};
   const returning=slots.length-helpers.length-Number(!!lay);
   if(returning){result.returning=returning;if(client641)result.migrating=true}
