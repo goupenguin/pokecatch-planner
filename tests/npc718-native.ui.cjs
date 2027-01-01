@@ -97,9 +97,36 @@ async function run(browser,width){
       assert.equal(await q.inputValue(),'25');assert.equal(await color.evaluate(x=>x.selectedIndex),1);
     }
     await shot('reopen');
+    if(!baseline){
+      const jump=panel.getByLabel('跳到预报时段（北京时间）'),head=panel.locator('.pcp-npc-time');
+      assert.equal(await jump.locator('option').count(),16);
+      const anchor=await jump.evaluate(el=>el.options[0].textContent.slice(-5));
+      const pos=await hit(jump);
+      assert.ok(pos.visible,JSON.stringify(pos));
+      await jump.evaluate(el=>el.click());
+      await jump.selectOption({index:8});
+      await head.filter({hasText:'第 9/16 段'}).waitFor();
+      assert.equal(await jump.evaluate(el=>el.selectedOptions[0].textContent),'明天 '+anchor);
+      assert.ok((await head.innerText()).includes(anchor));
+      const alert=await panel.locator('[data-wish-next]').innerText();
+      if(/ (?:上架|下架)$/.test(alert))assert.match(alert,/^(明天|后天) /);
+      assert.equal(await q.inputValue(),'25');assert.equal(await color.evaluate(x=>x.selectedIndex),1);
+      assert.equal(await panel.locator('[data-wish-scope]').getAttribute('data-wish-scope'),'wishes');
+      assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+      assert.ok((await hit(jump)).visible);
+      await shot('tomorrow');
+      await jump.selectOption({index:15});
+      await head.filter({hasText:'第 16/16 段'}).waitFor();
+      assert.ok(await next.isDisabled());
+      await jump.selectOption({index:0});
+      await head.filter({hasNotText:'/16 段'}).waitFor();
+      assert.ok(await back.isDisabled());
+      assert.equal(await jump.evaluate(el=>el.selectedIndex),0);
+      assert.equal(await q.inputValue(),'25');
+    }
     const stats=await p.evaluate(()=>({...stats718,same:localStorage.getItem(real440.CONFIG.SAVE_KEY)===before718}));
     assert.equal(stats.writes,0);assert.equal(stats.actions,0);assert.ok(stats.same);
-    assert.deepEqual(stats.minutes,Array(baseline?7:2).fill(180));
+    assert.deepEqual(stats.minutes,Array(baseline?7:4).fill(180));
     assert.equal(stats.reads,script?0:baseline?6:1,'extension mock reads only');
     await tap(open);await p.evaluate(()=>visit515('team'));
     await open.waitFor({state:'detached'});

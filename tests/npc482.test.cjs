@@ -564,6 +564,7 @@ function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker
       }else if(this.file==='market221.js'){
         const w=this;
         runMarket221Worker(msg).then(res=>{
+          w.replyHash=hash(res);
           if(!w.terminated&&w.onmessage)w.onmessage({data:res});
         });
       }
@@ -707,6 +708,14 @@ async function testAvatarsMysteryAndSearch(){
   assert.match(totals.textContent,/在架 2 · 待上架 0 · 已下架 0/);
   assert.match(nextWish.textContent,/异色皮卡丘 下架/);
   assert.equal(h.workerLog.filter(w=>w.file==='market221.js').length,1);
+  assert.doesNotMatch(nextWish.textContent,/明天|后天/);
+  const jump=panel.querySelector('[data-npc-jump]');
+  for(const [index,prefix] of [[8,'明天 18:15'],[15,'后天 15:15']]){
+    jump.selectedIndex=index;jump.onchange();await h.flush();
+    assert.equal(nextWish.textContent,prefix+' 异色皮卡丘 上架');
+    assert.equal(panel.querySelector('[data-wish-scope]').dataset.wishScope,'all');
+    assert.equal(list.children.length,5,'showing all offers survives a time jump');
+  }
   assert.equal(h.getNativeClicks(),0,'must never trigger native trade click');
 }
 
@@ -816,11 +825,31 @@ async function testSegmented48hAndHourTimerRefresh(){
   assert.equal(mCalls().length,2,'stepping back to cached seg 0 must not re-run worker');
   assert.equal(panel.children[0].textContent,head0);
 
+  // Compare the entire reply, including every quote and its expiry, with sequential navigation.
+  const jump=panel.querySelector('[data-npc-jump]');
+  assert.ok(jump,'direct segment selector');
+  assert.equal(jump.children.length,16);
+  assert.equal(jump.children[0].textContent,'当前 18:55');
+  assert.equal(jump.children[8].textContent,'明天 18:55');
+  assert.equal(jump.children[15].textContent,'后天 15:55');
+  jump.selectedIndex=8;jump.onchange();await h.flush();
+  assert.equal(mCalls().length,3,'only one extra job to jump forward 24h');
+  assert.equal(mCalls()[2].msg.now,t0+24*60*MIN);
+  const direct=mCalls()[2].worker.replyHash;
+  assert.ok(direct);assert.match(panel.children[0].textContent,/第 9\/16 段/);
+  jump.onchange();await h.flush();
+  jump.selectedIndex=0;jump.onchange();await h.flush();
+  assert.equal(mCalls().length,3,'same segment and cached first segment need no work');
+  assert.equal(jump.selectedIndex,0);
   // Step all the way to seg 15 (+45h..+48h) to verify bounded cache & max segment disable
   for(let s=1;s<=15;s++){
     panel.querySelector('[data-preview-seg="next"]').click();
     await h.flush();
   }
+  const ninth=mCalls().filter(job=>job.msg.now===t0+24*60*MIN);
+  assert.equal(ninth.length,2,'compare separate jobs after cache eviction');
+  assert.equal(ninth[1].worker.replyHash,direct);
+  assert.equal(jump.selectedIndex,15);
   assert.equal(panel.querySelector('[data-preview-seg="next"]').disabled,true,'seg 15 (+45h..48h) disables nextSeg');
   assert.match(panel.children[0].textContent,/第 16\/16 段/);
   // Go back to seg 1 via prev clicks or fresh open -> test natural hourTimer rollover at 11:00:00.025Z!
@@ -831,6 +860,9 @@ async function testSegmented48hAndHourTimerRefresh(){
   assert.equal(mCalls().at(-1).msg.now,t0+48*HOUR,'recompute only the added tail');
   assert.equal(Math.round(mCalls().at(-1).msg.minutes*MIN),5*MIN+25);
   assert.notEqual(panel.children[0].textContent,headBeforeTimer,'header must update after hourTimer refresh');
+  assert.equal(jump.children[0].textContent,'当前 19:00');
+  assert.equal(jump.children[8].textContent,'明天 19:00');
+  assert.equal(jump.selectedIndex,15);
   assert.equal(panel.querySelectorAll('select')[1].selectedIndex,1,'filters preserved across hourTimer refresh');
 
   // Verify Paris midnight via hourTimer (22:59:50Z -> 23:00:05Z) does NOT spawn stale market221 worker
