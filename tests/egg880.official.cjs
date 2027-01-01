@@ -83,4 +83,39 @@ for(const a of [[lay()],[lay(true)],...[0,1,2,3,4,5].map(rank=>[aid(rank)]),[lay
     counts.roles++;
   }
 }
-console.log('PASS EGG880 current official game',counts);
+// Ask the real client to move a shiny Ditto from either the box or its
+// dedicated laying slot. In both runs only the colour bonus may change.
+const comparisons={cases:0,earlier:0,same:0,nests:0};
+const firstFruit=(p,start)=>{
+  p.laid=start;
+  while(p.laid<start+100000){
+    const e=layOne(p,p.laid,1);comparisons.nests++;
+    if(e.id===17201&&colour(e))return e.k;
+  }
+};
+for(const fromLay of [true,false])for(const extra of [0,494,113])for(let rank=0;rank<=5;rank++){
+  const first=rank===5?chosen:rank*111;
+  const parents=rank===5?pure:rank%2?mixed:reverse;
+  const d=mon(132,true,rank,'candidate');
+  S.mons=fromLay?[]:[d];
+  const p=set(parents,fromLay?row(d,{lay:1,at:undefined}):lay(),...(extra?[row(mon(extra,false,5))]:[]));
+  p.laid=first;
+  const before=snap(),rate=PCP.dittoCompare880(before);
+  const plain=pred.timeline183(before,key,undefined,true,rate);
+  assert(rate>1);
+  assert.equal(plain.fruit[0]?.k,firstFruit(p,first));
+  p.laid=first;p.bx=0;
+  const moved=G.toPension(d.uid,Infinity,true);
+  assert.ok(moved.mon,moved.error);
+  const after=snap(),baseline=PCP.dittoCompare880(after);
+  assert.equal(rate,G.support('eggs'));assert.equal(baseline,1);
+  const aided=pred.timeline183(after,key,undefined,true,baseline);
+  assert.deepEqual(rows(plain.forms),rows(aided.forms));
+  assert.equal(plain.compared?.k,firstFruit(p,first));
+  assert.equal(plain.compared?.k,aided.fruit[0]?.k);
+  assert.equal(aided.compared?.k,plain.fruit[0]?.k);
+  assert(aided.fruit[0].k<=plain.fruit[0].k);
+  comparisons[aided.fruit[0].k===plain.fruit[0].k?'same':'earlier']++;comparisons.cases++;
+}
+assert(comparisons.earlier>0&&comparisons.same>0);
+console.log('PASS EGG880 current official game',counts,comparisons);

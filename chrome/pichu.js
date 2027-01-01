@@ -675,6 +675,7 @@ function mount(getSnapshot,key,dead,fresh){
     if(!sameOwner){eggs.open=wasOpen;stamp='';eggs.lastElementChild.replaceChildren()}
     if(!eggs.open&&!wasOpen)return;
     const sig=JSON.stringify([account,counts,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.items?.['belue-berry'],snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,snap.pen734,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
+      moreOpen?PCP.dittoCompare880?.(snap):0,
       (snap.eggs||[]).map(e=>[e.uid,e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt,e.sd,e.two,e.hl])]);
     if(stamp===sig)return;
     const openNested578=new Set([...eggs.querySelectorAll('details[open]')].map(d=>d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
@@ -770,7 +771,7 @@ function eggGrid173(seq,enabled,from,to,current){
 // Cache only serials and rolls. Re-apply actual berry charges and parents on each render.
 let opportunities183;
 const timelineMemo207=[];
-function timeline183(s,key,layers,visibleOnly=false){
+function timeline183(s,key,layers,visibleOnly=false,compareMult=0){
   if(eggServerOn(s))return null;
   layers??=spikyLayers880(pensionParents207(s));
   const start=s.eggLaid,seed=s.seed;
@@ -778,7 +779,7 @@ function timeline183(s,key,layers,visibleOnly=false){
   const mixed=layers.includes(null)?layers:null;
   const automatic=automaticBelue741(s,s.pen734?.twin&&getSequence166(s,key)?.roll,layers.length?undefined:{ids:[25]});
   const slot=layers.length?0:1;
-  const memoKey=JSON.stringify([key,seed.since,seed.id,start,s.belue,automatic,s.eggProgress,layers,s.pen734?.mult,s.pen734?.twin,visibleOnly]);
+  const memoKey=JSON.stringify([key,seed.since,seed.id,start,s.belue,automatic,s.eggProgress,layers,s.pen734?.mult,s.pen734?.twin,visibleOnly,compareMult]);
   if(timelineMemo207[slot]?.key===memoKey)return timelineMemo207[slot].result;
   const tag=JSON.stringify([key,seed.since,seed.id]);
   let c=opportunities183;
@@ -787,10 +788,11 @@ function timeline183(s,key,layers,visibleOnly=false){
   }
   if(start>c.start){c.start=start;c.hits=c.hits.filter(x=>x.k>=start)}
   const forms=[],stars=[],fruit=[];
+  let compared=null;
   const progress=Math.min(1,Math.max(0,Number(s.eggProgress)||0));
   // The UI lists the first three opportunities with or without a berry.
   // The full forecast also supplies three hits under the actual berry schedule.
-  for(let i=0;(visibleOnly?fruit:stars).length<3||forms.length<3;i++){
+  for(let i=0;(visibleOnly?fruit:stars).length<3||forms.length<3||compareMult&&!compared;i++){
     if(i===c.hits.length){
       while(c.end<start+100000){
         const k=c.end++;
@@ -804,7 +806,10 @@ function timeline183(s,key,layers,visibleOnly=false){
     const parent=!layers.length?true:layers.length===1?layers[0]:layers[Math.floor((hit.pick??=c.roll('egg',k,1))*layers.length)];
     if(parent===null||second734(c.roll,start,k,s.pen734?.twin,mixed))continue;
     const base=parent?1/16:1/512,rate=base*(s.pen734?.mult||1);
+    // The helper only changes the colour threshold. Use the exact same
+    // selected parent, form, twin schedule and optional berry in both cases.
     const autoFruit=autoCovers741(automatic,count),bx=count<=s.belue||autoFruit;
+    if(compareMult&&!compared&&v<2*base*compareMult)compared={k,natural:v<base*compareMult,bx,autoFruit};
     const natural=v<rate,boost=v<2*rate;
     const row={k,count,parent,bx,natural,shiny:bx?boost:natural,boost,ms:Math.round((count-progress)*eggMs)};
     if(autoFruit)row.autoFruit=true;
@@ -813,13 +818,28 @@ function timeline183(s,key,layers,visibleOnly=false){
     if(row.shiny&&stars.length<3)stars.push(row);
     if(row.boost&&fruit.length<3)fruit.push(row);
   }
-  const result={forms,stars,fruit,assumed:!layers.length};timelineMemo207[slot]={key:memoKey,result};return result;
+  const result={forms,stars,fruit,assumed:!layers.length};
+  if(compareMult)result.compared=compared;
+  timelineMemo207[slot]={key:memoKey,result};return result;
+}
+function dittoImpact880(t,mult){
+  if(!mult)return '';
+  const plain=mult===1?t.compared:t.fruit[0],aided=mult===1?t.fruit[0]:t.compared;
+  const label=mult===1?'当前辅助':'加入异色百变怪辅助（×'+mult+'）';
+  if(!aided)return '';
+  const change=!plain?'无加成时未来 10 万颗内未找到，加成后最早是 #'+(aided.k+1):
+    plain.k===aided.k?'最早仍是 #'+(aided.k+1):
+    '最早从 #'+(plain.k+1)+' 提前到 #'+(aided.k+1)+'，少等 '+(plain.k-aided.k)+' 颗';
+  const fruit=aided.natural?(plain&&!plain.natural&&aided.k===plain.k?'，加成后不用靛莓果也能闪':''):
+    aided.autoFruit?'，等谢米喂靛莓果':aided.bx?'，已含靛莓果':'，这颗要用靛莓果';
+  return '<div data-ditto880 style="color:#ffdf83">'+label+' · 按需喂果，闪光刺刺耳'+change+fruit+'。</div>';
 }
 function spiky183(s,key,pair){
   if(eggServerOn(s))return '';
   if(s.johtoEgg183===false)return '<div>刺刺耳皮丘 · 先开放城都，当前亲本产出皮卡丘。</div>';
   const layers=spikyLayers880(pair||pensionParents207(s)),mixed=layers.includes(null);
-  const t=timeline183(s,key,layers,true);if(!t)return '';
+  const compare=layers.length&&PCP.dittoCompare880?.(s)||0;
+  const t=timeline183(s,key,layers,true,compare);if(!t)return '';
   const blocked=(s.eggs||[]).length>=(s.incubators||1);
   const render=(x,i,label,kind)=>'<div'+(kind?' data-spiky457="'+kind+'"':'')+' style="margin:3px 0">第 '+(i+1)+' 只 · #'+(x.k+1)+' · 还差 '+x.count+' 颗 · '+label+
     (s.pen734?.twin||s.pen734?.autoFruit?'<br><small>双蛋或自动用果会改变时间</small>':'<br><small>产蛋 '+durationText(x.ms)+' · 可孵 '+durationText(x.ms+(s.pen734?.hatch||240)*60000)+'</small>')+'</div>';
@@ -837,6 +857,7 @@ function spiky183(s,key,pair){
   const alternate=mixed?timeline183(s,key,[],true):null;
   return '<div style="border-top:1px solid #486078;margin-top:7px;padding-top:6px;line-height:1.5;overflow-wrap:anywhere"><b style="color:#ffe28a">刺刺耳皮丘 · 后续 3 次形态机会</b>'+
     (helper?'<div data-spiky880 style="color:#97f1da">'+helper+'。形态概率仍为 1%。</div>':'')+
+    dittoImpact880(t,compare)+
     '<div>'+(t.assumed?'条件推演 · 仅放闪光雷丘或闪光皮卡丘和一只百变怪':mixed?'按当前混养顺序，已排除其他亲本产的蛋':'按当前寄放顺序和亲本闪色')+' · 计入已生效靛莓果</div>'+
     (blocked?'<div>槽已满，腾位后重新计时。</div>':'')+
     (s.eggEstimated165||s.eggWait165?'<div>蛋序待核实，以下仅为假设。</div>':'')+
