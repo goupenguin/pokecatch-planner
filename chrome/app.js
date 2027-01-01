@@ -11714,7 +11714,11 @@ function keepSearch850(old,fresh,input){
 }
 function paintPage503(main,html,sameContext){
   const active=document.activeElement;
-  const search=sameContext&&(TAB==='wild'&&['wild-search','query506'].includes(active?.id)||TAB==='dex'&&active?.id==='dex-find')?active:null;
+  // Tapping a booking moves focus to its button. Keep the search controls
+  // attached through the queue receipt, including the return-to-shiny button.
+  const search=!sameContext?null:TAB==='wild'?
+    (['wild-search','query506'].includes(active?.id)?active:ordinary506&&main.querySelector('#query506')):
+    TAB==='dex'&&active?.id==='dex-find'?active:null;
   if(!sameContext||!MAINHTML&&!search||!main.firstChild){
     main.innerHTML=html;
     for(const n of main.children)n._raw578=n.outerHTML;

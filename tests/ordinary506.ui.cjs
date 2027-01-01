@@ -120,11 +120,15 @@ async function run(browser,width,height){
     },+target);
     assert.deepEqual(samples,[true,false,false,false],'only the same fallback may stay attached');
   }
+  const back=await first.elementHandle();
   await shot('open');await direct(true);
   await page.waitForFunction(()=>PCP_APP.view506().q.length===1);
   const q=(await state()).q;assert.equal(q[0][1],+target);assert.equal(q[0][2],'new');
   await page.locator('[data-wq-del]').first().click();
   await page.waitForFunction(()=>!PCP_APP.view506().q.length);
+  await page.locator('[data-wq-toast]').filter({hasText:'已取消'}).waitFor();
+  assert(await back.evaluate(n=>n.isConnected&&n===document.querySelector('[data-normal506=open]')),
+    'booking and cancellation must preserve the return control');
   await page.locator('[data-normal506=add]').click();
   await page.locator('[data-normal506=add][aria-pressed=true]').waitFor();await button.waitFor();
   await page.fill('#query506','皮卡丘');await page.locator('#search506 button').click();
