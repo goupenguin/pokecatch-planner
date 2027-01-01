@@ -128,8 +128,10 @@ async function check(browser,width,height){
     assert.equal(await page.locator('[data-ws-follow],[data-wq-add]').count(),0);
     assert.deepEqual(await q(),booked,'shiny off changed previous orders');
     for(const kind of ['full','off']){
-      await fixture(kind);await wait('.ws-empty');
-      assert.match(await loc('.ws-empty').innerText(),kind==='full'?/仓库已满/:/已关闭捕捉/);
+      await fixture(kind);
+      const reason=kind==='full'?/仓库已满/:/已关闭捕捉/;
+      await loc('.ws-empty').filter({hasText:reason}).waitFor();
+      assert.match(await loc('.ws-empty').innerText(),reason);
       assert.deepEqual(await q(),booked,'blocked state changed existing orders');
       assert.equal(await page.locator(follow).count(),0);assert.equal(await page.locator('[data-wq-add]').count(),0);
     }
