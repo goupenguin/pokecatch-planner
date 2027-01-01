@@ -432,6 +432,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.92','一键喂糖先核对当前红线、橙线或黄线能否用现有经验糖到达。库存不够时按钮直接禁用，首颗糖扣除前再检查，不再把整包资源吃光。'],
   ['6.5.91','地下派遣逐队核对，修复好友撤回、经验变化和跨版本计算。更新毕业配队，支持接着预约下一期闪光，修复游戏城按住时刷新。'],
   ['6.5.90','闲置 10 分钟自动计算，夜间提前准备方块、对战塔、地下和糖厂，关页重开可续算。首领栏显示预计多久抓到和剩余球数，收起也能看。交换页按挂单列出进度和手续费。地下按本批收益选队，同收益少借好友。'],
   ['6.5.89','闪光狙击先补稀有形态和图鉴，最后才留 +1。搜名字或编号可查最近能抓的目标和前身。列表标明能否抓到，取消换图转糖。改选保留期数，切回前台先核对进度。'],
