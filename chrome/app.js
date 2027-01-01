@@ -432,6 +432,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.94','闪光狙击直接显示已预约目标的剩余距离、预计时间和路段。修复长时间闲置后漏读进度、快速切回页面时等待过久的问题。缩小三端安装包。'],
   ['6.5.93','闪光狙击及时更新距离，狙击、图鉴和盒子刷新时保留搜索输入。喂糖先核对存档经验和库存，补够后可重新点按。首领配队减少重复计算。顶部直达常用功能。'],
   ['6.5.92','一键喂糖先核对当前红线、橙线或黄线能否用现有经验糖到达。库存不够时按钮直接禁用，首颗糖扣除前再检查，不再把整包资源吃光。'],
   ['6.5.91','地下派遣逐队核对，修复好友撤回、经验变化和跨版本计算。更新毕业配队，支持接着预约下一期闪光，修复游戏城按住时刷新。'],
