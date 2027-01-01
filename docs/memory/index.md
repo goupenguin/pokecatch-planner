@@ -5,7 +5,7 @@
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
 |REL90|6.5.90 静默 预热 投球 时间 保底 挂单 地下|chrome/game.js chrome/idle416.js chrome/grad-view403.js chrome/core.js chrome/compute.js|tests/boss845.ui.cjs tests/silent843.ui.cjs tests/trade844.ui.cjs tests/ug535-output.test.cjs QA-REL90.md|
-|UG535 复发|地下 自有 优先好友 只借 只推荐一套 平手|chrome/joint-loans.js chrome/compute.js chrome/game.js|tests/ug535-output.test.cjs tests/ug689-order.test.cjs QA-UG535.md|
+|UG535 复发|地下 自有 优先好友 只借 单一推荐 平手 借用下限 双队重排 路线详情 逐层查看|chrome/joint-loans.js chrome/compute.js chrome/game.js chrome/app.js chrome/core.js|tests/ug535-output.test.cjs tests/ug689-order.test.cjs tests/ug762-pairs.test.cjs tests/ug689-support.ui.cjs tests/ug-unify568.ui.cjs QA-UG535.md|
 |NIGHT843|静默 预热 闲置 夜算 断点 重开 次日 糖厂 方块 对战塔 地下|chrome/idle416.js chrome/grad-view403.js chrome/game.js chrome/worker.js chrome/vx570-ui.js chrome/app.js|tests/idle416.test.cjs tests/idle707-rest.test.cjs tests/night689.test.cjs tests/silent843.ui.cjs tests/night689-script.ui.cjs tests/silent843-reload.cjs tests/night843-storage.ui.cjs QA-NIGHT843.md|
 |BOSS845|首领 捕捉 还需几球 时间 倍速 败场 保底 莓果|chrome/core.js chrome/calc.js chrome/game.js chrome/save-worker.js|tests/boss845.test.cjs tests/boss845.ui.cjs tests/plan671-worker.test.cjs tests/leg758.ui.cjs QA-BOSS845.md|
 |UX844|交换 在途 异色挂单 手续费 保护设置 旧进度 走秒|chrome/app.js chrome/vx570-ui.js chrome/view140.js chrome/trade428.js|tests/trade844.ui.cjs tests/vx590-ui-econ-insights.test.cjs tests/vx611-official-06342.test.cjs QA-UX844.md|
