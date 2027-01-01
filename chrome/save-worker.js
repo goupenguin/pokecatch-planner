@@ -526,7 +526,7 @@ function fingerprints110(snap,quiet=false,worker174=false,blocks639=false,patch6
     if(worker174)rosterHash174={mons,a,b,c,d,marks,blocks};
   }
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
-  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','bossN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
+  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','bossN','capture505','elite876','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   // Park discoveries repaint the guide but never change a battle or a team.
   if(snap.pen734){

@@ -482,6 +482,27 @@ function worldTips866(w,D){
   for(let i=0;i<12;i++)for(const row of rows)if(usable(row[i]))candidates.add(row[i]);
   return [...candidates].slice(0,12);
 }
+// Separate from the synced elite record. Keep only the receipt kind per tier,
+// league gem choices and the per-form capture flags. No teams, times or UIDs.
+function eliteReceipts876(s){
+  const got={},league={},forms=[],formWins=[],items=[];
+  for(const [id,entry] of Object.entries(s.elite||{})){
+    if(!/^\d{1,5}$/.test(id)||!entry)continue;
+    if(entry.got)got[id]=[1,2,3,4,5].map(t=>({gem:'g',item:'i',frame:'f',capture:'c',shiny:'s'})[entry.got[t]]||'').map(k=>typeof k==='string'?k:'');
+  }
+  for(const id of [386,38601,38602,38603]){
+    const record=s.elite?.[386]?.cxf?.[id];
+    if(record?.caught)forms.push(id);
+    if(record?.won)formWins.push(id);
+  }
+  for(const reg of ['kanto','johto','hoenn','sinnoh','unova','kalos']){
+    const gems=s.eliteLeague?.[reg]?.gems;
+    if(gems)league[reg]=[1,2,3,4,5].map(t=>gems[t]===null?null:typeof gems[t]==='string'&&/^[a-z]{2,10}(:3)?$/.test(gems[t])?gems[t].split(':')[0]:'');
+  }
+  for(const key of ['auroraticket','griseous-orb','prison-bottle','burn-drive','douse-drive','shock-drive','chill-drive'])
+    if(s.items?.[key]>0||s.link?.stash?.items?.[key]>0||key!=='auroraticket'&&s.adv?.gifts?.[key])items.push(key);
+  return {got,league,forms,formWins,items,megaOpen:!!s.megaRaid?.ignoreLock};
+}
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
   const modern=meta?.client640??G.PCP.client640?.();
@@ -677,6 +698,7 @@ function slim(raw,meta,reuse174=null){
     league89:{link:S.link?.to||null,active:S.adv?.league?.reg||null,tiers:Object.fromEntries(['kanto','johto','hoenn','sinnoh','unova','kalos'].map(k=>[k,+S.eliteLeague?.[k]?.t||0]))},
     rst:wildProgress(S),
     ...zoneCopies507(S),
+    ...(client640?{elite876:eliteReceipts876(S)}:{}),
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
     zoneTeam218:zone?.id&&!zone.riddle?(S.road?.length?S.road:S.eventTeams?.['zone:'+zone.id]?.length?S.eventTeams['zone:'+zone.id]:S.team||[]).filter(u=>!zone.again||!String(u).startsWith('f:')).slice(0,6).map(String):[],
     worldLive:!!S.wb?.live,
