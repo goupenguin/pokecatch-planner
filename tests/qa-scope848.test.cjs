@@ -25,6 +25,13 @@ assert.deepEqual(select(['chrome/manifest.json']),all);
 assert.deepEqual(select(['chrome/game.js','chrome/core.js','chrome/core.js']),all);
 assert.equal(new Set(all.units).size,all.units.length);
 assert.equal(new Set(all.browser.map(x=>JSON.stringify(x))).size,all.browser.length);
+for(const file of ['chrome/game.js','chrome/hud-health.js','chrome/idle416.js','chrome/grad-view403.js','tests/owner441.test.cjs','tests/power492.test.cjs']){
+  const plan=select([file]);
+  for(const name of ['away783','power492','idle707-rest','vx584-overnight-load'])assert(plan.units.includes(name),file);
+  assert.deepEqual(plan.serial,[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']],file);
+}
+assert.deepEqual(select(['chrome/sync.js']).serial,[]);
+for(const [name] of all.serial)assert(fs.statSync(path.join(__dirname,name+'.test.cjs')).isFile(),name);
 for(const file of [...all.units.map(n=>n+'.test.cjs'),...all.browser.map(([n])=>n+'.ui.cjs')])
   assert(fs.statSync(path.join(__dirname,file)).isFile(),file);
 assert.throws(()=>changes('invalid-ref-does-not-exist-848'),/PCP_QA_BASE/);

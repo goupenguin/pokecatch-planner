@@ -34,8 +34,9 @@ const groups=[
    ]},
   {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565)\.js$|^tests\/(?:league|combat|boss|opt640|team846)|^scripts\/(?:precompute-endgame|team-)/,
    units:['league848','league541','combat614','boss845','opt640-view-cache','team846-bloc','team846-candy','team846-live']},
-  {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425)\.js$|^tests\/(?:away|hidden|resume|hold847)/,
-   units:['away783','resume498'],browser:bothEngines('away783','hold847')},
+  {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425|hud-health|grad-view403|render-mode)\.js$|^tests\/(?:away|hidden|resume|hold847|owner441|power492|idle707|vx584-overnight|vx600-soak)/,
+   units:['away783','resume498','power492','idle707-rest','vx584-overnight-load'],browser:bothEngines('away783','hold847'),
+   serial:[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']]},
   {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker)\.js$|^tests\/(?:wild|hunt)/,
    units:['wild842','wild690'],browser:bothEngines('wild690','wild849')},
   {name:'sync',files:/^chrome\/(?:sync|bg|core|game|app|save-worker|idle416|drive-auto)\.js$|^tests\/(?:sync|plan664)/,
@@ -47,7 +48,9 @@ function select(files){
   const picked=groups.filter(g=>all||files.some(f=>g.files.test(f)));
   const units=[...new Set(['qa-scope848',...picked.flatMap(g=>g.units)])];
   const browser=picked.flatMap(g=>g.browser||[]);
-  return {groups:picked.map(g=>g.name),units,browser};
+  // Timing and listener samples must not race the parallel unit pool.
+  const serial=picked.flatMap(g=>g.serial||[]);
+  return {groups:picked.map(g=>g.name),units,browser,serial};
 }
 function browser(plan){
   for(const [name,opts,...args] of plan.browser){
@@ -67,6 +70,13 @@ function browser(plan){
     if(p.status!==0)throw Error(file+' failed: '+(p.signal||p.status));
   }
   console.log('PASS affected browser suites',plan.browser.length);
+  for(const [name,...args] of plan.serial){
+    const file='tests/'+name+'.test.cjs';
+    console.log('RUN',file,...args);
+    const p=spawnSync(process.execPath,[file,...args],{cwd:root,stdio:'inherit',windowsHide:true});
+    if(p.error)throw p.error;
+    if(p.status!==0)throw Error(file+' failed: '+(p.signal||p.status));
+  }
 }
 module.exports={changes,select,browser};
 if(require.main===module){

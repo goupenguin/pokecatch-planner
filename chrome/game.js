@@ -788,7 +788,7 @@ function actionOwner(env){
       return held;
     }
     try{
-      if(!reserve(now)){drop();return false}
+      if(!reserve(now)){if(held)drop();return false}
       return held||confirm();
     }catch(_){failed=true;drop();return false}
   }
@@ -1500,6 +1500,9 @@ function readBattery220(){
       const ready=b=>{
         pendingBattery489=false;battery123=b||null;
         idleBattery416?.(battery123);
+        // Bind the live HUD once the asynchronous battery query finishes.
+        // A later installation probe must not be needed to start updates.
+        if(battery123&&!dead())window.__pcpHealth220?.(Date.now(),true);
       };
       Promise.resolve(navigator.getBattery()).then(ready,()=>ready(null)).catch(()=>{});
     }catch(_){pendingBattery489=false}
