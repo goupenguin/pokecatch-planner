@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PERF879-2|自动换队 取消 换号 首领投球 垫球 权限方块 共算|chrome/team-switch630.js chrome/game.js chrome/core.js chrome/app.js chrome/bg.js chrome/reminders.js chrome/bloc.js chrome/glue.js|tests/switch879.test.cjs tests/ball879.official.cjs tests/fix884-notifications.test.cjs tests/boss845.ui.cjs tests/mega510.official.cjs tests/planner879-data.test.cjs QA-PERF879.md|
 |REL103|6.5.103 PERF850 连续预约 滚动 垫层|chrome/app.js chrome/legend-pace.js|tests/perf850.ui.cjs tests/wild849.ui.cjs tests/wild858.ui.cjs tests/pad881.ui.cjs QA-REL103.md|
 |FIX884-D|巨人榜 巨人洞窟 异色单车头 缓存 续算 阿尔宙斯|chrome/giant.js chrome/giant-worker.js chrome/app.js|tests/fix884-giant.test.cjs tests/fix884-giant-parity.test.cjs tests/fix884-giant.ui.cjs tests/giant736.official.cjs QA-FIX884.md|
 |FIX884-C|同步 配对 私有仓库 GitHub Drive 快照 失效回执|chrome/glue.js chrome/sync.js chrome/sync-targets.js chrome/game.js chrome/drive-auto.js chrome/vault.js|tests/fix884-sync.test.cjs tests/fix884-sync.ui.cjs tests/sync700-queue.test.cjs tests/receipts485.test.cjs QA-FIX884.md|
