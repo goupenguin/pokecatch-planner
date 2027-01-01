@@ -267,6 +267,25 @@ async function main(){
     assert.deepEqual(runs,['s','o','s','o']);queue.stop();
     console.log('PASS overnight no-progress release, reset deadline and staggered retry limits');
   }
+  // A long unattended window gets the lighter schedule. The final
+  // 90-minute review retains the previous speed and exactly the same work.
+  for(const [minutes,ratio] of [[240,19],[90,9],[35,9]]){
+    const c=clock(),trace=[],reset=AFTER+minutes*60000;
+    const q=create({...c,allow:()=>true,snapshot:()=>({cycle:'clock',nightOnly:true}),jobs:[{
+      kind:'next-candy',overnight:true,prepare:()=>({key:'night',reset}),
+      async run(_,signal,valid){
+        await new Promise(ok=>c.schedule(ok,300));
+        await valid.rest();
+        trace.push(c.now());return true;
+      }
+    }]});
+    const finish=AFTER+300*(ratio+1);
+    await c.advance(finish-1);assert.deepEqual(trace,[],'early return '+minutes);
+    await c.advance(1);assert.deepEqual(trace,[finish]);
+    q.stop();assert.equal(c.count(),0);
+    const msg=PCPIdle416.request418({reset:Date.now()+minutes*60000,snap:{}},'data/');
+    assert.equal(msg.nightRest843,ratio);
+  }
   let terms=0,posts=0,late;
   const w={postMessage(m){posts++;this.onmessage({data:{t:'prog'}});this.onmessage({data:{t:'done',value:m}})},terminate(){terms++}};
   const abort=new AbortController();

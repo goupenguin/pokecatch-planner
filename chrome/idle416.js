@@ -6,6 +6,9 @@ function swallow416(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{retur
 // The initial wait follows the last real input. Keep the existing retry
 // interval independent so a failure cannot cost another full idle period.
 const AFTER=10*60*1000,RECHECK=60000,RETRY=5*RECHECK;
+// Give the game 19 parts of rest per measured part of overnight work.
+// Keep the previous speed inside the last scheduled 90-minute review.
+function restRatio843(end,at){return Number.isFinite(end)&&end-at>90*RECHECK?19:9}
 function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{},limited=()=>false,idle=null,notBefore=null}){
   let last=now(),timer=null,running=null,stopped=false,cycle='',ready=false;
   const completed=new Map(),retry=new Map(),checked=new Set(),attempts=new Map();
@@ -150,7 +153,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         const end=job.overnight?item.reset:Infinity;
         valid.progress=(sleep=0)=>{r.until=Math.min(end,now()+interval+sleep)};
         valid.progress();
-        valid.rest=nightPace689(abort.signal,now,schedule,clear,G.document,valid.progress);
+        valid.rest=nightPace689(abort.signal,now,schedule,clear,G.document,valid.progress,()=>restRatio843(end,now()));
       }
       r.deadline=schedule(timeout,r.until?Math.max(1,r.until-now()):19500);
       let cached=false;
@@ -217,7 +220,7 @@ function execute(makeWorker,file,message,signal,progress,reuse=false){
 }
 // Measure complete work slices, including the worker's runtime. Never accrue
 // unused credits during a long Android suspension. Input cancels the wait.
-function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=clearTimeout,page=G.document,progress){
+function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=clearTimeout,page=G.document,progress,ratio=()=>9){
   let since=clock(),frozen;
   // The tab can freeze between posting a job and receiving its result.
   // Deduct only a suspension reported by the browser, never a slow battle.
@@ -231,7 +234,7 @@ function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=
   return async function rest(force=false){
     const busy=Math.max(0,(frozen??clock())-since);
     if(signal.aborted)throw Error('interrupted');
-    const wait=force||busy>=125?Math.ceil(busy*9):0;
+    const wait=force||busy>=125?Math.ceil(busy*ratio()):0;
     progress?.(wait);
     if(!force&&busy<125)return;
     if(wait>0)await new Promise((ok,no)=>{
@@ -290,7 +293,7 @@ function nextRoute689(snap,search,fixed,ver,now=Date.now()){
 }
 function request418(item,base,deadline=item.reset||Date.now()+19500){
   const {snap,ver,search:ugSearch,fixed}=item;
-  return {t:'run',id:1,gen:1,base,deadline,ver,snap:{...snap,ugSearch},...(item.reset?{background:true}:{}),
+  return {t:'run',id:1,gen:1,base,deadline,ver,snap:{...snap,ugSearch},...(item.reset?{background:true,nightRest843:restRatio843(item.reset,Date.now())}:{}),
     jobs:[{tag:'ugday',job:{k:'ugday',routeOnly:true,fixed252:fixed,...(item.reset?{planAt689:item.reset}:{})}}]};
 }
 function usable418(item,entry){
@@ -322,7 +325,8 @@ async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,ac
   live=check();
   const hit=savedRoute689(live,previous?.[slot])||(!item.reset&&savedRoute689(live,previous?.pcpMorningUg026));
   if(hit){accept(hit,live);return 'hit'}
-  const data=await execute(makeWorker,'worker.js',request418(live,url),signal,()=>valid.progress?.());
+  const request=request418(live,url);
+  const data=await execute(makeWorker,'worker.js',request,signal,()=>valid.progress?.());
   live=check();
   const entry={tag:'ugday',res:data?.res};
   if(!usable418(live,entry))throw Error('地下路线未算完');
@@ -331,7 +335,7 @@ async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,ac
   if(item.reset&&Number.isFinite(data.waited689)){
     // Some Android workers cannot use shared memory. Account for any
     // outstanding rest before the scheduler starts another simulation.
-    const remaining=Math.ceil((data.elapsed-data.waited689)*9-data.waited689);
+    const remaining=Math.ceil((data.elapsed-data.waited689)*request.nightRest843-data.waited689);
     valid.progress?.(Math.max(0,remaining));
     if(remaining>0)await new Promise((resolve,reject)=>{
       const done=()=>{signal.removeEventListener('abort',cancel);resolve()};
