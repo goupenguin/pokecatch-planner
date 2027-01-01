@@ -269,7 +269,7 @@ async function runEngine(browser, engine) {
   }
 
   // Reusing the old simulation is safe ONLY if the proposals are still intact.
-  for (const change of ['withdraw-held','changed-held','withdraw-other','change-points','switch','withdraw-reserve-held']) {
+  for (const change of ['withdraw-held','changed-held','points-held','taste-held','withdraw-other','change-points','switch','withdraw-reserve-held']) {
     const bay = change === 'withdraw-reserve-held' ? 1 : 0;
     const { page, errors } = await setupPage(browser, { isolated:false, bayCount:4 });
     await page.waitForFunction(() => /已比较好友支援/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, {timeout:18000});
@@ -281,8 +281,10 @@ async function runEngine(browser, engine) {
     await page.waitForFunction(({bay,want})=>JSON.stringify(real440.Game.S.eventTeams['under:'+bay])===JSON.stringify(want),{bay,want:before.teams[bay]});
     await page.locator('[data-evt-close]').tap();
     await page.locator('#evt-pick.open').waitFor({state:'hidden'});
-    const other = before.teams.filter((_,i)=>i!==bay).flat().find(u=>u.startsWith('f:'));
     const held = before.teams[bay].find(u=>u.startsWith('f:'));
+    // Friendship applies to every card from the same trainer.
+    const other = before.teams.filter((_,i)=>i!==bay).flat()
+      .find(u=>u.startsWith('f:')&&u.split(':')[1]!==held?.split(':')[1]);
     assert(held&&other);
     await page.evaluate(({change,held,other})=>{
       const a=real440,S=a.Game.S,list=a.Cloud.friends.list;
@@ -290,7 +292,8 @@ async function runEngine(browser, engine) {
       const f=list.find(f=>f.uid===who);
       if(change.startsWith('withdraw'))f.lend=f.lend.filter(x=>x.u!==card);
       if(change==='changed-held')f.lend.find(x=>x.u===card).level--;
-      if(change==='change-points')f.pts=0;
+      if(change==='taste-held')f.lend.find(x=>x.u===card).taste={h:'spe',up:{atk:25}};
+      if(change==='change-points'||change==='points-held')f.pts=0;
       if(change==='switch'){S.trainer.id++;a.Game.save()}
     },{change,held,other});
     if(change==='switch'){
@@ -307,6 +310,7 @@ async function runEngine(browser, engine) {
         await page.locator('[data-batch8=send]').first().waitFor({state:'visible',timeout:20000});
         assert(await page.evaluate(()=>__t568.lendWorkers)>before.workers,'changed loan inputs must be rescored');
         const now=await page.evaluate(()=>Object.values(real440.Game.S.eventTeams).flat());
+        assert.equal(now.length,12);
         assert.equal(new Set(now).size,12);
         if(change==='withdraw-other')assert(!now.includes(other));
       }

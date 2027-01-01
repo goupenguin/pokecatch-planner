@@ -11129,7 +11129,7 @@ function undergroundProgress(data){
     const offer={owner:prior.owner,day:prior.day,goal:prior.goal,stamp,rows:manual.wave.res.plan};
     try{
       const mem=cloudRead566(cloudLiveList566(),snap,slots.map(x=>x[0]),roster.day);
-      return mem&&manual.verify(offer,snap,mem)?manual.wave:null;
+      return mem&&manual.verify(offer,snap,mem)?.reuse?manual.wave:null;
     }catch(err){swallow588('friend.list',err);return null}
   }
   async function paint(){if(dead()||paused||!ugActive()||document.hidden||!document.querySelector('.ug-bay'))return;
@@ -16321,9 +16321,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         }
       }
       const initialContext=PCP.loanContext535(snap0,job,friendView507(snap0,anon507));
-      const accepted=memMode&&ugUnified568?.manual689?.appliedStamp===job.stamp&&initial.roster.stamp()===job.stamp&&
-        adoptedPreview689(job,snap0,mem0);
-      if(job.planEntry?.tag==='ugwave689'&&!accepted)throw Error('队员或好友已变化，保留原队，请重新配队');
+      // An adopted bay can invalidate later trips. Keep its wave only while
+      // the original inputs and every held card still match. If just the
+      // unselected cards changed, go through the normal worker comparison.
+      const adoption=memMode&&initial.roster.stamp()===job.stamp&&checkAdoption689(job,snap0,mem0);
+      if(job.planEntry?.tag==='ugwave689'&&!adoption)throw Error('队员或好友已变化，保留原队，请重新配队');
+      const accepted=adoption?.reuse;
       const buildRowsFor=(r,cur,baseRows,wit)=>{
         if(memMode)return baseRows.rowsFor(cur);
         const unlocked=baseRows.filter(x=>!x.selected);
@@ -16396,7 +16399,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       // previews remain strict, as do results without a complete actor list.
       if(snap0.localUnder689&&!accepted)actors82=PCP.ugBatch.actors(bayInfos,cached);
       const liveState=context(live),ctxSame=liveState===friendKey507(job.owner,day,'under:batch',initialContext,actors82);
-      if(accepted&&(!ctxSame||adoptedPreview689(job,live,memAfter)!==accepted))
+      if(adoption&&(!ctxSame||checkAdoption689(job,live,memAfter)?.reuse!==accepted))
         throw Error('队伍或好友已变化，请重新配队');
       const probes=[];
       for(const info of bayInfos){
@@ -16584,7 +16587,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   };
   function offerSig689(offer,s,mem){
     const slots=offer.rows.map(r=>[r.bay,r.b,r.start,r.team,(s.eventTeams?.['under:'+r.bay]||[]).map(String)]);
-    const cards=mem.allCards.map(c=>JSON.stringify([c.uid,c.i,c.l,c.r,c.s,c.sb,c.bonus,PCP.battleTaste403(c.taste)])).sort();
+    const cards=mem?.allCards.map(c=>JSON.stringify([c.uid,c.i,c.l,c.r,c.s,c.sb,c.bonus,PCP.battleTaste403(c.taste)])).sort();
     const other=Object.entries(s.eventTeams||{}).filter(([k,v])=>v?.length&&!slots.some(([bay])=>k==='under:'+bay));
     return PCP.inputHash(JSON.stringify([offer.owner,offer.day,offer.goal,offer.stamp,s.ugLend440,slots,cards,other,
       s.eggServer,s.under?.megaReady,s.localUnder689,s.localUnder689?[s.bossNight,s.story?.chapter,s.story?.unlocked,s.story?.badges,loanXP689(s,offer.day)]:null]));
@@ -16592,7 +16595,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   // Filling a previously empty bay with the exact proposed trio only
   // restricts the old choices. Recheck the saved guest and reconstruct the
   // original comparison inputs before reusing any battle results.
-  function adoptedPreview689(offer,s,mem){
+  function checkAdoption689(offer,s,mem){
     const prior=ugUnified568,manual=prior?.manual689;
     if(!manual?.options||manual.appliedStamp!==offer.stamp||manual.slots.length!==offer.rows.length||!s.ugLend440)return null;
     const eventTeams={...s.eventTeams},copies={...s.ugLend440.copies};
@@ -16602,7 +16605,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(!actual.length)continue;
       if(!row||actual.length!==3||!actual.every((u,i)=>String(u)===String(row.team[i])))return null;
       if(row.guest){
-        if(!PCP.heldMatch535(mem.witness,bay,row.guest)||!canBorrow472(row.guest.u,s.ugLend440,offer.day))return null;
+        if(!sameFriend472(row.guest,mem.byUid.get(row.guest.u),true)||
+           !PCP.heldMatch535(mem.witness,bay,row.guest)||!canBorrow472(row.guest.u,s.ugLend440,offer.day))return null;
         delete copies[PCP.inputHash(row.guest.u)];
       }
       eventTeams[key]=[];
@@ -16610,7 +16614,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     if(!adopted)return null;
     const before={...s,eventTeams,ugLend440:{...s.ugLend440,copies}};
-    return offerSig689({...offer,stamp:prior.stamp},before,mem)===prior.sig?prior:null;
+    const original={...offer,stamp:prior.stamp};
+    if(offerSig689(original,before,mem)===prior.sig)return {reuse:prior};
+    return offerSig689(original,before,null)===manual.basis?{reuse:null}:null;
   }
   previewUnified568=(offer,snap,sp,onDone,readOnly689=false)=>{
     const available=preparing=>!dead()&&(!ugBatch.job||ugBatch.job===preparing)&&!paused&&!pureAFK&&(readOnly689||!document.hidden)&&!document.querySelector('#evt-pick.open');
@@ -16645,7 +16651,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     if(!readOnly689)ugRead709=null;
     const sig=offerSig689(offer,snap,mem0);
-    if(ugUnified568?.sig===sig||!readOnly689&&adoptedPreview689(offer,snap,mem0))return ugUnified568;
+    if(ugUnified568?.sig===sig||!readOnly689&&checkAdoption689(offer,snap,mem0)?.reuse)return ugUnified568;
     if(ugUnifiedTask568?.sig===sig){
       if(!readOnly689&&ugUnifiedTask568.readOnly689)ugUnifiedTask568.onDone=onDone;
       return ugUnifiedTask568.done;
@@ -16715,7 +16721,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(published617===ugUnified568&&offer.planEntry?.tag==='ugday'&&offer.planEntry.res){
           const slots=rows.map(r=>[r.bay,(live.eventTeams?.['under:'+r.bay]||[]).map(String)]);
           const options=slots.every(([,ids])=>!ids.length)?probes.map(({local,...choices})=>choices):null;
-          published617.manual689={entry:offer.planEntry,slots,options,verify:adoptedPreview689};
+          published617.manual689={entry:offer.planEntry,slots,options,
+            basis:options&&offerSig689(offer,live,null),verify:checkAdoption689};
         }
       }catch(err){
         swallow588('friend.loan.stop',err);
