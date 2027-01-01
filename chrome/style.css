@@ -2731,7 +2731,7 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #wildcard .ws-kicker .ws-overview{font-weight:400;font-size:12px;margin:0}
 #wildcard .ws-browsing .ws-board{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 #wildcard .ws-browsing .ws-board button{display:block;min-height:44px;padding:1px;text-align:center;font-size:12px}
-#wildcard .ws-browsing :is(.ws-board-head,.ws-samples,.ws-state,.ws-date small){display:none}
+#wildcard .ws-browsing :is(.ws-board-head,.ws-samples,.ws-state,.ws-date small,.ws-bookings883){display:none}
 #wildcard .ws-sort select{flex:1 1 0;min-width:0;max-width:100%}
 #main #wildcard :is(.ws-choice-head button,.ws-booked button,.ws-sort button,.ws-sort select,.edit105 button,.ws-quick button,.wild-pages button){color:#c9e7ff;border:1px solid #405472;background:#202e43;border-radius:9px;font-size:14px;line-height:1.35;min-height:43px;padding:6px 9px}
 #main #wildcard .ws-quick button{font-size:13px;padding:6px 5px}

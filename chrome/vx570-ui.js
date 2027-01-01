@@ -565,18 +565,20 @@ function tradeStatus590(snap,data,now,state,notes){
   function order(o,i,shiny){
     if(!o)return null;
     const status=shiny&&ledger?.offers[i]?.status;
-    const expired=status==='expired'||o.expires>0&&o.expires<=now;
+    const settled=status==='completed'||status==='cancelled'||status==='sending';
+    const expired=!settled&&(status==='expired'||o.expires>0&&o.expires<=now);
     const from=(shiny?'异色':'普通')+name(o.id),to=o.want?name(o.want):'随机';
-    const note=shiny&&notes?.[i];
+    const note=shiny&&!settled&&notes?.[i];
     const paid=expired&&G.PCP?.tradePaidFee611?.(o);
     const fee=expired?(note?'手续费 · ':'已到期 · ')+(paid?'实付 '+paid+' ₽':'实付未知')+(note?'':' · 等游戏结算'):
       (!shiny||status==='active')&&G.PCP?.tradeCancelNote611?.(o);
     let label='',stateLabel='',dueAt=0;
-    if(shiny&&!expired){
+    if(shiny&&!settled&&!expired){
       const demand=G.PCP?.tradeDemand107?.(o.dem,o.at,now);
       label=({none:'无需求',low:'低需求',demand:'有需求'})[demand?.demand]||'未知需求';
       const mins=Number.isFinite(o.tt)&&o.tt>0?o.tt:demand?.commitMin;
-      if(demand?.known&&Number.isFinite(o.at)&&mins>0)dueAt=o.at+mins*60000;
+      if(o.npc409?.state==='match')dueAt=o.npc409.at;
+      else if(!o.npc409&&demand?.known&&o.at>0&&Number.isSafeInteger(o.at)&&mins>0)dueAt=o.at+mins*60000;
       if(demand?.known&&Number.isSafeInteger(o.at)&&o.at>0&&o.at<=now){
         const mins=o.tt??demand.commitMin;
         if(mins===30||mins===120)label=mins+' 分钟高需求承诺';
@@ -587,7 +589,7 @@ function tradeStatus590(snap,data,now,state,notes){
     else if(status==='sending')stateLabel='发送中';
     else if(expired||status==='expired')stateLabel='到期待核对';
     else if(note?.late||note?.checkAt&&now>=note.checkAt||dueAt&&now>=dueAt)stateLabel='到点待核对';
-    else stateLabel='预计接单';
+    else stateLabel=dueAt||note?.checkAt?'预计接单':'待成交';
     const line=note?'<span data-trade-note759="'+i+'" class="'+(note.late?'warn':'sub')+'">'+esc(note.text)+'</span>':'';
     return {key:(shiny?'shiny:':'normal:')+String(o.id),html:'<div data-trade-order data-trade-status="'+esc(stateLabel)+'"><div><strong>'+esc(from+' → '+to)+'</strong>'+
       (label&&(!note||o.npc409)?'<small>'+esc(label)+'</small>':'')+'</div>'+

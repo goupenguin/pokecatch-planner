@@ -8795,17 +8795,21 @@ function wildPanel(){
           <span class="ws-samples">${names||(left.length&&eta?'<small>'+timing+'</small>':'')}</span>
           <span class="ws-state">${label}</span></button>`;
       }).join('')+'</div>';
-    const bookingStrip=PCP.wildBookingStrip883?.(qItems,{n0,now,forecast,periodOf:it=>byUid.get(it.uid)})||[];
-    const bookingCards=bookingStrip.map(it=>{
-      const period=Number.isInteger(it.period)?'第 '+(it.period+1)+' 期':'预约';
-      const eta=it.unknown?'测速后显示':(etaFor(it.left)?.clock||'待同步');
-      const status=it.uid===activeLock?.uid?'当前执行':'已预约';
-      const target=wildName(it.formId||it.id);
-      const button=Number.isInteger(it.period)?'<button type="button" data-wperiod="'+it.period+'" aria-label="跳到'+esc(period)+' '+esc(target)+'">':'<span>';
-      const end=Number.isInteger(it.period)?'</button>':'</span>';
-      return button+'<b>'+esc(period)+'</b><strong>'+esc(target)+'</strong><small>'+esc(eta)+' · '+esc(status)+'</small>'+end;
-    }).join('');
-    periodHtml+='<div class="ws-bookings883" data-ws-bookings883><div class="ws-bookings-head"><b>未来 48 小时预约</b><small>'+(bookingStrip.some(x=>x.unknown)?'测速未完成的预约先保留':'按实测到达时间筛选')+'</small></div>'+ (bookingCards||'<span class="ws-bookings-empty">暂无实际预约</span>')+'</div>';
+    // Only the overview has room for the live queue. A delayed departure
+    // is a separate forecast and does not change the booked encounters.
+    if(boardOpen){
+      const bookingStrip=PCP.wildBookingStrip883?.(qItems,{n0,now,forecast,periodOf:it=>byUid.get(it.uid)})||[];
+      const bookingCards=bookingStrip.map(it=>{
+        const period=Number.isInteger(it.period)?'第 '+(it.period+1)+' 期':'预约';
+        const eta=it.unknown?'测速后显示':(etaFor(it.left)?.clock||'待同步');
+        const status=it.uid===activeLock?.uid?'当前执行':'已预约';
+        const target=wildName(it.formId||it.id);
+        const button=Number.isInteger(it.period)?'<button type="button" data-wperiod="'+it.period+'" aria-label="跳到'+esc(period)+' '+esc(target)+'">':'<span>';
+        const end=Number.isInteger(it.period)?'</button>':'</span>';
+        return button+'<b>'+esc(period)+'</b><strong>'+esc(target)+'</strong><small>'+esc(eta)+' · '+esc(status)+'</small>'+end;
+      }).join('');
+      periodHtml+='<div class="ws-bookings883" data-ws-bookings883><div class="ws-bookings-head"><b>'+(forecast.timed?'未来 48 小时预约':'闪光预约 · 待测速')+'</b><small>'+(forecast.timed?'按实测到达时间筛选':'测速后只列未来 48 小时')+'</small></div>'+ (bookingCards||'<span class="ws-bookings-empty">暂无符合条件的预约</span>')+'</div>';
+    }
   }
   // Match the encounter number, never a regional ordinal.
   const rows=editing?wildOrder(shown.flatMap(reg=>{
@@ -11558,6 +11562,11 @@ function refreshTradeNotes759(){
     const cls=n.late?'warn':'sub',txt=BJTXT(n.text);
     if(el.className!==cls)el.className=cls;
     if(el.textContent!==txt)el.textContent=txt;
+    const order=el.closest('[data-trade-order]'),npc=SNAP.trade107.offers[+el.dataset.tradeNote759]?.npc409;
+    if(order?.dataset.tradeStatus==='预计接单'&&(n.late||npc?.state==='match'&&npc.at>0&&now>=npc.at)){
+      order.dataset.tradeStatus='到点待核对';
+      order.querySelector('.trade-state590').textContent=order.dataset.tradeStatus;
+    }
   }
   timeTrade759(now,notes);
 }

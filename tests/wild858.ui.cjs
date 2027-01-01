@@ -29,7 +29,9 @@ async function check(browser,width,height,timed){
   },timed);
   await tap('[data-t=wild]:visible');await loc('.ws-board').waitFor();
   const first=await count();
+  if(!timed)assert.match(await loc('[data-ws-bookings883]').innerText(),/闪光预约 · 待测速/);
   await tap('[data-ws-toggle=ws-filter]');await choose(1);await loc(diff('all')).waitFor();
+  assert.equal(await page.locator('[data-ws-bookings883]:visible').count(),0,'current bookings are separate from a delayed departure');
   const ready=await count();
   assert.equal(ready,first+1);
   await shot(timed?'timed':'no-speed');

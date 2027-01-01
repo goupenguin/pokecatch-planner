@@ -34,4 +34,13 @@ assert.match(html,/预计接单/);
 assert.match(html,/到点待核对/);
 assert.match(html,/已结算/);
 assert.equal((html.match(/data-trade-group/g)||[]).length,2);
+for(const [status,label] of [['settled','已结算'],['cancelled','已撤单'],['sending','发送中']]){
+  for(const expires of [now-1000,now+1000]){
+    const offers=[{id:25,want:4,at:now-60000,dem:3,status,sending:status==='sending',expires,paidFee:35}];
+    const one={...snap,trade107:{...snap.trade107,offers}};
+    const rendered=PCP_UI570.tradeStatus590(one,species,now,null,PCP.tradeNotes221(offers,now));
+    assert.match(rendered,new RegExp('data-trade-status="'+label+'"'));
+    assert.doesNotMatch(rendered,/待成交|等游戏结算|已到期|核对退回|主动撤单|实付 35|高需求/);
+  }
+}
 console.log('PASS UX883 pure helpers: 48h booking strip and grouped trade statuses');
