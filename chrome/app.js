@@ -4009,33 +4009,35 @@ function updateRouteNotice739(s,changed){
   for(const el of document.querySelectorAll('[data-ug-support689],[data-ug-floor745],[data-ug-fresh739]'))el.hidden=true;
   if(support689){clearTimeout(support689.timer);support689=null}
 }
-function ugGoalCard(result,previous){
-  const goal=PCP.ugGoal(SNAP),reset=result?.goal===goal&&PCP.ugReset479(result,SNAP.under,Date.now(),ugDelay());
-  const t=result?.goal===goal&&result.totals&&(reset?.miss?reset.totals:result.totals);
+function ugGoalCard(result,previous,display){
+  const visible=display.day||result;
+  const goal=PCP.ugGoal(SNAP),reset=result?.goal===goal&&PCP.ugReset479(visible,SNAP.under,Date.now(),ugDelay());
+  const t=result?.goal===goal&&result.totals&&(display.day||reset?.miss?reset?.totals:result.totals);
+  const showTotals=!display.day||display.plan.every(p=>Number.isFinite(p.legend)&&Number.isFinite(p.mega)&&Number.isFinite(p.direct));
   if(!t&&compare108){stopCompare108();compare108=null}
   const needsLeague=PCP.stoneCheck(null,'',SNAP).block;
   const labels={legend:'🟠 传说宝石',mega:'💎 至尊晶洞'};
   const main=Object.hasOwn(labels,goal)||goal==='direct',k=main?goal:'legend',name=labels[k]||'直掉的传说晶洞';
   const guard=ugView().guard;
-  const rows=(t&&result.plan||[]).filter(p=>p.team?.length===3&&Number.isFinite(p[k])).slice().sort((a,b)=>b[k]-a[k]);
+  const rows=(!display.plan&&t&&result.plan||[]).filter(p=>p.team?.length===3&&Number.isFinite(p[k])).slice().sort((a,b)=>b[k]-a[k]);
   const training=main&&t?investment106(result,goal):'';
   const fixedSt602=PCP.ugStart(SNAP);
   return `<section class="card goal86" data-order="地下派遣目标">
     ${guardCard106(guard)}
     ${previous||result?.route?.length?'<div data-ug-previous739 role="status"'+(previous?'':' hidden')+'>等级或经验已变化，以下是上次路线。 <button type="button" class="chip" data-ug-recheck739>重新核对</button></div>':''}
     <div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<button class="chip" data-ug-goal="${key}" aria-pressed="${key===goal}">${title}</button>`).join('')}</div>
-    ${goal==='mega'&&SNAP.client640?`<label class="ug-gem745">优先属性 <select id="ug-gem745">${PCP.gemOptions745(ugGem745)}</select></label>${ugGem745?'<p class="sub" data-ug-fresh739 data-ug-gem-note745>'+esc(PCP.gemNote745(SNAP,result))+'</p>':''}`:''}
+    ${goal==='mega'&&SNAP.client640?`<label class="ug-gem745">优先属性 <select id="ug-gem745">${PCP.gemOptions745(ugGem745)}</select></label>${ugGem745?'<p class="sub" data-ug-fresh739 data-ug-gem-note745>'+esc(display.gem||PCP.gemNote745(SNAP,result))+'</p>':''}`:''}
     <label class="ug-start-row602" style="display:flex;align-items:center;gap:6px;margin:6px 0 4px;flex-wrap:wrap"><span>全局固定起点</span><select id="ug-start602" aria-label="地下全局固定起始层" style="min-height:38px;padding:4px 8px;border-radius:8px">${ugStartOptions602(SNAP)}</select>${fixedSt602?`<small style="color:#ffd97d">已长期固定 ${fixedSt602} 层起</small>`:'<small class="sub">当前按目标自动择优</small>'}${Number(SNAP.under?.top)>0&&Number(SNAP.under?.best||0)<Number(SNAP.under.top)?`<small class="sub">· 新纪录 ${Number(SNAP.under?.best)||0} 层（0.6.34 前历史最高 ${Number(SNAP.under.top)} 层 · 已保留起点）</small>`:''}</label>
-    ${t?`<div data-ug-fresh739><p>${esc(PCP.ugDayLabel483(result,reset))}</p><div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
+    ${t?`<div data-ug-fresh739><p>${esc(PCP.ugDayLabel483(visible,reset))}</p>${showTotals?`<div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
+    <small>其中直掉传说晶洞约 ${esc(size106(t.direct))} 个，其余传说收益来自低档晶洞升档。</small>`:''}
     ${result.search?.tested?`<p>全天联合搜索 · 比较 ${result.search.tested} 种调整，采纳 ${result.search.accepted} 种。当前最佳估算，未证明全局最优。</p>`:''}
-    <small>其中直掉传说晶洞约 ${esc(size106(t.direct))} 个，其余传说收益来自低档晶洞升档。</small>
     ${reset?.miss?'<p>以下完整路线比较含预计来不及的场次，未计入今日可派收益。</p>':''}
     ${rows.length?`<h3>本轮各队 · ${name}</h3>`+rows.map(p=>`<p><b>${esc(BIOME[p.b]||p.b)} · ≈ ${p[k].toFixed(2)}</b>　${p.start} → ${Math.round(p.floor)} 层 · ${hmZ(p.seconds/3600)}<br>${p.team.map(monBy).filter(Boolean).map(m=>esc(nm(m.i))+(m.s?'✨':'')).join('、')}</p>`).join(''):''}
     ${PCP.ugBranch218(result,BIOME,u=>{const m=monBy(u);return m?(m.s?'✨':'')+nm(m.i):'待同步'},reset).map(line=>'<p>'+esc(line)+'</p>').join('')}
     ${comparison108(result)}${training}</div>`:''}
     <details data-fold="goal86"><summary>其他资源与用时${Object.hasOwn(labels,goal)?'':' · '+esc(PCP.ugGoals[goal])}</summary>
     <label>全部资源 <select id="ug-resource" aria-label="优先刷什么">${ugOptions(SNAP)}</select></label>
-    ${t?trip7(result):''}<p>未揭晓区域按概率估算。起点越高，可能少打一些掉落层。已知区域按模拟结果比较起点。</p>
+    ${t?trip7(visible):''}<p>未揭晓区域按概率估算。起点越高，可能少打一些掉落层。已知区域按模拟结果比较起点。</p>
     ${needsLeague?'<p>第 150 层起有机会掉至尊晶洞。要额外拿超级石，还得通关卡洛斯联盟。</p>':''}</details></section>`;
 }
 const UG_ICON={flooded:'🌊',volcanic:'🌋',crystal:'💎',dark:'🌑',ancient:'🏛️',galleries:'🖼️',lush:'🌿',industrial:'⚡',frozen:'❄️',ossuary:'🦴',hideout:'🕳️',meteor:'☄️'};
@@ -4155,10 +4157,11 @@ pcpAppBus588.on(document,'change',e=>{
   render();
 });
 let support689=null;
-function supportCard689(plan,roster){
+function supportCard689(plan,roster,display){
   if(!ugDemand89||!roster.current||!roster.runs||!plan||!Array.isArray(plan.plan))return '';
-  const rows=plan.plan.filter(r=>!r.wave&&Number.isInteger(r.bay)&&roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay))
-    .slice(0,Math.min(4,roster.runs)).map(r=>({bay:r.bay,b:r.b,start:r.start||1,team:r.team}));
+  const owned=plan.plan.filter(r=>!r.wave&&Number.isInteger(r.bay)&&roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay))
+    .slice(0,Math.min(4,roster.runs));
+  const rows=owned.map(r=>({bay:r.bay,b:r.b,start:r.start||1,team:r.team}));
   const owner=PCP.ugOwner(SNAP),goal=PCP.ugGoal(SNAP),day=roster.day,stamp=roster.stamp();
   if(!owner||!rows.length)return '';
   const xp689=SNAP.localUnder689?roster.fixedStamp646():null;
@@ -4189,27 +4192,39 @@ function supportCard689(plan,roster){
     }catch(e){report588('ug.support',e);Promise.resolve().then(()=>finish(null))}
   }
   if(support689?.key!==key)return '';
-  const {pending,result}=support689;
+  const {pending,result:response}=support689;
   const header='<section class="card" data-ug-support689><h3>本轮推荐队伍</h3>';
   const refresh='<button class="chip" data-refresh-support689>重新核对好友</button></section>';
   if(pending)return header+'<p role="status">正在比较这批队伍可以借到的成员…</p></section>';
-  if(!result||result.empty)return header+'<p>'+(result?'好友列表里没有可用的支援。':'没能核实当前好友列表，以下只列自有队。请保持同一账号的游戏页面打开。')+'</p>'+refresh;
+  const fallback=!response||response.empty;
+  const result=fallback?{borrow:0,rows:owned.map(r=>({...r,unchanged:true,mons:r.team.map(monBy)}))}:response;
+  const status=fallback?'<p>'+(response?'好友列表里没有可用的支援。':'没能核实当前好友列表，暂列自有队。请保持同一账号的游戏页面打开。')+'</p>':'';
   const gem=goal==='mega'&&plan.gem745&&Number.isSafeInteger(result.sequence)&&
     result.rows.every(r=>Number.isSafeInteger(r.value))?PCP.gemNote745(SNAP,plan,result.rows.reduce((n,r)=>n+r.value,0)):'';
-  const gain=Number(result.gain)||0;
-  const change=Math.abs(gain)<1e-9?'与原方案持平':(gain>0?'多 ':'少 ')+PCP.ugAmount(goal,Math.abs(gain));
+  // The panel only needs the validated order, start and last floor.
+  // Never expose a loan ID or turn these display rows into a dispatch ticket.
+  const ordered=SNAP.localUnder689&&Number.isSafeInteger(result.sequence)&&result.sequence===SNAP.under.seq;
+  const batch=result.rows.map((r,i)=>({...r,team:r.mons,...(ordered?{fixed252:{seq:result.sequence+i,floor:r.floor}}:{})}));
+  display.plan=support689.floorPlan=batch;
+  display.gem=gem;
+  if(plan.route?.length&&batch.every(r=>Number.isFinite(r.value)&&r.seconds>0)){
+    const route=PCP.ugDisplay535(plan.route,batch);
+    if(route!==plan.route)display.day={...plan,route,income:route.reduce((n,r)=>n+r.value,0)};
+  }
+  const total=batch.every(r=>Number.isFinite(r.value))?PCP.ugAmount(goal,batch.reduce((n,r)=>n+r.value,0)):'待核对';
   const print=m=>'<div style="min-width:0;text-align:center">'+sprImg(m.i,!!m.s,'ti')+
     '<div>'+esc(nm(m.i))+(m.s?'✨':'')+'</div>'+
-    (m.borrowed?'<b style="color:#ffdf90">借入 · 收益 +'+Number(m.bonus)+'%</b>':'')+
+    (m.borrowed?'<b style="color:#ffdf90">借入'+(m.bonus?' · 亲密度加成 +'+Number(m.bonus)+'%':'')+'</b>':'')+
     (m.s?'<div>图鉴 +'+Math.round(C.ugShinyBonus689(m,SH)*100)+'%</div>':'')+'</div>';
-  return header+'<p>本轮 '+rows.length+' 队，'+(result.borrow?'借 '+Number(result.borrow)+' 只':'建议用自有队')+
-    '。'+esc(PCP.ugGoals[goal])+'预计'+esc(change)+'。</p>'+
-    (gem?'<p data-ug-loans745>'+esc(gem)+'</p>':'')+
+  return header+status+'<p>本轮 '+rows.length+' 队，'+(result.borrow?'借 '+Number(result.borrow)+' 只':'建议用自有队')+
+    '。'+esc(PCP.ugGoals[goal])+'预计 '+esc(total)+'。</p>'+
     (result.transferNote689?'<p data-transfer689>'+esc(result.transferNote689)+'</p>':'')+
-    '<p class="sub">'+(Number.isSafeInteger(result.sequence)?(result.checked689?'已比较 '+Number(result.checked689)+' 种出发顺序。按 '+result.rows.map(r=>(r.bay+1)+' 号').join(' → ')+' 派出。':'按下方顺序预读了这批队伍的战斗。')+'换顺序后需要重算。':'未核实本地出发序列，按平均收益比较。')+'</p>'+
-    result.rows.map(r=>'<div class="remz" style="overflow-wrap:anywhere"><b>'+(r.bay+1)+' 号 · '+esc(BIOME[r.b]||r.b)+
+    (fallback?'':'<p class="sub">'+(Number.isSafeInteger(result.sequence)?(result.checked689?'已比较 '+Number(result.checked689)+' 种出发顺序。按 '+result.rows.map(r=>(r.bay+1)+' 号').join(' → ')+' 派出。':'按下方顺序预读了这批队伍的战斗。')+'换顺序后需要重算。':'未核实本地出发序列，按平均收益比较。')+'</p>')+
+    result.rows.map((r,i)=>'<div class="remz" data-ug-current535="'+r.bay+'" style="overflow-wrap:anywhere"><b>'+(r.bay+1)+' 号 · '+esc(BIOME[r.b]||r.b)+
       ' · 第 '+r.start+' 层出发</b>'+(Number.isFinite(r.floor)?'，预计通过第 '+(Number.isInteger(r.floor)?r.floor:r.floor.toFixed(1))+' 层':'')+
-      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:4px">'+r.mons.map(print).join('')+'</div></div>').join('')+
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:4px">'+r.mons.map(print).join('')+'</div>'+
+      (Number.isFinite(r.value)?'<div>'+esc(PCP.ugGoals[goal])+' '+esc(PCP.ugAmount(goal,r.value))+(r.seconds>0?' · 约 '+hmZ(r.seconds/3600):'')+'</div>':'')+
+      PCP.ugFloors745.entry(SNAP,batch,i)+'</div>').join('')+
     '<p class="sub">目标收益相同时少借好友。异色加成按各自图鉴计算，亲密度只加金币、碎片和道具。出发前会再核实可借成员。</p>'+refresh;
 }
 pcpAppBus588.on(document,'click',e=>{
@@ -4223,7 +4238,8 @@ pcpAppBus588.on(document,'click',e=>{
   if(!btn||TAB!=='ug'||!ugDemand89||!btn.isConnected)return;
   const route=cacheGet('ugday');
   const ready=route?.res?.plan&&ugView().matches(route,'ugday');
-  PCP.ugFloors745.show(btn,ready?SNAP:null,route?.res?.plan,nm,esc);
+  const plan=btn.closest('[data-ug-support689]')?support689?.floorPlan:route?.res?.plan;
+  PCP.ugFloors745.show(btn,ready?SNAP:null,plan,nm,esc);
 });
 function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const prog=window.PCP_CACHE?PCP_CACHE.progress():{running:false};
@@ -4237,13 +4253,14 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const active86=slots.filter(t=>!t.recalled&&t.end).sort((a,b)=>a.end-b.end);
   const first86=active86[0];
   const status86=roster.current?'<div class="status86"><b>今日可派 '+roster.runs+' 趟</b><span>'+(first86?(BIOME[first86.theme]||'地下')+' · '+ugTripStatus(first86):'暂无归来时间')+'</span></div>':'';
-  let h=status86+ugList301()+ugGoalCard(exact?.res,previous)+supportCard689(exact?.res,roster)+(roster.current?`<button type="button" class="chip" data-ug-demand aria-expanded="${ugDemand89}">${ugDemand89?'收起规划':roster.runs?'展开计算地下路线':'展开计算在途预测'}</button>`:'')+`<details class="card ug-audit" data-local-summary="pcpUgAudit" data-fold="audit" hidden></details><button class="chip" data-jump="lv" data-goal="ug:all">地下培养路线</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
+  const display={},support=supportCard689(exact?.res,roster,display);
+  let h=status86+ugList301()+ugGoalCard(exact?.res,previous,display)+support+(roster.current?`<button type="button" class="chip" data-ug-demand aria-expanded="${ugDemand89}">${ugDemand89?'收起规划':roster.runs?'展开计算地下路线':'展开计算在途预测'}</button>`:'')+`<details class="card ug-audit" data-local-summary="pcpUgAudit" data-fold="audit" hidden></details><button class="chip" data-jump="lv" data-goal="ug:all">地下培养路线</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
   if(day?.res.route?.length){
     const plan=day.res.plan||[];
-    const floors745=previous?'':plan.map((row,i)=>PCP.ugFloors745.entry(SNAP,plan,i,
+    const floors745=previous||display.plan?'':plan.map((row,i)=>PCP.ugFloors745.entry(SNAP,plan,i,
       '第 '+(+row.number||i+1)+' 场 · '+(+row.bay+1)+' 号位 · '+esc(BIOME[row.b]||row.b)+' ')).join('');
-    hDay+=`<section class='card hero-card' style='white-space:pre-line'><p class="sub" style="margin:0 0 6px">全天自有队参考 · 后续批次的好友名额要等派遣时才能确认</p><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}${floors745}</section>`}
+    hDay+=`<section class='card hero-card' style='white-space:pre-line'><p class="sub" style="margin:0 0 6px">全天路线 · 后续批次在派遣前重新核对可借成员</p><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(display.day||day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}${floors745}</section>`}
   else if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
     const ztxt=(day.res.zones||P.map(p=>p.b)).map(b=>BIOME[b]||b).join('、');
     hDay+=`<section class="card hero-card"><h3>🗓️ 今天地下全天计划</h3>
@@ -4272,6 +4289,8 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    const teamOf=(b,bay=roster.bayOf(b))=>{
      const rRow=dayP?.route?.find(x=>!x.wave&&x.b===b&&(bay==null||x.bay===bay)&&x.team?.length);
      if(dayP?.route&&!rRow)return null;
+     const shown=bay!=null&&display.plan?.find(p=>p.b===b&&p.bay===bay);
+     if(shown)return {current535:true,skills:shown.unchanged&&rRow?skillCard(rRow.team.map(monBy),{biome:b,start:rRow.start}):''};
      const zone=dayP?.zoneExcl?.[b],single=ugCache[b]?.r100;
      const team=rRow?.team||zone?.team||single?.team.map(mon=>mon.u);
      if(!roster.valid(team,bay))return null;
@@ -4279,6 +4298,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    };
    const card=(b,tag,tt)=>{const t=tt===undefined?teamOf(b):tt;
      let c=`<div class="remz"><div class="remz-h">${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> ${tag||''}</div>`;
+     if(t?.current535)return c+'<p class="sub">见上方本轮推荐。</p>'+t.skills+'</div>';
      if(!t&&tt===null&&dayP?.route)return c+'<p>未安排在当前批次，按全天规划等待下一轮。</p></div>';
      if(!t)return c+`${progFor(['ugday','ug|'+b],'正在算这一区的最好队伍')||'<p class="sub">暂无可派的三只组合。</p>'}</div>`;
      const st=t.start||1;
@@ -4294,7 +4314,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
        <p class="sub">按石板池${loot.plateOpen?'开放':'关闭'}估算。石板是否集齐、实际过关层数或出发顺序变化均可能影响结果。</p></details>`;
      }
      return c+`</div>`};
-   let r=`<section class="card hero-card remsec"><h3>🚪 自有队分区参考</h3>`;
+   let r=`<section class="card hero-card remsec"><h3>🚪 地图与后续批次</h3>`;
    r+=`<p class="sub">今天还可派 <b>${runsLeft}</b>/${perDay} 趟（已派 ${+U.sent||0} 趟）</p>`;
    if(shownOnly.length)r+=`<p>当前展示：${shownOnly.map(b=>UG_ICON[b]+' '+BIOME[b]).join('、')}</p>`;
    if(missingData)r+='<p class="sub">部分主题缺少对战数据，暂不预测后续路线。</p>';

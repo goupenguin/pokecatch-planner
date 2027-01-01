@@ -46,6 +46,17 @@ async function showPanel(game,browser){
     assert.equal(await card.locator('.remz').count(),rows.length);
     assert(!/LocalName|f:guest/.test(note));
     assert.match(note,/图鉴/);
+    assert.doesNotMatch(await p.locator('body').innerText(),/本轮各队|自有队分区参考|全天自有队参考|查看另外.*种配队/);
+    assert.deepEqual(await card.locator('[data-ug-current535]').evaluateAll(a=>a.map(e=>+e.dataset.ugCurrent535)),rows.map(r=>r.bay));
+    if(Number.isSafeInteger(results.at(-1).sequence)){
+      const buttons=card.locator('[data-ug-page745=toggle]');
+      assert.equal(await buttons.count(),rows.length);
+      await buttons.first().click();
+      const layers=card.locator('[data-ug-list745]').first();
+      assert((await layers.innerText()).includes((rows[0].bay+1)+' 号位'));
+      assert((await layers.innerText()).includes('预计到 '+Math.min(1000,rows[0].floor+1)+' 层'));
+      await buttons.first().click();
+    }
     if(rows.length>1){
       assert(note.includes('已比较 '+[1,1,2,6,24][rows.length]+' 种出发顺序'));
       assert(note.includes(rows.map(r=>(r.bay+1)+' 号').join(' → ')));
@@ -69,7 +80,9 @@ async function showPanel(game,browser){
     await game.evaluate(()=>{window.list689=Cloud.friends.list;Cloud.friends.list=[]});
     await card.locator('[data-refresh-support689]').click();
     await card.getByText('好友列表里没有可用的支援。').waitFor();
-    assert.equal(await card.locator('.remz').count(),0);
+    assert.equal(await card.locator('[data-ug-current535]').count(),rows.length);
+    assert.doesNotMatch(await card.innerText(),/借入|调到/);
+    assert.match(await card.innerText(),/建议用自有队/);
     await game.evaluate(()=>{Cloud.friends.list=list689});
     assert.deepEqual(errors,[]);
     console.log('PASS actual panel',browser.browserType().name(),rows.length,'rows, refresh, 3 viewports',note.slice(0,80));
