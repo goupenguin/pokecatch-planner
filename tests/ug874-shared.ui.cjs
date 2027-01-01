@@ -6,6 +6,18 @@ const {chromium,firefox}=require('playwright');
 const root=path.resolve(__dirname,'../chrome'),shots=process.env.PCP_SHOTS;
 const source=fs.readFileSync(path.join(root,'app.js'),'utf8');
 const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={
+  routeReply874(b,floor){
+    const old=PCP_CACHE.getTag,root=document.querySelector('[data-fold="theory84"]');
+    const bench=root.querySelector('[data-fold631="'+b+'-bench"]');
+    try{
+      PCP_CACHE.getTag=(tag,...args)=>tag==='ugday'?{res:{zoneExcl:{[b]:{floor}}}}:old.call(PCP_CACHE,tag,...args);
+      refreshUgComparison874(root);
+      const row=root.querySelector('[data-theo-ug="'+b+'"]');
+      return [bench===row.querySelector('[data-fold631="'+b+'-bench"]'),
+        row.querySelectorAll('.eg631-bench-grid [data-mon631]').length,
+        row.querySelector('summary').textContent.includes('第 '+floor+' 层）')];
+    }finally{PCP_CACHE.getTag=old}
+  },
   bossAlternatives874(){
     const list=[248,473,461,464,471,131,409,142,376,149,9,130,229,3,429,65];
     const s=structuredClone(SNAP);
@@ -278,6 +290,18 @@ async function run(browser){
   },b);
   await setRoster(5,'manual',1);
   await stage();await check('done');
+  for(const floor of [123,178,178]){
+    const response=await page.evaluate(([b,floor])=>PCP_APP.routeReply874(b,floor),[b,floor]);
+    assert.deepEqual(response,[true,15,true],'late dispatch report must only update the current depth');
+  }
+  await comparison.evaluate((root,b)=>{
+    const report=window.blank874={count:0};
+    window.watch874=new MutationObserver(()=>{
+      const panel=root.querySelector('[data-fold631="'+b+'-bench"]');
+      if(!panel?.open||panel.querySelectorAll('[data-mon631]').length!==15)report.count++;
+    });
+    watch874.observe(root,{childList:true,subtree:true});
+  },b);
   await setRoster(4,'manual',2);await check('todo');
   await setRoster(5,'live572',3);await check('done');
   await setRoster(4,'live572',4);await check('todo');
@@ -300,6 +324,7 @@ async function run(browser){
   assert(await alternatives.evaluate(n=>n.open),'top ten collapsed on rank change');
   await alternatives.locator('.t10-r small').nth(9).waitFor();
   assert.equal(await page.evaluate(()=>window.depths874.length),20,'changing rank did not refresh the visible comparison');
+  assert.equal(await page.evaluate(()=>{watch874.disconnect();return blank874.count}),0,'temporarily emptied an expanded bench');
   await setRoster(4,'manual',7,22);await stage();await check('todo');
   console.log('PASS',engine,'existing shiny form, ten alternatives, open starters and reserves, same timestamp, rank and account changes');
   const boss=await page.evaluate(()=>PCP_APP.bossAlternatives874());
