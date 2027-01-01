@@ -31,6 +31,18 @@ async function probe(page,unused,kind){
  await page.waitForFunction(()=>!document.querySelector('[data-pcp=feed514]')?.textContent.includes('正在读取资料'),null,{timeout:4500});
  const before=await state();
  assert.equal(before.n,0);assert.equal(before.rare,22);assert.equal(before.lv,85);
+ if(kind==='short'){
+   // Since FEED851, insufficient stock must leave the entire inventory intact.
+   assert.match(before.msg,/经验糖不足/);
+   assert.equal(await action.isEnabled(),false);
+   await action.evaluate(b=>b.click());
+   await page.waitForTimeout(180);
+   const after=await state();
+   assert.equal(after.n,0);assert.equal(after.lv,before.lv);assert.equal(after.rare,before.rare);
+   assert.equal(await page.evaluate(()=>real440.Game.S.items['exp-candy-s']),2);
+   console.log('PASS short disabled, no XP or rare candy spent');
+   return;
+ }
  assert(await action.isEnabled(),before.msg);
  assert.match(await toggle.textContent(),/红线/);assert((await row.innerText()).includes('黄线 '+line));
  const a=await action.boundingBox(),grid=await page.locator('.dc-candies').boundingBox();
@@ -42,9 +54,8 @@ async function probe(page,unused,kind){
  const after=await state();
  assert.equal(after.rank,before.rank);
  assert.equal(after.calls,0);assert.equal(after.plans,1);
- assert.equal(after.rare,kind==='reserve'?19:kind==='optout'||kind==='short'?22:22-(100-line));
- assert.equal(after.lv,kind==='short'?85:kind==='optout'?line:kind==='reserve'?line+3:100);
- if(kind==='short')assert.equal(after.n,2);
+ assert.equal(after.rare,kind==='reserve'?19:kind==='optout'?22:22-(100-line));
+ assert.equal(after.lv,kind==='optout'?line:kind==='reserve'?line+3:100);
  assert.equal(await page.evaluate(async()=>{const k='pcpCardLine615-'+PCP.ugOwner(PCP.slim(real440.Game.S,{}));return (await browser.storage.local.get(k))[k]}),'red');
  console.log('PASS',kind,after.lv,after.rare,after.n);
 }

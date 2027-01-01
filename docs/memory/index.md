@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FEED891|喂糖 回执 嵌套 升阶 库存 原生开关 神奇糖果|chrome/game.js chrome/core.js|tests/feed891.test.cjs tests/feed891.ui.cjs tests/vx636-receipt.test.cjs QA-FEED891.md|
 |UG892|地下 采用队伍 未选好友 亲密度 起始层 重新比较|chrome/game.js|tests/ug-unify568.ui.cjs QA-REL105.md|
 |REL105|6.5.105 天气 解锁条件 云备份 隐私 地下|chrome/app.js chrome/core.js chrome/game.js chrome/sync.js|scripts/qa-release443.cjs tests/fold441.ui.cjs QA-REL105.md|
 |SAFE889|暂停 控制权 多标签 配对 借宠 账号隔离 云备份|chrome/game.js chrome/sync.js chrome/app.js|tests/safe889.test.cjs tests/safe889.ui.cjs tests/fix884-sync.test.cjs QA-SAFE889.md|
