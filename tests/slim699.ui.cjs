@@ -150,7 +150,11 @@ async function run(browser,width,height){
         assert.equal(await page.locator('[data-cockpit570] .ck570-row:visible').count(),5);
         await tap('[data-queue641]');await loc('[data-endgame-today565]').waitFor();
         await tap('header [data-pilot-jump105]');await loc('#main[data-page=home] .cockpit7').waitFor();
-        await expand('v7-pilot');await loc('[data-custom163]').waitFor({state:'attached'});
+        await expand('guide96');await loc('[data-fold="guide96-1"]').waitFor();
+        assert.equal(await page.locator('.cockpit7 [data-fold^="guide96-"]').count(),4);
+        assert.equal(await page.locator('[data-pilot7],[data-fold="v7-pilot"]').count(),0);
+        await expand('guide96-1');assert.match(await loc('[data-fold="guide96-1"]').innerText(),/预约会保留/);
+        await tap('[data-fold="guide96"]>summary');
         await fixture('urgent');
         await page.waitForFunction(()=>document.querySelector('[data-cockpit570]')?.innerText.includes('30 分钟'));
         const urgent=await loc('[data-cockpit570]').innerText();
@@ -159,7 +163,7 @@ async function run(browser,width,height){
         assert.match(await loc('[data-cockpit570]').innerText(),/地下次数待同步/);
         await noOverlap('home alerts');
         await fixture('normal');
-        console.log('PASS',engine,width,'today actionable list, folds, queue, pilot, expiring order, unknown underground');
+        console.log('PASS',engine,width,'today actionable list, folds, queue, quick links, expiring order, unknown underground');
       }
       if(pages.includes('lv')){
         await jump('lv');await loc('[data-action641="pause"]').waitFor();
@@ -231,9 +235,9 @@ async function run(browser,width,height){
         assert.ok(await page.locator('#foe94 option').count()>10);await noOverlap('skills');
         await tap('[data-fold=skills94]>summary');await expand('raidRules86');
         await loc('#foe304').selectOption('73831');await loc('[data-prep304]').waitFor();
-        await fixture('unconfirmed');await loc('#dailydet').waitFor();
+        await fixture('unconfirmed');await loc('#dailydet>summary').filter({hasText:'首抽预计'}).waitFor();
         assert.doesNotMatch(await loc('#dailydet>summary').innerText(),/还能捕获/);
-        await fixture('draw');await loc('#dailydet').waitFor();
+        await fixture('draw');await loc('#dailydet[data-daily-key$="|kanto|25|0"]').waitFor();
         assert.match(await loc('#dailydet>summary').innerText(),/今日还能捕获 1 只/);
         assert.equal(await loc('#dailydet').evaluate(d=>d.open),true);
         await expand('regions86');assert.equal(await page.locator('.dgrid .dmini').count(),6);
@@ -242,7 +246,7 @@ async function run(browser,width,height){
         await fixture('done');await loc('#dailydet.done441').waitFor();
         assert.doesNotMatch(await loc('#dailydet>summary').innerText(),/还能捕获/);
         assert.equal(await loc('#dailydet').evaluate(d=>d.open),false);
-        await fixture('early');await loc('#raid440').waitFor();
+        await fixture('early');await loc('#dailydet.done441').waitFor({state:'detached'});await loc('#raid440').waitFor();
         assert.equal(await page.locator('.boss-focus699 [data-raid90]').count(),0);
         await fixture('normal');
         await jump('bosses:target-144');await loc('#bdetail').waitFor();

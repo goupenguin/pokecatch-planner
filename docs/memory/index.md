@@ -6,6 +6,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UX852|常用功能 搜索 入口 手动练级 挂机清理|chrome/app.js|tests/slim699.ui.cjs tests/slim699-header.ui.cjs QA-UX852.md|
 |PERF850|闪光狙击 预约 搜索 失焦 图鉴 盒子 减算 背包 进度|chrome/app.js chrome/core.js|tests/perf850.ui.cjs tests/period479.test.cjs QA-PERF850.md|
 |PERF778|战斗 首领 团战 必杀招式 候选初筛 阿尔宙斯|chrome/calc.js|tests/perf778-engine.test.cjs QA-PERF778.md|
 |REL91|6.5.91 地下 派遣 取消 好友 撤回 联盟 毕业队 预约 游戏城 选测|chrome/ug-batch.js chrome/game.js chrome/compute.js chrome/calc.js chrome/app.js scripts/qa-scope848.cjs|tests/ug-batch848.test.cjs tests/league848.test.cjs tests/wild690.ui.cjs tests/qa-scope848.test.cjs QA-REL91.md|
