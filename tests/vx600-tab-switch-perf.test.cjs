@@ -9,7 +9,7 @@ const root = path.resolve(__dirname,'..');
 const chrome = path.join(root,'chrome');
 const baseline = '702fcea';
 const optimized = 'fe625825';
-const previous = '3597226a'; // 6.5.79, including the verified idle and market changes
+const previous = 'f6c94dba'; // 6.5.89, current daycare labels and settings groups
 function checkSettings(html){
   assert.ok(html.includes('<button class="chip" id="tradeanno" aria-pressed="true" title="普通和异色上新只标记对应心愿单的报价">交换助手 · 开</button>'));
   assert.ok(html.includes('连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'));
@@ -254,7 +254,7 @@ if(require.main===module)(async()=>{
         }
       }
     }
-    console.log('PASS Chromium '+baseline+' vs '+optimized+' DOM parity, 225 views vs 6.5.79, 480 mons, lazy atlas/special');
+    console.log('PASS Chromium '+baseline+' vs '+optimized+' DOM parity, 225 views vs 6.5.89, 480 mons, lazy atlas/special');
     console.log('Performance: '+baseline+' vs current, 9 interleaved pairs');
     const measure=(label,select)=>{
       const [a,b]=[runs.base,runs.new].map(rows=>median(rows.map(select)));

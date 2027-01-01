@@ -5982,6 +5982,34 @@ G.PCP.bossForecast736=function(s,{mode='legend',tries=0,mult=1,rate=.01,limit=20
   const value=Object.freeze({first,base,shakes,limit,serial:n+1,rate:odds(tries,mult)});
   bossMemo736={key,value};return value;
 };
+// Only two successive throws for this opponent give us a full interval.
+// Defeats and animation time are already inside that interval. Never apply
+// a win-rate correction twice or carry a sample across a missed save.
+G.PCP.throwPace845=function(prev,{scope,serial,tries,now}){
+  if(!scope||!Number.isSafeInteger(serial)||serial<0||!Number.isSafeInteger(tries)||tries<0||!Number.isFinite(now))return null;
+  const fresh=()=>({scope,serial,tries,at:now,anchor:false,spans:[],n:0,ms:0});
+  if(prev?.scope!==scope||now<prev.at||now-prev.at>=30*60000)return fresh();
+  if(serial===prev.serial&&tries===prev.tries)return prev;
+  if(serial!==prev.serial+1||tries!==prev.tries+1)return fresh();
+  const elapsed=now-prev.at;
+  if(!prev.anchor||elapsed<=1500)return {...fresh(),anchor:true};
+  const spans=prev.spans.slice(-7);spans.push(elapsed);
+  return {scope,serial,tries,at:now,anchor:true,spans,n:spans.length,ms:spans.reduce((a,b)=>a+b,0)/spans.length};
+};
+G.PCP.catchTime845=function(f,{now,pace,steps,speed,until,paused=false}){
+  if(!Number.isSafeInteger(f?.first)||f.first<1)return null;
+  const observed=pace?.ms>0&&Number.isFinite(pace.ms);
+  const factor=speed===4?2.5:speed===1?1:0;
+  const period=observed?pace.ms:factor&&Number.isFinite(steps)&&steps>0?steps*2800/factor:0;
+  if(paused||!period||!Number.isFinite(now))return {balls:f.first,ms:null,measured:0};
+  const spent=pace?.anchor?Math.max(0,now-pace.at):0;
+  // The first boosted hit is the earliest possible hit. If the berry is
+  // already gone by then, the first unboosted hit is the next possible one.
+  const left=n=>Math.max(0,Math.round(n*period-spent));
+  const expires=f.first!==f.base&&Number.isFinite(until)&&now+left(f.first)>=until;
+  const balls=expires?f.base:f.first;
+  return balls?{balls,ms:left(balls),measured:observed?pace.n:0,expires}:null;
+};
 function csPushSkyPick(R,k,stones,mons){
   let r0=R('pushsky',k,0),kind='gem';
   if(r0<0.55)kind='gem';else if(r0<0.85)kind='stone';else kind='evo';

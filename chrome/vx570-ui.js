@@ -544,42 +544,51 @@ function dexChannelHtml(id, D, snap, dexMode, routes){
 }
 
 /* ---------- 4. Read-Only Smart World Trade Listing Advisor Top 5 (0.6.332 shinyScore) ---------- */
-function tradeStatus590(snap,data,now){
+function tradeStatus590(snap,data,now,state,notes){
   const t=snap?.trade107;
-  if(!Array.isArray(t?.offers))return '';
+  if(!Array.isArray(t?.offers)||!t.day&&!t.offers.length&&!t.normalOffers?.length)return '';
   const ledger=G.PCTradeView590?.ledger(snap,data,now);
   const total=values=>values.reduce((sum,n)=>sum+n,0);
   const known=ledger&&ledger.offers.length===t.offers.length&&ledger.offers.every(o=>o.tier>=0);
-  const held=known&&t.day?total(ledger.active):'待核';
-  const used=ledger&&t.day&&ledger.used.length===3?total(ledger.used):'待核';
-  if(!t.day&&!t.offers.length&&!t.normalOffers?.length)return '';
+  // The live planner has the game's pending counts. Expiry alone does not
+  // remove an order from worldOuts or restore a free slot.
+  const held=known&&t.day?total(state?.pending||ledger.active):'待核';
+  const used=ledger&&G.PCTradeView590.quotaKnown(t)?total(ledger.used):'待核';
   const quota=ledger?'今日异色 · 暂占 '+held+' · 已扣 '+used:'异色挂单暂占 · 成交后才计入已扣';
   const expiry=ledger&&total(ledger.expired)?'到期退费待核对':'自然到期退费';
-  const offers=t.offers.map((o,i)=>{
-    if(!o||ledger&&ledger.offers[i]?.status!=='active'||o.expires>0&&o.expires<=now)return '';
-    const demand=G.PCP?.tradeDemand107?.(o.dem,o.at,now);
-    let label=({none:'无需求',low:'低需求',demand:'有需求'})[demand?.demand]||'未知需求';
-    if(demand?.known&&Number.isSafeInteger(o.at)&&o.at>0&&o.at<=now){
-      const mins=o.tt??demand.commitMin;
-      if(mins===30||mins===120)label=mins+' 分钟高需求承诺';
+  const name=id=>data.sp[id]?.n||'#'+id;
+  function order(o,i,shiny){
+    if(!o)return '';
+    const status=shiny&&ledger?.offers[i]?.status;
+    if(status&&status!=='active'&&status!=='expired')return '';
+    const expired=status==='expired'||o.expires>0&&o.expires<=now;
+    const from=(shiny?'异色':'普通')+name(o.id),to=o.want?name(o.want):'随机';
+    const note=shiny&&notes?.[i];
+    const paid=expired&&G.PCP?.tradePaidFee611?.(o);
+    const fee=expired?(note?'手续费 · ':'已到期 · ')+(paid?'实付 '+paid+' ₽':'实付未知')+(note?'':' · 等游戏结算'):
+      (!shiny||status==='active')&&G.PCP?.tradeCancelNote611?.(o);
+    let label='';
+    if(shiny&&!expired){
+      const demand=G.PCP?.tradeDemand107?.(o.dem,o.at,now);
+      label=({none:'无需求',low:'低需求',demand:'有需求'})[demand?.demand]||'未知需求';
+      if(demand?.known&&Number.isSafeInteger(o.at)&&o.at>0&&o.at<=now){
+        const mins=o.tt??demand.commitMin;
+        if(mins===30||mins===120)label=mins+' 分钟高需求承诺';
+      }
     }
-    return esc(data.sp[o.id]?.n||'挂单')+' '+label;
-  }).filter(Boolean);
-  const fees=[];
-  function addFee(o,kind){
-    if(!o||o.expires>0&&o.expires<=now||!G.PCP?.tradeCancelNote611)return;
-    const from=data.sp[o.id]?.n||'#'+o.id,to=o.want?(data.sp[o.want]?.n||'#'+o.want):'随机';
-    fees.push(esc(kind+from+' → '+to+' · '+G.PCP.tradeCancelNote611(o)));
+    const line=note?'<span data-trade-note759="'+i+'" class="'+(note.late?'warn':'sub')+'">'+esc(note.text)+'</span>':'';
+    return '<div data-trade-order><div><strong>'+esc(from+' → '+to)+'</strong>'+
+      (label&&(!note||o.npc409)?'<small>'+esc(label)+'</small>':'')+'</div>'+
+      line+(fee?'<small>'+esc(fee)+'</small>':'')+'</div>';
   }
-  t.offers.forEach((o,i)=>{if(ledger?.offers[i]?.status==='active')addFee(o,'异色')});
-  t.normalOffers?.forEach(o=>addFee(o,'普通'));
-  return `<small data-trade-status590 style="display:block;overflow-wrap:anywhere">${quota} · ${expiry}${offers.length?'<br>'+offers.join(' · '):''}${fees.length?'<br>'+fees.join('<br>'):''}</small>`;
+  const shiny=t.offers.map((o,i)=>order(o,i,true)).join('');
+  const plain=t.normalOffers?.map((o,i)=>order(o,i,false)).join('')||'';
+  return '<div data-trade-status590><small>'+quota+' · '+expiry+'</small>'+shiny+plain+'</div>';
 }
 function tradeListingAdvisor(snap, D, sprite=()=>'',state=null,fold=(key,title,content)=>
-  `<details data-fold="${key}"><summary>${title}</summary>${content()}</details>`){
+  `<details data-fold="${key}"><summary>${title}</summary>${content()}</details>`,now=Date.now(),notes){
   if(!D?.species?.sp) return '';
-  const now = Date.now();
-  const status = tradeStatus590(snap,D.species,now);
+  const status = tradeStatus590(snap,D.species,now,state,notes);
   if(!snap?.mons?.length) return status;
   const prefs=readShinyGoal679(snap);
   // A small, read-only status view can load before the evolution and catch tables.
@@ -587,10 +596,7 @@ function tradeListingAdvisor(snap, D, sprite=()=>'',state=null,fold=(key,title,c
   const match=G.PCP?.surplusShinyTrade679?.(snap,D,{...prefs,now,allowance:state,surplusOnly:!ready});
   const revHtml=ready?surplusShinyReverseHtml679(snap,D,now,match,prefs,sprite,state,fold):'';
   const stock=fold('trade-stock699','推荐挂单 · 普通与异色余量',()=>tradeStock699(snap,D,now,match,sprite));
-  return `<div class="trade-adv570" data-trade-adv570="1">
-    ${revHtml}${stock}
-    ${status?'<div class="ta570-h">'+status+'</div>':''}
-  </div>`;
+  return status+`<div class="trade-adv570" data-trade-adv570="1">${revHtml}${stock}</div>`;
 }
 function tradeStock699(snap,D,now,match,sprite){
   const spare=match&&new Set(match.surplusMons.map(m=>m.uid));
@@ -755,7 +761,7 @@ function surplusShinyReverseHtml679(snap,D,now,res,prefs,sprite,state,fold){
       ${band3.length?`<div>预计高需求 · ${band3.length} 只</div><div class="ta570-list">${renderTargets(band3)}</div>`:''}
       ${band2.length?`<details data-trb2-679${prefs.showBand2||!band3.length?' open':''}><summary>预计有需求 · ${band2.length} 只</summary><div class="ta570-list">${renderTargets(band2)}</div></details>`:''}
       <p class="sub">身价比达到 2.5 倍按高需求估算，达到 0.8 倍按有需求估算。实际需求和成交以游戏为准。</p>`;
-    const quota=state&&snap.trade107?.day?state.left[selected.tier]:null;
+    const quota=state&&G.PCTradeView590?.quotaKnown(snap.trade107)?state.left[selected.tier]:null;
     const blocked=state&&!state.concurrentLeft?'挂单位置已满，等结算后再换。':quota===0?'这档今天没有剩余额度。':'';
     const n=selected.groupTotal,stock=goalMode==='fam1'?'家族合计':'持有';
     body=`<div class="tr-lead699">
@@ -950,10 +956,23 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
 function idleText575(idle){
   const idleAgeMin = idle?.at ? Math.max(0, Math.round((Date.now() - idle.at) / 60000)) : null;
   const idleMap = { ug:'地下', under:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔',
-    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-under':'明日地下','next-tower':'明日对战塔' };
+    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-bloc':'明日方块','next-candy':'明日糖厂','next-under':'明日地下','next-tower':'明日对战塔' };
   const done = Array.isArray(idle?.done) ? new Set(idle.done).size : Number(idle?.done)||0;
   const job = idleMap[idle?.kind] || '队伍';
   const finished = idle?.total > 0 ? '已预热 '+done+'/'+idle.total+' 项' : '已完成 '+done+' 项';
+  if(idle?.cards843){
+    if(!(idle.reset>Date.now()))return '已换日，打开时会核对今天的活动和队伍。';
+    const cards=[];
+    for(const [kind,label] of [['bloc','方块'],['candy','糖厂']]){
+      const c=idle.cards843[kind];
+      if(Number.isInteger(c?.count)&&Number.isInteger(c.total)&&c.count>0&&c.count<=c.total)
+        cards.push(label+' '+c.count+'/'+c.total);
+    }
+    if(cards.length){
+      const detail=idle.status==='running'?'正在算'+job:idle.status==='paused'||idle.status==='deferred'?'已暂停':finished;
+      return '明日'+cards.join(' · ')+' · '+detail;
+    }
+  }
   return !idle ? '连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'
     : idle.status==='running' ? '正在算'+job+' · '+finished
     : idle.status==='paused'||idle.status==='deferred' ? job+'已暂停 · '+finished
@@ -1035,7 +1054,7 @@ G.PCP_UI570 = {
   dailyCockpit,
   dexChannel,
   dexChannelHtml,
-  tradeListingAdvisor,
+  tradeListingAdvisor,tradeStatus590,
   readShinyGoal679,
   writeShinyGoal679,
   livingShinyCard679,

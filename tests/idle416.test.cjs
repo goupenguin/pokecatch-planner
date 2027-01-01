@@ -65,6 +65,7 @@ async function main(){
         let timer,n=0;
         const step=()=>{
           if(!valid())return resolve(false);
+          valid.progress?.();
           levels.push((valid.item||item).jobs.candy.snap.mons[0].l);
           if(++n===114)return resolve(true);
           timer=c.schedule(step,3000);
@@ -185,6 +186,106 @@ async function main(){
   await u.advance(AFTER);assert.equal(active,1);await u.advance(19499);assert.equal(active,1);
   await u.advance(1);assert.equal(active,0);
   await u.advance(1800);assert.deepEqual(r.state().finished,['skip']);r.stop();assert.equal(u.count(),0);
+  {
+    // A 32-run comparison can exceed 19.5 seconds while producing real
+    // results. That is different from a worker sending nothing at all.
+    const c=clock(),runs=[],done=[],events=[];
+    const job={kind:'long',paced:true,prepare:()=>({key:'first'}),run(item,signal,valid){
+      runs.push(c.now());
+      return new Promise(resolve=>{
+        let n=0;
+        function step(){
+          if(signal.aborted)return;
+          valid.progress?.();
+          if(++n===4){done.push(c.now());return resolve(true)}
+          c.schedule(step,10000);
+        }
+        c.schedule(step,10000);
+        signal.addEventListener('abort',()=>resolve(false),{once:true});
+      });
+    }};
+    const q=create({...c,jobs:[job],allow:()=>true,snapshot:()=>({cycle:'one'}),notify:(type,kind)=>events.push([type,kind])});
+    await c.advance(AFTER+40000);
+    assert.equal(done.length,1,'active factory must outlive a single worker timeout');
+    assert.deepEqual(q.state().finished,['long']);
+    assert.equal(runs.length,1);q.stop();assert.equal(c.count(),0);
+  }
+  {
+    const c=clock(),trace=[];
+    const q=create({...c,allow:()=>true,snapshot:()=>({cycle:'one'}),jobs:[
+      {kind:'stuck',paced:true,prepare:()=>({key:'stuck'}),run(item,signal){
+        trace.push('stuck');return new Promise(ok=>signal.addEventListener('abort',()=>ok(false),{once:true}));
+      }},
+      {kind:'short',prepare:()=>({key:'fast'}),run(){trace.push('short');return true}}
+    ]});
+    await c.advance(AFTER+21400);
+    assert.deepEqual(trace,['stuck','short']);
+    await c.advance(10*60000);
+    assert.deepEqual(trace,['stuck','short','stuck'],'one retry per unattended stretch, no starvation');
+    assert.deepEqual(q.state().pending,['stuck']);q.stop();assert.equal(c.count(),0);
+    console.log('PASS idle factory watchdog, stalled worker timeout and bounded retry');
+  }
+  {
+    // A stopped worker must not hold the queue until Paris midnight.
+    const c=clock(),trace=[],events=[];
+    const start=(kind,run)=>({kind,overnight:true,prepare:()=>({key:kind,reset:8*3600000}),run});
+    const queue=create({...c,allow:()=>true,snapshot:()=>({cycle:'late',nightOnly:true}),notify:e=>events.push(e),jobs:[
+      start('first',(_,signal)=>new Promise(ok=>{
+        trace.push('stalled');signal.addEventListener('abort',()=>{trace.push('aborted');ok(false)},{once:true});
+      })),
+      start('second',()=>{trace.push('ok');return true})
+    ]});
+    await c.advance(AFTER+5*60000-1);assert.deepEqual(trace,['stalled']);
+    await c.advance(901);assert.deepEqual(trace,['stalled','aborted','ok'],'stalled worker must yield to other overnight modes');
+    await c.advance(11*60000);
+    assert.deepEqual(trace,['stalled','aborted','ok','stalled','aborted']);
+    assert.equal(events.at(-1),'idle');queue.stop();assert.equal(c.count(),0);
+  }
+  {
+    // Real progress and intentional rests extend the watchdog, never reset.
+    const c=clock(),trace=[],reset=AFTER+12*60000;
+    const queue=create({...c,allow:()=>true,snapshot:()=>({cycle:'clock',nightOnly:true}),jobs:[{
+      kind:'overnight',overnight:true,prepare:()=>({key:'clock',reset}),
+      run(_,signal,valid){
+        return new Promise(ok=>{
+          c.schedule(()=>valid.progress?.(7*60000),3*60000);
+          signal.addEventListener('abort',()=>{trace.push(c.now());ok(false)},{once:true});
+        });
+      }
+    }]});
+    await c.advance(reset-1);assert.deepEqual(trace,[]);
+    await c.advance(1);assert.deepEqual(trace,[reset]);queue.stop();assert.equal(c.count(),0);
+  }
+  {
+    // Reaching another job's retry time cannot grant a third attempt.
+    const c=clock(),runs=[];
+    const queue=create({...c,allow:()=>true,snapshot:()=>({cycle:'stagger'}),jobs:[
+      {kind:'short',prepare:()=>({key:'s'}),run(){runs.push('s');return false}},
+      {kind:'other',prepare:()=>({key:'o'}),run(){runs.push('o');throw Error('offline')}}
+    ]});
+    await c.advance(AFTER+6*60000);
+    assert.deepEqual(runs,['s','o','s','o']);queue.stop();
+    console.log('PASS overnight no-progress release, reset deadline and staggered retry limits');
+  }
+  // A long unattended window gets the lighter schedule. The final
+  // 90-minute review retains the previous speed and exactly the same work.
+  for(const [minutes,ratio] of [[240,19],[90,9],[35,9]]){
+    const c=clock(),trace=[],reset=AFTER+minutes*60000;
+    const q=create({...c,allow:()=>true,snapshot:()=>({cycle:'clock',nightOnly:true}),jobs:[{
+      kind:'next-candy',overnight:true,prepare:()=>({key:'night',reset}),
+      async run(_,signal,valid){
+        await new Promise(ok=>c.schedule(ok,300));
+        await valid.rest();
+        trace.push(c.now());return true;
+      }
+    }]});
+    const finish=AFTER+300*(ratio+1);
+    await c.advance(finish-1);assert.deepEqual(trace,[],'early return '+minutes);
+    await c.advance(1);assert.deepEqual(trace,[finish]);
+    q.stop();assert.equal(c.count(),0);
+    const msg=PCPIdle416.request418({reset:Date.now()+minutes*60000,snap:{}},'data/');
+    assert.equal(msg.nightRest843,ratio);
+  }
   let terms=0,posts=0,late;
   const w={postMessage(m){posts++;this.onmessage({data:{t:'prog'}});this.onmessage({data:{t:'done',value:m}})},terminate(){terms++}};
   const abort=new AbortController();

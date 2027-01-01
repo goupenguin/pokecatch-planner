@@ -145,8 +145,12 @@ const mixed = PCP.slim({worldOuts:[
 assert.equal(mixed.trade107.totalOffers,2);
 assert.deepEqual(PCP.tradeState107(mixed,species,now).pending,[1,0,0]);
 const labels = PCP_UI570.tradeListingAdvisor(mixed,{species});
-assert.match(labels,/异色皮卡丘 → 小火龙 · 主动撤单将损失实付 35 ₽/);
-assert.match(labels,/普通皮卡丘 → 小火龙 · 主动撤单将损失实付 86 ₽/);
+const bills=labels.split('<div data-trade-order>').slice(1).map(s=>s.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim());
+assert.equal(bills.length,2);
+assert.match(bills[0],/^异色皮卡丘 → 小火龙 .*主动撤单将损失实付 35 ₽/);
+assert.doesNotMatch(bills[0],/86 ₽/);
+assert.match(bills[1],/^普通皮卡丘 → 小火龙 主动撤单将损失实付 86 ₽/);
+assert.doesNotMatch(bills[1],/35 ₽|高需求承诺/);
 assert.doesNotMatch(labels,/900|901|bright|plain/);
 console.log('PASS ledger and planner: exact paid fees, invalid or absent amounts unknown, expiry excluded');
 
