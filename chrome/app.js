@@ -4190,7 +4190,7 @@ function supportCard689(plan,roster){
   }
   if(support689?.key!==key)return '';
   const {pending,result}=support689;
-  const header='<section class="card" data-ug-support689><h3>本轮好友支援</h3>';
+  const header='<section class="card" data-ug-support689><h3>本轮推荐队伍</h3>';
   const refresh='<button class="chip" data-refresh-support689>重新核对好友</button></section>';
   if(pending)return header+'<p role="status">正在比较这批队伍可以借到的成员…</p></section>';
   if(!result||result.empty)return header+'<p>'+(result?'好友列表里没有可用的支援。':'没能核实当前好友列表，以下只列自有队。请保持同一账号的游戏页面打开。')+'</p>'+refresh;
@@ -4210,7 +4210,7 @@ function supportCard689(plan,roster){
     result.rows.map(r=>'<div class="remz" style="overflow-wrap:anywhere"><b>'+(r.bay+1)+' 号 · '+esc(BIOME[r.b]||r.b)+
       ' · 第 '+r.start+' 层出发</b>'+(Number.isFinite(r.floor)?'，预计通过第 '+(Number.isInteger(r.floor)?r.floor:r.floor.toFixed(1))+' 层':'')+
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:4px">'+r.mons.map(print).join('')+'</div></div>').join('')+
-    '<p class="sub">地下的异色属性按你的地区图鉴算。亲密度只加金币、碎片和道具，出发前会再核实可借成员。</p>'+refresh;
+    '<p class="sub">目标收益相同时少借好友。亲密度只加金币、碎片和道具，出发前会再核实可借成员。</p>'+refresh;
 }
 pcpAppBus588.on(document,'click',e=>{
   if(TAB==='ug'&&e.target.closest?.('[data-refresh-support689]')){support689=null;render()}

@@ -1,0 +1,41 @@
+'use strict';
+// Despite a legacy favorite and an already selected loan, yield always comes first.
+const assert=require('node:assert/strict');
+global.self=global.window=global;
+for(const f of ['core','joint-loans','combat-core569','engine-data570','calc','compute'])require('../chrome/'+f);
+PCJ.setData(Object.fromEntries(['species','ug','rewards','xp','live','taste','evo','bloc','moves','story'].map(k=>[k,require('../chrome/data/'+k+'.json')])));
+const mons=[1,4,7].map((i,j)=>({i,u:'abc'[j],l:90,r:5,w:'box',b:[],s:0}));
+const base=mons.map(m=>m.u),offer={u:'lend440-test',i:248,l:100,r:5,s:0,bonus:0,borrowed:true,group:'fav'};
+const snap={seed:{id:'synthetic',since:1},mons,dexShiny:[],story:{unlocked:101,badges:['Forêt']},ugGoal:'depth',eventTeams:{},
+  under:{day:PCP.ugDate(),used:{},sent:0,slots:[],next:['dark'],extra:0,regionBlocked:[],best:150,seq:4,seqKnown252:true}};
+let depth=0;
+PCC.ugDepth=PCC.ugDepthFast=(b,t,sh,start,n,seed,samples,meta)=>{
+  const f=t.some(m=>m.borrowed)?depth:100;
+  for(let i=0;i<n;i++)samples.push(f);
+  if(meta)meta.seconds=1000;
+  return f;
+};
+const errors=[];
+function check(ok,msg){if(!ok)errors.push(msg)}
+for(const mode of ['prefer','only'])for(depth of [90,100,110]){
+  for(const selected of [false,true]){
+    const current=selected?['a','b',offer.u]:[];
+    const r=PCJ.run({k:'ugPicker',bay:0,b:'dark',start:1,locked:[],lend440:{auto472:true,joint535:true,base,slot:-1,
+      priorityFriends:{mode,groups:['fav']},current,offers:[{...offer,selected}],rebalance689:[]}},snap,'ug535');
+    const local=new Map([[offer.u,{...offer,u:'f:fav:test'}]]);
+    const choices=PCP.loanOptions535({team:base},r,local,current,null,true);
+    const best=PCP.jointLoans535([choices],{},{bases689:[base],priorityGroups:[PCP.inputHash('fav')]});
+    const key=mode+' '+depth+' selected='+selected;
+    check(!!r.borrow440?.better===(depth>100),key+' solo');
+    check(best?.borrow===+(depth>100)&&best.gain===Math.max(0,depth-100),key+' batch');
+    check(best?.picks?.length===1,key+' exactly one team');
+  }
+}
+const own={team:base,group:'',gain:10,floors:2,loot:3};
+const loan={team:['a','b','f:g:m'],group:'g',gain:10,floors:20,loot:90,retained:true};
+for(const priorityGroups of [[],['g']]){
+ const solve=gain=>PCP.jointLoans535([[own,{...loan,gain}]],{},{priorityGroups});
+ for(const x of [9,10,11])check(solve(x).borrow===+(x>10),'target '+x+' prefs '+priorityGroups.length);
+}
+assert.deepEqual(errors,[]);
+console.log('PASS UG535 manual settings, saved loans, target win/tie/loss, single and joint');
