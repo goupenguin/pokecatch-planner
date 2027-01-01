@@ -13149,9 +13149,8 @@ function undergroundProgress(data){
   const moneyText=node=>node?.textContent.trim().replace(/[\u00a0\u202f]/g,' ');
   const moneyValue=node=>{
     const value=moneyText(node);
-    if(!value||!value.endsWith(' ₽'))return null;
-    const digits=value.slice(0,-2).replace(/[^0-9]/g,'');
-    return /^\d+$/.test(digits)?Number(digits):null;
+    if(!/^(?:\d+|\d{1,3}([,. ])\d{3}(?:\1\d{3})*) ₽$/.test(value))return null;
+    return Number(value.slice(0,-2).replace(/[,. ]/g,''));
   };
   let lang,fmt;
   const num=n=>{
@@ -13162,8 +13161,11 @@ function undergroundProgress(data){
   const validSeed=s=>s?.seed&&[s.seed.id,s.seed.since].every(x=>count(x)||typeof x==='string'&&x.trim().length)&&
     PCP.sameSaveOwner702(s.seed,saveObject?.trainer);
   const price=(key,s)=>PCP.pushItemEconomy570(key,s).sellMoney;
-  let box,action,settings,fields,preview,detail,status,allCheck,itemsHost,account,stored,quote,batch,cool=0,suppress=false,controlSig='';
+  let box,action,settings,fields,preview,detail,status,allCheck,individual,itemsHost,account,stored,rules,quote,batch,cool=0,suppress=false,controlSig='';
   const controls=new Map();
+  const rowsOf=grid=>grid.querySelectorAll(':scope > .sh-counter > .sh-grid > .sh-item[data-id]');
+  const initial={on:false,keep:1};
+  const reserve=({value})=>/^\d+$/.test(value)&&count(+value)?+value:null;
   function shop(){
     if(dead()||paused||pureAFK||document.hidden)return;
     const root=qs588('#screen-shop.active');
@@ -13192,63 +13194,66 @@ function undergroundProgress(data){
     if(!line?.startsWith(num(q))||!line.endsWith(num(n))||!/^[^\d.,+−-]+$/.test(line.slice(num(q).length,-num(n).length)))return;
     return {input,sell,label,icon};
   }
-  function prefs(){
-    const result={all:!!allCheck?.checked,items:{}};
+  function applyRules(){
+    allCheck.checked=rules.all;
     for(const [key,{check,keep}] of controls){
-      const n=/^\d+$/.test(keep.value)?Number(keep.value):NaN;
-      result.items[key]={on:check.checked,keep:count(n)?n:null};
+      const rule=rules.items[key]||initial;
+      check.checked=rule.on;keep.value=rule.keep??'';
     }
-    return result;
+  }
+  // Only a trusted edit of this specific field can change the saved rule.
+  function unchanged(except){
+    if(stored===undefined||localStorage.getItem(account)!==stored||except!==allCheck&&allCheck.checked!==rules.all)return false;
+    for(const [key,{check,keep}] of controls){
+      const rule=rules.items[key]||initial;
+      if(except!==check&&check.checked!==rule.on||except!==keep&&reserve(keep)!==rule.keep)return false;
+    }
+    return true;
   }
   function load(){
     let data;
-    try{data=JSON.parse(localStorage.getItem(account)||'{}')}catch(err){swallow588('shop760.read',err)}
-    allCheck.checked=data?.all===true;
-    for(const [key,{check,keep}] of controls){
-      // Migrate the first SHOP760 release, which stored seven category rules.
-      const row=data?.items&&Object.hasOwn(data.items,key)?data.items[key]:data?.[types.get(key)];
-      check.checked=row?.on===true&&count(row.keep);
-      keep.value=String(count(row?.keep)?row.keep:1);
+    stored=undefined;
+    try{stored=localStorage.getItem(account);data=JSON.parse(stored)}catch(err){swallow588('shop760.read',err)}
+    // Keep the exact storage token for cross-tab checks. Migrate categories
+    // for the entire supported catalog, including temporarily sold-out rows.
+    rules={all:data?.all===true,items:{}};
+    for(const [key,type] of types){
+      const row=data?.items&&Object.hasOwn(data.items,key)?data.items[key]:data?.[type];
+      if(row)rules.items[key]={on:row.on===true,keep:count(row.keep)?row.keep:null};
     }
-    stored=JSON.stringify(prefs());
+    applyRules();
   }
-  function effectiveRule(key,rules){
-    if(rules.all)return {on:true,keep:0};
-    return rules.items[key]||{on:false,keep:null};
-  }
-  function plan(grid,s){
-    const rules=prefs(),bag=saveObject?.bag166;
+  function plan(grid,s,rows=rowsOf(grid)){
+    const bag=saveObject?.bag166;
     if(!validSeed(s)||!bag||s.lockOnly||s.linkSide==='to'||s.linkSide&&s.linkSide!=='from')return {error:'请先回到本人的背包'};
+    if(stored===undefined)return {error:'无法读取出售设置，请检查浏览器存储'};
     if(!rules.all&&!Object.values(rules.items).some(r=>r.on))return {error:'先在设置中勾选要卖的商品'};
-    if(!rules.all&&Object.values(rules.items).some(r=>r.on&&r.keep===null))return {error:'保留数须填 0 或正整数'};
     if(!wallet(grid,s.money)){
-      // The native page can repaint its wallet a tick before the read-only
-      // save bridge receives the matching snapshot. Ask the bridge to read
-      // the current raw save once, then let the normal save-ready repaint
-      // rebuild the quote. This removes the old permanent "refresh shop"
-      // dead end while keeping the sale blocked during the mismatch.
+      // Only a new snapshot can fix a stale save. A wallet-only DOM update
+      // is observed separately, without re-parsing the same save on a loop.
       const raw=rawSave();
-      if(raw&&(!saveBusy||raw!==saveRaw))offerSave('shop-wallet',true,raw);
-      return {error:'正在重新核对钱包，请稍候'};
+      if(raw&&raw!==saveRaw)offerSave('shop-wallet',false,raw);
+      return {error:'正在重新核对钱包，请稍候',pendingWallet:true};
     }
     const list=[],seen=new Set();
     let total=0,cash=0;
-    for(const row of grid.querySelectorAll(':scope > .sh-counter > .sh-grid > .sh-item[data-id]')){
-      const key=row.dataset.id,rule=effectiveRule(key,rules);
-      if(!rule?.on)continue;
+    for(const row of rows){
+      const key=row.dataset.id,rule=rules.items[key];
+      if(!types.has(key)||!rules.all&&!rule?.on)continue;
+      if(!rules.all&&rule.keep===null)return {error:'保留数须填 0 或正整数'};
       const unit=price(key,s),before=bag[key];
       if(!unit)continue;
       const item=readRow(row,key,before,unit);
       if(!item||seen.has(key))return {error:'商品或数量无法核对，请刷新商店'};
       seen.add(key);
-      const qty=before-rule.keep;
+      const qty=before-(rules.all?0:rule.keep);
       if(qty<=0)continue;
       total+=qty;cash+=unit*qty;
       list.push({key,before,unit,qty,label:item.label});
     }
     if(!count(total)||!count(cash)||!count(s.money+cash))return {error:'数量或金额超出范围'};
     if(!list.length)return {error:'没有超过保留数的可售物品'};
-    const stamp=JSON.stringify([s.seed.id,s.seed.since,s.linkSide,s.money,rules,list]);
+    const stamp=JSON.stringify([s.seed.id,s.seed.since,s.linkSide,s.money,rules.all,list]);
     return {list,total,cash,stamp};
   }
   function text(el,value){if(el.textContent!==value)el.textContent=value}
@@ -13260,8 +13265,11 @@ function undergroundProgress(data){
     return JSON.stringify([s.seed.id,s.seed.since,s.linkSide,s.money,!!bag,
       ...Array.from(types,([key,type])=>type==='fossil'&&bag?.[key]?[bag[key],price(key,s)]:bag?.[key])]);
   }
+  const walletWatch=new NativeObserver(()=>{if(!batch&&quote?.pendingWallet)draw()});
+  cleanup588(()=>walletWatch.disconnect());
   function draw(){
     const grid=shop(),s=saveSnapshot;
+    walletWatch.disconnect();
     if(batch){
       if(grid!==batch.grid||!box?.isConnected||!PCP.sameSaveOwner702(batch.seed,s?.seed))finish('页面或账号已变化');
       return;
@@ -13273,21 +13281,27 @@ function undergroundProgress(data){
     const key=validSeed(s)?'pcp-shop760-'+PCP.ugOwner(s):'';
     box=pcpSlotRegistry600.mount(id,grid.parentElement,id,()=>create(grid));
     if(!box)return;
-    syncControls(grid);
+    const rows=rowsOf(grid),changed=syncControls(rows);
     if(account!==key){
       account=key;load();fields.hidden=true;settings.setAttribute('aria-expanded','false');text(status,'');
-    }
+    }else if(changed)applyRules();
     settings.disabled=!key;
-    const all=prefs().all;
-    allCheck.disabled=!!batch;
+    const all=rules.all;
+    allCheck.disabled=false;
+    if(individual.hidden!==all)individual.hidden=all;
     for(const {check,keep} of controls.values()){
-      check.disabled=!!batch||all;
-      keep.disabled=!!batch||all;
+      if(check.disabled!==all)check.disabled=keep.disabled=all;
     }
-    quote=key&&snapshot20()?plan(grid,s):{error:'正在核对存档'};
+    quote=key&&snapshot20()?plan(grid,s,rows):{error:'正在核对存档'};
+    if(quote.pendingWallet){
+      const sum=one(grid.parentElement,'.map-head');
+      if(sum)walletWatch.observe(sum,{childList:true,subtree:true,characterData:true});
+    }
     quote.stock=stockKey(snapshot20());
     action.disabled=!!quote.error||!!cool;
-    text(preview,quote.error||quote.list.length+' 种 · '+fmtN(quote.total)+' 件 · +'+fmtN(quote.cash)+' ₽'+(prefs().all?' · 全卖':''));
+    text(action,all?'全部卖光':'一键卖垃圾');
+    text(preview,(all?'全部可售商品，忽略勾选和保留数\n':'')+(quote.error||quote.list.length+' 种 · '+fmtN(quote.total)+' 件 · +'+fmtN(quote.cash)+' ₽'));
+    preview.style.color=all?'#ffd779':'';
     text(detail,quote.list?.map(r=>r.label+'\u00a0×'+fmtN(r.qty)).join('、')||'');
   }
   function edit(e){
@@ -13295,15 +13309,17 @@ function undergroundProgress(data){
     // Only the field the player edited may change a saved rule. A scripted
     // checkbox click can produce a trusted input event in both engines.
     const key=e.target.dataset.item760||e.target.dataset.keep760,field=controls.get(key);
-    const rules=JSON.parse(stored),draft=prefs();
-    if(e.target===allCheck)rules.all=draft.all;
-    else if(e.target===field?.check){rules.items[key]??={on:false,keep:1};rules.items[key].on=draft.items[key].on}
-    else if(e.target===field?.keep){rules.items[key]??={on:false,keep:1};rules.items[key].keep=draft.items[key].keep}
-    else return;
-    const raw=JSON.stringify(rules);
-    if(raw!==JSON.stringify(draft)){load();draw();return}
-    if(stored===raw)return;
+    if(e.target!==allCheck&&(!field||rules.all||e.target!==field.check&&e.target!==field.keep))return;
     try{
+      if(!unchanged(e.target)){load();text(status,'设置已变化，请重新核对');draw();return}
+      if(e.target===allCheck)rules.all=allCheck.checked;
+      else{
+        const rule=rules.items[key]??={...initial};
+        if(e.target===field.check)rule.on=field.check.checked;
+        else rule.keep=reserve(field.keep);
+      }
+      const raw=JSON.stringify(rules);
+      if(stored===raw)return;
       localStorage.setItem(account,raw);stored=raw;
       text(status,'');
     }catch(err){swallow588('shop760.write',err);load();text(status,'设置未保存，请检查浏览器存储')}
@@ -13314,15 +13330,15 @@ function undergroundProgress(data){
     node.style.cssText+=';margin:10px 12px 0;padding:10px 12px;border:1px solid var(--line,#40516b);background:var(--panel,#192338);color:var(--text,#eef4ff);font:600 13px/1.5 system-ui';
     node.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-sell760 style="flex:1;min-height:39px">一键卖垃圾</button>'+
       '<button type="button" class="btn ghost" data-settings760 aria-expanded="false" style="min-height:39px">设置</button></div>'+
-      '<div data-preview760 style="margin-top:7px"></div><div role="status" style="color:#ffd779"></div>'+
-      '<div data-fields760 hidden><label style="display:flex;align-items:center;gap:7px;min-height:38px;cursor:pointer"><input type="checkbox" data-all760 style="width:18px;height:18px;margin:0;accent-color:#46bd83">全卖（勾选的商品全部卖光）</label>'+
-      '<div style="margin:2px 0 5px;color:#b8c4dc">每个商品单独设置。勾选后只卖这一项，留 0 就卖光。</div>'+
-      '<div data-rows760 style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:4px 14px;max-height:52vh;overflow:auto;padding-right:2px"></div>'+
+      '<div data-preview760 style="margin-top:7px;white-space:pre-line"></div><div role="status" style="color:#ffd779"></div>'+
+      '<div data-fields760 hidden><label style="display:flex;align-items:center;gap:7px;min-height:38px;cursor:pointer"><input type="checkbox" data-all760 style="width:18px;height:18px;margin:0;accent-color:#46bd83">全卖（全部可售商品）</label>'+
+      '<div data-individual760><div style="margin:2px 0 5px;color:#b8c4dc">只卖勾选的商品。留 0 卖光该项。</div>'+
+      '<div data-rows760 style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:4px 14px;max-height:38vh;overflow:auto;padding-right:2px"></div></div>'+
       '<div style="margin-top:6px">S、M 经验糖已锁定。出售后无法撤销。</div><div data-detail760 style="color:#8ae5bb;max-height:7.5em;overflow:auto"></div></div>';
     action=node.querySelector('[data-sell760]');settings=node.querySelector('[data-settings760]');
     preview=node.querySelector('[data-preview760]');status=node.querySelector('[role=status]');
     fields=node.querySelector('[data-fields760]');detail=node.querySelector('[data-detail760]');allCheck=node.querySelector('[data-all760]');itemsHost=node.querySelector('[data-rows760]');
-    syncControls(grid);
+    individual=node.querySelector('[data-individual760]');controls.clear();controlSig='';
     fields.onclick=e=>{
       if(!e.isTrusted){e.preventDefault();return}
       if(e.target.type==='checkbox')edit(e);
@@ -13354,32 +13370,29 @@ function undergroundProgress(data){
     const a=batch;if(!a)return;
     batch=null;a.events.abort();cancelRaw588(a.timer);
     if(stopped588)return;
-    text(action,'一键卖垃圾');settings.disabled=false;
-    allCheck.disabled=false;
-    for(const {check,keep} of controls.values())check.disabled=keep.disabled=false;
     text(status,(reason?'已停止 · '+reason+' · ':'完成 · ')+'已确认 '+fmtN(a.done)+' 件，+'+fmtN(a.proceeds)+' ₽'+(a.wait?'。请核对最后一笔':''));
     // Swallow the release of a second tap on Stop, even if the session ended
     // between pointerdown and click. No pending action survives cancellation.
     cool=rawTimer588(()=>{cool=0;if(box)draw()},450);
     draw();
   }
-  function syncControls(grid){
-    const rows=[];
-    for(const row of grid.querySelectorAll(':scope > .sh-counter > .sh-grid > .sh-item[data-id]')){
+  function syncControls(nativeRows){
+    const rows=new Map();
+    for(const row of nativeRows){
       const key=row.dataset.id;
-      if(types.has(key)&&!rows.some(x=>x.key===key))rows.push({key,label:one(row,'.sh-name > h4')?.textContent.trim()||key});
+      if(types.has(key)&&!rows.has(key))rows.set(key,one(row,'.sh-name > h4')?.textContent.trim()||key);
     }
-    const sig=rows.map(x=>x.key+'='+x.label).join('|');
+    const sig=JSON.stringify([...rows]);
     if(sig===controlSig)return;
     controlSig=sig;controls.clear();itemsHost.replaceChildren();
-    for(const {key,label} of rows){
+    for(const [key,label] of rows){
       const line=document.createElement('div');line.style.cssText='display:flex;align-items:center;gap:6px;min-width:0';
       const safeLabel=label.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       line.innerHTML='<label style="display:flex;align-items:center;gap:6px;flex:1;min-height:38px;cursor:pointer;min-width:0"><input type="checkbox" style="width:18px;height:18px;margin:0;accent-color:#46bd83" data-item760="'+key+'"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+safeLabel+'">'+safeLabel+'</span></label>'+
         '留<input type="number" inputmode="numeric" min="0" step="1" autocomplete="off" data-keep760="'+key+'" aria-label="'+safeLabel+'保留" style="width:72px;min-width:0;box-sizing:border-box;height:34px;border:1px solid #56637c;border-radius:6px;background:#101624;color:white;font:600 16px system-ui;text-align:center">';
       controls.set(key,{check:line.querySelector('[data-item760]'),keep:line.querySelector('[data-keep760]'),label});itemsHost.append(line);
     }
-    if(account)load();
+    return true;
   }
   function guard(a){
     const s=saveSnapshot;
@@ -13388,7 +13401,7 @@ function undergroundProgress(data){
     if(!validSeed(s)||!PCP.sameSaveOwner702(a.seed,s.seed)||s.linkSide!==a.side||!manualSafe166()||
        window.__pcpWildHandoff?.(s)?.yield!==false||casinoBattle461(s.rst)||manual166||pending169||
        casinoBatch164(s)?.owns||window.__pcpFlow108?.blocked()||!tabOwner.tick()||a.serial!==AUTO.serial)return '账号、存档或操作状态变化';
-    if(JSON.stringify(prefs())!==stored||localStorage.getItem(account)!==stored)return '设置已变化';
+    if(!unchanged())return '设置已变化';
     if(s.money!==a.money||!wallet(a.grid,a.money)||(saveObject.stats?.sold??0)!==a.sold||
        (saveObject.stats?.moneyIn??0)!==a.income)return '钱包或到账不符';
     const items=saveObject.bag166;
@@ -13453,6 +13466,7 @@ function undergroundProgress(data){
   }
   function start(){
     try{
+      if(!unchanged()){load();text(status,'设置已变化，请重新核对');draw();return}
       const grid=shop(),s=snapshot20(),now=grid&&s&&plan(grid,s);
       if(!quote?.stamp||quote.stamp!==now?.stamp||rawSave()!==saveRaw||account!=='pcp-shop760-'+PCP.ugOwner(s)){
         text(status,'预览已变化，请核对后再点');offerSave('商店预览',false);draw();return;
@@ -13475,7 +13489,7 @@ function undergroundProgress(data){
       onGlobal588(window,'storage',e=>{
         if(!e.key||e.key===account||e.key==='gachamon-save-v1')finish('其他页面改动了数据');
       },options);
-      settings.disabled=true;
+      settings.disabled=allCheck.disabled=true;
       for(const {check,keep} of controls.values())check.disabled=keep.disabled=true;
       text(action,'停止出售');text(status,'准备出售 '+now.list.length+' 种');
       a.timer=rawTimer588(()=>step(a),240);
