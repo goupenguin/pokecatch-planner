@@ -876,11 +876,19 @@ function health74(){
   const boostTxt=r.boost===false?'':' · 🚀 游戏加速';
   return `<details class="pcp-health" data-fold="health74"><summary><b>${issue==='已同步'?'●':'◷'} ${issue}</b><span>${r.lite?'⚡ 轻量':r.limited?'手机节能':'标准显示'}${boostTxt} · ${r.peak?esc(pages[r.screen]||'页面')+' '+Number(r.peak)+' ms':'未见明显卡顿'}</span></summary>
     <p>近一分钟${esc(r.timing)} ≥100 ms 共 ${Number(r.count)} 次，最多保留 24 次。<button data-mode74="status">刷新</button></p>
-    ${r.nativePerfRestartHint?'<p><b>🚀 原生零空转配置已同步</b>：刷新游戏页面后，后台闪光全页扫描与天气粒子循环将彻底归零。</p>':''}
+    ${r.nativePerfRestartHint?'<p>已调整游戏画面设置。刷新游戏后，天气和闪光等装饰会关闭。</p>':''}
+    ${r.nativePerfNote?'<p>'+esc(r.nativePerfNote)+'</p>':''}
+    ${window.parent!==window&&window.PCP_TK&&r.boost&&r.mode!=='full'&&!r.paused?
+      '<p><button type="button" data-native-decor884="'+(r.nativePerfSynced?'0':'1')+'">'+(r.nativePerfSynced?'恢复游戏装饰':'同时关闭游戏装饰')+'</button> 会修改游戏里的天气、闪光、背景、玻璃和横幅设置。暂停或关闭加速时恢复，保留手动更改。</p>':''}
     ${selfCheckLine558()}
     <small>在「显示与性能」里调整渲染模式与游戏加速。已处理 ${+r.lazyImgs||0} 张图、已作用域化 ${+r.scopedRules||0} 条样式、已跳过 ${+r.hud||0} 次重复绘制。锁闪和队伍校验照常运行，绝不修改存档或游戏时钟。</small></details>`;
 }
 pcpAppBus588.on(document,'click',e=>{
+  const decor=e.target.closest?.('[data-native-decor884]');
+  if(decor&&window.parent!==window&&window.PCP_TK&&SNAP){
+    window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action:'decor884',on:decor.dataset.nativeDecor884==='1',owner:owner7()},'https://pokecatch-online.app');
+    return;
+  }
   if(e.target.closest?.('[data-selfcheck558]')){
     lastSelfCheck558='复核于 '+PCR.HM(Date.now());
     if(window.parent!==window&&window.PCP_TK&&SNAP)

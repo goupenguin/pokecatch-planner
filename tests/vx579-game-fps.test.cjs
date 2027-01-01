@@ -64,7 +64,10 @@ const gameSrc = fs.readFileSync(path.join(ROOT, 'chrome/game.js'), 'utf8');
   assert.equal(patched.evo, false);
   assert.equal(patched.alive, true);
   assert.equal(patched.sleep, 300000);
-  assert.equal(store.get('pcp-perf-backup579'), original);
+  const backup=JSON.parse(store.get('pcp-perf-backup579'));
+  assert.equal(backup.pcpDecor,2);
+  assert.equal(backup.before,original);
+  assert.equal(backup.applied,store.get('pokecatch-perf'));
 
   // Idempotent second call: no redundant change
   const r2 = sync(true);
@@ -82,7 +85,7 @@ const gameSrc = fs.readFileSync(path.join(ROOT, 'chrome/game.js'), 'utf8');
   store.clear();
   const r4 = sync(true);
   assert.equal(r4.synced, true);
-  assert.equal(store.get('pcp-perf-backup579'), '__ABSENT__');
+  assert.equal(JSON.parse(store.get('pcp-perf-backup579')).before,null);
   const r5 = sync(false);
   assert.equal(r5.restored, true);
   assert.equal(store.has('pokecatch-perf'), false);
@@ -168,6 +171,7 @@ const gameSrc = fs.readFileSync(path.join(ROOT, 'chrome/game.js'), 'utf8');
   });
 
   // Style rules include containment & non-VGrid large lists & pokedex
+  assert.equal(store.has('pokecatch-perf'),false,'page acceleration alone cannot change native settings');
   assert.ok(injectedStyle && injectedStyle.textContent.includes('#battle-log'), 'battle-log containment injected');
   assert.ok(injectedStyle.textContent.includes('#dex-regions .dex-cell'), 'dex-cell content-visibility injected');
   assert.ok(injectedStyle.textContent.includes('.bag-grid .bag-cell'), 'bag-cell content-visibility injected');

@@ -984,7 +984,7 @@ function boostText837(boostOn,h74){
   return boostOn
     ? (h74?.nativePerfRestartHint
         ? '已开启。刷新游戏后，后台将暂停闪光扫描特效和天气动画。'
-        : '优先显示屏幕内的内容，减少战斗重绘和后台动画。')
+        : h74?.nativePerfSynced?'已按你的选择关闭游戏装饰。':'加速只调整当前页面，不会自动改游戏设置。')
     : '已关闭，使用游戏默认显示。';
 }
 // Readbacks may arrive after a tap. Never replace an open diagnostic,
