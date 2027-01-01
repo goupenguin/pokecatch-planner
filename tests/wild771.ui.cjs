@@ -4,6 +4,101 @@ const assert = require('node:assert/strict');
 const pw = require(process.env.PCP_PLAYWRIGHT || 'playwright');
 const openWild = require('./wild690.ui.cjs');
 const engine = process.env.ENGINE407 || 'chromium';
+// Count actual panel rebuilds, writes and worker requests without modifying the source under test.
+async function checkSync(browser) {
+  const {page,fixture,tap,loc,errors}=await openWild(browser,390,844);
+  try {
+    await fixture('new');await tap('[data-t=wild]:visible');await loc('.ws-lead').waitFor();
+    await page.evaluate(()=>{
+      const uses=PCP.wildUses690,post=Worker.prototype.postMessage;
+      window.reset872=()=>window.work872={panels:0,writes:0,shiny:0,ordinary:0};
+      reset872();
+      PCP.wildUses690=(...args)=>{work872.panels++;return uses(...args)};
+      Worker.prototype.postMessage=function(m,...args){
+        if(m?.t==='wildFind842')work872.shiny++;
+        if(m?.t==='ordinary506'){
+          work872.ordinary++;
+          if(window.hold872){
+            window.hold872=false;window.pending872=()=>post.call(this,m,...args);return;
+          }
+        }
+        return post.call(this,m,...args);
+      };
+      for(const method of ['setItem','removeItem']){
+        const original=Storage.prototype[method];
+        Storage.prototype[method]=function(k,...args){
+          if(k.startsWith('pcp-wild-lock')){
+            work872.writes++;
+            if(k===window.fail872){window.fail872=null;throw Error('synthetic storage failure')}
+          }
+          return original.call(this,k,...args);
+        };
+      }
+      window.queue872=()=>JSON.parse(localStorage.getItem('pcp-wild-lock-queue'));
+      window.receive872=(data,source=window)=>dispatchEvent(new MessageEvent('message',{source,data:structuredClone(data)}));
+      window.round872=(queue,msg='沿当前路线继续')=>{
+        const lock=queue.items[0]||null;
+        receive872({pcp:'wild-lock-sync',queue,lock,msg});
+        receive872({pcp:'wild-lock-status',queue,done:!lock,msg});
+        for(const f of storageListeners690)f({pcpWildLockQueue:{newValue:structuredClone(queue)}},'local');
+      };
+      window.repeat872=async()=>{
+        const q=queue872();
+        reset872();let ms=0;
+        for(let i=0;i<20;i++){
+          const start=performance.now();round872(q);ms+=performance.now()-start;
+          await new Promise(r=>setTimeout(r,30));
+        }
+        return {ms};
+      };
+    });
+    const search=loc('#wild-search'),result=loc('[data-result842="322"]');
+    await page.evaluate(()=>{window.hold872=true});
+    await tap('[data-normal506=open]');
+    await page.waitForFunction(()=>!!window.pending872);
+    await page.evaluate(()=>{round872(queue872());pending872()});
+    await loc('#ordinary506 .ordinary-wait').waitFor({state:'detached'});
+    const ordinary=await page.locator('[data-normal506=book]:enabled').count();
+    await tap('[data-normal506=open]');
+    await loc('#query506').waitFor({state:'detached'});
+    await search.fill('喷火驼');await result.waitFor();
+    await search.evaluate(n=>{n.focus();n.setSelectionRange(1,2)});
+    const button=await loc('[data-book842]').elementHandle();
+    const empty=await page.evaluate(()=>repeat872());
+    const focus=await search.evaluate(n=>[document.activeElement===n,n.selectionStart,n.selectionEnd]);
+    await search.press('Enter');await result.waitFor();await page.waitForTimeout(130);
+    const emptyWork=await page.evaluate(()=>({...work872})),same=await button.evaluate(n=>n.isConnected);
+    await tap('[data-book842]');await loc('.wq-row.active').waitFor();
+    const booked=await page.evaluate(()=>queue872());
+    assert.equal(booked.items[0].formId,322);
+    await page.evaluate(()=>round872(queue872()));await page.waitForTimeout(180);
+    const active=await page.evaluate(()=>repeat872());
+    const activeWork=await page.evaluate(()=>({...work872}));
+    await page.evaluate(()=>receive872({pcp:'wild-lock-status',queue:queue872(),msg:'准备切换章节'}));
+    await page.waitForTimeout(170);
+    const status=await loc('[data-wlock-status]').textContent();
+    await page.evaluate(()=>reset872());
+    await search.evaluate(n=>{
+      n.value='大钳蟹';
+      n.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+    });
+    await page.waitForTimeout(420);
+    const composing=await page.evaluate(()=>work872.shiny);
+    await search.evaluate(n=>n.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true})));
+    await loc('[data-result842]').waitFor();
+    const after=await page.evaluate(()=>work872.shiny);
+    console.log('SYNC',engine,JSON.stringify({ordinary,empty,emptyWork,focus,same,active,activeWork,status,composing,after}));
+    const zero={panels:0,writes:0,shiny:0,ordinary:0};
+    assert(ordinary,'unchanged messages invalidated an ordinary search in progress');
+    assert.deepEqual(emptyWork,zero,'unchanged empty queue');
+    assert.deepEqual(activeWork,zero,'unchanged active queue');
+    assert.deepEqual(focus,[true,1,2]);assert(same,'search button replaced');
+    assert.equal(status,'准备切换章节');
+    assert.deepEqual([composing,after],[0,1],'wait for completed IME input');
+    assert.equal(await page.evaluate(()=>saveWrites),0);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close()}
+}
 async function check(browser, w, h) {
   const {page, fixture, tap, loc, errors} = await openWild(browser,w,h);
   try {
@@ -59,6 +154,6 @@ async function check(browser, w, h) {
 }
 (async()=>{
   const browser=await pw[engine].launch({headless:true});
-  try { for(const [w,h] of [[390,844],[820,1180],[1280,800]]) await check(browser,w,h); }
+  try { await checkSync(browser); for(const [w,h] of [[390,844],[820,1180],[1280,800]]) await check(browser,w,h); }
   finally { await browser.close(); }
 })().catch(e=>{ console.error(e);process.exitCode=1; });
