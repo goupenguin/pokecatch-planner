@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UX849|闪光狙击 接着预约 自选 暂停 异色优先|chrome/app.js chrome/core.js|tests/wild849.ui.cjs QA-UX849.md|
 |SAFE848|UGFIX82 地下 参战名单 取消 派遣 好友撤回 迟到回执 联盟 每日团战 培养 规则 缓存 选测|chrome/ug-batch.js chrome/game.js chrome/compute.js chrome/calc.js chrome/grad-view403.js chrome/view140.js scripts/qa-scope848.cjs|tests/ug-batch848.test.cjs tests/ug-turbo566.ui.cjs tests/ug689-dispatch.ui.cjs tests/league848.test.cjs tests/opt640-view-cache.test.cjs tests/qa-scope848.test.cjs QA-SAFE848.md|
 |UX847|按住刷新 误触 游戏城 钱包 切页 地下 拖队|chrome/app.js|tests/hold847.ui.cjs tests/under440.ui.cjs tests/drag713-refresh.ui.cjs tests/trade844.ui.cjs QA-UX847.md|
 |REL90|6.5.90 静默 预热 投球 时间 保底 挂单 地下|chrome/game.js chrome/idle416.js chrome/grad-view403.js chrome/core.js chrome/compute.js|tests/boss845.ui.cjs tests/silent843.ui.cjs tests/trade844.ui.cjs tests/ug535-output.test.cjs QA-REL90.md|

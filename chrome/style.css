@@ -2677,6 +2677,12 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #wildcard #wild-results .switch105{margin:4px 0 0}
 #wildcard .ws-board-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px;font-size:12px;line-height:1.4;color:#afc0d9;margin:2px 0}
 #wildcard .ws-board-head b{color:#dfebff}
+#wildcard .ws-follow{display:flex;align-items:center;gap:6px;padding:7px 0;line-height:1.4;font-size:13px}
+#wildcard .ws-follow>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#wildcard .ws-follow small{display:block;font-size:12px;color:#abcede}
+#wildcard .ws-follow img{width:32px;height:32px;object-fit:contain}
+#main #wildcard .ws-follow button{padding:6px 10px;min-width:44px;min-height:44px}
+#main #wildcard .ws-follow [data-wq-add]{max-width:39%;background:#ffce43;color:#30210a;border-color:#ffdb73;font-weight:700;overflow-wrap:anywhere}
 #wildcard .ws-kicker{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;margin:0 0 4px}
 #wildcard .ws-kicker .ws-overview{font-weight:400;font-size:12px;margin:0}
 #wildcard .ws-browsing .ws-board{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -2702,7 +2708,7 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #wildcard .ws-board [data-state=free] .ws-state{color:#87e7d6}
 @container (max-width:1000px){
   #wildcard .ws-board{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-  #wildcard .ws-board button{grid-template-columns:80px minmax(0,1fr) 62px;min-height:50px;padding:4px 5px;text-align:left}
+  #wildcard .ws-board button{grid-template-columns:80px minmax(0,1fr) max-content;min-height:50px;padding:4px 5px;text-align:left}
   #wildcard .ws-samples{display:flex;gap:6px;min-height:32px}
   #wildcard .ws-state{text-align:right}
   #wildcard .ws-board .ws-date{gap:0}
