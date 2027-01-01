@@ -2895,7 +2895,7 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 }
 @container (max-width:360px){
   #wildcard [data-ws-preview] img{width:24px;height:24px}
-  #wildcard .ws-board button{grid-template-columns:61px minmax(0,1fr) 59px}
+  #wildcard .ws-board button{grid-template-columns:61px minmax(0,1fr) minmax(59px,max-content)}
   #wildcard .ws-board .ws-date small{font-size:11px}
 }
 #wildcard :is(.ws-period,.ws-quick) button[aria-pressed=true]{background:#214a4c;color:#b3ffe7;border-color:#50c8ad}
