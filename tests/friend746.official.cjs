@@ -25,7 +25,9 @@ const Game={S:{trainer:{id:'fixture-746',since:30},eventTeams:{}},time:()=>time,
   DEX:require('../chrome/data/species.json').sp,isLegend:id=>id===150,regionOfDex:()=> 'kanto',regionDone:()=>!closed};
 const t={Game,CONFIG:{FRIENDS,MAX_LEVEL:100,SHINY_DEX:{MAX:.2}},Cloud:{user:{},friends:{loaded:true,list:[a,b]}},
   STORY:{REGIONS:[{key:'kanto',name:'kanto'}]},UI:{esc:String,toast(){}},LegendZones:{get:id=>({wb:id===493})}};
-const env=vm.createContext({[build.name]:t,t,e:x=>x,Yn:()=>{},Kn:()=>{}});
+// Pinned 0.6.41 renames the local game alias and the encounter variable.
+const root=src.slice(start,lend).match(/const [\w$]+=([\w$]+)\.Game,/)[1];
+const env=vm.createContext({[build.name]:t,[root]:t,t,e:x=>x,Yn:()=>{},Kn:()=>{},Un:()=>{}});
 vm.runInContext(src.slice(start,end+3),env);
 const L=t.FriendLend,F=t.FriendGifts;
 assert.equal(L.MAX,3);assert.equal(L.total(a),79);assert.equal(F.level(79),3);
@@ -33,9 +35,9 @@ const [a1,a2,a3,b1,b2,b3]=L.offers();
 Game.getMon=id=>L.mon(id);
 closed=true;assert(L.lock(a1));assert(L.hereLock('kanto'));closed=false;
 assert.equal(L.lock(a1),null);
-const zone=src.match(/R\.zone&&([\w$]+)\?\.success&&!t\.LegendZones\.get\(R\.zone\)\?\.wb&&t\.FriendLend\?\.step\(`zone:\$\{R\.zone\}`,([\w$]+)\)/);
-assert(zone);
-const settle=vm.runInContext('((R,'+zone[1]+','+zone[2]+')=>'+zone[0]+')',env);
+const zone=src.match(/([\w$]+)\.zone&&([\w$]+)\?\.success&&!([\w$]+)\.LegendZones\.get\(\1\.zone\)\?\.wb&&\3\.FriendLend\?\.step\(`zone:\$\{\1\.zone\}`,([\w$]+)\)/);
+assert(zone);assert.equal(zone[3],root);
+const settle=vm.runInContext('((' +[zone[1],zone[2],zone[4]].join(',')+')=>'+zone[0]+')',env);
 assert(!settle({zone:145},{success:false},[a1]));
 assert(!settle({zone:493},{success:true},[a1]));
 assert(!settle({zone:145},{success:true},[]));
@@ -55,10 +57,10 @@ assert(L.away(b2));assert(!L.under(b2));assert.equal(L.total(b),11);
 assert(!L.raid([]));assert(!L.raid(['missing']));assert.equal(L.st().raid,0);
 assert(L.raid([a.uid,a.uid,b.uid]));assert.equal(L.total(a),83);assert.equal(L.total(b),12);
 assert(!L.raid([b.uid]));assert.equal(L.st().raid,1);
-assert.match(src,/\.raid&&\w+\?\.success&&!\w+\.event\.fete&&t\.FriendLend\?\.raid\(/);
-assert.match(src,/\.lent&&\w+&&t\.FriendLend\?\.under\(/);
-assert.match(src,/t\.FriendLend&&!\w+\.wb&&\(\w+\.dataset\.lzChroma\|\|!\w+\(\)\.eliteReplay\(/);
-for(const suffix of ['6','7','${R.elite}'])assert(src.includes('FriendLend?.step(`elite:${R.zone}:'+suffix+'`,'+zone[2]+')'));
+assert.match(src,/\.raid&&\w+\?\.success&&!\w+\.event\.fete&&[\w$]+\.FriendLend\?\.raid\(/);
+assert.match(src,/\.lent&&\w+&&[\w$]+\.FriendLend\?\.under\(/);
+assert.match(src,/[\w$]+\.FriendLend&&!\w+\.wb&&\(\w+\.dataset\.lzChroma\|\|!\w+\(\)\.eliteReplay\(/);
+for(const suffix of ['6','7','${'+zone[1]+'.elite}'])assert(src.includes('FriendLend?.step(`elite:${'+zone[1]+'.zone}:'+suffix+'`,'+zone[4]+')'));
 const owner=PCP.ugOwner({seed:Game.S.trainer});
 function planner(){
   const before=JSON.stringify(Game.S);

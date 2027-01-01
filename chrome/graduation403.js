@@ -232,7 +232,7 @@ function blocReplay600(job,D,B){
     lastBloc600={frame,data:D.bloc,moves:D.moves,battles:D.bloc._bmv,plan:B.plan,units:new Map(),scores:new Map()};
   return lastBloc600;
 }
-function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null}){
+function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null,worldOffset=0}){
   const memo=new Map(),templates=new Map(),ids=new Map();
   const steps=B.steps(day.taste),cap=steps.length-1;
   const prepare=team=>{
@@ -276,7 +276,7 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null}){
     let gSum=0,rbSum=0,sSum=0,stSum=0;
     for(let j=0;j<n;j++){
       dayObj575.attempt=j+used+1;
-      const r=B.plan(team,dayObj575,shb,world?Math.imul(j+113,29461771)>>>0:undefined,templates,true,true);
+      const r=B.plan(team,dayObj575,shb,world?Math.imul(j+113+worldOffset,29461771)>>>0:undefined,templates,true,true);
       if(!r)return null;
       const progress=Math.min(cap,r.step+1-r.pct);
       values[j]={step:r.step,progress,got:r.got,rb:r.rb,dmg:r.dmg};
@@ -489,7 +489,8 @@ function bloc(job,D){
   if(!all.length||!day||!taste)throw Error('missing-day');
   const rank=m=>(byDamage.get(m.i)||0)*(m.s?1.2:1),sort=(a,b)=>rank(b)-rank(a);
   const refPool=all.slice().sort(sort);
-  const refKey=(snap.client640?'640:'+(snap.god736?.mastered||[]).join()+':':'')+boss+'|'+taste+'|'+Number(!!job.includeFuture)+'|'+Number(!!job.deep)+'|'+all.length+'|'+(tastes565?'eg':'sl');
+  const refKey=JSON.stringify([!!snap.client640,boss,taste,!!job.includeFuture,!!job.deep,
+    refPool.map(m=>[m.i,m.s,m.plus,m.minus,m.god736])]);
   let cachedRef=worldRef564.get(refKey),worldCount=0;
   if(!cachedRef){
     const world=blocArena({B,day:spec,shb:()=>.2,world:true,samples:job.deep?12:2});
@@ -544,6 +545,7 @@ function bloc(job,D){
   const prior=(snap.eventTeams?.bloc||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fast=(job.team||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fastValid=fast.length===10&&B.legal(fast)?fast:null;
+  const rivals=left?B.rivals846(B.references846(D.endgame565,boss),todayPool):[];
   const ranked=todayPool.slice(0,36),primary=uniq([...ranked,...prior,...(fastValid||[])]);
   // Only the overnight worker can offer a previous result. Rank the entire
   // live pool first. Include the ordered search inputs AND every training
@@ -554,13 +556,17 @@ function bloc(job,D){
       snap.seed,snap.client640,snap.god736,snap.dexShiny,snap.dexCaught,snap.bossNight,snap.bossWeather,
       snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,snap.bloc?.runs,snap.bloc?.played,
       snap.bloc?.last,snap.eventTeams?.bloc,snap.under?.slots?.map(x=>x.mons),
-      job.picks,job.includeFuture,job.deep,ranked,prior,fastValid,refPool.map(key),allRows,win,worldCount]));
+      job.picks,job.includeFuture,job.deep,ranked,prior,fastValid,rivals,refPool.map(key),allRows,win,worldCount]));
     if(memo.key===memo.previous)return {kind:'bloc',reused752:true,sources:[],rows:[]};
   }
   const a=blocArena({B,day:spec,shb,used,left:Math.max(1,left),replay:blocReplay600(job,D,B)});
   const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:10,box689}):null;
   const start=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean))[0];
   let base=a.search(primary,start,[],{rounds:1,width:12});
+  for(const t of rivals){
+    const v=a.evaluate(t);
+    if(better(v,base))base=v;
+  }
   const sources=board.map(x=>brief(x,egIdx));
   if(!base||!left)return {kind:'bloc',left,reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:[],joint:[],route:[],unavailable:!base};
   

@@ -38,12 +38,18 @@ async function run(engine){
     await page.goto('http://localhost/planner.html');
     await page.waitForFunction(()=>window.PCP_APP?.data()?.endgame565&&PCP_APP.data().moves);
     await page.evaluate(async source=>{
-      const D=PCP_APP.data(),day=PCP.ugDate(),pairs=[...D.endgame565.candy.rock,[383,1],[483,0],[652,1],[74481,1],[250,1]];
+      const D=PCP_APP.data(),day=PCP.ugDate(),team=D.endgame565.candy.rock;
+      // A graduate can also be one of the reserves after a table update.
+      const pairs=[...team,...[[383,1],[483,0],[652,1],[74481,1],[250,1],[530,1]]
+        .filter(([id,s])=>!team.some(([i,c])=>i===id&&c===s))];
       const mons=pairs.map(([id,sh],i)=>{
         const [plus,h]=D.endgame565.tastes[id]||['atk','spa'];
         return {uid:'slot'+i,id,level:100,rank:5,shiny:!!sh,xp:0,taste:{h,up:{[plus]:25},sw:{},n:25}};
       });
-      const old=[6,3,2,1,4,7].map(i=>mons[i].uid);
+      const order=[3,2,1,4,0,5],available=pairs.map(([i,s],j)=>({i,s,u:mons[j].uid}));
+      const saved=available.slice(6).flatMap(m=>order.map((_,j)=>order.map(i=>available[i]).with(j,m))).find(t=>PCF.legal(t));
+      if(!saved)throw Error('fixture must contain a distinct legal saved lineup');
+      const old=saved.map(m=>m.u);
       const raw={trainer:{id:654,since:1},lastTick:Date.now(),autoSwitch:true,mons,team:mons.slice(0,6).map(m=>m.uid),
         adv:{chapter:83,unlocked:101,badges:['Maître Hoenn','Maître Kalos']},travel:{to:['johto','hoenn','sinnoh','unova','kalos']},
         candy:{played:day,runs:0},eventTeams:{candy:old},items:{},under:{day,sent:0,used:{},slots:[],gems:{}},updatedAt:Date.now()};

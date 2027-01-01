@@ -37,6 +37,28 @@ B.legal=team=>{
 // 0.4.23 方块线：游戏选队框只从 S.mons 里挑（U().allowed 只排除连动存档另一边），培育屋和地下打工里的不在 S.mons，不能上；糖果工厂进行中的本体仍在 S.mons，可以上
 B.available453=m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy')&&!String(m.u).startsWith('f:');
 B.pool=mons=>(mons||[]).filter(B.available453);
+// Send at most four ordered rosters to the worker. The catalog contains no
+// usable player IDs. Each entry has to resolve to a real available individual.
+B.references846=(eg,boss)=>{
+  const refs=new Map();
+  for(const tier of [eg,eg?.allMega]){
+    for(const team of [tier?.bloc?.[boss],tier?.proof846?.bloc?.[boss]?.alternative]){
+      if(team?.length===10)refs.set(JSON.stringify(team),team);
+    }
+  }
+  return [...refs.values()];
+};
+B.rivals846=(refs,ranked)=>{
+  if(!refs?.length)return [];
+  const wanted=new Map();
+  for(const team of refs)for(const [i,s] of team)wanted.set(i*2+s,null);
+  for(const row of ranked){
+    const m=row.m||row,k=m.i*2+Number(!!m.s);
+    if(wanted.get(k)===null&&m.u!=null&&B.available453(m))wanted.set(k,m);
+  }
+  return refs.map(team=>team.map(([i,s])=>wanted.get(i*2+s)))
+    .filter(team=>team.length===10&&team.every(Boolean)&&B.legal(team));
+};
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
 B.ITEM=K581?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
 const stages=new Map(),searches689=new Map(),boxes739=new Map();
@@ -360,7 +382,7 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   // not monster references, and keep separate slots for current/returning.
   let boxKey;
   if(o.today&&o.owner&&!o.rankOnly&&!o.box689){
-    boxKey=JSON.stringify([o.owner,o.today,o.attempt??1,boss,taste,o.cand||20,mons.map(m=>{
+    boxKey=JSON.stringify([o.owner,o.today,o.attempt??1,boss,taste,o.cand||20,o.refs846,mons.map(m=>{
       const t=m.taste,u=t?.up;
       return [m.u,m.i,m.l,m.r,m.b,!!m.s,modern736&&m.god736,m.s&&X.sp[m.i]?shb(m):0,
         t?.h,u?.atk||0,u?.def||0,u?.spa||0,u?.spd||0,u?.spe||0];
@@ -394,11 +416,14 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   // this search. If the box changed outside that boundary, a shortlist hit
   // still avoids replaying the winning team.
   const extended=!!o.today&&cand.length===14&&team.length===size;
+  const rivals=o.today?B.rivals846(o.refs846,sc):[];
   let key689,short689,partial689=false;
   if(o.today&&o.owner){
     short689=extended?sc.slice(0,32).map(x=>x.m):cand.slice();
     for(const m of team)if(!short689.includes(m))short689.push(m);
+    for(const t of rivals)for(const m of t)if(!short689.includes(m))short689.push(m);
     key689=JSON.stringify([o.owner,o.today,o.attempt??1,boss,taste,cand.length,extended,
+      rivals.map(t=>t.map(m=>short689.indexOf(m))),
       team.map(m=>short689.indexOf(m)),short689.map(m=>{
         const c=prepared.get(m);
         return [m.u,m.i,!!m.s,c.L,c.st,c.max,c.mv,c.stab];
@@ -452,6 +477,12 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
       if(e.message!=='timeout')throw e;
       partial689=true;team=fallback;best=baseline;
     }
+  }
+  // Compare complete teams after the normal search so a catalog candidate
+  // cannot displace the original result unless it actually performs better.
+  if(!partial689)for(const t of rivals){
+    const v=score(t);
+    if(v>best+1e-9){best=v;team=t}
   }
   // The winning ordered team was already played with this day and attempt.
   const res=o.today?scores.get(team.map(m=>ids.get(m)).join(',')):B.spread(team,boss,taste,shb,o.final||24);

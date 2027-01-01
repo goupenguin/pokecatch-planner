@@ -28,12 +28,13 @@ for(const i of [...regular,...raids]){
 }
 for(const all of [false,true]){
   for(const i of [493,49301,49317,90125])assert(!G.open408({i,s:1},whole,all));
+  for(const i of [493,49301,49317])assert(G.open408({i,s:1},whole,all,{client640:true}));
   for(const i of [90025,90225])assert(!G.open408({i,s:0},whole,all));
   const tier=all?eg.allMega:eg;
   const keys=new Set(tier.cores.map(([i,s])=>i+':'+s));
   assert.equal(keys.size,tier.cores.length);
   for(const [i,s,plus,minus] of tier.cores){
-    assert(G.open408({i,s},whole,all));
+    assert(G.open408({i,s},whole,all,{client640:true}));
     assert.deepEqual([plus,minus],eg.tastes[i]);
   }
   for(const [mode,n,size] of [['candy',18,6],['bloc',16,10],['ug',12,3]]){
@@ -99,7 +100,7 @@ async function ui(launcher){
       await page.evaluate(({D,snap,legacy})=>{
         if(legacy)delete D.endgame565.allMega;
         const box=document.getElementById('endgame565-card');
-        const api={todayCandy:'ghost',modeSummaries:{tower:{winsNeeded:4,nextTier:'S'}}};
+        const api={todayCandy:'electric',modeSummaries:{tower:{winsNeeded:4,nextTier:'S'}}};
         PCEndgameView565.render(box,snap,D,api);
         PCEndgameView565.render(box,snap,D,api);
       },{D,snap:both,legacy});
@@ -134,7 +135,20 @@ async function ui(launcher){
         assert.deepEqual(rows,tier.cores.map(([i,s])=>[i+':'+s,regular.includes(i)||raids.includes(i)?'MEGA':'']));
         await hub.getByRole('button',{name:/各玩法最强队/}).click();
         await check(scope);
-        assert(await hub.locator('.eg565-team-grid .eg610-mega:visible').count()>0);
+        const electric=hub.locator('[data-proof846=electric]');
+        await electric.scrollIntoViewIfNeeded();
+        assert.equal(await hub.locator('[data-proof846]').count(),18);
+        assert((await electric.innerText()).includes(tier.proof846.candy.electric.best[1].toFixed(2)+' 层'));
+        assert.match(await electric.innerText(),/640 趟.*带 Mega.*无 Mega/s);
+        assert.equal(await hub.locator('.eg565-team-grid .eg610-mega:visible').count(),1);
+        if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,
+          'team846-'+launcher.name()+'-'+scope+'-'+width+'.png')});
+        const grass=hub.locator('[data-proof846=grass]');
+        if(scope==='open')assert.match(await grass.textContent(),/无 Mega 平均 .*带 Mega 平均/);
+        await hub.getByRole('button',{name:/宝可方块 · 16/}).click();
+        assert.equal(await hub.locator('[data-proof846]').count(),16);
+        assert.match(await hub.locator('[data-proof846]').first().textContent(),/1536 趟.* 块/);
+        await hub.getByRole('button',{name:/糖果工厂 · 18/}).click();
         await hub.getByRole('button',{name:/全部核心/}).click();
       }
       assert.equal(await page.evaluate(()=>localStorage.getItem('pcp-eg-scope610')),'allMega');

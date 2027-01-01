@@ -15,11 +15,11 @@ assert.equal(Object.keys(eg.bloc).length,16,'all 16 pokeblock bosses');
 assert.equal(Object.keys(eg.ug).length,12,'all 12 underground biomes');
 for(const [type,team] of Object.entries(eg.candy)){
   assert.equal(team.length,6,'candy '+type+' has 6 mons');
-  for(const [id,s] of team)assert(G.open408({i:id,s},D.whole403),'candy open '+id+':'+s);
+  for(const [id,s] of team)assert(G.open408({i:id,s},D.whole403,false,{client640:true}),'candy open '+id+':'+s);
 }
 for(const [boss,team] of Object.entries(eg.bloc)){
   assert.equal(team.length,10,'bloc '+boss+' has 10 mons');
-  for(const [id,s] of team)assert(G.open408({i:id,s},D.whole403),'bloc open '+id+':'+s);
+  for(const [id,s] of team)assert(G.open408({i:id,s},D.whole403,false,{client640:true}),'bloc open '+id+':'+s);
 }
 assert(eg.cores.length>=80,'global endgame core roster populated');
 

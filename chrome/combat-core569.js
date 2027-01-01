@@ -181,6 +181,35 @@
     return true;
   }
 
+  // A Mega and its own base can occupy different positions in the old
+  // roster. Change the blocked slots together, never an intermediate team.
+  function megaSwaps846(team, candidate, reserves, legal, visit) {
+    if (!EV_MEGA.has(candidate.i) || team.includes(candidate)) return;
+    const slots = [];
+    for (let j = 0; j < team.length; j++) if (!legal([candidate, team[j]])) slots.push(j);
+    if (!slots.length) {
+      for (let j = 0; j < team.length; j++) {
+        const t = team.slice(); t[j] = candidate;
+        if (legal(t)) visit(t);
+      }
+      return;
+    }
+    const kept = team.filter((m, i) => !slots.includes(i));
+    kept.push(candidate);
+    const fill = [];
+    for (const m of reserves) {
+      if (kept.length === team.length) break;
+      if (!kept.includes(m) && legal([...kept, m])) { kept.push(m); fill.push(m) }
+    }
+    if (kept.length !== team.length) return;
+    for (const slot of slots) {
+      const t = team.slice();
+      let n = 0;
+      for (const j of slots) t[j] = j === slot ? candidate : fill[n++];
+      if (legal(t)) visit(t);
+    }
+  }
+
   function fnv1a(s) {
     let h = 2166136261;
     for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -638,6 +667,7 @@
     evKey,
     evKeyNum,
     evLegal,
+    megaSwaps846,
     fnv1a,
     pmRng,
     tasteCurve,

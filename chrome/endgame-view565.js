@@ -159,12 +159,13 @@ function chip(parent,i,s,nm,size=38){
   if(s)el(shell,'✦','position:absolute;top:-5px;right:-3px;font:700 13px system-ui;color:#ffdb60;text-shadow:0 0 4px #261d09','span');
   return shell;
 }
+function isMega565(D,i){
+  // The alternate sizes of Pumpkaboo/Gourgeist and Hoopa Unbound also set m.
+  const sp=D.species?.sp?.[i];
+  return i>=70000&&i<80000&&sp?.m&&(sp.b==null||sp.b===Math.floor((i-70000)/10));
+}
 function megaBadge(D,label,i){
-    // The alternate sizes of Pumpkaboo/Gourgeist and Hoopa Unbound also set m.
-    const sp=D.species?.sp?.[i];
-    if(i>=70000&&i<80000&&sp?.m&&(sp.b==null||sp.b===Math.floor((i-70000)/10))){
-      el(label,'MEGA','','span').className='eg610-mega';
-    }
+  if(isMega565(D,i))el(label,'MEGA','','span').className='eg610-mega';
 }
 
 function exclusiveUg(eg){
@@ -798,6 +799,16 @@ function render(box,snap,D,api={}){
           el(target,'查看长期毕业队 · '+doneN+'/6 已毕业',soft+';cursor:pointer;padding:6px 0','summary');
           if(!lineup)target.open=true;
         }
+      }
+      const proof=eg.proof846?.[teamKind]?.[g.id],samples=D.endgame565.samples846?.[teamKind];
+      if(proof&&samples){
+        const candy=teamKind==='candy',hasMega=g.team.some(([i])=>isMega565(D,i));
+        const value=r=>r[candy?1:0].toFixed(2)+(candy?' 层':' 块');
+        const tag=has=>has?'带 Mega':'无 Mega';
+        const intro=candy?'按糖果收益选队':'六种口味等权';
+        const note=el(target,'满培养模拟 '+samples+' 趟 · '+intro,soft+';margin-top:5px;line-height:1.55');
+        el(note,tag(hasMega)+' 平均 '+value(proof.best)+'　'+tag(!hasMega)+' 平均 '+value(proof.other));
+        note.dataset.proof846=g.id;
       }
       const grid=el(target,'','');
       grid.className='eg565-team-grid';
