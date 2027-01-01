@@ -4,7 +4,7 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright'),engine=process.env.
 const shots=process.env.PCP_SHOTS;
 const source=fs.readFileSync('chrome/app.js','utf8')
  .replace('function render(){','function render(){window.paints506=(window.paints506||0)+1;');
-const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={fixture:(id,disabled=false)=>{
+const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={samePanelNode638,sprImg,fixture:(id,disabled=false)=>{
  const s=PCP.slim({trainer:{id,since:11},mons:[],team:[],dex:{25:{caught:1},1:{caught:1},7:{caught:1},10:{caught:1}},wildN:32000,
   adv:{chapter:0,unlocked:101,badges:{},capture:{on:!disabled,shiny:true,target:'new'},gifts:{},nodes:[{name:'Route 1',type:'wild'}]}});
  TAB='wild';MAINHTML=null;huntByPeriod=true;huntOpen=true;guide105=false;wildEdit=null;
@@ -88,6 +88,19 @@ async function run(browser,width,height){
   assert(target);
   const layout=await page.locator('#ordinary506').evaluate(x=>[x.scrollWidth,x.clientWidth,x.querySelector('[data-normal506=book]').getBoundingClientRect().right]);
   assert(layout[0]<=layout[1]+2&&layout[2]<=width,JSON.stringify(layout));
+  if(width===390){
+    const img=button.locator('xpath=ancestor::article[1]').locator('img').first();
+    await page.waitForFunction(()=>document.querySelector('#ordinary506 [data-normal-id] img')?.classList.contains('x'));
+    const samples=await img.evaluate((el,id)=>{
+      const {samePanelNode638:equal,sprImg}=PCP_APP,t=document.createElement('template');
+      const same=(form,shiny,extra='')=>{
+        t.innerHTML='<span class="ws-face" data-number="'+el.parentNode.dataset.number+'" aria-hidden="true">'+sprImg(form,shiny,'sm')+extra+'</span>';
+        return equal(el.parentNode,t.content.firstElementChild);
+      };
+      return [same(id,false),same(id,true),same(id+1,false),same(id,false,'已变化')];
+    },+target);
+    assert.deepEqual(samples,[true,false,false,false],'only the same fallback may stay attached');
+  }
   await shot('open');await direct(true);
   await page.waitForFunction(()=>PCP_APP.view506().q.length===1);
   const q=(await state()).q;assert.equal(q[0][1],+target);assert.equal(q[0][2],'new');

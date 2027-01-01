@@ -339,12 +339,14 @@ function sprImg(id,sh,cls){
 pcpAppBus588.on(document,'error',e=>{
   const t=e.target;
   if(!t||t.tagName!=='IMG')return;
+  t._request638??=t.outerHTML;
   updatePanelImage638(t,true,()=>{
     if(t.crossOrigin&&t.classList.contains('spr')){t.removeAttribute('crossorigin');t.src=t.src;return}
     if(t.src.includes('/shiny/')&&!t.dataset.fb){t.dataset.fb=1;t.src=t.src.replace('/shiny/','/')}
     else if(t.dataset.fbBase&&!t.dataset.fb2){t.dataset.fb2=1;t.src=t.dataset.fbBase}
     else t.classList.add('x');
   });
+  t._fallback638=t.outerHTML;
 },true);
 function member302(m){
   return m?.u!=null&&!m.theo?'role="button" tabindex="0" data-ug-member="'+esc0(m.u)+'" data-form="'+(+m.i)+'" data-sh="'+Number(!!m.s)+'"':'';
@@ -7992,9 +7994,6 @@ function refreshSnipeBook(expand=false){
     const prev=kept.get(key(node,i));
     if(node.tagName==='SUMMARY'&&prev&&prev.textContent!==node.textContent)prev.textContent=node.textContent;
     if(node.dataset.fold&&prev)node.open=prev.open;
-    // A fitted or fallback sprite can differ while the report is identical.
-    if(node.dataset.snipeRow&&prev&&node.firstElementChild?.tagName==='IMG')
-      node.firstElementChild.replaceWith(prev.firstElementChild.cloneNode(false));
     if(node.dataset.snipeRow&&prev?.querySelector('details[open]')){
       const details=node.querySelector('details');
       if(details){
@@ -8003,7 +8002,7 @@ function refreshSnipeBook(expand=false){
           details.lastElementChild.textContent=prev.querySelector('[data-copy-snipe]').textContent;
       }
     }
-    const use=prev&&(node.hasAttribute('data-snipe-sync')||prev.isEqualNode(node))?prev:node;
+    const use=prev&&(node.hasAttribute('data-snipe-sync')||samePanelNode638(prev,node))?prev:node;
     if(prev&&prev!==use){
       if(prev===cursor)cursor=use;
       prev.replaceWith(use);
@@ -8214,9 +8213,9 @@ function searchOrdinary506(mode,raw,wait=0,changed=false){
   const s=SNAP,owner=PCP.ugOwner(s),prev=ordinary506,now=Date.now();
   if(!owner||!D.wild||!D.species||TAB!=='wild'||wildEdit)return stopOrdinary506();
   const draft=String(raw||'').slice(0,40),query=draft.trim();
-  if(!changed&&prev?.owner===owner&&prev.mode===mode&&prev.query===query&&prev.snapshot===s&&
-     prev.queue===WQUEUE&&now>=prev.started&&now<prev.until&&(prev.worker||prev.finished)){
-    prev.draft=draft;return;
+  if(!changed&&prev?.owner===owner&&prev.mode===mode&&prev.query===query&&prev.queue===WQUEUE&&
+     now>=prev.started&&now<prev.until&&(prev.worker||prev.finished)&&sameWildInputs850(prev.snapshot,s)){
+    prev.snapshot=s;prev.draft=draft;return;
   }
   stopOrdinary506();
   const v=ordinary506={owner,mode,query,draft,rows:[],changed};
@@ -8236,8 +8235,10 @@ function searchOrdinary506(mode,raw,wait=0,changed=false){
     if(v!==ordinary506)return;
     v.worker?.terminate();v.worker=null;
     if(TAB!=='wild'||owner!==PCP.ugOwner(SNAP)){stopOrdinary506();return}
-    if(v.snapshot!==SNAP||v.queue!==WQUEUE||Date.now()>=v.until)v.why='进度已变化，请重新查找。';
+    const at=Date.now();
+    if(v.queue!==WQUEUE||at<v.started||at>=v.until||!sameWildInputs850(v.snapshot,SNAP))v.why='进度已变化，请重新查找。';
     else{
+      v.snapshot=SNAP;
       v.rows=result?.rows||[];v.why=result?.why;v.timed=result?.timed;
       v.finished=Number.isInteger(result?.scanned);
     }
@@ -11387,7 +11388,7 @@ function patchTradeCard759(oldEl,freshEl){
   let status=-1;
   for(let i=0;i<a.length;i++){
     if(a[i].hasAttribute('data-trade-status590')&&b[i].hasAttribute('data-trade-status590'))status=i;
-    else if(!a[i].isEqualNode(b[i]))return false;
+    else if(!samePanelNode638(a[i],b[i]))return false;
   }
   if(status>=0&&!a[status].isEqualNode(b[status]))a[status].replaceWith(b[status]);
   return true;
@@ -11658,6 +11659,16 @@ function refreshUg503(host,s){
   keepImages503(host,t.content);
   host.replaceChildren(t.content);host._ugHTML=html;
 }
+// Loading a fallback only changes the displayed sprite. Compare its exact
+// original request, including form and shiny path. Keep all real edits.
+function samePanelNode638(a,b){
+  if(a.isEqualNode(b))return true;
+  if(a.nodeType!==1||a.tagName!==b.tagName||a.childNodes.length!==b.childNodes.length)return false;
+  if(a.tagName==='IMG')return !!a._request638&&a._request638===b.outerHTML&&a._fallback638===a.outerHTML;
+  if(!a.firstElementChild||!a.querySelector('img')||!a.cloneNode(false).isEqualNode(b.cloneNode(false)))return false;
+  for(let x=a.firstChild,y=b.firstChild;x;x=x.nextSibling,y=y.nextSibling)if(!samePanelNode638(x,y))return false;
+  return true;
+}
 function keepImages503(host,fresh){
   const images=new Map();
   for(const img of host.querySelectorAll('img[src]')){
@@ -11692,7 +11703,7 @@ function keepSearch850(old,fresh,input){
         const x=prev?.[side],y=node?.[side];
         if(!node)prev.remove();
         else if(!prev)a.parentNode[side==='previousSibling'?'prepend':'append'](node);
-        else if(!prev.isEqualNode(node)){
+        else if(!samePanelNode638(prev,node)){
           if(prev.nodeType===1&&node.nodeType===1)keepImages503(prev,node);
           prev.replaceWith(node);
         }
