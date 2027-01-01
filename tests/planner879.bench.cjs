@@ -64,6 +64,16 @@ async function visit(tab){
     const timer=setTimeout(()=>{observer.disconnect();reject(Error('timeout '+tab+' '+main.innerText.slice(0,70)))},10000);
     observer.observe(main,{childList:true,attributes:true});
   });
+  if(tab==='megashiny630'){
+    delete window.guideTime879;
+    const observer=new MutationObserver(()=>{
+      if(!main.querySelector('.msg630-calc'))return;
+      observer.disconnect();
+      void main.offsetHeight;
+      window.guideTime879=performance.now()-start;
+    });
+    observer.observe(main,{childList:true,subtree:true});
+  }
   const start=performance.now();
   element.click();
   await changed;
@@ -72,10 +82,15 @@ async function visit(tab){
   if(!main.textContent.trim()||main.textContent.includes('这一页算的时候出错了'))throw Error(tab+' failed '+main.innerText.slice(0,100));
   return ms;
 }
+async function guideResult(page){
+  await page.waitForFunction(()=>window.guideTime879>0,null,{timeout:30000});
+  return page.evaluate(()=>window.guideTime879);
+}
 async function capture(page,dir,width){
   const reports=[];
   for(const tab of routes){
     const timing=await page.evaluate(visit,tab);
+    const resultMs=tab==='megashiny630'?await guideResult(page):undefined;
     await page.waitForTimeout(260);
     const snap=await page.evaluate(()=>{
       const main=document.querySelector('#main');
@@ -104,7 +119,7 @@ async function capture(page,dir,width){
     });
     assert.equal(snap.tab,tab);
     assert(!/这一页算的时候出错了/.test(snap.content),tab);
-    reports.push({...snap,timing});write(path.join(dir,width+'-pages.json'),reports);
+    reports.push({...snap,timing,resultMs});write(path.join(dir,width+'-pages.json'),reports);
     await page.screenshot({path:path.join(dir,width+'-'+tab+'.png'),animations:'disabled'});
   }
   return reports;
@@ -185,6 +200,16 @@ async function one(ext,dir,mode,[width,height],count,iteration){
       boot,startup:await metrics(cdp)};
     if(mode==='shots'||mode==='gallery'){
       trial.pages=(await capture(page,dir,width)).length;
+    }else if(mode==='guide'){
+      await page.evaluate(visit,'raids');
+      await page.waitForTimeout(250);
+      const a=await metrics(cdp);
+      const interactive=await page.evaluate(visit,'megashiny630');
+      const result=await guideResult(page);
+      const b=await metrics(cdp);
+      const plan=await page.evaluate(()=>document.querySelector('.msg630-guide article').innerText);
+      trial.guide={interactive,result,panelTask:(b.TaskDuration-a.TaskDuration)*1000,content:hash(plan)};
+      console.log('GUIDE',path.basename(dir),trial.guide);
     }else{
       // Allow index warm-ups and storage listeners to settle before measuring retained heap.
       await page.waitForTimeout(650);

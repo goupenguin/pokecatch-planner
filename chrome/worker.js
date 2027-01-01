@@ -1,6 +1,6 @@
 /* 后台计算线程：不占用界面。只读存档副本，纯计算。按任务让出时间并报告进度。 */
 importScripts(...['combat-core569.js','core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
-let marketData72,loaded=null,base=null;
+let marketData72,loaded=null,base=null,loadedData874;
 // VX590: zero-PII, zero-spam error telemetry. diag569's PCPD lives in the page and
 // is normally absent in this Web Worker, so fall back to a bounded ring of {time,
 // tag} only — never messages, stacks, saves or paths.
@@ -79,7 +79,7 @@ async function ensure(b,underground=false,boss=false,needStory=true,generation=n
   const f=boss?['species','boss','xp','taste','evo','live','bloc','moves']:underground?['species','ug','rewards',...(needStory?['story']:[]),'xp','live','taste','evo','bloc','moves']:['species','ug','rewards','boss','xp','taste','evo','live','bloc','moves','obtainable','ug-ult','farm','story'];const D={};
   const got=await Promise.all(f.map(n=>fetchJson(b+n+'.json',OPT_FILES.has(n))));
   if(generation!=null&&generation<cancelGen)return;
-  f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
+  f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);loadedData874=D;base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
 // Only interactive pickers opt in. Legacy clients still supply an absolute deadline.
 function startPicker709(m,reply){
   if(!Number.isFinite(m.budgetMs709)||m.budgetMs709<=0)return m.deadline;
@@ -89,6 +89,17 @@ function startPicker709(m,reply){
 }
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='megaGuide879'){
+    try{
+      if(!self.PCMegaShinyGuide630)importScripts((self.__PCP_BASE||'')+'mega-shiny-guide630.js');
+      const dir=m.base||((self.__PCP_BASE||'')+'data/');
+      const [,guides]=await Promise.all([ensure(dir,false,true),fetchJson(dir+'guides.json')]);
+      loadedData874.guides=guides;
+      const plan=PCMegaShinyGuide630.analyze(m.bid,m.snap,loadedData874,PCC,m.options);
+      postMessage({t:m.t,plan});
+    }catch(err){swallowWorker('mega.guide',err);postMessage({t:m.t,plan:null})}
+    return;
+  }
   if(m.t==='bossSizes667'){
     try{
       await ensure((self.__PCP_BASE||'')+'data/',false,true);

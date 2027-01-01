@@ -15,7 +15,7 @@ assert.equal(app.match(/new Worker\(/g).length,1);
 const lanes588=[...app.matchAll(/spawnWorker588\([^\n]*?,'([\w-]+)'(,true)?\)/g)];
 assert.equal(app.match(/spawnWorker588\(/g).length-1,lanes588.length);
 assert.deepEqual(lanes588.map(m=>m[1]).sort(),
-  ['bloc','boss-sizes','compare','duel','giant','invest','league','ordinary','raid','replay','skill','story','taste680','tower','trial','wild-find']);
+  ['bloc','boss-sizes','compare','duel','giant','invest','league','mega-guide','ordinary','raid','replay','skill','story','taste680','tower','trial','wild-find']);
 assert.deepEqual(lanes588.filter(m=>m[2]).map(m=>m[1]).sort(),['invest','taste680']);
 assert.equal(app.match(/spawnWorker588\('worker\.js','boss-sizes'\)/g).length,1);
 assert.match(app,/if\(ownerChanged588\)\{(?:(?!\n  \})[\s\S])*\bstopJobs588\(\)/);
