@@ -92,15 +92,7 @@ const esc0=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const BJTXT=t=>String(t??'').replace(/巴黎时间的?周二全天/g,'北京时间周二 07:00 到周三 07:00').replace(/每周二巴黎时间/g,'每周北京时间周二 07:00').replace(/巴黎时间每周五 ?18:00/g,'北京时间每周六 01:00').replace(/按巴黎时间换日/g,'按北京时间 07:00 换日').replace(/巴黎时间/g,'北京时间（冬令时晚7小时）');
 const esc=x=>esc0(BJTXT(x));
 let D={},SNAP=null,SH=null,TAB='home';
-async function retryRead(load){
-  try{return await load()}catch(_){
-    await new Promise(resolve=>setTimeout(resolve,1200));
-    return load();
-  }
-}
-// Fetch optional display indexes with the rest, but decode each at most once,
-// on the first synchronous read or in an idle slot. Combat and Home never
-// need either index. Missing/invalid optional files still mean null.
+// Optional display indexes stay encoded until the first synchronous read.
 function lazyIndex590(key,text){
   function publish(value){
     Object.defineProperty(D,key,{value,writable:true,configurable:true,enumerable:true});
@@ -112,21 +104,8 @@ function lazyIndex590(key,text){
   }});
 }
 async function loadData(){
-  await window.PCP_DATA_PROBE;
-  const BASE=window.PCP_DATA_BASE||'data/';
-  const files=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story','obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565','event-rules569'];
-  const deferred=['atlas','special'];
-  const opt=new Set(['obtainable','legplaces','ug-ult',...deferred,'whole403','endgame565','event-rules569']);
-  const aliases={'ug-ult':'ugUlt','event-rules569':'eventRules569'};
-  const got=await Promise.all(files.map(n=>{
-    const read=async()=>{
-      const r=await fetch(BASE+n+'.json',{cache:'no-cache'});
-      if(!r.ok)throw new Error('HTTP '+r.status);
-      return deferred.includes(n)&&r.text?r.text():r.json();
-    };
-    return opt.has(n)?read().catch(()=>null):retryRead(read);
-  }));
-  files.forEach((n,i)=>{if(!deferred.includes(n))D[aliases[n]||n]=got[i]});
+  const {data,indexes}=await window.PCPPanelData.take();
+  Object.assign(D,data);
   C.validateCombat(D);
   const casino=D.mega?.stones?.find(stone=>stone.k==='alakazite');
   if(casino&&window.PCP?.casinoStone)casino.src=casino.srcS=[PCP.casinoStone];
@@ -134,8 +113,7 @@ async function loadData(){
   // PCJ shares this object and calls C.setData itself. Install getters after
   // the calculator's Object.assign so it doesn't force both parses.
   if(window.PCJ)PCJ.setData(D);else C.setData(D);
-  for(const key of deferred){
-    const raw=got[files.indexOf(key)];
+  for(const [key,raw] of Object.entries(indexes)){
     if(typeof raw==='string')lazyIndex590(key,raw);else D[key]=raw;
   }
   try{
@@ -143,17 +121,6 @@ async function loadData(){
     if(D.moves&&PCB.setMoves)PCB.setMoves(D.moves);
     if(window.PCT&&D.bloc&&D.moves)PCT.set(D.bloc,D.moves,D.species,D.evo);
   }catch(e){report588('bloc.init',e)}
-  return deferred;
-}
-function warmIndexes590(keys){
-  if(!window.requestIdleCallback)return;
-  const queue=keys.slice();
-  function step(){
-    if(document.hidden||pcpAppBus588.paused)return;
-    void D[queue.shift()];
-    if(queue.length)window.requestIdleCallback(step);
-  }
-  window.requestIdleCallback(step);
 }
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 宝可方块首领：照游戏 BlocBoss.plan() 逐行算（bloc.js），10 只、150 秒，看打到第几档和打掉多少血；每天的随机种子不同，所以给 24 天的中位数
@@ -12795,10 +12762,8 @@ function progressFrames(update){
   };
 }
 (async()=>{
-  let indexes;
   try{
-    // Local extension cache I/O is independent of the static JSON files.
-    [indexes]=await Promise.all([loadData(),window.PCP_CACHE?.ready()]);
+    await Promise.all([loadData(),window.PCP_CACHE?.ready()]);
   }catch(error){
     const view=$('#main'),retry=document.createElement('button');
     view.textContent='数据加载失败 · '+error.message+' ';
@@ -12855,7 +12820,6 @@ function progressFrames(update){
   }
   showVer();if(window.PCP_ONREADY)window.PCP_ONREADY();
   if(!document.hidden)window.PCP_REFRESH?.();
-  warmIndexes590(indexes);
   pcpAppBus588.on(document,'visibilitychange',()=>{if(!document.hidden)window.PCP_REFRESH?.()});if('Notification' in window&&Notification.permission==='default'&&!/Android/i.test(navigator.userAgent)){const b=$('#notif');if(b){b.hidden=false;b.onclick=()=>Notification.requestPermission().then(()=>b.hidden=true)}}})();
 pcpAppBus588.on(document,'click',e=>{const c=e.target.closest&&e.target.closest('[data-st-jump]');if(!c||e.target.closest('[data-travel]'))return;MSEL=c.dataset.stJump;TAB='mega';render();setTimeout(()=>{const d=document.querySelector('.mdet .route')||document.querySelector('.mdet');if(d){d.scrollIntoView({block:'start'});d.classList.add('jumpflash');setTimeout(()=>d.classList.remove('jumpflash'),4200)}},80)},true);
 
@@ -12968,7 +12932,7 @@ function factoryBest(selected,day){
     if(!factoryLoading){
       factoryLoading=true;
       const loadBest=()=>fetch('data/candy-best.json').then(response=>response.json());
-      retryRead(loadBest).then(data=>{factoryData=data})
+      window.PCPPanelData.retry(loadBest).then(data=>{factoryData=data})
         .catch(()=>{factoryFailed=true}).finally(()=>{factoryLoading=false;if(TAB==='candy')render()});
     }
     return '<section class="card">正在读取 18 属性最优队…</section>';
@@ -13866,7 +13830,7 @@ function stopJobs588(){
   for(const timer of Object.values(TWST.timers))clearTimeout(timer);
   TWST.timers={};TWST.tries={};TWST.err={};
   window.PCBossCalc584?.stopSizes667?.();
-  for(const stop of [stopSkill,stopReplay,end417,stopCompare108,stopOrdinary506,
+  for(const stop of [stopSkill,stopReplay,end417,stopCompare108,stopFind842,stopOrdinary506,
                      stop89,stop7,stop313,clear184,stopTowerTrial,blocDrop,()=>investView140?.stop()]){
     try{stop()}catch(e){report588('job.stop',e)}
   }

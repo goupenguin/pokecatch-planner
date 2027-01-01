@@ -66,22 +66,36 @@ function unpackTables748(d){
       if(c<35||c>126||c===92)fail();
       dig[i]=c-35-(c>92?1:0);
     }
-    const cand={};let exi=0;
+    // The modern battle engine usually needs none of the legacy rows.
+    // Validate every digit and escape before publishing. Only materialize the
+    // individual rows actually read. Enumeration, assignment and clones retain
+    // the same plain-object interface as raw hot-update JSON.
+    const extra=new Map();
+    for(let k=0;k<n;k++){
+      if(dig[k+3*n]!==90||dig[k+4*n]!==90)continue;
+      const v=p.ex[extra.size];
+      if(!Number.isSafeInteger(v)||v<8280||v>0xffffff)fail();
+      extra.set(k,v);
+    }
+    if(extra.size!==p.ex.length)fail();
+    const cand={};
     for(let i=0;i<p.ids.length;i++){
       const id=p.ids[i];
       if(typeof id!=='string'||!Number.isSafeInteger(+id)||+id<=0||String(+id)!==id||Object.hasOwn(cand,id))fail();
-      const row=cand[id]=new Array(width);
-      for(let j=0,k=i*width;j<width;j++,k++){
-        const u0=dig[k]+91*dig[k+n]+8281*dig[k+2*n];
-        let u1=dig[k+3*n]+91*dig[k+4*n];
-        if(u1===8280){
-          if(exi>=p.ex.length||!Number.isSafeInteger(p.ex[exi])||p.ex[exi]<8280||p.ex[exi]>0xffffff)fail();
-          u1=p.ex[exi++];
+      const publish=value=>{
+        Object.defineProperty(cand,id,{value,writable:true,enumerable:true,configurable:true});
+        return value;
+      };
+      Object.defineProperty(cand,id,{enumerable:true,configurable:true,set:publish,get(){
+        const row=new Array(width);
+        for(let j=0,k=i*width;j<width;j++,k++){
+          const u0=dig[k]+91*dig[k+n]+8281*dig[k+2*n];
+          const u1=dig[k+3*n]+91*dig[k+4*n];
+          row[j]=[u0/1e6,(u1===8280?extra.get(k):u1)/100];
         }
-        row[j]=[u0/1e6,u1/100];
-      }
+        return publish(row);
+      }});
     }
-    if(exi!==p.ex.length)fail();
     boss.cand=cand;
     return;
   }
