@@ -2766,7 +2766,10 @@ function sharedShiny(snap){
 // One native underground picker, one optional friend. Deliberately keep
 // borrowed candidates out of the owned roster, route and dispatch ticket.
 function compareLend440(job,snap,roster,c,sh,rule){
-  const {bay,b,start,lend440:l}=job,goal=PCP.ugGoal(snap);
+  const {bay,b,lend440:l}=job,start=job.start||1,goal=PCP.ugGoal(snap);
+  const peak=PCP.ugPeak611(snap.under),fixedStart602=PCP.ugStart(snap);
+  const autoStart888=snap.ugStart===0&&fixedStart602===0&&peak>=25;
+  const unlockedStarts=autoStart888?[1,...[25,50,75,100,150].filter(s=>s<=peak)]:[start];
   const ids=l.base,open=l.slot,locked=new Set((job.locked||[]).map(String));
   const joint=l.auto472===true&&l.joint535===true,offset=job.offset252,seq=snap.under?.seq;
   const fixed689=joint&&job.fixed252===true&&snap.localUnder689===true&&!snap.eggServer&&
@@ -2809,7 +2812,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       twins.get(rep).push(m);
     }else if((distinct.get(key)?.bonus??-1)<m.bonus)distinct.set(key,m);
   }
-  const prices=new Map(),simMemo568=l.auto472===true?new Map():null,payMemo568=new Map();
+  const prices=new Map(),simMemo568=l.auto472===true||autoStart888?new Map():null,payMemo568=new Map();
   let small568=false;
   sh={...sh,ugActors689:new WeakMap()};
   const fixedSh=fixed689?{...sh,ugActors689:new WeakMap(),ugXp123:c.candyRules(snap)}:null;
@@ -2824,20 +2827,21 @@ function compareLend440(job,snap,roster,c,sh,rule){
   };
   const supply689=turns&&snap.under.plateOpen&&Number.isSafeInteger(snap.under.plateRemaining252)&&
     snap.under.plateRemaining252>0?snap.under.plateRemaining252:undefined;
-  const expected689=floor=>{
-    let ev=prices.get(floor);
-    if(!ev){ev=c.ugLootEV(floor,start,snap.under,true);prices.set(floor,ev)}
+  const expected689=(floor,st=start)=>{
+    const k=autoStart888?st*1024+floor:floor;
+    let ev=prices.get(k);
+    if(!ev){ev=c.ugLootEV(floor,st,snap.under,true);prices.set(k,ev)}
     return ev;
   };
-  const payout=(floor,samples,meta,bonus,full)=>{
+  const payout=(floor,samples,meta,bonus,full,st=start)=>{
     let value=0,loot=null;
     // Count every sample in its original order. Repeated finishes share
     // only the price of that exact floor and friendship tier.
     for(const f of samples){
-      const key=f*32+bonus;
+      const key=autoStart888?(st*1024+f)*32+bonus:f*32+bonus;
       let row=payMemo568.get(key);
       if(!row){
-        const ev=expected689(f);
+        const ev=expected689(f,st);
         payMemo568.set(key,row={ev,value:PCP.ugLendPayout440(goal,ev,f,bonus)});
       }
       value+=row.value;
@@ -2849,18 +2853,19 @@ function compareLend440(job,snap,roster,c,sh,rule){
     }
     const n=samples.length;
     if(loot)for(const k of Object.keys(loot))loot[k]/=n;
-    return Number.isFinite(value)?{value:value/n,floor,...(loot?{loot,range:reachRange(samples),seconds:meta.seconds||null,...depthStats308(samples)}:{})}:null;
+    return Number.isFinite(value)?{value:value/n,floor,...(autoStart888?{start:st}:{}),
+      ...(loot?{loot,range:reachRange(samples),seconds:meta.seconds||null,...depthStats308(samples)}:{})}:null;
   };
   // Each floor has an independent local roll stream. Taking the last
   // available plate skips two rolls on later plate draws. Reprice those
   // drops without replaying the fight or changing its 96-trial reference.
-  const fixedPrice689=(fixed,turn,bonus,estimate,left=supply689)=>{
-    const floor=fixed.floor,key=(turn*1001+floor)*32+(left??0);
+  const fixedPrice689=(fixed,turn,bonus,estimate,left=supply689,st=start)=>{
+    const floor=fixed.floor,key=autoStart888?((turn*256+st)*1024+floor)*32+(left??0):(turn*1001+floor)*32+(left??0);
     let row=known689.get(key);
     if(!row){
-      const draw=PCP.ugPreview(snap,start,floor,turn,left);
+      const draw=PCP.ugPreview(snap,st,floor,turn,left);
       if(supply689&&!draw)return null;
-      let ev=expected689(floor);
+      let ev=expected689(floor,st);
       if(draw){
         // Composite shop prices still include expected item values.
         const {geo,totals252:t}=draw;
@@ -2870,13 +2875,13 @@ function compareLend440(job,snap,roster,c,sh,rule){
       known689.set(key,row={ev,draw,tiers:[]});
     }
     const result=row.tiers[bonus]??={value:PCP.ugLendPayout440(goal,row.ev,floor,bonus),loot:PCP.ugLendTotals689(row.ev,bonus)};
-    return Number.isFinite(result.value)?{...result,floor,seconds:fixed.seconds,estimate,
-      fixed252:{...fixed,night:!!sh.night,loot:row.draw}}:null;
+    return Number.isFinite(result.value)?{...result,floor,...(autoStart888?{start:st}:{}),seconds:fixed.seconds,estimate,
+      fixed252:{...fixed,...(autoStart888?{start:st}:{}),night:!!sh.night,loot:row.draw}}:null;
   };
   // Never share results beyond this immutable picker request. Each turn
   // has a separate stream. Position-sensitive traces are never requested here.
   const fixedByTurn=fixed689?[]:null,identities=fixed689?new Map():null;
-  const estimates689=turns?new WeakMap():null;
+  const estimates689=turns||autoStart888&&fixed689?new WeakMap():null;
   const actorId=m=>{
     let id=identities.get(m);
     if(id===undefined){id=identities.size;identities.set(m,id)}
@@ -2885,32 +2890,25 @@ function compareLend440(job,snap,roster,c,sh,rule){
   // Local IDs are assigned only to shortlisted members. Pack three
   // 16-bit slots exactly, with an unbounded fallback for larger rosters.
   const seatKey=(a,b,c)=>a<65536&&b<65536&&c<65536?(a*65536+b)*65536+c:[a,b,c].join(',');
-  const replay689=(team,turn)=>{
-    const cache=fixedByTurn[turn]??=new Map();
+  const replay689=(team,turn,st=start)=>{
+    const slot=autoStart888?turn*256+st:turn;
+    const cache=fixedByTurn[slot]??=new Map();
     const ids=[actorId(team[0]),actorId(team[1]),actorId(team[2])];
     const key=seatKey(ids[0],ids[1],ids[2]),hit=cache.get(key);
     if(hit)return hit;
     const proof={};
-    const result=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+turn,false,proof);
+    const result=c.ugFixed252(b,team,fixedSh,st,snap.seed,seq+turn,false,proof);
     if(!result)return null;
     cache.set(key,result);
     for(let j=1;j<6;j++)if(proof.mask&(1<<j)){
-      const [a,b,c1]=c.ugOrders689[j];
-      cache.set(seatKey(ids[a],ids[b],ids[c1]),result);
+      const [a,b1,c1]=c.ugOrders689[j];
+      cache.set(seatKey(ids[a],ids[b1],ids[c1]),result);
     }
     return result;
   };
-  const score=(team,bonus,full,turn=offset)=>{
+  const simRun888=(team,full,st)=>{
     const n=full?96:16;
-    let floor,samples,meta=null,stats;
-    // The same candidate array is visited once per departure. Its 96
-    // comparison trials and quantiles do not depend on the local sequence.
-    const priorEstimate=full&&estimates689?.get(team);
-    if(priorEstimate){
-      const fixed=replay689(team,turn);
-      return fixed&&fixedPrice689(fixed,turn,bonus,priorEstimate);
-    }
-    if(simMemo568&&(!small568||turns&&full)){
+    if(simMemo568&&(!small568||turns&&full||autoStart888)){
       let a=monSig568(team[0]),d=monSig568(team[1]),v=monSig568(team[2]);
       // Statistical battles shuffle the same three compiled allies. Their
       // 96-sample comparison is shared even when we replay the six actual
@@ -2918,38 +2916,147 @@ function compareLend440(job,snap,roster,c,sh,rule){
       if(!full||!sh?.ugXp123&&c.canEngUg?.(b,team)){
         if(a>d){const t=a;a=d;d=t}if(d>v){const t=d;d=v;v=t}if(a>d){const t=a;a=d;d=t}
       }
-      const sk=(full?'1|':'0|')+a+'|'+d+'|'+v;
+      const sk=(full?'1|':'0|')+(autoStart888?st+'|':'')+a+'|'+d+'|'+v;
       let hit=simMemo568.get(sk);
       if(!hit){
         const sArr=[],mObj=full?{}:null;
         const engine=full?c.ugDepth:c.ugDepthFast;
-        const fl=engine(b,team,sh,start,n,full?7:13,sArr,mObj);
+        const fl=engine(b,team,sh,st,n,full?7:13,sArr,mObj);
         if(!Number.isFinite(fl)||sArr.length!==n)return null;
         hit={floor:fl,samples:sArr,meta:mObj};
         simMemo568.set(sk,hit);
       }
-      floor=hit.floor;samples=hit.samples;meta=hit.meta;stats=hit;
-    }else{
-      samples=[];meta=full?{}:null;
-      const engine=full?c.ugDepth:c.ugDepthFast;
-      floor=engine(b,team,sh,start,n,full?7:13,samples,meta);
-      if(!Number.isFinite(floor)||samples.length!==n)return null;
+      return hit;
     }
+    const samples=[],meta=full?{}:null;
+    const engine=full?c.ugDepth:c.ugDepthFast;
+    const floor=engine(b,team,sh,st,n,full?7:13,samples,meta);
+    if(!Number.isFinite(floor)||samples.length!==n)return null;
+    return {floor,samples,meta};
+  };
+  const ensureEstimate888=(team,st)=>{
+    let bySt=estimates689?.get(team);
+    if(bySt){
+      const cached=autoStart888?bySt[st]:bySt;
+      if(cached)return cached;
+    }
+    const hit=simRun888(team,true,st);
+    if(!hit)return null;
+    const estimate=hit.estimate||{floor:hit.floor,range:reachRange(hit.samples),seconds:hit.meta.seconds};
+    hit.estimate=estimate;
+    if(estimates689){
+      if(autoStart888){
+        if(!bySt){bySt={};estimates689.set(team,bySt)}
+        bySt[st]=estimate;
+      }else estimates689.set(team,estimate);
+    }
+    return estimate;
+  };
+  const cleared888=x=>Math.max(0,x.floor-(x.start||start)+1);
+  const betterStart888=(cand,best)=>{
+    if(!best)return true;
+    const cOk=cand.start===1||cand.floor>cand.start-1+1e-9;
+    const bOk=best.start===1||best.floor>best.start-1+1e-9;
+    if(cOk!==bOk)return cOk;
+    if(Math.abs(cand.value-best.value)>1e-9)return cand.value>best.value;
+    const cClr=cleared888(cand),bClr=cleared888(best);
+    if(Math.abs(cClr-bClr)>1e-9)return cClr>bClr;
+    const cLoot=cand.loot?.value||0,bLoot=best.loot?.value||0;
+    if(Math.abs(cLoot-bLoot)>1e-9)return cLoot>bLoot;
+    if((cand.start===start)!==(best.start===start))return cand.start===start;
+    return (cand.seconds||0)<(best.seconds||0);
+  };
+  const scoreAt=(team,bonus,full,turn=offset,st=start)=>{
     // A fixed expedition uses the actual local plan and fight streams in the
     // proposed order. Keep the full statistical run for comparison and for
     // clients whose source of randomness cannot be established.
     if(full&&fixed689){
-      const fixed=replay689(team,turn);
-      if(!fixed)return null;
-      const estimate=stats?.estimate||{floor,range:reachRange(samples),seconds:meta.seconds};
-      if(stats)stats.estimate=estimate;
-      estimates689?.set(team,estimate);
-      return fixedPrice689(fixed,turn,bonus,estimate);
+      const priorEstimate=estimates689?.get(team);
+      const cached=autoStart888?priorEstimate?.[st]:priorEstimate;
+      if(cached){
+        const fixed=replay689(team,turn,st);
+        return fixed&&fixedPrice689(fixed,turn,bonus,cached,supply689,st);
+      }
+      const estimate=ensureEstimate888(team,st);
+      if(!estimate)return null;
+      const fixed=replay689(team,turn,st);
+      return fixed&&fixedPrice689(fixed,turn,bonus,estimate,supply689,st);
     }
-    return payout(floor,samples,meta,bonus,full);
+    const hit=simRun888(team,full,st);
+    if(!hit)return null;
+    return payout(hit.floor,hit.samples,hit.meta,bonus,full,st);
+  };
+  const score=(team,bonus,full,turn=offset,measured=null)=>{
+    if(!autoStart888)return scoreAt(team,bonus,full,turn,start);
+    if(!full){
+      // Probe base start and highest unlocked start; step down only on instant
+      // wipes (0 floors cleared), keeping screening calls minimal.
+      const probed=new Set();
+      let best=null;
+      const probe=st=>{
+        if(probed.has(st))return null;
+        probed.add(st);
+        const x=scoreAt(team,bonus,false,turn,st);
+        if(x&&betterStart888(x,best))best=x;
+        return x;
+      };
+      probe(start);
+      for(let idx=unlockedStarts.length-1;idx>=0;idx--){
+        const st=unlockedStarts[idx];
+        const x=probe(st);
+        if(!x)continue;
+        if(st===1||x.floor>st-1+1e-9)break;
+      }
+      if(start>1&&goal!=='mega'&&goal!=='depth')probe(1);
+      return best;
+    }
+    if(fixed689){
+      // Exact local replay across every unlocked start without paying 96-trial
+      // statistical simulations on losing starts.
+      const all=measured?[]:null;
+      let best=null;
+      for(const st of unlockedStarts){
+        const fixed=replay689(team,turn,st);
+        if(!fixed)return null;
+        const x=fixedPrice689(fixed,turn,bonus,null,supply689,st);
+        if(!x)return null;
+        if(all)all.push(x);
+        if(betterStart888(x,best))best=x;
+      }
+      if(!best)return null;
+      const estimate=ensureEstimate888(team,best.start);
+      if(!estimate)return null;
+      const win={...best,estimate};
+      if(all){
+        const idx=all.indexOf(best);
+        if(idx>=0)all[idx]=win;
+        measured.set(team,all);
+      }
+      return win;
+    }
+    // Statistical full replay: screen all unlocked starts cheaply, then run
+    // full 96-trial simulations only on the top 2 (+ highest start for mega).
+    const fastRows=[];
+    for(const st of unlockedStarts){
+      const x=scoreAt(team,bonus,false,turn,st);
+      if(x)fastRows.push(x);
+    }
+    if(!fastRows.length)return null;
+    fastRows.sort((a,d)=>betterStart888(a,d)?-1:betterStart888(d,a)?1:0);
+    const cands=[fastRows[0].start];
+    if(fastRows.length>1)cands.push(fastRows[1].start);
+    const topSt=unlockedStarts[unlockedStarts.length-1];
+    if(goal==='mega'&&!cands.includes(topSt))cands.push(topSt);
+    let best=null;
+    for(const st of cands){
+      const x=scoreAt(team,bonus,true,turn,st);
+      if(!x)return null;
+      if(betterStart888(x,best))best=x;
+    }
+    return best;
   };
   if(l.auto472===true&&owned.some(m=>m&&!c.ugSupports(b,m.i)))return {none:1};
-  const before=base?score(owned,0,true):null;
+  const before=base?scoreAt(owned,0,true,offset,start):null;
   if(base&&!before)return {none:1};
   // A selected card disappears from the grid and is appended after its
   // siblings. Keep this ordering change out of the search and replay the
@@ -2976,16 +3083,54 @@ function compareLend440(job,snap,roster,c,sh,rule){
     // worker budget. Screen down to the biome-strongest 24 distinct offers plus
     // any currently selected loan so large rosters finish quickly and deterministically.
     if(friends.length>24){
-      const picked=new Set(c.ugPool(b,friends,sh,18));
-      for(const m of friends)if(m.selected)picked.add(m);
-      const rest=friends.filter(m=>!picked.has(m))
-        .map(m=>({m,v:c.ugReserveRank(m,sh)*(1+(m.bonus||0)/100)}))
-        .sort((a,d)=>d.v-a.v);
-      for(const {m} of rest){if(picked.size>=24)break;picked.add(m)}
+      // Sort highest friendship bonus first so c.ugPool's per-species top-2
+      // slots never drop a 15% card behind identical 0%/3% copies.
+      const byBonus=friends.slice().sort((a,d)=>d.bonus-a.bonus||a.i-d.i||a.u.localeCompare(d.u));
+      const biomeCost={};
+      const picked=new Set(c.ugPool(b,byBonus,sh,14,biomeCost));
+      for(const m of byBonus)if(m.selected)picked.add(m);
+      // Reserve biome-strong slots for 15%-bonus friends so friendship-boosted
+      // rewards are never crowded out by 0%-bonus cards.
+      const bonus15=byBonus.filter(m=>m.bonus>=15);
+      if(bonus15.length){
+        for(const m of c.ugPool(b,bonus15,sh,6))picked.add(m);
+      }
+      // Keep on-grid (biome cost) and off-grid (reserve rank) scales separate.
+      const onGrid=[],offGrid=[];
+      for(const m of byBonus){
+        const cost=biomeCost[m.u];
+        if(Number.isFinite(cost)&&cost>0)onGrid.push({m,v:cost/(1+(m.bonus||0)/100)});
+        else offGrid.push({m,v:c.ugReserveRank(m,sh)*(1+(m.bonus||0)/100)});
+      }
+      onGrid.sort((a,d)=>a.v-d.v||d.m.bonus-a.m.bonus||a.m.u.localeCompare(d.m.u));
+      offGrid.sort((a,d)=>d.v-a.v||d.m.bonus-a.m.bonus||a.m.u.localeCompare(d.m.u));
+      const byBiome=[...onGrid.map(x=>x.m),...offGrid.map(x=>x.m)];
+      // Guarantee legal cross-team substitute donors for every owned slot
+      // (e.g. non-Mega friends when owned already holds a Mega).
+      for(const i of indices){
+        let legalCount=0;
+        for(const m of picked)if(legal(m,i)&&++legalCount>=2)break;
+        if(legalCount<2){
+          for(const m of byBiome){
+            if(picked.has(m)||!legal(m,i))continue;
+            picked.add(m);
+            if(++legalCount>=2)break;
+          }
+        }
+      }
+      for(const {m} of offGrid.slice(0,2)){
+        if(picked.size>=24)break;
+        picked.add(m);
+      }
+      for(const m of byBiome){
+        if(picked.size>=24)break;
+        picked.add(m);
+      }
       friends=friends.filter(m=>picked.has(m));
     }
     const seen=new Set(),own=[],lent=[],perFriend=new Map();
-    const order=(a,b)=>b.x.value-a.x.value||b.x.floor-a.x.floor||
+    const order=(a,b)=>b.x.value-a.x.value||
+      (autoStart888?cleared888(b.x)-cleared888(a.x):b.x.floor-a.x.floor)||
       (b.x.loot?.value||0)-(a.x.loot?.value||0)||(a.x.seconds||0)-(b.x.seconds||0);
     const small=small568=pool.length<=5&&friends.length<=2;
     const consider=(team,m=null)=>{
@@ -3048,14 +3193,29 @@ function compareLend440(job,snap,roster,c,sh,rule){
     for(const m of friends){
       let count=0;
       const limit=small?Infinity:friends.length>4?4:15;
+      if(!small){
+        // Always test direct single-slot swaps of the owned trio first so
+        // freeing owned[0] (cross-team substitute donor) is never skipped.
+        for(const i of indices){
+          if(late())return {none:1};
+          const a=owned[i===0?1:0],d=owned[i===2?1:2];
+          if(c.canAdd([m],a,rule)&&c.canAdd([m,a],d,rule)){
+            const beforeSeen=seen.size;
+            pair(a,d,m);
+            if(seen.size>beforeSeen)count++;
+          }
+        }
+      }
       outer:for(let i=0;i<ranked.length;i++){
+        if(count>=limit)break;
         if(late())return {none:1};
         const a=ranked[i];if(!c.canAdd([m],a,rule))continue;
         for(let j=i+1;j<ranked.length;j++){
           const d=ranked[j];if(!c.canAdd([m,a],d,rule))continue;
           if(late())return {none:1};
+          const beforeSeen=seen.size;
           pair(a,d,m);
-          if(++count>=limit)break outer;
+          if(seen.size>beforeSeen&&++count>=limit)break outer;
         }
       }
     }
@@ -3096,6 +3256,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     const ownFastFloor=batch689?(ownedFastRow?.x?.value||0):
       Math.max(ownedFastRow?.x?.value||0,ownSorted[0]?.x?.value||0);
     let finals;
+    const lentSorted=lent.sort(order);
     if(joint){
       finals=[];
       const included=new Set(),seenKey=new Set();
@@ -3104,14 +3265,27 @@ function compareLend440(job,snap,roster,c,sh,rule){
         if(finals.length>=2&&ownFastFloor>0&&alt.x.value<ownFastFloor*0.90)break;
         finals.push(alt);included.add(alt.m);seenKey.add(alt.team.map(v=>String(v.u)).sort().join('|'));
       }
-      if(finals.length<5)for(const row of lent.sort(order)){
+      if(finals.length<5)for(const row of lentSorted){
         if(finals.length>=5)break;
         if(finals.length>=2&&ownFastFloor>0&&row.x.value<ownFastFloor*0.90)break;
         const k=row.team.map(v=>String(v.u)).sort().join('|');
         if(!seenKey.has(k)){finals.push(row);seenKey.add(k)}
       }
+      // In multi-bay batches (non-small rosters), ensure each owned member has at
+      // least one donor loan candidate in finalists so cross-team transfers
+      // cannot be starved when limit=4/perFriend cuts off a slot.
+      if(!small&&batch689&&l.rebalance689.length){
+        for(const u of owned){
+          if(finals.some(r=>!r.team.includes(u)))continue;
+          const donor=lentSorted.find(r=>!r.team.includes(u));
+          if(donor){
+            const k=donor.team.map(v=>String(v.u)).sort().join('|');
+            if(!seenKey.has(k)){finals.push(donor);seenKey.add(k)}
+          }
+        }
+      }
     }else{
-      finals=lent.sort(order).slice(0,3);
+      finals=lentSorted.slice(0,3);
     }
     const upgrades=ownSorted.filter(r=>!ownedFastRow||order(r,ownedFastRow)<0);
     const ownTop=upgrades.slice(0,2);
@@ -3168,6 +3342,18 @@ function compareLend440(job,snap,roster,c,sh,rule){
       // Keep the best measured ordering for each distinct owned trio.
       const ownedSets=batch689?new Map():null;
       const replayed=prior?[prior]:[];
+      if(autoStart888){
+        const ownAlt=measure(owned,0);
+        if(!ownAlt||late())return {none:1};
+        if(ownAlt.start!==before.start){
+          if(ownedSets&&ownAlt.value>=before.value&&order({x:ownAlt},{x:before})<0){
+            ownedSets.set(JSON.stringify(owned.map(v=>String(v.u)).sort()),{team:owned,x:ownAlt});
+          }
+          if(ownAlt.value>baseline.value||turns&&ownAlt.value===baseline.value&&order({x:ownAlt},{x:baseline})<0){
+            baseline=ownAlt;baseTeam=ids;
+          }
+        }
+      }
       for(const row of finalists){
         if(late())return {none:1};
         const {team,m}=row;
@@ -3191,8 +3377,9 @@ function compareLend440(job,snap,roster,c,sh,rule){
       // joint choice. A better owned trio must not disappear merely because it
       // was used to reject a loan. Other bays may free an unassigned member.
       const owned689=[];
+      const baseChanged=baseTeam!==ids||autoStart888&&baseline.start!==before.start;
       if(ownedSets){
-        if(baseTeam!==ids)owned689.push({team:baseTeam,planned:before,after:baseline});
+        if(baseChanged)owned689.push({team:baseTeam,...(baseline.start!=null?{start:baseline.start}:{}),planned:before,after:baseline});
         for(const arrangements of reserves689){
           let best;
           for(const team of arrangements){
@@ -3202,7 +3389,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
             if(x&&(!best||order({x},best)<0))best={team,x};
           }
           if(best&&order(best,{x:before})<0&&best.x.value>=before.value)
-            owned689.push({team:best.team.map(m=>m.u),planned:before,after:best.x});
+            owned689.push({team:best.team.map(m=>m.u),...(best.x.start!=null?{start:best.x.start}:{}),planned:before,after:best.x});
         }
       }
       // Keep the previous options first, staying within 21 choices including the original.
@@ -3211,7 +3398,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
           const limit=20-(out.alternatives535?.length||0);
           for(const {team,x} of [...ownedSets.values()].sort(order)){
             if(owned689.length>=limit)break;
-            if(!owned689.some(r=>r.after===x))owned689.push({team:team.map(v=>v.u),planned:before,after:x});
+            if(!owned689.some(r=>r.after===x))owned689.push({team:team.map(v=>v.u),...(x.start!=null?{start:x.start}:{}),planned:before,after:x});
           }
         }
         if(owned689.length)out.owned689=owned689;
@@ -3224,12 +3411,13 @@ function compareLend440(job,snap,roster,c,sh,rule){
       const describe=(row,offer=row.m,original=false)=>{
         const {team,m,x}=row,slot=team.indexOf(m),base=original?ids:baseTeam;
         return {team:team.map(v=>v===m?offer.u:v.u),baseTeam:base,before:original?before:baseline,planned:before,checked:offers.length,
-          ...(row===prior&&offer===m?{retained:true}:{}),after:x,slot,out:base[slot],offer:offer.u,
+          ...(row===prior&&offer===m?{retained:true}:{}),...(x.start!=null?{start:x.start}:{}),
+          after:x,slot,out:base[slot],offer:offer.u,
           bonus:offer.bonus,dex689:Math.round(c.ugShinyBonus689(offer,sh)*100),selected:offer.selected,better:true};
       };
       const out=direct?{bay,b,start,goal,borrow440:describe(winner)}:
         {none:1,compared514:{before:baseline,planned:before,after:winner?.x,checked:offers.length}};
-      if(joint&&(direct||batch689&&baseTeam!==ids)){
+      if(joint&&(direct||batch689&&baseChanged)){
         // A stronger owned replacement may be taken by another bay. Compare
         // every fallback with the original trio on that same departure.
         const expanded=[],seenGuests=new Set(),extra=[],trios=new Set();
@@ -3289,13 +3477,13 @@ function compareLend440(job,snap,roster,c,sh,rule){
     const departures689=[];
     for(let turn=0;turn<turns;turn++){
       if(late())return {none:1,budgetLimited:true};
-      const original=turn===offset?before:score(owned,0,true,turn);
-      const held=turn===offset||!prior?prior:{...prior,x:score(prior.team,prior.m.bonus,true,turn)};
-      if(!original||held&&!held.x)return {none:1,budgetLimited:true};
+      const original=turn===offset?before:scoreAt(owned,0,true,turn,start);
       const measured=turn&&supply689?new Map():null;
+      const held=turn===offset||!prior?prior:{...prior,x:score(prior.team,prior.m.bonus,true,turn,measured)};
+      if(!original||held&&!held.x)return {none:1,budgetLimited:true};
       const result=forTurn(turn,original,held,measured?(team,bonus)=>{
-        const x=score(team,bonus,true,turn);
-        if(x)measured.set(team,x);
+        const x=score(team,bonus,true,turn,measured);
+        if(x&&!autoStart888)measured.set(team,x);
         return x;
       }:undefined);
       if(late()||!result.borrow440&&!result.compared514)return {none:1,budgetLimited:true};
@@ -3304,15 +3492,35 @@ function compareLend440(job,snap,roster,c,sh,rule){
         // Only smaller balances can change the ranking.
         let max=original.fixed252.loot.plateRolls;
         if(held)max=Math.max(max,held.x.fixed252.loot.plateRolls);
-        for(const x of measured.values())max=Math.max(max,x.fixed252.loot.plateRolls);
+        for(const v of measured.values()){
+          if(Array.isArray(v))for(const x of v)max=Math.max(max,x.fixed252.loot.plateRolls);
+          else max=Math.max(max,v.fixed252.loot.plateRolls);
+        }
         const variants=[];
         for(let left=0;left<max;left++){
           if(late())return {none:1,budgetLimited:true};
-          const price=(x,bonus)=>x.fixed252.loot.plateRolls<=left?x:
-            fixedPrice689(x.fixed252,turn,bonus,x.estimate,left);
-          const ref=price(original,0),priorRow=held&&{...held,x:price(held.x,held.m.bonus)};
+          const priceOne=(x,bonus)=>x.fixed252.loot.plateRolls<=left?x:
+            fixedPrice689(x.fixed252,turn,bonus,x.estimate,left,x.start??start);
+          const priceTeam=(team,bonus)=>{
+            const entry=measured.get(team);
+            if(!Array.isArray(entry))return priceOne(entry,bonus);
+            let best=null;
+            for(const x of entry){
+              const r=priceOne(x,bonus);
+              if(!r)return null;
+              if(betterStart888(r,best))best=r;
+            }
+            if(!best)return null;
+            if(!best.estimate){
+              const est=ensureEstimate888(team,best.start);
+              if(!est)return null;
+              best={...best,estimate:est};
+            }
+            return best;
+          };
+          const ref=priceOne(original,0),priorRow=held&&{...held,x:autoStart888?priceTeam(held.team,held.m.bonus):priceOne(held.x,held.m.bonus)};
           if(!ref||priorRow&&!priorRow.x)return {none:1,budgetLimited:true};
-          const row=forTurn(turn,ref,priorRow,(team,bonus)=>price(measured.get(team),bonus));
+          const row=forTurn(turn,ref,priorRow,priceTeam);
           if(late()||!row.borrow440&&!row.compared514)return {none:1,budgetLimited:true};
           variants.push(row);
         }
@@ -3332,23 +3540,28 @@ function compareLend440(job,snap,roster,c,sh,rule){
     const fast=list.length<=2?{}:score(team,m.bonus,false);
     if(fast)trials.push({m,i,team,fast});
   }
-  trials.sort((a,b)=>b.fast.value-a.fast.value||b.fast.floor-a.fast.floor);
+  trials.sort((a,b)=>b.fast.value-a.fast.value||(autoStart888?cleared888(b.fast)-cleared888(a.fast):b.fast.floor-a.fast.floor));
+  const ownRef=autoStart888&&base?score(owned,0,true,offset):before;
+  const baseline=ownRef&&before&&betterStart888(ownRef,before)?ownRef:before;
   let best=null;
   const finalists=trials.slice(0,6);
   for(const {m,i,team} of finalists){
     if(late())return {none:1};
-    const after=prior&&team.every((v,i)=>v===prior.team[i])?prior.x:score(team,m.bonus,true);if(!after)continue;
-    const row={before,after,slot:i,out:ids[i],offer:m.u,bonus:m.bonus,selected:m.selected,
+    const after=prior&&team.every((v,j)=>v===prior.team[j])?prior.x:score(team,m.bonus,true);if(!after)continue;
+    const row={before:baseline,...(before?{planned:before}:{}),after,slot:i,out:ids[i],offer:m.u,bonus:m.bonus,selected:m.selected,
+      ...(after.start!=null?{start:after.start}:{}),
       ...(l.auto472?{team:team.map(v=>v.u)}:{}),
-      better:!before||after.value>before.value+1e-9};
-    const beats=other=>!other||after.value>other.after.value||after.value===other.after.value&&after.floor>other.after.floor;
+      better:!baseline||after.value>baseline.value+1e-9};
+    const beats=other=>!other||after.value>other.after.value||after.value===other.after.value&&
+      (autoStart888?cleared888(after)>cleared888(other.after):after.floor>other.after.floor);
     if(beats(best))best=row;
   }
   if(prior&&(!best||best.after.value<=prior.x.value+1e-9)){
     const slot=prior.team.indexOf(prior.m);
-    best={team:l.current,before,after:prior.x,slot,out:ids[slot],offer:prior.m.u,bonus:prior.m.bonus,selected:true,retained:true,better:true};
+    best={team:l.current,before:baseline,...(before?{planned:before}:{}),after:prior.x,slot,out:ids[slot],offer:prior.m.u,bonus:prior.m.bonus,selected:true,retained:true,
+      ...(prior.x.start!=null?{start:prior.x.start}:{}),better:true};
   }
-  if(best&&before)best.better=best.after.value>before.value+1e-9;
+  if(best&&baseline)best.better=best.after.value>baseline.value+1e-9;
   return best?{bay,b,start,goal,borrow440:best}:{none:1};
 }
 // An opened bay can be planned independently of the optional full-day route.
