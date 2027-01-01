@@ -6,7 +6,7 @@
 |---|---|---|---|
 |FIX884-A|系统通知 提醒 权限 闹钟 暂停 升级 chrome/manifest.json manifests/firefox-classic.json|chrome/bg.js chrome/glue.js chrome/app.js|tests/fix884-notifications.test.cjs tests/fix884-settings.ui.cjs tests/rem705-calendar.test.cjs QA-FIX884.md|
 |ELITE876|精英收益 劳动所得 五阶奖励 联盟宝石 异色登记 逐关复核 带队 头像框|chrome/elite-earnings.js chrome/app.js chrome/calc.js chrome/worker.js chrome/boss-calc584.js chrome/core.js|tests/elite876.test.cjs tests/elite876.ui.cjs tests/elite876.official.cjs tests/elite876.sweep.cjs tests/elite876.perf.cjs QA-ELITE876.md|
-|UX883|??????48???? ?1?7? ?????? ???? ????? ??? ????????|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/ux883-shiny-trade.test.cjs QA-UX883.md|
+|UX883|闪光狙击 未来48小时 预约 七期 交换状态 到点待核对 挂单分组|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/ux883-shiny-trade.test.cjs QA-UX883.md|
 
 |ARC878|阿尔宙斯 个人团战 当期属性 待同步 三属性 查本期属性 公开进度 跨期 异色捕获|chrome/raid417.js chrome/app.js chrome/calc.js chrome/boss-calc584.js|tests/arc873.test.cjs tests/arc873.ui.cjs QA-ARC878.md|
 |UG874|地下十队 最终版 全闪光 终极培养 30只 36只 收集 口味 重复主题 64趟 瘦身 SIZE855 precompute-endgame565.cjs|chrome/core.js chrome/compute.js chrome/app.js chrome/endgame-view565.js chrome/worker.js chrome/calc.js chrome/bg.js chrome/planner-store569.js scripts/classic-build.cjs|tests/ug874-shared.test.cjs tests/ug874-shared.ui.cjs tests/ug874-perf.cjs tests/plan663-ug-all.cjs tests/size855.test.cjs QA-UG874.md|
