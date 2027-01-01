@@ -3770,43 +3770,44 @@ function ordinaryPlan506(s,W,species,wx,capture,queue,options={}){
     if(!done.has(ch.reg))done.set(ch.reg,wildRegionDone(species.regions[ch.reg],registered));
     for(const [j,r] of ch.routes.entries())if(+r.wild>0){
       if(only&&(only.part!==j+1||only.nm!==r.nm))continue;
-      const maxEntry=wildMaxEntry(ch.routes,r.nm,j+1);
-      if(maxEntry>0)routes.push({ch,j,r,maxEntry});
+      if(wildMaxEntry(ch.routes,r.nm,j+1)>0)routes.push({ch,j,r});
     }
   }
-  // Cache pools only while time, region, weather, quest and berry conditions
-  // agree. The worker is discarded on change or cancellation.
-  let windowKey='',buff=null,scanned=0;
-  const known=new Map(),routeCache=new Map();
+  // Routes with no eligible target need no per-encounter check. Rebuild the
+  // list on the same calendar, weather, tide and effect boundaries as pools.
+  let windowKey,phase,buff,scanned=0;
+  const known=new Map(),active=[],effects=[...Object.values(s.buffs||{}),...Object.values(s.roam?.at||{})];
   function possible(id,lv,reg){
     if(targets.has(id)||id===666||targets.has(W.female?.[id]))return true;
     const key=reg+'/'+id+'/'+lv;
     if(!known.has(key))known.set(key,wildStages(W,id,lv,reg).some(x=>targets.has(x.id)||x.id===666||targets.has(W.female?.[x.id])));
     return known.get(key);
   }
-  // A tap replays one route on the main thread. Pass metadata explicitly
-  // so a recheck never changes the shiny panel's current quest state.
+  function selectRoutes(t){
+    phase=wildPhaseAt(t,s.story.unlocked);
+    const key=[Math.floor(t/3600000),phase,wDayLocal(t),wDayParis(t),wildLowTide(t),...effects.map(x=>+(x?.until>t))].join('|');
+    if(key===windowKey)return;
+    windowKey=key;active.length=0;
+    buff=wildBuffCtx({buffs:s.buffs,dexHere:s.dexHere,linkSide:s.linkSide,now:t,W});
+    const mult=wildShinyBuff(s,t);
+    for(const {ch,r,j} of routes){
+      const sky=wildSky(ch.i,r.nm,r.indoor,t,s.roam,wx);
+      // A tap replays one route on the main thread without changing the
+      // shiny panel's current quest state.
+      const pool=wildPoolOf(r,phase,sky,ch.reg,t,buff,s.wildGifts??null,W),myth=ch.myth||W.myth?.[ch.reg];
+      if(pool.length&&(targets.has(myth?.id)||pool.some(x=>possible(x.id,x.max??x.min,ch.reg))))
+        active.push({ch,r,j,sky,pool,myth,rate:wildRate(W.shinyRate||1/2048,done.get(ch.reg),mult)});
+    }
+  }
   for(let left=start;left<limit+start&&rows.length<max&&picked.size<targets.size;left++){
-    const at=n+left-1,t=forecast.timeOf(left),phase=wildPhaseAt(t,s.story.unlocked);
-    const key=[Math.floor(t/3600000),phase,wDayLocal(t),wDayParis(t),wildLowTide(t),
-      ...Object.values(s.buffs||{}).map(x=>+(x?.until>t)),...Object.values(s.roam?.at||{}).map(x=>+(x?.until>t))].join('|');
-    if(key!==windowKey){windowKey=key;routeCache.clear();buff=wildBuffCtx({buffs:s.buffs,dexHere:s.dexHere,linkSide:s.linkSide,now:t,W})}
+    const at=n+left-1,t=forecast.timeOf(left);
+    if(left===start||forecast.timed)selectRoutes(t);
     scanned++;
-    const roll=R('wild',at,0),mult=wildShinyBuff(s,t);
-    const shown=new Map();
-    for(const def of routes){
-      const {ch,r,j}=def;
-      if(roll<wildRate(W.shinyRate||1/2048,done.get(ch.reg),mult))continue;
-      let record=routeCache.get(def);
-      if(!record){
-        const sky=wildSky(ch.i,r.nm,r.indoor,t,s.roam,wx);
-        const pool=wildPoolOf(r,phase,sky,ch.reg,t,buff,s.wildGifts??null,W);
-        const myth=ch.myth||W.myth?.[ch.reg];
-        const active=!!(pool.length&&(targets.has(myth?.id)||pool.some(x=>possible(x.id,x.max??x.min,ch.reg))));
-        record={sky,pool,active,myth};routeCache.set(def,record);
-      }
-      if(!record.active)continue;
-      const sp=pickWildAt(R,at,record.pool,record.myth,W.mew||3e-4);
+    if(!active.length)continue;
+    const roll=R('wild',at,0),shown=new Map();
+    for(const {ch,r,j,sky,pool,myth,rate} of active){
+      if(roll<rate)continue;
+      const sp=pickWildAt(R,at,pool,myth,W.mew||3e-4);
       if(!sp||!possible(sp.id,sp.lv,ch.reg))continue;
       wildDecorate(R,W,sp,at,ch.reg,buff,s.patternZone);
       for(const stage of sp.stages||[{id:sp.id,p:1}]){
@@ -3819,7 +3820,7 @@ function ordinaryPlan506(s,W,species,wx,capture,queue,options={}){
         const win=wildForecastEntry(ch.routes,j,left,forecast);
         if(!win||win.min>left||win.max>left-2)continue;
         const row={normal506:mode,requireCatch505:true,ci:ch.i,reg:ch.reg,nm:r.nm,label:ch.label,part:j+1,at,
-          id:sp.id,formId:id,stage:stage.p,odds:result.odds,left,time:t,wx:record.sky,phase,indoor:!!r.indoor};
+          id:sp.id,formId:id,stage:stage.p,odds:result.odds,left,time:t,wx:sky,phase,indoor:!!r.indoor};
         if(q.some(x=>ordinaryOverlap506(row,x,W)))continue;
         shown.set(id,row);
       }
