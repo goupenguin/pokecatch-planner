@@ -2646,7 +2646,7 @@ function swapTrial(id,team){
 function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE.prioritize)try{PCP_CACHE.prioritize('boss|'+b.bid+'|'+b.size+(b.isLeg&&b.tier&&b.tier.elite?'|e':''))}catch(e){report588('boss.priority',e)}if(!p&&window.PCP_CACHE?.failed&&!PCP_CACHE.progress().running)return '<p role="status">配队中断 · '+esc(PCP_CACHE.prog?.err||'未完成')+'</p><button class="chip" data-retryboss97>重新配队</button>';
   if(!p)return (window.PCP_CACHE&&PCP_CACHE.progressFor(['boss','bossAlt']).running)?`${progFor(['boss','bossAlt'],'正在算这只首领的队伍')}<p class="sub">算好了这里会自动显示。</p>`:`<p class="sub">暂无可用队伍，请检查队员占用。</p><button class="chip" data-retryboss97>重新配队</button>`;
   const size=b.size;const SI=b.cat==='宝可方块首领'?null:standIn(p);let h;
-  if(SI){h=`<!--HERO--><div class="hero-mini"><div class="hm-t">现在用替补 · ${winText(p.alt)}</div>${team6(p.alt.team.slice(0,6),{slots:6})}</div>`+planTwo(p)+`<details class="p2-full"><summary>主力归队后的完整队伍</summary>${team6(p.team.slice(0,6),{slots:6})}</details><!--/HERO-->`}
+  if(SI){h=`<!--HERO--><div class="hero-mini"><div class="hm-t">现在用替补 · ${winText(p.alt)}</div>${team6(p.alt.team.slice(0,6),{slots:6})}</div>`+planTwo(p)+`<details class="p2-full" data-fold="boss-main"><summary>主力归队后的完整队伍</summary>${team6(p.team.slice(0,6),{slots:6})}</details><!--/HERO-->`}
   else{h=`<!--HERO--><div class="hero-mini"><div class="hm-t">${p.quick?'⏳ 先给你一队能用的（还在找更好的）':!p.stale&&C.bossPerfect514?.(p)&&p.tempo647?'全胜队里优先选快的':'🏆 用你的宝可梦排的最好队伍'}：${winText(p)}</div>${team6(p.team.slice(0,6),{slots:6})}</div>`;
   if(size>6)h+=`<div class="gteam six">${p.team.slice(6).map((m,i)=>monCard(m,i+6)).join('')}</div>`;h+='<!--/HERO-->'}
   const ready647=SI?p.alt:p;
@@ -2728,14 +2728,14 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
     const nameByMove=panelMoveNames736();
     const matchup=+b.bid===71301?' · 水／恶 · 雷暴':'';
     const lines=trial.moves.filter(m=>m?.id!=null&&m.key!=null&&Number.isFinite(m.eff)).map(m=>esc(nm(m.id))+' · '+esc(nameByMove.get(m.key)||m.key)+' ×'+m.eff);
-    h+=`<details class="why"><summary>平均 ${trial.turns.toFixed(2)} 回合${matchup}</summary>
+    h+=`<details class="why" data-fold="boss-turns"><summary>平均 ${trial.turns.toFixed(2)} 回合${matchup}</summary>
       ${+b.bid===71301?'<p>电和格斗都克制它，雷暴再提升电招 10%。</p>':''}
       <p class="sub">常规攻击 · 不含天气和本系加成</p>${lines.join('<br>')}</details>`;
   }
   const stats=!bossNote674(ready647)&&bossTrial674({trial,win:SI?p.alt.win:finWin})?
     '逐回合模拟 '+trial.wins+'/'+trial.n+' 胜'+(Number.isFinite(trial.aura)?' · 光环 ×'+trial.aura.toFixed(3):'')+
     (Number.isFinite(trial.hp)?' · 首领 HP '+trial.hp:'')+'。':'当前仅有估计值。';
-  h+=`<details class="why"><summary>看详情</summary><p class="sub">${stats}组队限制按游戏里的规则：同一种可带普通和异色各 1 只。莱希拉姆和焰白酋雷姆、捷克罗姆和暗黑酋雷姆不能同队。${ruleTxt(b.rule)}</p></details>`;
+  h+=`<details class="why" data-fold="boss-rules"><summary>看详情</summary><p class="sub">${stats}组队限制按游戏里的规则：同一种可带普通和异色各 1 只。莱希拉姆和焰白酋雷姆、捷克罗姆和暗黑酋雷姆不能同队。${ruleTxt(b.rule)}</p></details>`;
   h=h.replace('<!--/HERO-->',`<p class="rule-chip">📜 组队限制：${ruleTxt(b.rule)}</p><!--/HERO-->`);
   return h+bossTeamActions(b,p,finTeam,applied,SI,upsPending)}
 // 传说首领：游戏里每只传说给每个人一条递增的难度线（存档 elite[区域].t = 已经打过的最高档，下一次打 t+1 档，最多 5 档；
@@ -3703,7 +3703,9 @@ function bossFocus699(shown,isRaid){
   return '<section class="best86 boss-focus699"><strong>'+label+(isRaid?'<small>北京时间</small>':'')+'</strong>'+picks.map(line).join('')+'</section>';
 }
 function bossDetail699(b){
-  return `<div class="bdetail card" id="bdetail"><div class="dhead"><h3>${sprImg(b.bid,false)} ${esc(b.title)} <small class="bc">${esc(b.cat)}</small></h3><button class="dclose" data-dclose="boss" title="收起这个详情">✕ 关闭</button></div>${bossDetailMode(b)}</div>`;
+  const stage=C.bossStage('boss|'+b.bid+'|'+b.size+(b.isLeg&&b.tier?.elite?'|e':''),SNAP);
+  const key=[b.bid,b.size,stage,b.cat,PCP.ugDate()].join('|');
+  return `<div class="bdetail card" id="bdetail" data-battle896="${esc(key)}"><div class="dhead"><h3>${sprImg(b.bid,false)} ${esc(b.title)} <small class="bc">${esc(b.cat)}</small></h3><button class="dclose" data-dclose="boss" title="收起这个详情">✕ 关闭</button></div>${bossDetailMode(b)}</div>`;
 }
 function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode==='raid'||isBloc;const report=isRaid&&!isBloc?PCMega417.daily(SNAP,SNAP.program8,D):null;
   const dailyId=report?.rows.find(x=>x.k===report.current)?.id;
@@ -3775,7 +3777,7 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
     if(selected&&!panelOpen699(key))h+=bossDetail699(selected);
     h+=panelFold699(key,(isRaid?'全部章节团战':'按地区查看首领')+' · '+list.length+' 个',rows);
   }
-  if(doneL.length&&(!isRaid||isBloc))h+=`<details class="card done-boss"><summary>✅ 已打完 ${doneL.length} 个（点开看）</summary><div class="done-list">${doneL.map(b=>`<span class="dmini">${sprImg(b.bid,false)}<b>${esc(b.title)}</b></span>`).join('')}</div></details>`;
+  if(doneL.length&&(!isRaid||isBloc))h+=`<details class="card done-boss" data-fold="boss-finished"><summary>✅ 已打完 ${doneL.length} 个（点开看）</summary><div class="done-list">${doneL.map(b=>`<span class="dmini">${sprImg(b.bid,false)}<b>${esc(b.title)}</b></span>`).join('')}</div></details>`;
   return h}
 // ---------- 地下 ----------
 let ugCache=null,ugPreference='legend',ugGem745='',ugStartPref602=0,release106='',releaseRev106=0;
@@ -4700,7 +4702,7 @@ function altList(alts,res,kind,id){
   if(!alts||alts.length<2)return '';
   const member=kind==='ug'?targetMember874:ownBest;
   const rows=alts.map((a,n)=>({a,n,f:feas(a.ids,member)})).sort((x,y)=>(x.f.k===3)-(y.f.k===3)||x.n-y.n);
-  return `<details class="why top10" data-alt874="${kind}" data-match874="${esc(id)}"><summary>📋 前 10 套方案（点开看）</summary><ol class="t10">${rows.map(({a,f})=>`<li class="${f.k===3?'dim':''}"><div class="t10-m">${a.ids.map(i=>`<span class="t10-s tap" ${jumpOf(i,member(i)?'own':'catch')}>${sprImg(i,!!(member(i)&&member(i).s))}<small>${esc(nm(i))}</small></span>`).join('')}</div><div class="t10-r"><b>全闪光毕业队 · ${res(a)}</b> · <span class="fz f${f.k}">${esc(f.txt)}</span>${f.k===1?`<small data-team874="${esc(a.ids.join(','))}"></small>`:''}</div></li>`).join('')}</ol></details>`}
+  return `<details class="why top10"${kind==='boss'?' data-fold="boss-alternatives"':''} data-alt874="${kind}" data-match874="${esc(id)}"><summary>📋 前 10 套方案（点开看）</summary><ol class="t10">${rows.map(({a,f})=>`<li class="${f.k===3?'dim':''}"><div class="t10-m">${a.ids.map(i=>`<span class="t10-s tap" ${jumpOf(i,member(i)?'own':'catch')}>${sprImg(i,!!(member(i)&&member(i).s))}<small>${esc(nm(i))}</small></span>`).join('')}</div><div class="t10-r"><b>全闪光毕业队 · ${res(a)}</b> · <span class="fz f${f.k}">${esc(f.txt)}</span>${f.k===1?`<small data-team874="${esc(a.ids.join(','))}"></small>`:''}</div></li>`).join('')}</ol></details>`}
 // Scope and account are already isolated by theoryCache874. Zone boss fights
 // are slot-order invariant unless multiple Arceus forms compete for bossFace736.
 function altKey874(kind,id,ids){
@@ -9043,7 +9045,11 @@ function wildPanel(){
 // Keep the existing controls and their event handlers. Closed sections have no
 // rows to build or images to load. Reopening uses the current save and time.
 function panelOpen699(key){
-  return foldScope486===(PCP.ugOwner(SNAP)||'')+'|'+PCP.ugDate()&&document.querySelector('#main details[data-fold="'+key+'"][open]');
+  if(foldScope486!==(PCP.ugOwner(SNAP)||'')+'|'+PCP.ugDate())return false;
+  const live=document.querySelector('#main details[data-fold="'+key+'"]');
+  if(live)return live.open;
+  const saved=bossViews896.get(TAB);
+  return saved?.grid===key&&saved.key.startsWith(BOPEN+'|');
 }
 function panelFold699(key,title,content,cls='card',force=false){
   const open=force||panelOpen699(key);
@@ -12024,6 +12030,45 @@ function keepSearch850(old,fresh,input){
   }
   return true;
 }
+// At most the current boss and raid. Keep user choices only, never the
+// rendered line-up or the snapshot that produced it.
+const bossViews896=new Map();
+function rememberBoss896(main,scope){
+  if(foldScope486!==scope){bossViews896.clear();return}
+  const page=main.dataset.page;
+  if(page!=='bosses'&&page!=='raids')return;
+  const card=main.querySelector('#bdetail[data-battle896]');
+  if(!card)return;
+  const key=card.dataset.battle896;
+  let view=bossViews896.get(page);
+  if(view?.key!==key){
+    view={key,folds:new Map()};
+    bossViews896.set(page,view);
+  }
+  // A missing result while a job is running is not an explicit collapse.
+  for(const fold of card.querySelectorAll('details[data-fold]'))view.folds.set(fold.dataset.fold,fold.open);
+  view.grid=card.closest('details.panel-fold699[open]')?.dataset.fold;
+  if(page!==TAB)view.anchor=anchor218(main);
+}
+function restoreBoss896(main){
+  const view=bossViews896.get(TAB);
+  if(!view)return;
+  const card=main.querySelector('#bdetail[data-battle896]');
+  if(!card||card.dataset.battle896!==view.key){bossViews896.delete(TAB);return}
+  for(const fold of card.querySelectorAll('details[data-fold]')){
+    const open=view.folds.get(fold.dataset.fold);
+    if(open!=null&&fold.open!==open)fold.open=open;
+    if(open&&fold.dataset.alt874)fillAlternatives874(fold);
+  }
+}
+function patchBossRegion896(old,fresh){
+  if(old.className!==fresh.className)return false;
+  if(fresh.id==='bdetail')return old.dataset.battle896===fresh.dataset.battle896;
+  if(['boss-main','boss-turns','boss-rules'].includes(fresh.dataset.fold))return true;
+  if(fresh.classList.contains('bgen')||fresh.classList.contains('bgrid2'))return true;
+  return ['boss-grid699','chapter699'].includes(fresh.dataset.fold)&&old.open&&fresh.open&&
+    !old.hasAttribute('data-panel-load699')&&!fresh.hasAttribute('data-panel-load699');
+}
 function paintPage503(main,html,sameContext){
   const active=document.activeElement;
   // Tapping a booking moves focus to its button. Keep the search controls
@@ -12054,6 +12099,10 @@ function paintPage503(main,html,sameContext){
   }
   // Remove ephemeral navigation/jump wrappers before diffing so they never desync siblings.
   for(const ep of [...main.querySelectorAll(':scope > .jump84, :scope > details.jumpFold86')])ep.remove();
+  reconcileCards503(main,t.content,{oldTrain578,search,next,retained});
+}
+function reconcileCards503(main,fragment,{oldTrain578,search,next,retained}={}){
+  const active=document.activeElement;
   // Keep identical nodes attached, including native focus and open state.
   // Rebuild changed cards with their actual new data and normal event wiring.
   const keyed=new Map(),taken=new Set(),children=[...main.childNodes];
@@ -12064,7 +12113,7 @@ function paintPage503(main,html,sameContext){
   }
   let cursor=main.firstChild;
   if(oldTrain578&&oldTrain578===cursor)cursor=cursor.nextSibling;
-  for(const fresh of [...t.content.childNodes]){
+  for(const fresh of [...fragment.childNodes]){
     const raw578=fresh.nodeType===1?fresh.outerHTML:null;
     const k=identity(fresh);
     const old=k?keyed.get(k):!identity(cursor)&&cursor!==oldTrain578?cursor:null;
@@ -12081,11 +12130,10 @@ function paintPage503(main,html,sameContext){
         if(raw578)old._raw578=raw578;
       }
       else if(old.nodeType===1&&fresh.nodeType===1&&old.tagName===fresh.tagName){
-        keepImages503(old,fresh);
-        for(const prevAlt of old.querySelectorAll('[data-alt874="boss"][open]')){
-          const nextAlt=[...fresh.querySelectorAll('[data-alt874="boss"]')].find(a=>a.dataset.match874===prevAlt.dataset.match874);
-          if(nextAlt){nextAlt.open=true;fillAlternatives874(nextAlt)}
-        }
+        if((TAB==='bosses'||TAB==='raids')&&patchBossRegion896(old,fresh)){
+          reconcileCards503(old,fresh);
+          node=old;old._raw578=raw578;
+        }else keepImages503(old,fresh);
       }
     }
     if(node===fresh&&raw578)node._raw578=raw578;
@@ -12171,12 +12219,13 @@ function paintMain(html,same){
   painted212=TAB==='home'?homeParts212:null;
   const scope486=(SNAP?PCP.ugOwner(SNAP):'')+'|'+PCP.ugDate();
   const sameContext=same&&foldScope486===scope486;
+  rememberBoss896(main,scope486);
   foldScope486=scope486;
   const wild=same&&TAB==='wild';
 
   const search=(wild&&['wild-search','atlas-q','query506'].includes(document.activeElement?.id)||same&&TAB==='dex'&&document.activeElement?.id==='dex-find'||same&&TAB==='box'&&document.activeElement?.id==='q')?document.activeElement:null;
   const cursor=search&&[search.selectionStart,search.selectionEnd];
-  const foldStates578=sameContext?new Map([...main.querySelectorAll('details[data-fold]')].filter(node=>node.dataset.fold!=='daily86').map(node=>[node.dataset.fold,node.open])):null;
+  const foldStates578=sameContext?new Map([...main.querySelectorAll('details[data-fold]')].filter(node=>node.dataset.fold!=='daily86'&&(TAB!=='bosses'&&TAB!=='raids'||!node.closest('[data-battle896]'))).map(node=>[node.dataset.fold,node.open])):null;
   const expanded=foldStates578?new Set([...foldStates578].filter(([,open])=>open).map(([k])=>k)):null;
   const shown=sameContext&&TAB==='lv'?Number(main.querySelector('[data-fold="suggestions"][open] .lvlist')?.dataset.shown||0):0;
   const retained=same&&TAB==='lv'&&trainingView==='scores'&&main.querySelector('#score-card');
@@ -12268,6 +12317,7 @@ function paintMain(html,same){
     for(const node of main.querySelectorAll(homeDrawers488))if(expanded.has(node.dataset.fold))fillDrawer488(node);
   }
   if(foldStates578?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(foldStates578.has(node.dataset.fold))node.open=foldStates578.get(node.dataset.fold);
+  restoreBoss896(main);
   if(TAB==='tower'&&expanded?.has('tower-roster'))fillTowerRoster721(main);
   if(TAB==='breed'||TAB==='dex'){if(TAB==='breed')fillBreedCompact(main);else fillCollectionAdvanced(main);if(foldStates578?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(foldStates578.has(node.dataset.fold))node.open=foldStates578.get(node.dataset.fold);}
   if(wild){
@@ -12522,7 +12572,13 @@ function render(){
       const bf=document.getElementById('boxf');if(bf&&!bf.oninput)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxSource699=null;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};
       const bs=document.getElementById('boxsort');if(bs&&!bs.oninput)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     }
-    placeBossDetail(BSCROLL);BSCROLL=false;
+    placeBossDetail(BSCROLL);
+    const visit=bossViews896.get(TAB);
+    if(visit?.anchor){
+      if(!same&&!BSCROLL&&!pendingJump&&!PJUMP)visit.anchor();
+      visit.anchor=null;
+    }
+    BSCROLL=false;
     if(TAB==='mega')placeMegaDetail(MSCROLL);
     MSCROLL=false;restore?.();finishJump();
     if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}
@@ -12870,7 +12926,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     // An empty box also ends the previous owner's manual trade selection.
     window.PCP_UI570?.readShinyGoal679?.(s);
     leaveBoxSource699();
-    BOPEN='';BSCROLL=false;choice440=null;ordinary440=false;dailyFold486=null;
+    BOPEN='';BSCROLL=false;choice440=null;ordinary440=false;dailyFold486=null;bossViews896.clear();
     BOSS_LAST_REC=null;BOSS_SETMSG=null;clearTimeout(BOSS_SETTIMER);MAINHTML=null;
   }
   if(SNAP&&!panelChanged638)carryPanel638(SNAP,s);
