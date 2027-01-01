@@ -27,6 +27,19 @@ for(const [ch,c] of S.CHAPTERS.entries()){
     if(!a.DAYTIME.indoorNode(node))nodes.push({node,stone});
   }
 }
+// VX590/VX600 freeze Home at this instant. The old schedule missed the
+// one-hour Blastoise window on Route 1. Verify both edges in the game.
+const homeStart=Date.parse('2026-12-26T14:00:00+08:00');
+const firstRoute=nodes.find(x=>x.node.ch===0&&x.node.name==='Route 1').node;
+G.S.adv.chapter=0;
+const homeCalendar=PCP.stoneCalendar(data,snap,homeStart-H);
+for(const offset of [-1,0,1,H-1,H,H+1]){
+  now=homeStart+offset;
+  const canDrop=M.dropsHere([7,8,9],firstRoute.name,'kanto',B.condsNow(firstRoute))
+    .some(x=>x.key==='blastoisinite');
+  assert.equal(canDrop,offset>=0&&offset<H,'native Route 1 at '+offset);
+  assert.equal(homeCalendar.byKey.get('blastoisinite').some(r=>r.ci===0&&r.s<=now&&now<r.e),canDrop);
+}
 const phase=()=>a.DAYTIME.phase().key==='night'?'night':'day';
 const kinds=['rain','storm','sun',null],found=new Set();
 const rainRule=M.DROPS.find(d=>d.gem==='swampertite');

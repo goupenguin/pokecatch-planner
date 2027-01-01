@@ -165,6 +165,16 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
   return { page, errors };
 }
 
+async function openProposedBay(page,bay) {
+  const row = page.locator('[data-ug-team][data-ug-bay="' + bay + '"]');
+  const from = (await row.innerText()).match(/(\d+) 层起/)[1];
+  const selector = page.locator('.ug-bay[data-bay="' + bay + '"] select[data-ug-from]');
+  if(await selector.inputValue()!==from)await selector.selectOption(from);
+  assert.equal(await selector.inputValue(),from);
+  await page.locator('[data-ug-slot="' + bay + '.0"]').tap();
+  await page.locator('#evt-pick.open').waitFor({state:'visible'});
+}
+
 async function runEngine(browser, engine) {
   // An adopted guest may release a reserve or take a later wave's member.
   // Match the proposed floor. A different floor is tested separately.
@@ -211,11 +221,7 @@ async function runEngine(browser, engine) {
 
     for (const bay of opened) {
       const row = pre.rows.find(r => r.bay === bay);
-      const from = row.text.match(/(\d+) 层起/)[1];
-      const selector = page.locator('.ug-bay[data-bay="' + bay + '"] select[data-ug-from]');
-      if (await selector.inputValue() !== from) await selector.selectOption(from);
-      await page.locator('[data-ug-slot="' + bay + '.0"]').tap();
-      await page.locator('#evt-pick.open').waitFor({ state: 'visible' });
+      await openProposedBay(page,bay);
       await page.waitForFunction(({bay,want}) => {
         const cur = window.real440.Game.S.eventTeams['under:' + bay] || [];
         return cur.length === 3 && cur.every((u,i) => String(u) === String(want[i]));
@@ -274,13 +280,14 @@ async function runEngine(browser, engine) {
     const { page, errors } = await setupPage(browser, { isolated:false, bayCount:4 });
     await page.waitForFunction(() => /已比较好友支援/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, {timeout:18000});
     const before = await page.evaluate(() => ({
-      teams: [...document.querySelectorAll('[data-ug-team]')].map(r=>r.dataset.ugUids.split(',')),
+      teams: [...document.querySelectorAll('[data-ug-team]')].sort((a,b)=>a.dataset.ugBay-b.dataset.ugBay).map(r=>r.dataset.ugUids.split(',')),
       workers: __t568.lendWorkers
     }));
-    await page.locator('[data-ug-slot="' + bay + '.0"]').tap();
+    await openProposedBay(page,bay);
     await page.waitForFunction(({bay,want})=>JSON.stringify(real440.Game.S.eventTeams['under:'+bay])===JSON.stringify(want),{bay,want:before.teams[bay]});
     await page.locator('[data-evt-close]').tap();
     await page.locator('#evt-pick.open').waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>__t568.soloWorkers),0,'adopt the proposed floor without an override');
     const held = before.teams[bay].find(u=>u.startsWith('f:'));
     // Friendship applies to every card from the same trainer.
     const other = before.teams.filter((_,i)=>i!==bay).flat()
