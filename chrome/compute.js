@@ -2483,7 +2483,8 @@ function remember211(slot,key,r){
 function snapBaseIn(snap){
   let s=JOB_IN_WM.get(snap);
   if(s===undefined){
-    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.sb,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o,!!(m.borrowed||m.lent)]),snap.dexShiny,snap.dexCaught]);
+    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.sb,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o,!!(m.borrowed||m.lent)]),
+      (snap.ugFriends||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.bonus,m.group]),snap.dexShiny,snap.dexCaught]);
     JOB_IN_WM.set(snap,s);
   }
   return s;
@@ -3788,12 +3789,54 @@ function combatPool(snap){if(!snap||!Array.isArray(snap.mons))return snap;const 
 J.combatPool=combatPool;
 // The worker owns one structured clone until the next snapshot arrives.
 // Page callers may edit their input and must rebuild on each invocation.
+// Merge the already-verified friend cards into the first underground planning
+// roster. The page supplies `ugFriends` only after checking owner, day, card
+// fields, friendship tier and current lending quota. Keeping this merge here
+// prevents the old two-pass behaviour where the first plan ignored friends and
+// a later picker tried to repair it. Friend cards stay separate from the save
+// roster and never become eligible for XP or permanent reservations.
+function ugPlanningSnap(snap){
+  if(!snap||!Array.isArray(snap.ugFriends)||!snap.ugFriends.length||!Array.isArray(snap.mons))return snap;
+  const seen=new Set(snap.mons.map(m=>String(m?.u)));
+  const friends=[];
+  for(const raw of snap.ugFriends){
+    if(!raw||raw.u==null||seen.has(String(raw.u))||!raw.borrowed)continue;
+    // The foreground verifier is the authority for these fields. Reject an
+    // incomplete card instead of inventing a strength or friendship bonus.
+    if(!Number.isInteger(+raw.i)||!Number.isInteger(+raw.l)||+raw.l<1||+raw.l>100||
+       !Number.isInteger(+raw.r)||+raw.r<0||+raw.r>5||![0,1].includes(+!!raw.s)||
+       ![0,3,6,10,15].includes(+raw.bonus))continue;
+    seen.add(String(raw.u));
+    friends.push({...raw,u:String(raw.u),w:'box',borrowed:true,
+      statMult:Number.isFinite(+raw.statMult)?+raw.statMult:1,
+      // `group` is the stable lender key used by the daily three-loan quota.
+      group:raw.group==null?null:String(raw.group)});
+  }
+  return friends.length?{...snap,mons:snap.mons.concat(friends)}:snap;
+}
+function ugFriendGroup(m){
+  if(!m?.borrowed&&!m?.lent)return null;
+  const g=m.group??m.friendGroup??m.lent?.from;
+  return g==null||g===''?null:String(g);
+}
+function ugTeamFriendLegal(team,usage=new Map()){
+  const groups=new Set();
+  for(const m of team||[]){
+    const g=ugFriendGroup(m);if(!g)continue;
+    if(groups.has(g)||(usage.get(g)||0)>=3)return false;
+    groups.add(g);
+  }
+  return true;
+}
+function ugAddFriendUsage(team,usage){
+  for(const m of team||[]){const g=ugFriendGroup(m);if(g)usage.set(g,(usage.get(g)||0)+1)}
+}
 function roster212(snap,cache){
   if(!cache)return PCP.ugRoster(snap);
   const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
   const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),PCP.gemKey745(snap),PCP.ugStart(snap),PCP.ugPeak611(snap.under),!!PCP.stoneCheck(null,'',snap).block]);
   if(key!==cache.key){
-    cache.roster=PCP.ugRoster(snap,day);
+    cache.roster=PCP.ugRoster(ugPlanningSnap(snap),day);
     cache.key=key;
   }
   return cache.roster;
@@ -3806,7 +3849,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
   if(planned&&(job.k!=='ugday'||!job.routeOnly||job.warm||job.planAt689!==PCP.resetAt479(Date.now())||
       snap?.under?.day!==PCP.ugDate(job.planAt689)||snap.under.sent!==0||!snap.under.used||Object.keys(snap.under.used).length))
     throw Error('Invalid underground planning day');
-  const roster=planned?PCP.ugRoster(snap,snap.under.day):J.usesUgRoster(job)?roster212(snap,frameCache):null;
+  const roster=planned?PCP.ugRoster(ugPlanningSnap(snap),snap.under.day):J.usesUgRoster(job)?roster212(snap,frameCache):null;
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   // Stale scheduled work may outlive a release, a capture or a save change.
@@ -3869,5 +3912,5 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
       if(r.alt){r.alt.bossModel=r.bossModel;r.alt.bossNight=r.bossNight;r.alt.bossWeather=r.bossWeather}
     }
     if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){remember211(slot,jk,r)}return r}finally{DL=0}};
-J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
+J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;J.ugPlanningSnap=ugPlanningSnap;J.ugFriendGroup=ugFriendGroup;J.ugTeamFriendLegal=ugTeamFriendLegal;J.ugAddFriendUsage=ugAddFriendUsage;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);
