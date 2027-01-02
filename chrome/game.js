@@ -2708,16 +2708,10 @@ function profileSnapshot185(view){
     const raw=rawSave();
     if(!raw)return null;
     try{
-      const tr=jsonSlice576(raw,'"trainer":');
-      if(tr){
-        if(PCP.ugOwner({seed:JSON.parse(tr.text)})!==owner)return 'owner';
-        const mon=extractMon576(raw,{uidTok:JSON.stringify(m.u)},m);
-        if(mon)return {l:mon.l,r:m.r};
-      }
-      const s=PCP.unpack(JSON.parse(raw));
+      const s=JSON.parse(raw);
       if(PCP.ugOwner({seed:s?.trainer})!==owner)return 'owner';
-      const hit=s?.mons?.find(a=>String(a?.uid)===String(m.u));
-      if(hit&&hit.id===m.i&&!!hit.shiny===!!m.s&&(hit.rank||0)===m.r)return {l:hit.level,r:m.r};
+      const mon=feedMember891(s,m);
+      if(mon)return {l:mon.level,r:m.r};
     }catch{return null}
     return null;
   }
@@ -2804,7 +2798,7 @@ function profileSnapshot185(view){
     if(snap&&!view.owner){
       view.owner=PCP.ugOwner(snap);
       view.identity=target440(card);
-      view.rare.checked=saveObject?.candyRare!==false;
+      const rareChange=view.rareChange;
       const key='pcpFeedRare514-'+view.owner;
       const lineKey=key615(view.owner);
       stGet([key,lineKey]).then(settings=>{
@@ -2815,7 +2809,7 @@ function profileSnapshot185(view){
           if(cardLine615.owner===view.owner)syncCardLine615(view.owner,view.mode615);
           scheduleRefresh();
         }
-        if(view.explicitRare||typeof settings[key]!=='boolean')return;
+        if(view.explicitRare||view.rareChange!==rareChange||typeof settings[key]!=='boolean')return;
         view.rare.checked=settings[key];view.explicitRare=true;scheduleRefresh();
       });
       const id=Number(card.querySelector('.dc-hero img.art')?.getAttribute('src')?.match(/\/(\d+)\.(?:gif|png|webp)/)?.[1]);
@@ -2829,6 +2823,9 @@ function profileSnapshot185(view){
       }
       view.memberSlot=slot;
       view.member=snap.mons[slot]||null;
+    }
+    if(snap&&!view.job&&!view.explicitRare&&view.owner===PCP.ugOwner(snap)){
+      view.rare.checked=snap.candyRare!==false;
     }
     if(view.member?.pickType735&&snap?.god736?.faces&&view.owner===PCP.ugOwner(snap)){
       const member=snap.god736.faces.find(m=>m.u===view.member.u);
@@ -2883,7 +2880,7 @@ function profileSnapshot185(view){
     const note=reason||(full?(rankBtn?'需游戏确认':'等待游戏显示升阶入口'):view.job?'喂糖中':feedNote554(view,snap,feedLevel,line));
     const info=target+' · '+(view.message||note);
     if(view.info.textContent!==info)view.info.textContent=info;
-    if(view.rare.disabled!==!!view.job)view.rare.disabled=!!view.job;
+    if(view.rare.disabled!==locked615)view.rare.disabled=locked615;
     if(view.choice.hidden!==full)view.choice.hidden=full;
     if(action.title!==info)action.title=info;
     if(!view.job)paintWs679(view,snap,feedLevel,rank,line,head,full,note,rankBtn);
@@ -3005,80 +3002,56 @@ function profileSnapshot185(view){
     }
     return -1;
   }
-  function jsonSlice576(raw,token,hint=0){
-    let k=hint>0?raw.indexOf(token,Math.max(0,hint-512)):-1;
-    if(k<0)k=raw.indexOf(token);
-    if(k<0)return null;
-    const start=k+token.length,end=sliceEnd636(raw,start);
-    return end>0?{start:k,text:raw.slice(start,end)}:null;
-  }
-  function memberStart636(raw,pos){
-    // uid may follow nested taste or battle data. The nearest opening
-    // brace is not necessarily the start of this member.
-    let depth=0,inStr=false;
-    for(let i=pos-1;i>=0;i--){
-      const c=raw.charCodeAt(i);
-      if(c===34){
-        let slash=i;
-        while(raw.charCodeAt(slash-1)===92)slash--;
-        if(!((i-slash)&1))inStr=!inStr;
-        i=slash;
-      }else if(!inStr){
-        if(c===125)depth++;
-        else if(c===123){if(depth===0)return i;depth--}
-      }
+  // On the first native save the client can fill in missing gym badges.
+  // Re-evaluate the cap and XP for that change, without authorizing a
+  // different frontier, linked game or recipient mid-batch.
+  function feedState891(s,m,job){
+    const key=JSON.stringify([s.adv?.unlocked,s.adv?.badges,s.travel?.to,s.link?.side]);
+    if(key!==job.ruleKey891){
+      job.rules891=candyRulesFast576(s,dataPack);
+      job.ruleKey891=key;
     }
-    return -1;
+    const rules=job.rules891;
+    return JSON.stringify([s.team,s.travel?.to,s.travelTo,s.adv?.unlocked,s.link?.side,s.linkSide,
+      rules?.region,rules?.cap,rules?.mult,s.candyBig,s.candyRare,m.where,m.reg||'kanto',m.region]);
   }
-  function rowStart680(raw,pos){
-    let depth=0,inStr=false;
-    for(let i=pos-1;i>=0;i--){
-      const c=raw.charCodeAt(i);
-      if(c===34){
-        let slash=i;
-        while(raw.charCodeAt(slash-1)===92)slash--;
-        if(!((i-slash)&1))inStr=!inStr;
-        i=slash;
-      }else if(!inStr){
-        if(c===93||c===125)depth++;
-        else if(c===91){if(depth===0)return i;depth--}
-        else if(c===123)depth--;
-      }
-    }
-    return -1;
+  function feedMember891(s,m,job={}){
+    const packed=s.fmt===2&&s.mz,rows=packed?packed.m:s.mons;
+    if(!Array.isArray(rows))return null;
+    const uid=String(m.u);
+    const match=row=>row!=null&&String(packed&&Array.isArray(row)?row[7]?.uid??row[0]:row.uid)===uid;
+    if(!match(rows[job.index]))job.index=rows.findIndex(match);
+    const row=rows[job.index];
+    const mon=packed&&row?PCP.unpack({fmt:2,mz:{r:packed.r,w:packed.w,m:[row]}}).mons[0]:row;
+    return mon&&String(mon.uid)===uid&&mon.id===m.i&&!!mon.shiny===!!m.s&&(mon.rank||0)===m.r?mon:null;
   }
-  function extractMon576(raw,job,m){
-    const fmt2=raw.includes('"fmt":2');
-    if(job.fmt2!==undefined&&job.fmt2!==fmt2){job.fmt2=fmt2;job.monOff=0;job.itemsOff=0;job.trainerOff=0}
-    const needle=fmt2?'['+job.uidTok+','+m.i+',':'"uid":'+job.uidTok;
-    let pos=raw.startsWith(needle,job.monOff)?job.monOff:raw.indexOf(needle,Math.max(0,(job.monOff||0)-512));
-    if(pos<0)pos=raw.indexOf(needle);
-    let packedTail=false;
-    if(fmt2&&pos<0){
-      // SaveWire stores numeric UIDs in row[7].uid instead of row[0].
-      const alt='"uid":'+job.uidTok;
-      pos=raw.startsWith(alt,job.monOff)?job.monOff:raw.indexOf(alt,Math.max(0,(job.monOff||0)-512));
-      if(pos<0)pos=raw.indexOf(alt);
-      while(pos>=0&&raw[pos+alt.length]!==','&&raw[pos+alt.length]!=='}')
-        pos=raw.indexOf(alt,pos+alt.length);
-      packedTail=pos>=0;
-    }else if(!fmt2){
-      // A numeric uid of 2 must not match an earlier member with uid 22.
-      while(pos>=0&&raw[pos+needle.length]!==','&&raw[pos+needle.length]!=='}')
-        pos=raw.indexOf(needle,pos+needle.length);
-    }
-    if(pos<0)return null;
-    const start=fmt2?(packedTail?(()=>{const o=memberStart636(raw,pos);return o>0?rowStart680(raw,o):-1})():pos):memberStart636(raw,pos);
-    if(start<0)return null;
-    const end=sliceEnd636(raw,start);
-    if(end<0)return null;
-    let obj;
-    try{
-      obj=JSON.parse(raw.slice(start,end));
-      if(fmt2)obj=PCP.unpack({fmt:2,mz:{m:[obj]}}).mons[0];
-    }catch{return null}
-    if(!obj||String(obj.uid)!==String(m.u)||obj.id!==m.i||!!obj.shiny!==!!m.s||(obj.rank||0)!==m.r)return null;
-    return {l:obj.level,x:obj.xp||0,off:pos};
+  // Keep the verified box on either side of the target. Parse the receipt
+  // through its root, even if battle history contains copies of these fields.
+  // Noncanonical JSON or any change to a sibling takes the full read path.
+  function feedReader891(job){
+    const {save:s,index}=job,packed=s.fmt===2&&s.mz,key=packed?'mz':'mons';
+    const rows=(packed?packed.m:s.mons).slice(),mark='@pcp-feed-member';
+    if(!rows[index])return ()=>null;
+    rows[index]=mark;
+    const encoded=JSON.stringify(packed?{...packed,m:rows}:rows),token='"'+mark+'"';
+    const p=encoded.indexOf(token);
+    if(p<0||p!==encoded.lastIndexOf(token))return ()=>null;
+    const left='"'+key+'":'+encoded.slice(0,p),right=encoded.slice(p+token.length);
+    let at=job.raw.indexOf(left);
+    return raw=>{
+      if(at<0||!raw.startsWith(left,at))at=raw.indexOf(left);
+      if(at<0)return null;
+      const pos=at+left.length,end=sliceEnd636(raw,pos);
+      if(end<0||!raw.startsWith(right,end))return null;
+      const head=raw.slice(0,at),tail=raw.slice(end+right.length);
+      if(head.includes(mark)||tail.includes(mark)||head.includes('\\u')||tail.includes('\\u'))return null;
+      const next=JSON.parse(head+token+':'+raw.slice(pos,end)+tail);
+      if(!Object.hasOwn(next,mark)||Object.hasOwn(next,key)||!!packed!==(next.fmt===2))return null;
+      const row=next[mark];
+      next[key]=packed?{r:packed.r,w:packed.w,m:[row]}:[row];
+      delete next[mark];
+      return next;
+    };
   }
   // true confirms the dose. false requires the full save. A counter object
   // means that only the native display is pending, never permission to click.
@@ -3087,19 +3060,14 @@ function profileSnapshot185(view){
     if(!m||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
        !card.isConnected||!view.action.isConnected||target440(card)!==view.identity||
        reserve429.owner!==owner||card.querySelector('.dc-tag.away'))return false;
-    if(!job.trainerSlice||raw.indexOf(job.trainerSlice,Math.max(0,(job.trainerOff||0)-256))<0){
-      const trHit=jsonSlice576(raw,'"trainer":',job.trainerOff||0);
-      if(!trHit)return false;
-      let tr;
-      try{tr=JSON.parse(trHit.text)}catch{return false}
-      if(PCP.ugOwner({seed:tr})!==owner)return false;
-      job.trainerSlice='"trainer":'+trHit.text;
-      job.trainerOff=trHit.start;
-    }
-    const itemsHit=jsonSlice576(raw,'"items":',job.itemsOff);
-    if(!itemsHit)return false;
-    let items;
-    try{items=JSON.parse(itemsHit.text)}catch{return false}
+    let s;
+    try{s=(job.read891??=feedReader891(job))(raw)}catch{return false}
+    if(!s||!PCP.sameSaveOwner702(job.save.trainer,s.trainer)||PCP.ugOwner({seed:s.trainer})!==owner)return false;
+    const mon=feedMember891(s,m);
+    if(!mon||mon.level!==pred.l||(mon.xp||0)!==pred.x||
+       s.candy?.run?.mons?.some(c=>String(c?.src)===String(m.u))||
+       feedState891(s,mon,job)!==(job.state891??=feedState891(job.save,job.mon,job)))return false;
+    const items=s.items||{};
     let pendingCount=null;
     for(let i=0;i<CANDY_ENTRIES576.length;i++){
       const [id,k]=CANDY_ENTRIES576[i],n=items[id]??0;
@@ -3112,24 +3080,22 @@ function profileSnapshot185(view){
       if(!label)return false;
       if(label.textContent.trim()!==text)pendingCount={label,text};
     }
-    const mon=extractMon576(raw,job,m);
-    if(!mon||mon.l!==pred.l||mon.x!==pred.x)return false;
     if(pendingCount)return pendingCount;
-    if(mon.l<100){
+    if(mon.level<100){
       // The game may still write the previous span after rebuilding the bar.
       // Only the XP on this card can confirm a dose. Equal remainders at
       // different levels (especially 0 after rare candies) need the cap too.
       const label=job.xpLabel?.isConnected&&card.contains(job.xpLabel)?job.xpLabel:card.querySelector('.xpbar > span');
       if(!label)return false;
       const xp=parseLiveXp(label.textContent);
-      if(job.xpLevel!==mon.l){
-        job.xpMax=calc.candyXpTo({l:mon.l,x:0,r:m.r},mon.l+1,rules);
-        job.xpLevel=mon.l;
+      if(job.xpLevel!==mon.level){
+        job.xpMax=calc.candyXpTo({l:mon.level,x:0,r:m.r},mon.level+1,rules);
+        job.xpLevel=mon.level;
       }
-      if(!xp||xp.xp!==mon.x||xp.max!==job.xpMax)return {label,xp:mon.x,max:job.xpMax};
+      if(!xp||xp.xp!==pred.x||xp.max!==job.xpMax)return {label,xp:pred.x,max:job.xpMax};
       job.xpLabel=label;
     }
-    job.fastRaw=raw;job.monOff=mon.off;job.itemsOff=itemsHit.start;job.fastHits=(job.fastHits||0)+1;
+    job.fastRaw=raw;job.fastHits=(job.fastHits||0)+1;
     return true;
   }
   // Only a delayed number needs observation. Keep the existing 12 ms safety
@@ -3184,18 +3150,9 @@ function profileSnapshot185(view){
     // The first press and a manual retry need the same evidence as a later
     // receipt. Locate this member in the current box, then decode only its row.
     const uid=String(m.u);
-    let mon=job.mon;
-    if(!same){
-      const packed=s.fmt===2&&s.mz,rows=packed?packed.m:s.mons;
-      const match=a=>a!=null&&String(packed&&Array.isArray(a)?a[7]?.uid??a[0]:a.uid)===uid;
-      if(!Array.isArray(rows))return finish503(view,'未能核实盒中成员');
-      if(!match(rows[job.index]))job.index=rows.findIndex(match);
-      const row=rows[job.index];
-      mon=packed&&row?PCP.unpack({fmt:2,mz:{r:packed.r,w:packed.w,m:[row]}}).mons[0]:row;
-    }
-    if(!mon||String(mon.uid)!==uid||mon.id!==m.i||!!mon.shiny!==!!m.s||(mon.rank||0)!==m.r){
-      finish503(view,'宝可梦已变化');return;
-    }
+    const mon=same?job.mon:feedMember891(s,m,job);
+    if(!mon)return finish503(view,'宝可梦已变化');
+    if(!same)job.read891=null;
     if(s.candy?.run?.mons?.some(cm=>String(cm?.src)===uid))return finish503(view,'宝可梦不在盒中');
     job.raw=raw;job.save=s;job.mon=mon;
     const l=mon.level,x=mon.xp||0;
@@ -3239,7 +3196,7 @@ function profileSnapshot185(view){
       }
       stock[k]=n;buttons[k]=b;
     }
-    const state=JSON.stringify([s.team,s.travel?.to,s.travelTo,s.adv?.unlocked,s.adv?.badges,s.linkSide,s.candyBig,s.candyRare,mon.where,mon.reg||'kanto',mon.region]);
+    const state=feedState891(s,mon,job);
     return {s,cur:{...saveCur},saveCur,domCur:domCur||saveCur,stock,buttons,state};
   }
   function doses503(input,line,rules,useRare){
@@ -3415,7 +3372,7 @@ function profileSnapshot185(view){
       if(config!==reserve429||useRare!==view.rare.checked||useRare!==(settings[rareKey]??(start.s.candyRare!==false)))return stop('神奇糖设置已变化');
       const {cur,stock,state,buttons}=start;
       if(cur.l===100)return stop('等级已更新，请核对目标');
-      const rules=candyRulesFast576(start.s,dataPack),line=line615(view,cur.r);
+      const rules=job.rules891,line=line615(view,cur.r);
       if(!line||rules?.cap!==100)return stop('无法核实满级上限');
       const guard=lineSafety554(view,start.s,cur.l,line,cur.r,cur.x,rules);
       if(!guard.ok)return finishLine(guard.reason);
@@ -3427,21 +3384,8 @@ function profileSnapshot185(view){
       watchFeed642(view,true);
       const btnCounts=Object.fromEntries(CANDY_ENTRIES576.map(([,k])=>[k,buttons[k]?.querySelector('i')]));
       job.xpLabel=view.card.querySelector('.xpbar > span');
-      const initRaw=job.raw||'';
-      job.fastRaw=initRaw;
-      job.fmt2=initRaw.includes('"fmt":2');
-      job.uidTok=JSON.stringify(job.mon.uid);
-      const trHit=jsonSlice576(initRaw,'"trainer":');
-      job.trainerSlice=trHit?'"trainer":'+trHit.text:null;
-      job.trainerOff=trHit?trHit.start:0;
-      const itHit=jsonSlice576(initRaw,'"items":');
-      job.itemsOff=itHit?itHit.start:0;
-      if(!job.fmt2){
-        // A previous battle can also contain this uid. Start at the member
-        // verified by read503 instead of the first partial reference to it.
-        const row=JSON.stringify(job.mon),offset=initRaw.indexOf(row);
-        if(offset>=0)job.monOff=offset+row.indexOf('"uid":'+job.uidTok);
-      }
+      job.fastRaw=job.raw;
+      job.state891=state;
       view.message='';paint185(view);
       const sameStock=r=>r&&r.state===state&&Object.keys(stock).every(k=>stock[k]===r.stock[k]&&buttons[k]===r.buttons[k]);
       // Keep the first cancellation window. After a confirmed dose, spend at
@@ -3599,7 +3543,7 @@ function profileSnapshot185(view){
     info.style.cssText='flex:1 1 90px;min-width:0;color:#dbe7f8;overflow-wrap:anywhere';
     info.setAttribute('role','status');
     rare.type='checkbox';
-    rare.checked=saveObject?.candyRare!==false;
+    rare.disabled=true;
     choice.style.cssText='display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 4px;color:#cbd5e1;cursor:pointer;user-select:none;flex:none';
     choice.append(rare,'神奇糖');
     rare.onchange=()=>{
@@ -3754,8 +3698,10 @@ function profileSnapshot185(view){
     }
     const change=changes['pcpFeedRare514-'+view.owner];
     if(!change)return;
-    const next=typeof change.newValue==='boolean'?change.newValue:saveObject?.candyRare!==false;
-    view.explicitRare=true;
+    view.rareChange=change;
+    view.explicitRare=typeof change.newValue==='boolean';
+    const snap=profileSnapshot185(view);
+    const next=view.explicitRare?change.newValue:!!snap&&PCP.ugOwner(snap)===view.owner&&snap.candyRare!==false;
     if(view.rare.checked===next)return;
     view.rare.checked=next;
     finish503(view,view.job?'神奇糖设置已变化':'');
@@ -14552,7 +14498,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(pureAFK||paused||!f||f.waiting||ASKED[f.key])return;
     if(globalThis.__pcpEconomy110?.()){
       const manual=(f.k==='boss'||(f.k==='bloc'||f.k==='candy')&&opening?.target===f.k)&&manualBoss20(PKEL)&&!opening.done;
-      const preview=f.k==='boss'&&opening?.boss414?.key===f.key&&preview414(PKEL);
+      const preview=f.k==='boss'&&(opening?.boss414?.key===f.key&&preview414(PKEL)||
+        opening?.friend472?.preview894&&manualBoss20(PKEL));
       if(!manual&&!preview)return;
     }
     // An explicit edit needs the available lineup only. The general boss
@@ -16184,18 +16131,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }finally{checking=false}
     };
   }
-  function showFriend472(a){
-    pool.forEach(d=>d.style.display='none');
+  function showFriend472(a,local=false){
+    if(!local)pool.forEach(d=>d.style.display='none');
     if(opening?.friend472===a&&String(a?.text||'').startsWith('正在')&&active472!==a&&!a.filling617){
       a.text='合排已中断 · 请重试';
       if(opening?.friend472===a){opening.running=false;opening.done=true}
     }
     const canRetry560=opening&&(opening.friend472===a||opening.cancelled)&&opening.done&&!opening.running&&!a.confirmed&&!a.unverifiedLoan&&!String(a.text||'').includes('正在');
-    const btn560=canRetry560?' <button type="button" class="pm-tg" data-pcp-resume="1">继续换队</button>':'';
+    const btn560=canRetry560?' <button type="button" class="pm-tg" data-pcp-resume="1">'+(a.invalid894?'重新读取好友':'继续换队')+'</button>':'';
     const extra=a.confirmed&&!a.unverifiedLoan&&opening?.friend472===a&&opening.done&&!opening.running&&a.choice746;
     const choice=extra?'<div data-choice746>'+esc(extra.text)+'<br>'+esc(extra.trials)+
       (extra.same?' · 当前队已带上':' <button type="button" class="pm-tg" data-pcp-resume="friend746">确认换入星标队</button>')+'</div>':'';
-    setChip('<div role="status" data-friend472>'+(a.confirmed&&a.priority||'')+esc(a.text)+'</div>'+(a.confirmed&&a.diff640?'<div class="pm-plan640" data-plan640>'+esc(a.diff640)+'</div>':'')+choice+btn560);
+    setChip('<div role="status" data-friend472>'+(a.confirmed&&a.priority||'')+esc(a.text)+(local?' · 仅标自有队':'')+'</div>'+(a.confirmed&&a.diff640?'<div class="pm-plan640" data-plan640>'+esc(a.diff640)+'</div>':'')+choice+btn560);
   }
   // A probe may visit the native tab, but it never leaves the user there.
   // Keep one deadline across the initial MAIN read and any missing DOM rows.
@@ -16836,8 +16783,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const s=opening;
     if(s?.picker!==pk||s.cancelled||!s.manual20||!PREF.mark||!fillOpenPicker||!f||ugBatch.job)return false;
     if(s.friend472){
-      if(validEntry411(s)&&s.friend472.matches())showFriend472(s.friend472);
-      else{stopFriend472();s.cancelled=true;setChip(null)}
+      if(validEntry411(s)&&s.friend472.matches()){
+        // A failed comparison may display the local recommendation. It has
+        // no authority to edit the team, including when the plan arrives late.
+        if(s.friend472.preview894&&s.done&&!s.running&&f.k==='boss'&&!f.waiting&&snapshot20())return false;
+        showFriend472(s.friend472);
+      }else{stopFriend472();s.cancelled=true;setChip(null)}
       return true;
     }
     if(s.done||s.running||!['boss','league','ug','pair'].includes(f.k)||
@@ -16969,6 +16920,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       finish(daily&&rows.some(r=>r.selected&&r.tier<0)?'已选好友倍率无法核实 · 保留原队':'队伍或借用状态有变化 · 保留原队');return true;
     }
     s.running=true;active472=a;showFriend472(a);
+    if(f.k==='boss')s.loanKey894=f.key;
     const plain=f.k==='boss'&&recOf(f);
     // Avoid copying the display name and serialized signatures into the comparison.
     const view=friendView507(snap,anon);
@@ -17044,7 +16996,23 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }};
     }
     const key=friendKey507(owner,day,target,msg);
-    const fail=()=>{if(a===active472)finish('合排未完成 · 保留原队',true)};
+    const fail=reason=>{
+      if(a!==active472)return;
+      const why=reason==='short-team'?'可上场队员不足 6 人':reason==='invalid-team'?'自有队阵容已变化':'';
+      if(f.k==='boss'&&valid()){
+        a.preview894=true;
+        if(why){
+          a.invalid894=true;
+          s.rejected894={key,reason};
+        }
+      }
+      finish((why||'好友比较未完成')+' · 保留原队',true);
+      if(a.preview894)kick();
+    };
+    // Re-read visible loans on a deliberate retry. Only an actual change in
+    // owner, day, battle, slots, eligible roster or preferences needs a worker.
+    if(s.rejected894?.key===key){fail(s.rejected894.reason);return true}
+    s.rejected894=null;
     const timeout=()=>{
       if(a!==active472)return;
       if(a.retried709){finish('借宠比较超时 · 已保留原队',true);return}
@@ -17100,7 +17068,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         // A partial screen may include a six-member fallback. It is not a
         // completed comparison and must not replace the player's team.
         if(ug?data.res?.budgetLimited:data.limited676||data.result?.limited676){timeout();return}
-        if(data.error||data.t==='fail'||ug&&(data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
+        if(data.error||data.t==='fail'||ug&&(data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail(data.reason);return}
         if(ug&&data.t!=='done')return;
         if(ug&&!data.res?.chosen535&&!data.res?.borrow440&&!data.res?.compared514){
           finish('借宠或队伍无法核实 · 保留原队');return;
@@ -17371,6 +17339,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const row640=cur.rec?pk.querySelectorAll('#evt-team > .slot'):null;
     const action=cur.f.k==='pair'?{}:null;
     const status=pickerStatus(pk,row640,action);
+    if(!cur.rec&&cur.f.k==='boss'&&status&&s?.cancelled)return status;
     if(cur.f.k==='boss'&&(HUDMIN||compactBoss414())){
       if(status.includes('已核对出战队伍')&&!status.includes('<button'))
         return chipHtml(pk,true,row640)+'<span class="pm-confirm" role="status">已核对出战队伍</span>';
@@ -17409,6 +17378,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const msg=s?.picker===pk&&s.target===cur.f.k&&!s.cancelled&&s.message;
       return '<span role="status">'+esc(msg||'自动换队已暂停')+'</span> <button type="button" class="pm-tg" data-pcp-resume="factory">继续换队</button>';
     }
+    // The loan worker can assemble its own baseline. A deliberate edit
+    // must not wait for the optional, separate six-owner recommendation.
+    if(s?.cancelled&&s.picker===pk&&s.manual20&&!s.running&&PREF.mark&&
+       cur?.f.k==='boss'&&!cur.f.waiting&&!cur.rec&&s.loanKey894===cur.f.key&&
+       s.day===PCP.ugDate()&&snapshot20()&&s.owner===PCP.ugOwner(saveSnapshot))
+      return '<span role="status">手动选队中</span> '+resume('继续换队');
     if(!s||s.viewOnly440||s.picker!==pk||!cur?.rec||s.key&&s.key!==cur.f.key){
       if(cur?.rec&&!cur.rec.stale&&!cur.rec.quick&&PREF.mark&&['ug','boss','pair','league','world'].includes(cur.f.k)){
         if(needsTeam633(pk,row640))
@@ -17523,6 +17498,15 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(duel91&&(!cur?.rec||!PREF.mark||!SNAP||duel91.key!==duelKey91(cur.f,cur.rec,bossCurrent678(cur.f,SNAP,friendSlots472(pk))))){
       stopDuel91();
       if(opening?.check91)opening.message='';
+    }
+    const fallback=opening?.friend472;
+    if(fallback?.preview894&&opening.picker===pk&&cur?.f.k==='boss'){
+      const rec=recOf(f);
+      cur.rec=rec&&!rec.stale?rec:null;
+      if(!cur.rec)askPlan(f,0,undefined,true);
+      showFriend472(fallback,!!cur.rec);
+      if(cur.rec)paint(pk);
+      return;
     }
     if(cur&&PREF.mark&&!(ugBatch.job&&cur.f.k==='ug'))preparePicker(pk);
     if(filling412(pk)){progress412(pk);return}

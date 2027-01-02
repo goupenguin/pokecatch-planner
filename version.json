@@ -1,12 +1,12 @@
 {
-  "version": "6.5.105",
+  "version": "6.5.106",
   "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。超级石按实时天气和团战时段预报。未选好友有变化时，重新比较地下队伍。保护云端弹窗，暂停或失去控制权时停止写入共享快照。私有同步隐藏借宠标识和队名。",
   "releaseNotes": "超级石按实时天气和团战时段预报。未选好友有变化时，重新比较地下队伍。保护云端弹窗，暂停或失去控制权时停止写入共享快照。私有同步隐藏借宠标识和队名。",
-  "sha256": "1756fb61e92112c2848a1475f4a025d186d3692712e0e7e715a012f80e9e7659",
-  "firefoxSha256": "747ff6d19f756daad5458658bd590221f0439621f3038f4bd64be4672b5c794e",
-  "userscriptSha256": "a76ac42c631b0c3eacfe766bc58b1a86fd5eebcb2aa1b26e41fcc540d6928339",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/74aeb957633336c0be7c371fd1435ca73fe87eff/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/74aeb957633336c0be7c371fd1435ca73fe87eff/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/74aeb957633336c0be7c371fd1435ca73fe87eff/pcplanner.user.js",
-  "revision": "74aeb957633336c0be7c371fd1435ca73fe87eff"
+  "sha256": "9d24885f955765b34b64194f26ce4423c94d6dffdc1511bb9f9436a528157c7d",
+  "firefoxSha256": "0a661779e5895b2fdd784f4e09be8867dde0291c3062c8414828796b30abd84c",
+  "userscriptSha256": "e456215a5cb7583dc4e8a91b5a7c0391c2c2aa2ff30b387901985da73ab937df",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/96b4da9c67ed56018c7856a944d6f3b060c80cb9/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/96b4da9c67ed56018c7856a944d6f3b060c80cb9/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/96b4da9c67ed56018c7856a944d6f3b060c80cb9/pcplanner.user.js",
+  "revision": "96b4da9c67ed56018c7856a944d6f3b060c80cb9"
 }
