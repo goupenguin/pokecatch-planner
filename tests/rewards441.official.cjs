@@ -140,6 +140,13 @@ async function trip({start=150,seq=0,seen=true,have=0,reserved=false,open=all,th
   totals[categories.get(id)]+=count;
  }
  assert.deepEqual(pred.totals252,totals);
+ if(modern){
+  const sold=Object.entries(ref.items).reduce((n,[id,qty])=>n+G.sellPrice(id)*qty,0);
+  assert.equal(pred.itemValue,sold,'client sale prices '+theme+'/'+start);
+  const priced=PCP.ugPricedLoot(pred);
+  assert.equal(priced.value,ref.money+sold);
+  assert.equal(PCP.ugLendPayout440('value',priced,actual.floors,15),(ref.money+sold)*1.15);
+ }
  trips++;
 }
 const guard=setTimeout(()=>{throw Error("Official simulation did not finish")},60000);

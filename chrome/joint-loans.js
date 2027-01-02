@@ -179,19 +179,25 @@ function loanOptions535(row,result,local,current,note,batch=false){
   const same=(a,b)=>a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
   const choices=[],hasGuest=current.some(u=>String(u).startsWith('f:'));
   const base=result?.borrow440?.planned||result?.compared514?.planned;
-  const matches=x=>!base||x===base||x?.value===base.value&&x?.floor===base.floor&&
+  const baseStart=row?.start??base?.start;
+  const matches=x=>!base||x===base||x?.value===base.value&&x?.floor===base.floor&&x?.start===base.start&&
     x?.loot?.value===base.loot?.value&&x?.seconds===base.seconds&&
     x?.fixed252?.seq===base.fixed252?.seq&&x?.fixed252?.night===base.fixed252?.night;
   if(Array.isArray(row?.team)&&row.team.length===3)
     choices.push({team:row.team,group:'',gain:0,floors:0,loot:0,retained:same(row.team,current),
+      ...(baseStart!=null?{start:baseStart,baseStart}:{}),
       seconds:base?.seconds||row.seconds,planned689:base,note});
   for(const own of result?.owned689||[]){
     const {team,planned,after}=own;
     if(!Array.isArray(team)||team.length!==3||team.some(k=>String(k).startsWith('lend440-')||String(k).startsWith('f:'))||
        !planned?.loot||!matches(planned)||!after?.loot||after.value<planned.value)throw Error('自有队比较不完整，请重新配队');
+    const st=own.start??after.start??baseStart;
+    if(own.start!=null&&after.start!=null&&own.start!==after.start||
+       after.fixed252?.start!=null&&st!=null&&after.fixed252.start!==st)throw Error('自有队起始层不一致，请重新配队');
     choices.push({team,owned689:own,group:'',gain:after.value-planned.value,floors:after.floor-planned.floor,
       loot:after.loot.value-planned.loot.value,seconds:after.seconds,retained:same(team,current),
-      note:'自有队重新搭配 · 预计通过 '+after.floor.toFixed(1)+' 层'});
+      ...(st!=null?{start:st}:{}),...(baseStart!=null?{baseStart}:{}),
+      note:'自有队重新搭配 · '+(st!=null&&baseStart!=null&&st!==baseStart?st+' 层起 · ':'')+'预计通过 '+after.floor.toFixed(1)+' 层'});
   }
   // A batch-only alternative can lose against a single bay's best reserve.
   // Its reference is still the original proposal, verified below.
@@ -206,9 +212,13 @@ function loanOptions535(row,result,local,current,note,batch=false){
       if(!guest?.borrowed||guest.bonus!==cmp.bonus||transfer===!!cmp.better||!Array.isArray(cmp.team)||cmp.team.length!==3||
         !Number.isInteger(cmp.slot)||cmp.slot<0||cmp.slot>2||cmp.team[cmp.slot]!==cmp.offer||
         !cmp.planned?.loot||!matches(cmp.planned)||!cmp.after?.loot)throw Error('好友比较结果不完整，保留原队');
+      const st=cmp.start??cmp.after.start??baseStart;
+      if(cmp.start!=null&&cmp.after.start!=null&&cmp.start!==cmp.after.start||
+         cmp.after.fixed252?.start!=null&&st!=null&&cmp.after.fixed252.start!==st)throw Error('好友起始层不一致，保留原队');
       const team=cmp.team.map((u,i)=>i===cmp.slot?guest.u:u);
       if(hasGuest&&cmp.retained&&!same(current,team))throw Error('原队借宠变化，保留原队');
       choices.push({team,cmp,group:P.inputHash(guest.u.split(':')[1]),retained:!!cmp.retained,
+        ...(st!=null?{start:st}:{}),...(baseStart!=null?{baseStart}:{}),
         gain:cmp.after.value-cmp.planned.value,floors:cmp.after.floor-cmp.planned.floor,
         loot:cmp.after.loot.value-cmp.planned.loot.value,seconds:cmp.after.seconds});
     }
@@ -227,7 +237,12 @@ function loanTurns689(row,result,local,current,note,snap,offset,count){
      snap.under.seqKnown252===false||!Number.isSafeInteger(seq)||seq<0||!Number.isSafeInteger(seq+count-1))
     throw Error('本批派遣序号变化，请重新配队');
   const base=all[offset]?.borrow440?.planned||all[offset]?.compared514?.planned;
+  const peak=P.ugPeak611?P.ugPeak611(snap.under):Infinity;
+  const fixedStart=P.ugStart?P.ugStart(snap):0;
+  const validStart=st=>st==null||([1,25,50,75,100,150].includes(st)&&(st===1||st<=peak)&&(!fixedStart||st===fixedStart));
   const valid=(x,t)=>x?.fixed252?.seq===seq+t&&x.fixed252.night===!!snap.bossNight&&
+    validStart(x.start)&&validStart(x.fixed252.start)&&
+    (x.start==null||x.fixed252.start==null||x.start===x.fixed252.start)&&
     [x.value,x.floor,x.loot?.value,x.seconds].every(Number.isFinite);
   if(!valid(base,offset))throw Error('原队出发序号不符，请重新配队');
   const supply=snap.under.plateOpen&&snap.under.plateRemaining252;
