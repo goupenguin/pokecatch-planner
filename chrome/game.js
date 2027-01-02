@@ -10136,7 +10136,18 @@ function priorityInput633(){
   return groups.length?{mode,groups}:null;
 }
 let ugUnifiedTask568=null,ugUnifiedTimer568=0,previewUnified568=null,ugRead709=null;
+// Friend data is an optional improvement to an owned-team plan. A missing
+// bridge must never leave the underground page in a permanent syncing state.
+function settleRosterProbe709(probe,status){
+  if(!probe||ugRead709!==probe)return false;
+  if(probe.timer709){clearTimeout(probe.timer709);probe.timer709=0}
+  probe.status=status;
+  if(status==='error'||status==='timeout')probe.retryAt709=Date.now()+1500;
+  try{probe.onDone?.()}catch(err){swallow588('friend.repaint',err)}
+  return true;
+}
 function cancelUnified568(clearData=false){
+  if(ugRead709?.timer709){clearTimeout(ugRead709.timer709);ugRead709.timer709=0}
   ugRead709=null;
   clearTimeout(ugUnifiedTimer568);ugUnifiedTimer568=0;
   if(ugUnifiedTask568){
@@ -10561,6 +10572,38 @@ function undergroundProgress(data){
   })}catch(err){swallow588('ug.audit',err)}
   
   let ugRequested=false,ugExpanded=false,ugRouteSig='',focus161=null;
+  // While a native change is being saved, keep the old route only when the
+  // underground inputs that decide availability are unchanged. A manual
+  // removal can otherwise leave a stale three-team card on screen until the
+  // next explicit recheck, then suddenly reveal a fourth team.
+  let pendingUgTeamRaw689=null,pendingUgTeamSig689=null;
+  const ugTeamStateSig689=s=>JSON.stringify([
+    PCP.ugOwner(s),s?.under?.day,s?.under?.sent,s?.under?.seq,
+    (s?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),
+    Object.entries(s?.eventTeams||{}).sort(([a],[b])=>a.localeCompare(b)),
+    (s?.mons||[]).map(m=>[m?.u,m?.w,m?.l,m?.i,m?.r,!!m?.s])
+  ]);
+  const pendingUgTeamsChanged689=()=>{
+    if(saveApplied===saveSequence||!saveRaw||!saveSnapshot)return false;
+    try{
+      if(pendingUgTeamRaw689!==saveRaw){
+        const decoded=PCP.unpack(JSON.parse(saveRaw));
+        // Normalize the pending native wire save through the same slim path as
+        // the acknowledged snapshot. Comparing the raw wire shape directly
+        // produces false team changes because trainer/seq fields are renamed
+        // (and synthetic clients may expose `seq` instead of `n`).
+        const normalized=PCP.slim(decoded);
+        pendingUgTeamRaw689=saveRaw;
+        pendingUgTeamSig689=ugTeamStateSig689(undergroundSnap106(normalized));
+      }
+      return pendingUgTeamSig689!==ugTeamStateSig689(saveSnapshot);
+    }catch(err){
+      // A malformed or partially written pending save must never authorize an
+      // old dispatch ticket. Wait for the acknowledged snapshot instead.
+      swallow588('underground.pending-save',err);
+      return true;
+    }
+  };
   let ugGeodes867=false,geodePane867;
   let reviewPlan739=null,renew739=false;
   const escUg=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10923,7 +10966,13 @@ function undergroundProgress(data){
         const pending=ugUnifiedTask568;
         if(pending?.prepare762===job){
           note8='正在核对好友配队…';show8();
-          if(!await pending.done)throw Error('好友比较已停止或队伍有变化，保留原队');
+          const compared=await pending.done;
+          // A friend bridge failure is not a reason to discard verified owned
+          // teams. Continue with the local plan and let the live receipt check
+          // reject only an actual roster or team mutation.
+          if(!compared){
+            note8='好友列表暂不可用，保留自有队继续配队…';show8();
+          }
         }
         const initial=check8(job);
         if(initial.roster.stamp()!==job.stamp&&(!job.core565||ugCore565(initial.s)!==job.core565))throw Error('规划已更新');
@@ -11106,8 +11155,17 @@ function undergroundProgress(data){
       grid.before(panel8);
     }
     if(!ugBatch.job){
-      const rows=(result?.res?.plan||[]).filter(r=>!r.wave&&Number.isInteger(r.bay)&&bay8(r)&&roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay))
-        .slice(0,roster.runs).map(r=>({...r,start:r.start||1,team:r.team.slice(),
+      const plannedRows=(result?.res?.plan||[]).filter(r=>!r.wave&&Number.isInteger(r.bay)&&bay8(r)&&roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay));
+      // Never silently present a truncated route. A transient departure-count
+      // receipt used to turn a valid four-team route into a three-team offer,
+      // then a second recheck added the missing team. Replan from the current
+      // acknowledged snapshot instead.
+      if(plannedRows.length>(roster.runs||0)){
+        offer8=null;localDayPlan=null;reviewPlan739=null;ugRequested=true;
+        note8='地下派遣次数正在同步，旧路线已作废，等待完整重算…';
+        show8();return;
+      }
+      const rows=plannedRows.map(r=>({...r,start:r.start||1,team:r.team.slice(),
           xp689:r.fixed252?r.team.map(u=>tripXp689(roster.byUid.get(String(u)))):null,ids:r.team.map(u=>roster.byUid.get(String(u)).i),stats514:r.team.map(u=>ugStats514(roster.byUid.get(String(u)))),
           labels:r.team.map((u,i)=>{const m=roster.byUid.get(String(u));return (m.s?'✨':'')+(species[m.i]?.n||'#'+m.i)+' Lv.'+m.l+' '+m.r+' 阶'+(r.copyNotes?.[i]?'（'+r.copyNotes[i]+'）':'')})}));
       offer8=rows.length&&new Set(rows.map(x=>x.bay)).size===rows.length&&roster.unique(rows.flatMap(x=>x.team))?
@@ -11182,7 +11240,17 @@ function undergroundProgress(data){
     // The save worker sends a ready event. Leave the last rendered route in
     // place during a background refresh. All actions still check the live save.
     if(saveApplied!==saveSequence&&saveSnapshot&&lastUgRoster?.day===PCP.ugDate()&&
-       !conflict103()&&document.querySelector('#ug-root [data-pcp-ug-route]'))return;
+       !conflict103()&&document.querySelector('#ug-root [data-pcp-ug-route]')){
+      if(!pendingUgTeamsChanged689())return;
+      // The native team editor has changed an input that affects availability.
+      // Remove every trusted action from the old snapshot and wait for the
+      // acknowledged save. This prevents the transient 3-team plan that used
+      // to be followed by a second click producing the missing fourth team.
+      ugRequested=true;localDayPlan=null;reviewPlan739=null;ugShared8=null;offer8=null;
+      cancelUnified568(false);cancelBays();stopPreview();
+      note8='正在同步最新地下队伍，旧方案已作废…';show8();
+      return;
+    }
     if(ugBatch.late){
       try{
         const count=ugBatch.reconcile(snap,()=>JSON.parse(rawSave()||'null'));
@@ -11451,7 +11519,7 @@ function undergroundProgress(data){
         if(gemNote.hidden===!!message)gemNote.hidden=!message;
       }
       const uniBusy568=!anyUnified568&&(state709==='loading'||!!ugUnifiedTask568&&ugUnifiedTask568.stamp===offer8?.stamp);
-      const hint709=state709==='empty'?'已核对好友列表 · 暂无可借好友':state709==='error'?'好友列表未加载完成 · 点「配好」重试':'自有队方案 · 自动配队时核对可借好友';
+      const hint709=state709==='empty'?'已核对好友列表 · 暂无可借好友':state709==='timeout'?'好友列表超时 · 已保留自有队，可直接派出':state709==='error'?'好友列表未加载完成 · 已保留自有队，可直接派出':'自有队方案 · 自动配队时核对可借好友';
       const rowKey=JSON.stringify([!!historical,!!savedOnly689,uniBusy568,state709,unified568?.sig,unifiedRows568.map(r=>[r.bay,r.start,r.team,r.value,r.floor,r.guest?.bonus,r.guest?.dex689,r.unified568])]);
       if(teams._result!==result||teams._rowKey!==rowKey||teams._species!==species){
         teams._result=result;teams._rowKey=rowKey;teams._species=species;
@@ -13906,6 +13974,7 @@ function nativeOptimizing(pk){
 let fillOpenPicker=null,progressPicker640=null,verifyHeld848=null,batchTurbo566=null,verifyLoansMem566=null,warmLoanWorker566=null;
 let bridgeFriends570=null,bridgePromise570=null,bridgeState709=null;
 const rosterWait709=9000;
+const UG_FRIEND_WATCHDOG709=rosterWait709+1200;
 function bridgeOwner570(){
   return typeof saveSnapshot!=='undefined'&&saveSnapshot?PCP.ugOwner(saveSnapshot):null;
 }
@@ -14352,6 +14421,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   function takeOverPicker(event){
     if(event.isTrusted)visit447=null;
     if(!event.isTrusted||event.target?.closest?.('[data-pcp-resume],[data-retry97],[data-pcp-min],[data-pcp-pfr-btn],[data-pcp-pfr],[data-pcp-pen-pull678],[data-pcp-pen-dismiss678]'))return;
+    // A batch underground dispatch owns its picker while it is preparing a
+    // team. Neutral page taps and unrelated modifier keys must not turn that
+    // into a manual takeover. The batch-specific interrupt handler still
+    // handles Escape and the explicit stop button.
+    if(ugBatch?.busy){
+      // A running automatic underground batch owns the picker. Neutral
+      // pointer hits can land on the modal through an underlying panel and
+      // must never become a manual takeover. Escape is handled by the batch
+      // interrupt listener, while other keys stay inert here.
+      if(event.type==='pointerdown')return;
+      if(event.type==='keydown'&&event.key!=='Escape')return;
+    }
     if(event.type==='pointerdown'&&event.isPrimary&&PKEL?.classList.contains('open')&&PKEL.contains(event.target)){
       clearPress416();
       press416={pk:PKEL,id:event.pointerId};
@@ -14378,6 +14459,13 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   }
   onGlobal588(document,'pointerdown',takeOverPicker,true);
   onGlobal588(document,'keydown',takeOverPicker,true);
+  // A real tap on the covered underground panel can dispatch its click to
+  // the picker's close button. While an automatic batch owns the picker,
+  // consume that click so the batch is cancelled only by Stop or Escape.
+  onGlobal588(document,'click',e=>{
+    if(!e.isTrusted||!ugBatch?.busy||!e.target?.closest?.('[data-evt-close]'))return;
+    e.preventDefault();e.stopImmediatePropagation();
+  },true);
   // Save snapshots are immutable. Index only the prefix actually read by
   // this picker, preserving find()'s first match for mixed numeric/string IDs.
   const pickerRows448=new WeakMap();
@@ -16338,19 +16426,29 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       // Phase 1: Single-pass probe. 0 picker opens in memory mode (Userscript/Firefox/Chrome MAIN bridge),
       // or 1 shared picker open (reused for Phase 3 apply) when bridge is unavailable.
       const rosterDeadline=Date.now()+rosterWait709;
-      if(!cloudLiveList566())setNote('正在读取好友列表…');
+      // Friend comparison improves a route, but it is optional for a batch
+      // whose proposed teams are already fully owned and contain no held
+      // guest. Never make an unavailable friend bridge block that dispatch.
+      const ownedOnly=!anyOrigGuest&&rows.every(r=>!r.guest&&r.team.every(u=>!String(u).startsWith('f:')));
+      if(!ownedOnly&&!cloudLiveList566())setNote('正在读取好友列表…');
       // Cancelling this batch must not cancel a read shared with another picker.
       let memList0;
-      try{
-        memList0=await Promise.race([readRoster709(baseValid,rosterDeadline,true),
-          new Promise(resolve=>{job.stopLoan=()=>resolve(null)})]);
-      }finally{job.stopLoan=null}
-      if(!memList0&&Date.now()>=rosterDeadline)throw Error('好友列表未加载完成，保留原队。请重试');
+      if(!ownedOnly){
+        try{
+          memList0=await Promise.race([readRoster709(baseValid,rosterDeadline,true),
+            new Promise(resolve=>{job.stopLoan=()=>resolve(null)})]);
+        }finally{job.stopLoan=null}
+        if(!memList0&&Date.now()>=rosterDeadline)throw Error('好友列表未加载完成，保留原队。请重试');
+      }
       if(!baseValid()||day!==PCP.ugDate()||job.owner!==bridgeOwner570())throw Error('地下配队已中断');
-      if(navigator.onLine===false||window.ONLINE===0)throw Error('当前离线，无法核对好友，保留原队。请重试');
-      let mem0=memList0?cloudRead566(memList0,snap0,rows.map(r=>r.bay),day):null;
+      if(!ownedOnly&&(navigator.onLine===false||window.ONLINE===0))throw Error('当前离线，无法核对好友，保留原队。请重试');
+      let mem0=ownedOnly?null:memList0?cloudRead566(memList0,snap0,rows.map(r=>r.bay),day):null;
       let rawDomRows=null;
-      if(mem0){
+      if(ownedOnly){
+        domDisabled=true;
+        witness=new Map();
+        setNote('已核对自有队，好友列表不可用不阻断派出…');
+      }else if(mem0){
         memMode=true;witness=mem0.witness;
         setNote('极速比较 '+rows.length+' 队好友（免掀窗）…');
       }else{
@@ -16691,17 +16789,29 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!list0){
       if(readOnly689||ugUnifiedTask568)return null;
       const same=ugRead709?.owner===offer.owner&&ugRead709.day===day&&ugRead709.goal===offer.goal;
-      if(same&&(ugRead709.status==='loading'||ugRead709.status==='error')){
+      if(same&&ugRead709.status==='loading'){
         ugRead709.stamp=offer.stamp;return null;
       }
-      const probe=ugRead709={stamp:offer.stamp,owner:offer.owner,goal:offer.goal,day,status:'loading'};
+      if(same&&(ugRead709.status==='error'||ugRead709.status==='timeout')&&Date.now()<(ugRead709.retryAt709||0)){
+        ugRead709.stamp=offer.stamp;return null;
+      }
+      const probe=ugRead709={stamp:offer.stamp,owner:offer.owner,goal:offer.goal,day,status:'loading',startedAt709:Date.now(),onDone};
       const valid=()=>ugRead709===probe&&available()&&PCP.ugDate()===day&&bridgeOwner570()===offer.owner;
+      // The read path has its own deadline. Keep a second UI watchdog so an
+      // unexpected rejected promise cannot strand the panel in loading forever.
+      probe.timer709=setTimeout(()=>{
+        if(ugRead709!==probe)return;
+        if(!valid()){ugRead709=null;return}
+        settleRosterProbe709(probe,'timeout');
+      },UG_FRIEND_WATCHDOG709);
       readRoster709(valid,Date.now()+rosterWait709).then(list=>{
         if(ugRead709!==probe)return;
         if(!valid()){ugRead709=null;return}
-        probe.status=Array.isArray(list)?list.length?'ready':'empty':'error';
-        // Repaint once with a fresh snapshot. A timeout never confirms an empty list.
-        onDone?.();
+        settleRosterProbe709(probe,Array.isArray(list)?list.length?'ready':'empty':'error');
+      },()=>{
+        if(ugRead709!==probe)return;
+        if(!valid()){ugRead709=null;return}
+        settleRosterProbe709(probe,'error');
       });
       return null;
     }
@@ -18771,7 +18881,17 @@ let liveEta33;
     const picker=opts.picker||await openEventPicker(teamKey,size,opts);
     let closed=false,completed617=false,checkOffer=null;
     const switchAc679=control20.switchController(),signal=switchAc679.signal;
-    const takeOver=e=>{if(e.isTrusted)switchAc679.abort()};
+    // Keep the event-team switch alive while the user merely views or taps
+    // empty page space. Abort only on a real control interaction or an
+    // explicit takeover key. This matters for underground batch preparation,
+    // where the native picker is open while the switch is still settling.
+    const takeOver=e=>{
+      if(!e.isTrusted)return;
+      if(e.type==='keydown'&&!['Escape','Enter',' '].includes(e.key))return;
+      if(e.type==='pointerdown'&&!e.target?.closest?.('#evt-pick button,#evt-pick input,#evt-pick select,#evt-pick [data-tab],#evt-pick .pc-cell,#evt-pick .slot,#evt-pick [data-evt-close]'))return;
+      if(e.type==='input'&&!e.target?.closest?.('#evt-pick'))return;
+      switchAc679.abort();
+    };
     for(const type of ['pointerdown','keydown','input'])onGlobal588(document,type,takeOver,{capture:true,signal});
     const observer=observe588(window.MutationObserver,records=>{
       if(records.some(record=>!record.oldValue?.split(/\s+/).includes('open'))||!picker.classList.contains('open')){closed=true;switchAc679.abort()}
@@ -19121,7 +19241,18 @@ let liveEta33;
     if(teamAc679&&typeof smooth74!=='undefined')try{smooth74?.beginFeed646?.(teamAc679.signal)}catch(err){swallow588('team.render',err)}
     let cancelled=false,search=null,oldQuery='',changed=false;
     const until=Date.now()+24000,partyOwner=owner179(S);
-    const cancel=e=>{if(e.isTrusted&&(e.type!=='input'||e.target===search)){cancelled=true;teamAc679?.abort()}};
+    // Automatic team switching owns the page while it edits the roster. A
+    // neutral tap or modifier key must not cancel it, otherwise underground
+    // batch preparation stops as soon as the user scrolls or taps empty UI.
+    // Only an actionable control, the picker, or an explicit takeover key is
+    // a real manual interruption.
+    const manualTakeover=e=>{
+      if(!e.isTrusted)return false;
+      if(e.type==='input')return e.target===search;
+      if(e.type==='keydown')return ['Escape','Enter',' '].includes(e.key);
+      return !!e.target?.closest?.('button,a,input,select,textarea,[role=button],[data-screen],[data-tab],.slot,.pc-cell,#evt-pick');
+    };
+    const cancel=e=>{if(manualTakeover(e)){cancelled=true;teamAc679?.abort()}};
     const check=()=>{
       // A native filter can finish after the account or encounter changed.
       // Reuse the parsed save only while its raw contents still match.
@@ -19131,7 +19262,11 @@ let liveEta33;
       if(ctx.roamGuard222&&!ctx.roamGuard222())throw Error('游走状态已变化或正在遭遇异色');
       if(ctx.passenger645&&(ctx.pilot?.order645!==ctx.passenger645.order||ctx.passenger645.order.day!==PCP.ugDate()))throw Error('培养队列已变化，停止本次换人');
       if(ctx.lead&&(ctx.valid164&&!ctx.valid164()||Date.now()>=ctx.lead.until||window.__pcpAutoResetState?.()?.on||window.__pcpFlow108?.blocked()))throw Error('计划结束或手动接管');
-      if(cancelled||dead()||document.hidden||paused||!control20.valid(lease20)||ctx.pilot&&!checkPilot?.(ctx.pilot)||!document.querySelector('#screen-team.active')||document.querySelector('#evt-pick.open'))throw Error('已停止自动换队');
+      const pickerOpen=document.querySelector('#evt-pick.open');
+      // Underground batch preparation intentionally owns the native picker.
+      // Treating that picker as an unrelated manual takeover stops the batch
+      // with “换队暂停” before the first team can be confirmed.
+      if(cancelled||dead()||document.hidden||paused||!control20.valid(lease20)||ctx.pilot&&!checkPilot?.(ctx.pilot)||!document.querySelector('#screen-team.active')||pickerOpen&&!ugBatch?.busy)throw Error('已停止自动换队');
       if(Date.now()>until)throw Error('换队等待超时，请检查当前名单');
     };
     const slots=()=>[...document.querySelectorAll('#team-slots > .slot')];

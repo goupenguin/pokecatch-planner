@@ -134,7 +134,13 @@ console.log('PASS 12 maps × 6 starts × 128 runs, locked starts, previous HP, w
     }
     const fixed=fixture();
     fixed.result.fixedPlan252=true;fixed.result.ugXp646=P.ugRoster(fixed.s,day).fixedStamp646();
-    run(fixed,structuredClone(memo));fixed.s.mons[0].x=20;
+    run(fixed,structuredClone(memo));
+    // Fractional XP does not change battle inputs and must keep the fixed
+    // route. A level transition does change the route and must invalidate it.
+    fixed.s.mons[0].x=20;
+    assert.doesNotThrow(()=>run(fixed,structuredClone(memo)));
+    fixed.s.mons[0].l++;
+    fixed.result.ugSig=P.ugRoster(fixed.s,day).stamp();
     assert.throws(()=>run(fixed,structuredClone(memo)),/更新地下计划/);
   }finally{C.ugDepth=depth;C.ugLootEV=raw}
 }
@@ -142,7 +148,7 @@ console.log('PASS 12 maps × 6 starts × 128 runs, locked starts, previous HP, w
 function benchmark(){
   const {execFileSync}=require('node:child_process');
   const old=execFileSync('git',['show','90cbaf0d:chrome/strategy.js'],{encoding:'utf8',windowsHide:true});
-  const oldStrategy=Function('globalThis',old+'\nreturn globalThis.PCStrategy')({PCC:C,PCJ:J,PCP:P});
+  const oldStrategy=Function('globalThis',old+'\r\nreturn globalThis.PCStrategy')({PCC:C,PCJ:J,PCP:P});
   const counters={};
   const loot=C.ugLootEV,depth=C.ugDepth;
   function trial(key,impl,withStarts=false){

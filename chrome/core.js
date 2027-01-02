@@ -2083,14 +2083,16 @@ function ugRoster(snap,day=ugDate()){
     team.every(uid=>!reason(uid,bay))&&(!modern||team.filter(uid=>ugArceus640(members().get(String(uid)))).length<=1);
   let signature,reviewKey739,growth646;
   const baySigs560=new Map();
-  // Only a fixed route simulates level gains on the way down. XP is a
-  // separate key so ordinary estimates and unrelated bays stay reusable.
+  // Only a fixed route simulates level gains on the way down. A few points of
+  // XP without a level transition do not change the roster's battle inputs,
+  // so they must not invalidate the whole underground plan. Dispatch still
+  // performs a strict XP receipt check before clicking the native button.
   function fixedStamp646(){
     if(!growth646){
       const rows=[];
       for(const m of members().values()){
         if(m.l>=100||m.borrowed||m.lent||m.w!=='box'||under.used?.[m.u])continue;
-        rows.push([m.u,m.x??0]);
+        rows.push([m.u,m.l,m.i,m.r,!!m.s]);
       }
       growth646='xp646:'+inputHash(JSON.stringify(rows));
     }
@@ -2103,9 +2105,13 @@ function ugRoster(snap,day=ugDate()){
     const checked=result?.search?.checkedXp689;
     return !!(result?.fixedPlan252&&!result.over&&!result.budgetLimited&&result.ugSig===stamp()&&
       Array.isArray(checked)&&checked.every(row=>{
-        if(!Array.isArray(row)||row.length!==2)return false;
+        // Current fixed-route receipts carry the battle-input identity as
+        // [uid, level, species, rank, shiny]. Older two-field receipts cannot
+        // prove that a member still refers to the same combatant, so they are
+        // deliberately rejected and recalculated once.
+        if(!Array.isArray(row)||row.length!==5)return false;
         const m=members().get(String(row[0]));
-        return m&&(m.x??0)===row[1];
+        return m&&m.l===row[1]&&m.i===row[2]&&m.r===row[3]&&!!m.s===!!row[4];
       }));
   }
   // A previous route can remain visible through ordinary growth. Only the

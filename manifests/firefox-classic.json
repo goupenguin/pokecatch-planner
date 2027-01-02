@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.6.2",
+  "version": "6.6.3",
   "description": "对战塔下一档成本规划与闲置预读",
   "browser_specific_settings": {
     "gecko": {

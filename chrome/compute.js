@@ -2448,7 +2448,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   if(fixedComplete){
     search.checkedXp689=[];
     for(const m of fixedSh.ugActors689.keys()){
-      if(m.l<100)search.checkedXp689.push([m.u,m.x??0]);
+      if(m.l<100)search.checkedXp689.push([m.u,m.l,m.i,m.r,!!m.s]);
     }
   }
   const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));

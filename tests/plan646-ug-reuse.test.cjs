@@ -60,8 +60,8 @@ for(const kind of ['same','money','xp','sugar']){
 }
 assert.equal(extra,0,'irrelevant changes must not rerun dispatch or training');
 
-// The fixed route can level up between floors. A change in its live XP must
-// invalidate the full plan, worker key, idle route and any warm result.
+// The fixed route can level up between floors. A small XP-only change keeps
+// the warm plan. A level transition invalidates the full plan and idle route.
 require('../chrome/idle416.js');
 const I=PCPIdle416,version='test',normal={k:'ugday',routeOnly:true},fixed={...normal,fixed252:true};
 const key=(snap,opts)=>J.keyOf(opts,snap,C.shinyCtx(snap),version);
@@ -105,18 +105,18 @@ const fr=J.run(fixed,f,version);
 // that can actually level up on this route for the mandatory invalidation.
 const xp=structuredClone(f),actor=xp.mons.find(m=>m.u===fr.route[0].team[0]);
 assert(actor&&actor.l<100&&fr.search.checkedXp689.some(([u])=>u===actor.u));
-actor.x=100;
+actor.l++;
 const extraSugar=structuredClone(f);extraSugar.items['exp-candy-s']=100;
 assert(C.candyRules(f)?.cap>65,'level-up fixture is live');
-assert.equal(key(f,normal),key(xp,normal));
-assert.notEqual(key(f,fixed),key(xp,fixed),'fixed worker key must include member XP');
+assert.notEqual(key(f,normal),key(xp,normal),'a level transition changes normal eligibility');
+assert.notEqual(key(f,fixed),key(xp,fixed),'fixed worker key must include member level');
 assert.notEqual(key(f,job),key(f,{...job,fixed252:true}),'full jobs must distinguish statistical and fixed modes');
 assert.equal(key(f,fixed),key(extraSugar,fixed));
-assert.equal(idle(f,false).key,idle(xp,false).key);
-assert.notEqual(idle(f).key,idle(xp).key,'idle key must include member XP');
+assert.notEqual(idle(f,false).key,idle(xp,false).key);
+assert.notEqual(idle(f).key,idle(xp).key,'idle key must include member level');
 assert.equal(fr.fixedPlan252?.count,4);
 assert(I.usable418(idle(f),{tag:'ugday',res:fr}));
-assert(!I.usable418(idle(xp),{tag:'ugday',res:fr}),'fixed route must expire with XP');
+assert(!I.usable418(idle(xp),{tag:'ugday',res:fr}),'fixed route must expire after a level transition');
 assert(I.usable418(idle(extraSugar),{tag:'ugday',res:fr}));
 const nFixed=count;
 const nextFixed=J.run({...fixed,warm:fr},xp,version);
@@ -125,7 +125,7 @@ assert.deepEqual(nextFixed,J.run(fixed,xp,'cold646'));
 assert(!I.usable418(idle(f,false),{tag:'ugday',res:fr}));
 const sample=J.run(normal,f,version);
 assert.deepEqual(J.run({...normal,warm:fr},f,version),sample,'fixed warm answer must not leak into statistics');
-assert(PCP.ugRoster(xp).matches({tag:'ugday',res:sample},'ugday'));
+assert(!PCP.ugRoster(xp).matches({tag:'ugday',res:sample},'ugday'),'level transition invalidates a prior statistical route');
 const warmOther=J.run({...normal,warm:{...sample,search:{...sample.search,mode:'fast'},income:-1}},f,version);
 assert.deepEqual(warmOther,sample,'search setting mismatch');
 console.log('PASS fixed route, XP, warm, statistical, worker and idle');
