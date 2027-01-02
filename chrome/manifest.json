@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.6.0",
-  "description": "地下首轮好友合排、碎片重抽只读规划、次数待同步保护与垫层预测修复。",
+  "version": "6.6.1",
+  "description": "对战塔下一档成本规划与闲置预读",
   "permissions": [
     "alarms",
     "notifications",
