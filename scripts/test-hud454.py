@@ -39,7 +39,9 @@ with sync_playwright() as pw:
      saveObject={trainer:{id:1,since:1},adv:{chapter:1,unlocked:10,badges:[]},wildN:12,
        team:Array.from({length:count},(_,i)=>i+1),mons:Array.from({length:6},(_,i)=>({uid:i+1,id:1+i,level:40,rank:0}))};
      saveRaw=JSON.stringify(saveObject);localStorage.setItem('gachamon-save-v1',saveRaw);
-     saveSnapshot=PCP.slim(saveObject);saveApplied=saveSequence;
+     // A delivered save starts at generation one. Zero is a cold start
+     // and correctly triggers a second read on a focus event in Firefox.
+     saveSnapshot=PCP.slim(saveObject);saveApplied=++saveSequence;
      wildData||={ch:[]};
    };
    const pilotKey7=""")

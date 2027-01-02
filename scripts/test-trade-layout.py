@@ -7,6 +7,7 @@ fixture=Path('scripts/test-market72.py').read_text()
 exec(fixture[:fixture.index(" for n in json.load")]+'''
  p.evaluate("""()=>{
    const shiny=document.querySelector('[data-ot-tab]');
+   const tabs=document.createElement('div');tabs.className='ot-tabs';shiny.before(tabs);tabs.append(shiny);
    shiny.className='';
    window.tab=x=>{shiny.classList.toggle('on',x==='1');document.querySelector('#board').innerHTML=[442,25,570,113,10].map(id=>
     '<button class="ot-sp ot-cell" data-k="'+id+':1"><span class="ot-box get"><img src="/pokemon/shiny/'+id+'.png"></span></button>').join('')};

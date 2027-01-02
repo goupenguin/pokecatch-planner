@@ -19,7 +19,7 @@ const manifest=require('../chrome/manifest.json');
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',r=>{
      const p=new URL(r.request().url()).pathname;
-     if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><body><div id="screen-adventure" class="active"></div><div id="tabs"></div><div id="screen-map"><button class="mp-go" data-zone="146">挑战火焰鸟</button><button class="mp-go" data-mr-go="73831">挑战超级团战</button><button data-ug-go="0">地下出发</button></div></body>'});
+     if(p==='/')return r.fulfill({contentType:'text/html;charset=utf-8',body:'<!doctype html><body><div id="screen-adventure" class="active"></div><div id="tabs"></div><div id="screen-map"><button class="mp-go" data-zone="146">挑战火焰鸟</button><button class="mp-go" data-mr-go="73831">挑战超级团战</button><button data-ug-go="0">地下出发</button></div></body>'});
      return /^\/(data\/)?[\w.-]+$/.test(p)&&fs.existsSync('chrome'+p)?r.fulfill({path:'chrome'+p}):r.abort();
     });
     await page.goto(origin+'/');
@@ -104,6 +104,13 @@ const manifest=require('../chrome/manifest.json');
     assert.equal(await page.evaluate(()=>clicks.ug),1,'no live battle must not block underground dispatch');
     await page.evaluate(()=>{state.fl.used['f:friend42:mon7']=1;save()});
     await page.waitForTimeout(150);
+    // A retained zone now warns before the user tries to launch. Verify
+    // and acknowledge that warning, then re-test the independent click guard.
+    const passive=page.locator('section[role=alert]');
+    await passive.waitFor();
+    assert.match(await passive.innerText(),/5\/6 只/);
+    await passive.getByText('知道了').click();
+    await passive.waitFor({state:'detached'});
     await page.click('[data-zone="146"]');
     await page.waitForFunction(()=>document.querySelector('section[role=alert]')?.textContent.includes('已拦下本次缺员挑战'));
     assert.equal(await page.evaluate(()=>clicks.zone),1);

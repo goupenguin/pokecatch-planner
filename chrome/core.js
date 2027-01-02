@@ -1782,6 +1782,22 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
 }
 // Only native, unlocked cards or a visibly selected copy are usable. Keep
 // the mapping to the real UID in this picker, never in a plan or a backup.
+// Native FriendLend owns the debit. Neither a battle nor an empty slot
+// is proof of capture. Never restore a guest from a saved copy alone.
+function raidLoan422(snap,bid,slots,fl,offers,day){
+  if(snap?.clientVersion!=='0.6.422')return '';
+  const loans=slots.filter(u=>String(u).startsWith('f:'));
+  if(+bid===493)return '阿尔宙斯挑战不能借宠';
+  if(!loans.length)return '';
+  const wait='借宠状态待核对，请在原生队伍确认';
+  if(!day||fl?.day!==day)return wait;
+  for(const u of loans){
+    const key=inputHash(String(u));
+    if(fl.used?.[key])return '借宠今日已用，请在原生队伍更换';
+    if(!offers.some(m=>m.u==='lend440-'+key&&m.selected))return wait;
+  }
+  return '';
+}
 function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate(),manualUg=false){
   if(!day||!ugOwner(snap)||!Array.isArray(rows)||!Array.isArray(selected)||selected.length>6||
      !/^(?:zone:\d+|(?:league|raid):(?:kanto|johto|hoenn|sinnoh|unova|kalos)|under:\d+)$/.test(target)||
@@ -5868,7 +5884,7 @@ G.PCP.wxEpoch739=wxEpoch739;
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
 Object.assign(G.PCP,{colourGod422,godStamp422,isGod736,worldState736,wbDay736,worldCalendar866,worldTips866,refreshGod736,godBonus736,trainingIndex874,trainingSnapshot874,trainingOwn874,trainingOther874,trainingFull874,ugStudy874});
 
-Object.assign(G.PCP,{wildFind842,sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
+Object.assign(G.PCP,{wildFind842,sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,raidLoan422,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();

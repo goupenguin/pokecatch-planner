@@ -366,7 +366,7 @@ function ugBestMemo(b,roster,SH,key,snap){
   let workspace=ugWork874.get(roster);
   if(!workspace)ugWork874.set(roster,workspace=new WeakMap());
   const r=trainingBest874(b,roster.pool(b),SH,trainingContext874(snap,SH),workspace);
-  if(key&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
+  if(key&&completeTraining910()){
     if(memo.size>=24)memo.delete(memo.keys().next().value);
     memo.set(key,r);
   }
@@ -2671,8 +2671,11 @@ function ugUltTheory(mode,poolIds,noPrecomp,modern=C().is640?.()){
   trips.sort((left,right)=>value(right.floor)-value(left.floor));
   DL=0;
   th={sig,zone,trips,precomp:false};
-  ugUltTheoMemo.set(memoKey,th);
+  if(completeTraining910())ugUltTheoMemo.set(memoKey,th);
   return th;
+}
+function completeTraining910(){
+  return !expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline);
 }
 function trainingContext874(snap,sh){
   return ugTrainingKey736(snap)+shKey(sh)+'|'+sh.ugLimit+'|'+(sh.night?1:0)+'|'+Number(!!C().compat);
@@ -2686,7 +2689,7 @@ function trainingBest874(b,mons,sh,shK,workspace){
   const cached=ugCurMemo.get(key);
   if(cached)return {team:cached.slots.map(i=>pool[i]),floor:cached.floor,pool};
   const result=c.ugBest(b,mons,sh,1,pool);
-  if(result&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
+  if(result&&completeTraining910()){
     if(ugCurMemo.size>=48)ugCurMemo.delete(ugCurMemo.keys().next().value);
     ugCurMemo.set(key,{slots:result.team.map(m=>pool.indexOf(m)),floor:result.floor});
   }
@@ -2811,7 +2814,7 @@ function ugUltimate(job,snap,ver){
       const f=Cc.ugDepth(b,next,SH,1,80,5);
       if(f>floor+.01){bSteps.push({kind:'rank',id:m.i,b,before:floor,after:f,gain:loot(f).value-loot(floor).value,effort:5,ownShiny:!!m.s});floor=f;team=next}
     }
-    if(!expired&&!partial176){
+    if(completeTraining910()){
       if(ugStepMemo.size>=48)ugStepMemo.delete(ugStepMemo.keys().next().value);
       ugStepMemo.set(stepKey,{cur:curRec,steps:bSteps});
     }
@@ -2825,7 +2828,7 @@ function ugUltimate(job,snap,ver){
     return {index,baseline,gain};
   }).sort((left,right)=>right.gain-left.gain);
   const result={mode,zone:study?Object.fromEntries(bs.map(b=>[b,{...zone[b],ids:zone[b].ids.slice()}])):zone,current,steps,allocation,route,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!study||!!th.precomp,ugSamples:study?.samples};
-  if(study&&!expired&&!partial176&&!cancelFn?.()&&typeof structuredClone==='function')
+  if(study&&completeTraining910()&&typeof structuredClone==='function')
     trainingResults874.set(mode,{frame,settings,eg:study.eg,result:structuredClone(result)});
   return result;
 }

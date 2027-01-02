@@ -1,0 +1,30 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.self=global;
+require('../chrome/core');
+const day='2027-01-02',target='raid:kalos',uid='f:demo:one';
+const raw={day,used:{},copies:{[uid]:{uid,id:149,level:99,rank:3,shiny:true,lent:{from:'demo',u:'one'}}}};
+const snap={seed:{id:1,since:1},clientVersion:'0.6.422',mons:[],eventTeams:{[target]:[uid]}};
+const row={uid,i:149,s:1,l:99,r:3,tier:3,selected:true};
+const view=(state=raw,rows=[row],slots=[uid],bid=10,now=day)=>{
+ const before=JSON.stringify([state,snap,rows,slots]);
+ const fl=PCP.ugLendSave440(state);
+ const offers=PCP.lendOffers472(snap,target,fl,rows,slots,{149:{}},now);
+ const reason=PCP.raidLoan422(snap,bid,slots,fl,offers,now);
+ assert.equal(JSON.stringify([state,snap,rows,slots]),before);
+ assert(!reason.includes(uid));
+ return [offers.length,reason];
+};
+assert.deepEqual(view(),[1,'']);
+assert.deepEqual(view(raw,[],[]),[0,'']);
+assert.deepEqual(view(),[1,'']); // leave and reopen with no native debit
+const used={...raw,used:{[uid]:1}};
+assert.equal(view(used)[0],0);
+assert.match(view(used)[1],/今日已用/);
+assert.equal(view(used,[{...row,selected:false}],[])[0],0);
+assert.match(view(raw,[])[1],/待核对/);
+assert.match(view(raw,[row],[uid],493)[1],/不能借/);
+assert.match(view(used,[row],[uid],10,'2027-01-03')[1],/待核对/);
+assert.deepEqual(view({...raw,day:'2027-01-03'},[row],[uid],10,'2027-01-03'),[1,'']);
+assert.match(view({...raw,used:{'f:demo:2':1,'f:demo:3':1,'f:demo:4':1}})[1],/待核对/);
+console.log('PASS raid offer read-only, exit, re-entry, actual debit, stale day, history, quota, no loans for 493');

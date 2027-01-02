@@ -9,12 +9,14 @@ for(const engine of [false,true]){
  const data={};
  for(const name of ['species','ug','boss','xp','taste','evo','live','obtainable','bloc','moves'])data[name]=load('data/'+name+'.json');
  PCJ.setData(data);
+ PCC.compat=!engine; // Exercise the real legacy solver, never the missing-engine null sentinel.
  PCC.canEngUg=engine?can:()=>false;
  for(const mode of ['obtainable','all']){
    const key=mode+(engine?'_eng':'');
    const allowed=PCJ.ultimateIds(mode,Object.keys(data.species.sp).map(Number));
    const {sig,zone,trips,precomp}=PCJ.ugUltTheory(mode,allowed,true);
    assert.equal(precomp,false);assert.equal(Object.keys(zone).length,12);assert.equal(trips.length,10);
+   for(const row of [...Object.values(zone),...trips])assert(Number.isFinite(row.floor)&&row.floor>0,key+" invalid depth");
    const used=new Set();
    for(const t of trips){
      assert.equal(t.ids.length,3);assert(PCC.teamLegal(PCJ.theoMons(t.ids),PCC.BOSSRULE.ug));

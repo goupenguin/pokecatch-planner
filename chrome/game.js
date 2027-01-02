@@ -15851,6 +15851,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const rows=friendRows472(pk);
     if(rows.some(r=>r.selected&&r.tier<0)){stopDailyLend555();dailyLend555={note:'已选好友倍率无法核实'};return}
     const offers=PCP.lendOffers472(SNAP,f.target,saveObject?.ugLend440,rows,slots,SP,day);
+    const note422=PCP.raidLoan422(SNAP,f.bid,slots,saveObject?.ugLend440,offers,day);
+    if(note422){stopDailyLend555();dailyLend555={note:note422};return}
     const aliases=new Map(rows.map(r=>['lend440-'+PCP.inputHash(r.uid),r.uid]));
     const byUid=new Map(offers.map(m=>[aliases.get(m.u),{...m,u:aliases.get(m.u)}]));
     if(slots.some(u=>u.startsWith('f:')&&!byUid.has(u))){stopDailyLend555();return}
@@ -16202,8 +16204,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       dailyTeam555?dailyLend555.priority+'自选 2 只'+(dailyLend555.loanCount?' ＋ 推荐好友 '+dailyLend555.loanCount+' 只':' · 自有队最优')+(Number.isFinite(dailyLend555.win)?' <span style="white-space:nowrap">· 估胜 <b>'+bossPct(dailyLend555.win)+'</b></span>':''):
       lent555?'自选 2 只 ＋ 已借好友 '+lent555+'/4 只':'自选 2 只 · 点「好友」页看借宠推荐';
     const res=f.k==='pair'?pairRes555:f.k==='candy'?applied315?'初筛队已填入':rec.pending314?'复核中 · <span data-progress315>'+(progress315?.key===rec.key315&&progress315.at===rec.at315?progress315.done+' / '+progress315.total+' 趟':'准备中')+'</span>':rec.failed314?'复核中断 · 可用初筛队':`${rec.trials314?'逐回合 '+rec.trials314+' 趟':'快速估算'} · 特大约 ${rec.rewards?.['exp-candy-big']??'—'} · 神奇约 ${rec.rewards?.['rare-candy']??'—'} · ${PCF.summary414(rec.floors)||'估计 '+(Number.isFinite(rec.floor)?Number(rec.floor.toFixed(1)):rec.lo??'—')+' 层'} · ${PCP.eventDaily(SNAP,"candy").text.replace("糖果工厂","")}${cfHudTime(rec.time)}`:f.k==='bloc'?`约打到 <b>${esc((()=>{const bd=window.__pcpBlocDay&&window.__pcpBlocDay();const t=bd&&bd.taste&&rec.tastes&&rec.tastes[bd.taste];return t?t.step:(rec.step||'')})())}</b>`:f.k==='ug'?`${rec.goal==='depth'?'冲层 · ':rec.goal?PCP.ugGoals[rec.goal]+' '+PCP.ugAmount(rec.goal,rec.value)+' · ':''}${rec.start||1} 层起 · ${rec.range?'平均到 '+Math.min(1000,Math.round(rec.floor)+1)+' 层 · 80% 在 <b>'+rec.range.join('–')+'</b> 层'+PCP.ugPeak308(rec):'平均到第 '+Math.min(1000,Math.round(rec.floor||0)+1)+' 层'}`:compared91&&!compact?'两队对比':`${have===team.length&&!order414?"本队":"推荐队"}胜率 <b>${bossPct(shownWin)}</b>${f.k==='boss'&&!rec.stale?PCC.bossPace514({win:shownWin,trial:confirmed449&&JSON.stringify(team.map(String))===confirmed449.team?confirmed449.trial:rec.trial}):''}${rec.turns&&!rec.stale&&!confirmed449?' · '+rec.turns.toFixed(1)+' 回合':''}`;
+    const loanHint422=lent555&&SNAP?.clientVersion==='0.6.422'&&+f.bid!==493&&!dailyLend555?.note?
+      ' · 捕获后才占用，以原生借用记录为准':'';
     const phase=f.bid===493&&SNAP?.client640&&f.mode575?.label?' · '+esc(f.mode575.label):f.elite?' · 精英':'';
-    let h=`<div class="pm-r1">${exact640?'✅':'🎯'} ${foe}${rec.order?' · 第 '+rec.order+' 个派出':''}${phase} · ${res}${tg}</div>${note640}`;
+    let h=`<div class="pm-r1">${exact640?'✅':'🎯'} ${foe}${rec.order?' · 第 '+rec.order+' 个派出':''}${phase} · ${res}${tg}${loanHint422}</div>${note640}`;
     if(confirmed449&&Number.isFinite(confirmed449.current)&&!rec.stale&&!opening.cancelled&&
        confirmed449.team===JSON.stringify(team.map(String))&&
        (exact640||confirmed449.from.every((uid,i)=>uid===slots640[i])&&compact)){
@@ -17600,6 +17604,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!owner||s.owner&&s.owner!==owner||target!==expected||!tabOwner.tick()||
        PCP.wildShinyEnemy(parsedSave()?.adv))return true;
     s.owner=owner;
+    if(!ug&&!league&&snap.clientVersion==='0.6.422'&&+f.bid===493)
+      return hasLoan?waitList('阿尔宙斯挑战不能借宠'):false;
     if(navigator.onLine===false||window.ONLINE===0)return hasLoan?waitList('当前离线'):false;
     if(s.retry472)return true;
     if(!s.loanProbed709&&zonePoints746(f,snap,target,saveObject?.ugLend440,day)&&!cloudLiveList566())return waitList();
@@ -17626,6 +17632,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       autoFree('set-team',lease);
     }
     const offers=PCP.lendOffers472(snap,target,saveObject?.ugLend440,rows,slots,SP,day);
+    if(daily){
+      const note=PCP.raidLoan422(snap,f.bid,slots,saveObject?.ugLend440,offers,day);
+      if(note)return waitList(note);
+    }
     if(!offers.length&&!league&&!hasLoan)return false;
     const aliases=new Map(rows.map(row=>['lend440-'+PCP.inputHash(row.uid),row.uid]));
     const local=new Map(offers.map(m=>[m.u,{...m,u:aliases.get(m.u)}]));
