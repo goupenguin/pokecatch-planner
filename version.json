@@ -1,12 +1,12 @@
 {
-  "version": "6.5.108",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。修复地下首轮好友合排、换主题成本提示和同签名 worker 重启。保留宝可方块、异色图鉴、0.6.421 地下兼容与原生操作保护。",
-  "releaseNotes": "修复地下首轮好友合排、换主题成本提示和同签名 worker 重启。保留宝可方块、异色图鉴、0.6.421 地下兼容与原生操作保护。",
-  "sha256": "8e290d75f5b82570f828d4a96c6ac0bc4348f7a03f5ffac9635a18289cca4bce",
-  "firefoxSha256": "8962f942167ccf0a5c77394c35d38528f8535f3506b1a8f373a4eaf17e60ae2c",
-  "userscriptSha256": "082f5b979c52cf88072983af61f9527225ad61f038b1c10f8cac9c977345fa3a",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8e10675cea77de9fd915715e3d7b8623dbb427f4/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8e10675cea77de9fd915715e3d7b8623dbb427f4/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8e10675cea77de9fd915715e3d7b8623dbb427f4/pcplanner.user.js",
-  "revision": "8e10675cea77de9fd915715e3d7b8623dbb427f4"
+  "version": "6.6.0",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。地下首轮好友合排、碎片重抽只读规划、次数待同步保护与垫层预测修复。",
+  "releaseNotes": "地下首轮好友合排、碎片重抽只读规划、次数待同步保护与垫层预测修复。",
+  "sha256": "849bd88ac9e1dfd516a62d7ace83de5fd9c8b25f1fc850040c150a917e5014a0",
+  "firefoxSha256": "f9402830dc8b0bf2727ee90712e68a57b5a456f7bc9c3cafbc3d538d79e3fc48",
+  "userscriptSha256": "be7c878dce9acb36a42fe6f853a8f8b30f801815df6002829ba8214a26f7c8d4",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55b3596a79b579d17aad26c4a851df3e513062ae/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55b3596a79b579d17aad26c4a851df3e513062ae/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55b3596a79b579d17aad26c4a851df3e513062ae/pcplanner.user.js",
+  "revision": "55b3596a79b579d17aad26c4a851df3e513062ae"
 }

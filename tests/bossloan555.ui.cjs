@@ -92,6 +92,16 @@ const manifest=require('../chrome/manifest.json');
     await page.click('[data-mr-go="73831"]');
     assert.deepEqual(await page.evaluate(()=>({zone:clicks.zone,mr:clicks.mr})),{zone:1,mr:1});
     assert.equal(await page.locator('section[role=alert]').count(),0);
+    // The game may retain adv.zone/eventTeams after leaving the encounter.
+    // With no live battle, an overlapping configured underground trio must
+    // still be allowed to depart.
+    await page.evaluate(()=>{
+      state.adv.zone={id:146,foe:146,tries:3};state.adv.battle=null;
+      state.road=null;state.eventTeams['under:0']=[3,6,9];save();
+    });
+    await page.waitForTimeout(150);
+    await page.click('[data-ug-go="0"]');
+    assert.equal(await page.evaluate(()=>clicks.ug),1,'no live battle must not block underground dispatch');
     await page.evaluate(()=>{state.fl.used['f:friend42:mon7']=1;save()});
     await page.waitForTimeout(150);
     await page.click('[data-zone="146"]');

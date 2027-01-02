@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.window=global.self=global;
+require('../chrome/combat-core569');
+require('../chrome/core');
+require('../chrome/calc');
+const changes=[];
+const api={storage:{local:{get(key,cb){cb({});},set(){}}}};
+const choose=PCP.ugSelection201(api,value=>changes.push(value),()=>{},false,'mega');
+assert.equal(changes.at(-1),'mega','new profile follows the explicit planner default');
+const explicit=[];
+const api2={storage:{local:{get(key,cb){cb({pcpUgGoal:'legend'});},set(){}}}};
+PCP.ugSelection201(api2,value=>explicit.push(value),()=>{},false,'mega');
+assert.equal(explicit.at(-1),'legend','saved preference remains authoritative');
+console.log('PASS UG default goal keeps saved preference and defaults new profiles to mega');

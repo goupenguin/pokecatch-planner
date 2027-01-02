@@ -1,3 +1,4 @@
+# 架构审计 · 2027-01-02
 ﻿# 架构审计 · 2027-01-02
 
 本次只读检查覆盖 `chrome/`、`scripts/`、`tests/` 的运行入口和静态引用。没有删除生产文件。
@@ -50,4 +51,29 @@ node tests/ug-unify568.ui.cjs
 node tests/qa-scope848.test.cjs
 ```
 
+上述审计不宣称地下重构完成，尤其没有把 `ugPlanningSnap` 当成已接线功能。
+
+## 追加发现：两套计算栈并存（高风险拼接）
+
+- 当前正式扩展的 `chrome/manifest.json` 只加载 `chrome/*.js`，`scripts/classic-build.cjs` 也只读取并打包 `chrome/`。正式运行的地下入口是 `chrome/compute.js` + `chrome/worker.js`。
+- 根目录 `src/` 仍保留另一套 v4 模块栈，入口是 `src/workers/sim-worker.js`，它会加载 `src/core/solvers/*`，并提供 `solveUndergroundOptimal`、`solveBossTeam` 等统一动作协议。仓库内没有 manifest 或构建步骤把这个 worker 接到当前 Chrome/Firefox 包。
+- 这不是可直接删除的死代码，因为 `tests/`、`scripts/precompute-static.cjs`、`src/` 自测仍依赖它。但它和正式 `chrome/` 逻辑已经分叉，容易出现“测试通过的是 src，用户运行的是 chrome”的假绿灯。
+- 处理建议：先在数据库/需求账本登记正式运行路径，给 `src/` 标注“离线求解/预计算工具”或迁移到 `chrome` 的单一协议。禁止继续给两套栈各自加功能。任何地下、好友、团战改动必须先证明正式包入口覆盖，至少跑一次 `scripts/classic-build.cjs` 后检查包内没有只存在于 `src` 的关键行为。
+
+## 追加发现：好友读取有四种来源，校验重复
+
+`chrome/game.js` 同时维护 `friendOffers677`（Cloud list）、`localFriends662`（好友页 DOM）、`cloudRead566`（全量卡片快照）、`friendRows472`（借宠页 DOM），地下、每日团战、首领编辑器各自拼接。建议抽成只读 `friendCandidateSnapshot`，统一 owner/day/status/tier/bonus/UID 指纹，页面只提供来源适配器，求解器只接标准快照。
+
+## 追加发现：计算 worker 仍是多套临时实例
+
+- `chrome/game.js` 的 `createPCPWorker('worker.js')` 在地下路线、借宠、每日团战、首领比较、队伍配队等多个入口重复创建并在完成后终止。`chrome/cache.js` 另维护自己的 worker pool，`chrome/app.js` 还有独立 worker，`chrome/bg.js` 也会单独 bind worker。
+- 这些入口都加载 `chrome/worker.js` → `combat-core569.js`、`core.js`、`calc.js`、`compute.js`，所以同一页面可能同时复制静态数据和模拟缓存。`WORKER_SRC566` 只缓存脚本文本，不缓存 worker 实例或 solver 状态。
+- 这与 AGENTS 中“单一常驻 `src/workers/sim-worker.js`”的目标不一致，也与实际包的 `chrome/worker.js` 不是同一文件。高频切换地下/好友/首领时会反复初始化，影响启动耗时、内存和串行竞态。
+- 建议先统一一个正式包内的 resident compute host，按 owner/day/input 指纹复用，前台请求只排队和取消，不再各入口自行创建/终止 worker。改动必须保持取消、换号和页面隐藏时立即让出 CPU，并用同输入冷/热测试确认结果位级一致。
+
+## 追加发现：地下结果存在多个缓存权威
+
+- `chrome/app.js` 通过 `PCP_CACHE` 管理 `ugday`，页面原生地下又在 `chrome/game.js` 维护 `ugCalc`（`pcpCalcCache026`）、`localDayPlan`、`ugShared8`、`ugMorning689`、`lastUgDay560` 等本地/内存副本。
+- `game.js` 的 `paint()` 会在这些副本之间按优先顺序择一，编辑器和派遣代码又各自从 `ugShared8 || localDayPlan || byTag('ugday') || lastUgDay560` 取方案。好友联合结果、闲置预读和页面热缓存会分别写入不同副本。
+- 这会造成同一输入在首页、原生地下页和编辑器看到不同版本，且每个副本都要维护独立失效条件。这里应保留一个带 owner/day/input/friend 指纹的 `ugday` 结果存储，页面只读投影，联合好友求解和闲置预读都写同一入口。
 上述审计不宣称地下重构完成，尤其没有把 `ugPlanningSnap` 当成已接线功能。

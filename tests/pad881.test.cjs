@@ -137,4 +137,261 @@ try{
   const another={...s,seed:{id:'another',since:30}};
   assert.equal(L.timeline(another,[a])[0].n,scan(another,{mode:'fixed'}).first);
 }finally{P.bossForecast736=scan}
-console.log('PASS PAD881 67 form gates, 20 periods, shared rolls, reserve and retire, pity, berry expiry, team, loss time, cache, guest and dispatch');
+
+// --- Substantive signature & read-only padSummary / snapshot ---
+const baseSub=L.substantiveSig(s,D,C,at);
+assert.equal(baseSub,L.substantiveSig(change(x=>{
+  x.money=999999;x.battles=(x.battles||0)+42;x.wildN=(x.wildN||0)+7;x.readAt=(x.readAt||at)+3600000;
+  x.savedAt435=(x.savedAt435||at)+3600000;x.lastTick=at+3600000;x.mons[3].x+=500;
+  x.casino={coins:1234};x.trade107={offers:[{id:1,want:2}]};x.bossWeather={...(x.bossWeather||{}),243:'rain'};
+}),D,C,at+3600000));
+assert.notEqual(baseSub,L.substantiveSig(change(x=>x.mons[2].r--),D,C,at));
+assert.notEqual(baseSub,L.substantiveSig({...s,eventTeams:{'zone:646':s.team.slice().reverse()}},D,C,at));
+assert.notEqual(baseSub,L.substantiveSig({...s,bossN:s.bossN+1},D,C,at));
+assert.notEqual(baseSub,L.substantiveSig({...s,elite:{...s.elite,646:{t:5,cx:{caught:true}}}},D,C,at));
+assert.notEqual(baseSub,L.substantiveSig(gone,D,C,at));
+assert.notEqual(baseSub,L.substantiveSig(loan,D,C,at));
+assert.notEqual(baseSub,L.substantiveSig(change(x=>x.seed.since++),D,C,at));
+
+// Real values from current save and fixed seed (never hardcoded 70/80)
+const summaryKeys=['currentBall','nextHitBall','padBalls','totalBalls','remainingBalls','remainingMs','etaAt','confidence','sourceSnapshot'];
+const sum0=L.padSummary(s,[a,b],{at,C,D});
+assert.deepEqual(Object.keys(sum0),summaryKeys);
+assert.equal(Object.isFrozen(sum0),true);
+assert.equal(Object.isFrozen(sum0.sourceSnapshot),true);
+assert.equal(sum0.currentBall,0);
+assert.equal(sum0.nextHitBall,list[0].n);
+assert.equal(sum0.padBalls,list[0].pad);
+assert.equal(sum0.totalBalls,list[0].n);
+assert.equal(sum0.remainingBalls,list[0].n);
+assert.equal(sum0.remainingMs,list[0].pad*b.ms);
+assert.equal(sum0.etaAt,at+list[0].pad*b.ms);
+assert.equal(sum0.confidence,'high');
+assert.equal(sum0.sourceSnapshot.asOf,at);
+assert.equal(sum0.sourceSnapshot.bossN,0);
+assert.equal(sum0.sourceSnapshot.leadBid,b.bid);
+assert.ok(!JSON.stringify(sum0).includes('pad-test'));
+assert.deepEqual(L.snapshot(s,[a,b],{at,C,D}),sum0);
+
+// Advance bossN inside period 1, at hit-1, and into period 2
+const stepIn=Math.min(5,Math.max(1,list[0].n-2));
+const sumMid=L.padSummary({...s,bossN:stepIn},[a,b],{at:at+60000,C,D});
+assert.equal(sumMid.currentBall,stepIn);
+assert.equal(sumMid.nextHitBall,list[0].n);
+assert.equal(sumMid.totalBalls,list[0].n);
+assert.equal(sumMid.remainingBalls,list[0].n-stepIn);
+assert.equal(sumMid.padBalls,list[0].n-stepIn-1);
+assert.equal(sumMid.remainingMs,(list[0].n-stepIn-1)*b.ms);
+assert.equal(sumMid.etaAt,at+60000+(list[0].n-stepIn-1)*b.ms);
+
+const sumLast=L.padSummary({...s,bossN:list[0].n-1},[a,b],{at:at+120000,C,D});
+assert.equal(sumLast.currentBall,list[0].n-1);
+assert.equal(sumLast.nextHitBall,list[0].n);
+assert.equal(sumLast.totalBalls,list[0].n);
+assert.equal(sumLast.remainingBalls,1);
+assert.equal(sumLast.padBalls,0);
+assert.equal(sumLast.remainingMs,0);
+assert.equal(sumLast.etaAt,at+120000);
+assert.equal(sumLast.confidence,'high');
+
+const sumNext=L.padSummary({...s,bossN:list[0].n},[a,b],{at:at+180000,C,D});
+assert.equal(sumNext.currentBall,list[0].n);
+assert.equal(sumNext.nextHitBall,list[0].n+list[1].n);
+assert.equal(sumNext.totalBalls,list[1].n);
+assert.equal(sumNext.remainingBalls,list[1].n);
+assert.equal(sumNext.padBalls,list[1].pad);
+
+// Different seeds produce different real fixed-seed hit targets
+const altSeed={...s,seed:{id:'alt-seed-check',since:77}};
+const altFirst=P.bossForecast736(altSeed,{mode:'fixed',limit:4096}).first;
+const sumAlt=L.padSummary(altSeed,[a,b],{at,C,D});
+assert.equal(sumAlt.nextHitBall,altFirst);
+assert.equal(sumAlt.padBalls,altFirst-1);
+assert.notEqual(sumAlt.nextHitBall,sum0.nextHitBall);
+assert.ok(!JSON.stringify(sumAlt).includes('alt-seed-check'));
+
+// Confidence levels: none / low / medium / high
+assert.equal(L.padSummary({...s,client640:false},[a],{at,C,D}).confidence,'none');
+assert.equal(L.padSummary({...s,client640:false},[a],{at,C,D}).currentBall,null);
+assert.equal(L.padSummary({...s,bossN:null},[a],{at,C,D}).confidence,'none');
+const sumLow=L.padSummary(s,[],{at,C,D});
+assert.equal(sumLow.nextHitBall,list[0].n);
+assert.equal(sumLow.remainingMs,null);
+assert.equal(sumLow.etaAt,null);
+assert.equal(sumLow.confidence,'low');
+const sumMed=L.padSummary(s,[a],{at,C,D,done:1,total:3});
+assert.equal(sumMed.confidence,'medium');
+
+// --- Mounted view: hourly/time refresh & unrelated save reuse (0 worker relaunches) ---
+function mockHost(){
+  const boxes={};
+  const getBox=id=>boxes[id]??={innerHTML:'',last881:undefined};
+  return {
+    isConnected:true,innerHTML:'',
+    querySelector(sel){
+      const m=/data-box="([^"]+)"/.exec(sel);
+      if(m)return getBox(m[1]);
+      return {textContent:'',value:'4',hidden:true,setAttribute(){}};
+    },
+    addEventListener(){},contains(){return true},boxes
+  };
+}
+function mockMemo(){
+  const m=new Map();
+  return {
+    key:(k,v)=>k+':'+v,
+    get:k=>m.get(k),
+    put:(k,v)=>m.set(k,v),
+    clear:()=>m.clear()
+  };
+}
+L.reset();
+try{
+  const openCount=L.targets(s,D,C,at).open.length;
+  assert.ok(openCount>=2);
+  let spawns=0,posted=0;
+  const memo=mockMemo();
+  const makeCtx=(snap,nowTs)=>({
+    snap,D,C,memo,now:nowTs,base:'data/',
+    name:id=>'#'+id,icon:()=>'',active:()=>true,calc(){},
+    spawn(){
+      spawns++;
+      let alive=true,snapRef=null;
+      const w={
+        onmessage:null,onerror:null,onmessageerror:null,
+        terminate(){alive=false},
+        postMessage(msg){
+          posted++;
+          if(msg.snap)snapRef=msg.snap;
+          const res=PCJ.padTrial881(snapRef,msg.entry,msg.lineup);
+          if(alive&&w.onmessage)w.onmessage({data:{t:'pad881',key:msg.entry.key,result:res}});
+        }
+      };
+      return w;
+    }
+  });
+  const host=mockHost();
+  const sWithSig={...s,_calcSig:'sig-initial',readAt:at};
+  L.mount(host,makeCtx(sWithSig,at));
+  assert.equal(spawns,1);
+  assert.equal(posted,openCount);
+  const snap1=L.snapshot();
+  assert.equal(Object.isFrozen(snap1),true);
+  assert.equal(snap1.confidence,'high');
+  assert.equal(snap1.currentBall,0);
+  assert.equal(snap1.nextHitBall,list[0].n);
+  assert.equal(snap1.padBalls,list[0].pad);
+  assert.equal(snap1.totalBalls,list[0].n);
+  assert.equal(snap1.remainingBalls,list[0].n);
+  assert.ok(snap1.remainingMs>0);
+  assert.equal(snap1.etaAt,Math.round(at+snap1.remainingMs));
+  assert.equal(snap1.sourceSnapshot.done,openCount);
+  assert.equal(snap1.sourceSnapshot.total,openCount);
+
+  // 1) Pure hourly/time refreshes update summary & ETA only, never spawn worker
+  const snapH1=L.refreshTime(at+3600000);
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+  assert.equal(snapH1.remainingMs,snap1.remainingMs);
+  assert.equal(snapH1.etaAt,Math.round(at+3600000+snap1.remainingMs));
+  assert.equal(snapH1.sourceSnapshot.asOf,at+3600000);
+
+  const snapH2=L.refreshTime(at+7200000);
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+  assert.equal(snapH2.etaAt,Math.round(at+7200000+snap1.remainingMs));
+
+  // 2) Unrelated save changes (same _calcSig, absent _calcSig, and unrelated _calcSig change)
+  const noisy1={...sWithSig,money:8888,battles:99,wildN:55,readAt:at+3600000};
+  L.mount(host,makeCtx(noisy1,at+3600000));
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+  assert.equal(L.snapshot().etaAt,Math.round(at+3600000+snap1.remainingMs));
+
+  const noisyNoSig=change(x=>{x.money=4321;x.mons[3].x+=99;x.readAt=at+5400000;x.casino={coins:77};});
+  L.mount(host,makeCtx(noisyNoSig,at+5400000));
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+  assert.equal(L.snapshot().etaAt,Math.round(at+5400000+snap1.remainingMs));
+
+  const noisyDiffSig={...noisyNoSig,_calcSig:'sig-unrelated-trade',trade107:{offers:[{id:25,want:1}]}};
+  L.mount(host,makeCtx(noisyDiffSig,at+7200000));
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+  assert.equal(L.snapshot().etaAt,Math.round(at+7200000+snap1.remainingMs));
+
+  // 3) bossN advances: 0 workers, summary ball counts & ETA update accurately
+  const liveThrow={...sWithSig,bossN:stepIn,readAt:at+7260000};
+  L.mount(host,makeCtx(liveThrow,at+7260000));
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+  const snapThrow=L.snapshot();
+  assert.equal(snapThrow.currentBall,stepIn);
+  assert.equal(snapThrow.nextHitBall,list[0].n);
+  assert.equal(snapThrow.totalBalls,list[0].n);
+  assert.equal(snapThrow.remainingBalls,list[0].n-stepIn);
+  assert.equal(snapThrow.padBalls,list[0].n-stepIn-1);
+  assert.ok(snapThrow.remainingMs<snap1.remainingMs);
+
+  // 4) Standalone padSummary(newSnap) without rows reuses mounted view's verified combat rows
+  const reused=L.padSummary({...sWithSig,bossN:stepIn+1},{at:at+7320000,C,D});
+  assert.equal(reused.currentBall,stepIn+1);
+  assert.equal(reused.nextHitBall,list[0].n);
+  assert.ok(reused.remainingMs>0&&reused.remainingMs<snapThrow.remainingMs);
+  assert.equal(reused.confidence,'high');
+
+  // 5) Re-mount on new DOM host even after external memo eviction -> 0 new workers
+  memo.clear();
+  const host2=mockHost();
+  L.mount(host2,makeCtx(liveThrow,at+7380000));
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+
+  // 6) Capture berry expiry on pure time refresh -> 0 workers, ETA & hit update
+  const berrySnap={...sWithSig,bossN:0,legTries:{150:620},buffs:{capture:{key:'golden-razz-berry',until:at+1e6}}};
+  L.mount(host2,makeCtx(berrySnap,at));
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+  const berryBefore=L.snapshot();
+  const berryAfter=L.refreshTime(at+1.1e6);
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+  assert.equal(berryAfter.sourceSnapshot.asOf,at+1.1e6);
+  assert.equal(berryBefore.sourceSnapshot.asOf,at);
+  const directBerryOn=L.padSummary(berrySnap,[normal],{direct:true,at,C,D});
+  const directBerryOff=L.padSummary(berrySnap,[normal],{direct:true,at:at+1.1e6,C,D});
+  assert.equal(directBerryOn.nextHitBall,hit.first);
+  assert.equal(directBerryOff.nextHitBall,hit.base);
+  assert.ok(directBerryOff.remainingMs>=directBerryOn.remainingMs);
+  assert.ok(directBerryOff.etaAt>directBerryOn.etaAt);
+
+  // 6b) Actual hourly/edge transition timer callback refreshes summary & ETA without launching worker
+  const origSetTimeout=global.setTimeout,origClearTimeout=global.clearTimeout;
+  const timers=[];
+  global.setTimeout=(fn,ms)=>{const id={mockTimer:true,fn,ms,cleared:false};timers.push(id);return id};
+  global.clearTimeout=id=>{if(id&&id.mockTimer)id.cleared=true;else origClearTimeout(id)};
+  try{
+    L.mount(host2,makeCtx({...sWithSig,bossN:stepIn},at));
+    assert.equal(spawns,1);assert.equal(posted,openCount);
+    const activeTimer=timers.filter(x=>!x.cleared).pop();
+    assert.ok(activeTimer&&typeof activeTimer.fn==='function');
+    const beforeEta=L.snapshot().etaAt;
+    activeTimer.fn();
+    assert.equal(spawns,1);assert.equal(posted,openCount);
+    assert.ok(L.snapshot().etaAt>=beforeEta);
+  }finally{global.setTimeout=origSetTimeout;global.clearTimeout=origClearTimeout}
+
+  // 6c) Boss stage graduation (closing 646) reuses remaining open bosses with 0 new workers
+  L.mount(host2,makeCtx({...sWithSig,elite:{...sWithSig.elite,646:{t:5,cx:{caught:true}}}},at));
+  assert.equal(spawns,1);assert.equal(posted,openCount);
+  assert.equal(L.snapshot().sourceSnapshot.total,openCount-1);
+
+  // 7) Editing 1 target team invalidates only that 1 boss, not the full batch
+  const editOneTeam={...sWithSig,eventTeams:{'zone:646':s.team.slice().reverse()}};
+  L.mount(host2,makeCtx(editOneTeam,at));
+  assert.equal(spawns,2);assert.equal(posted,openCount+1);
+
+  // 8) Dispatching a mon changes combatKey -> recomputes cleanly
+  L.mount(host2,makeCtx({...gone,_calcSig:'sig-gone'},at));
+  assert.equal(spawns,3);assert.equal(posted,openCount+1+openCount);
+
+  // 9) Changing seed/account resets and recomputes for the new seed
+  const nextAccount=change(x=>{x.seed={id:'second-acct',since:42};x._calcSig='sig-acct2'});
+  L.mount(host2,makeCtx(nextAccount,at));
+  assert.equal(spawns,4);assert.equal(posted,openCount+1+openCount+openCount);
+  assert.equal(L.snapshot().nextHitBall,P.bossForecast736(nextAccount,{mode:'fixed',limit:4096}).first);
+}finally{L.reset()}
+
+assert.equal(JSON.stringify(s),before);
+console.log('PASS PAD881 67 form gates, 20 periods, shared rolls, reserve and retire, pity, berry expiry, team, loss time, cache, guest, dispatch, reuse & padSummary');
