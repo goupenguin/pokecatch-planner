@@ -409,6 +409,33 @@ function units689(box,boss){
   nightUnits689.set(box,{boss,data:X,moves:MD,modern:modern736,units});
   return units;
 }
+// An ordered damage ranking can start with many mutually exclusive forms.
+// Fill by legality alone, without running a battle for each rejected member.
+function openingTeam(rows,member){
+  const size=X.cfg.TEAM;
+  function fill(team,ordinaryOnly){
+    for(const row of rows){
+      if(team.length===size)break;
+      const m=member(row);
+      if(ordinaryOnly&&evKeyNum575(m)<0)continue;
+      if(B.legal([...team,m]))team.push(m);
+    }
+    return team;
+  }
+  const first=fill([],false);
+  // A Mega can displace both colours of its base. If needed, give ordinary
+  // slots priority, then add compatible special forms in their original order.
+  if(first.length<size&&first.some(m=>evKeyNum575(m)<0)){
+    const alternate=fill(fill([],true),false);
+    if(alternate.length>first.length)return alternate;
+  }
+  return first;
+}
+B.shortlist=(ranked,limit)=>{
+  const out=ranked.slice(0,limit);
+  if(ranked.length>limit)for(const m of openingTeam(ranked,m=>m))if(!out.includes(m))out.push(m);
+  return out;
+};
 B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const size=X.cfg.TEAM,M0=bossAt(boss,0,taste);
   // The worker receives fresh objects on every message. An exact combat
   // input match can skip rebuilding and sorting all units. Save positions,
@@ -444,7 +471,9 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
     const tough=c.hp*Math.min(c.st.def,c.st.spd);return {m,v:d*Math.sqrt(tough)}}).filter(Boolean).sort((a,b)=>b.v-a.v);
   if(o.rankOnly)return sc.map(x=>x.m);
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）
-  const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;let team=[];for(const x of sc){const c=x.m;if(team.length>=size)break;if(evLegal([...team,c]))team.push(c)}if(!team.length)team=cand.slice(0,1);const N=o.days||8;
+  const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;
+  let team=openingTeam(sc,x=>x.m);
+  const N=o.days||8;
   // Only these ranked candidates plus the legal starting lineup can enter
   // this search. If the box changed outside that boundary, a shortlist hit
   // still avoids replaying the winning team.

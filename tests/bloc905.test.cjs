@@ -25,12 +25,15 @@ function create(input){
     postMessage:m=>{if(m.t!=='progress')receipt=structuredClone(m)},
     fetch:async file=>({ok:true,json:async()=>JSON.parse(file==='data/bloc.json'?input:read(file))})});
   script('evtworker.js');
-  return async(boss,taste,used,modern)=>{
+  return async(boss,taste,used,modern,roster=base,expected=10)=>{
     receipt=null;
     await ctx.onmessage({data:{base:'data/',graduate403:true,kind:'bloc',t:'run',day,arg:boss,taste,used,left:2-used,
-      picks:[],snap:{...base,client640:modern,client641:modern}}});
+      picks:[],snap:{...roster,client640:modern,client641:modern}}});
     assert.equal(receipt?.t,'done',[boss,taste,modern,receipt?.err].join('/'));
-    assert.equal(receipt.res.now.team.length,10);
+    const team=receipt.res.now.team;
+    assert.equal(team.length,expected,'available slots in '+roster.mons.length+'-member box');
+    assert.equal(new Set(team.map(m=>String(m.u))).size,expected);
+    for(const m of team)assert(roster.mons.some(x=>x.u===m.u&&x.i===m.i&&!!x.s===!!m.s&&!/^under|^pension/.test(x.w)));
     assert.equal(receipt.res.now.runs.length,2-used);
     assert(ctx.PCB.legal(receipt.res.now.team));
     return receipt.res;
@@ -47,6 +50,24 @@ function create(input){
   for(const modern of [false,true]){
     assert.deepEqual(await bundle(631,'all',1,modern),await raw(631,'all',1,modern));
     tested++;
+  }
+  // The strongest 36 can be mutually exclusive. Keep the ranked search
+  // small, but use the remaining eligible members to fill real vacancies.
+  const specimen=(i,u,level=88,shiny=0,w='box')=>({i,u:String(u),l:level,s:shiny,r:3,w});
+  const mega=Array.from(require('../chrome/combat-core569.js').EV_MEGA);
+  const samples=[
+    Array.from({length:240},(_,i)=>specimen([1,4,7,65,130,149,3,6,9][i%9],i,88,+(i%7===0))),
+    [...mega.map((id,n)=>specimen(id,n,100)),...Array.from({length:16},(_,i)=>specimen(i+10,'b'+i,42))],
+    [specimen(70091,0,100),specimen(9,1),specimen(9,2,88,1),...Array.from({length:8},(_,i)=>specimen(i+15,i+3,43))],
+    [specimen(130,0),specimen(130,1,88,1),specimen(130,2),specimen(9,3,100,0,'pension'),specimen(4,4,90,1,'under1')]
+  ];
+  for(const [i,box] of samples.entries()){
+    const state={...base,mons:box,dexCaught:box.map(m=>m.i),dexShiny:box.filter(m=>m.s).map(m=>m.i),eventTeams:{}};
+    const expected=i===3?2:10;
+    const actual=await bundle(631,'all',0,true,state,expected);
+    assert.deepEqual(actual,await raw(631,'all',0,true,state,expected));
+    for(const row of actual.now.team)assert(!['under1','pension'].includes(row.w));
+    console.log('PASS BLOC906',box.length,'available team',expected);
   }
   console.log('PASS BLOC905',bosses.length,'bosses,',tested,'packed / source pairs, teams, moves, prizes and training recommendations');
 })().catch(e=>{console.error(e);process.exitCode=1});
