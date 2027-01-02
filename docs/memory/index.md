@@ -1,7 +1,7 @@
 | PROJECT-INVENTORY-20270102 | 主控接手后的项目盘点、6.6.4 正式基线、三端固定地址回读、未测范围 | docs/PROJECT-INVENTORY-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
 | DEV-PLAN-20270102 | 分阶段垂直开发、异构样本、holdout、防过拟合和发布门禁 | docs/DEVELOPMENT-PLAN-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
 | DB-SSOT-CLEANUP-20270102 | SQLite 需求账本清理和证据完整性 | scripts/project-db.py data/pokecatch-planner.sqlite | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
-| ARCH-GOV-20270102 | chrome 生产入口与 src 离线对照边界 | ARCHITECTURE.md chrome/ src/ | scripts/knowledge.py tests/project-preflight.test.cjs |
+| ARCH-GOV-20270102 | chrome 生产入口与 src 离线对照边界 | ARCHITECTURE.md chrome/app.js src/engine/engine-core.js | scripts/knowledge.py tests/project-preflight.test.cjs |
 
 | UG909 | 地下首轮好友合排、换主题碎片提示、同签名 worker 不重启 | chrome/game.js chrome/app.js chrome/cache.js chrome/compute.js | tests/ug909-friends.test.cjs tests/qa-scope848.test.cjs tests/ug-unify568.ui.cjs tests/ug745-theme.ui.cjs tests/ug762-pairs.ui.cjs QA-UG909.md |
 | TOWER-NEXT10 | 对战塔 230/240 层培养成本、6/8/10 只完整回放、样本命中率、闲置缓存 | chrome/tower.js chrome/view140.js chrome/training140.js chrome/idle416.js | tests/tower-next10-cost.test.cjs tests/tower721-weeks.test.cjs tests/perf739-tower.test.cjs tests/vx577-npc-goal-idle.test.cjs tests/vx584-overnight.bench.cjs QA-TOWER-NEXT10.md |
