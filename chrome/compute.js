@@ -1,4 +1,4 @@
-﻿/* 重计算（地下、首领、练级队列）：不碰界面。可在后台（扩展后台）、Web Worker 或页面里运行。
+/* 重计算（地下、首领、练级队列）：不碰界面。可在后台（扩展后台）、Web Worker 或页面里运行。
    只读：输入是存档的副本和攻略数据，输出是纯数据。结果按「输入指纹」缓存，输入没变就不重算。 */
 (function(G){
 'use strict';
@@ -4046,7 +4046,8 @@ function ugAddFriendUsage(team,usage){
 function roster212(snap,cache){
   if(!cache)return PCP.ugRoster(snap);
   const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
-  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),PCP.gemKey745(snap),PCP.ugStart(snap),PCP.ugPeak611(snap.under),!!PCP.stoneCheck(null,'',snap).block]);
+  const friendFrame=(snap.ugFriends||[]).map(m=>[m?.u,m?.i,m?.l,m?.r,!!m?.s,m?.bonus,m?.group,m?.statMult]);
+  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),PCP.gemKey745(snap),PCP.ugStart(snap),PCP.ugPeak611(snap.under),!!PCP.stoneCheck(null,'',snap).block,friendFrame]);
   if(key!==cache.key){
     cache.roster=PCP.ugRoster(ugPlanningSnap(snap),day);
     cache.key=key;
