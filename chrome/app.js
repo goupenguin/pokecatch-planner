@@ -3782,7 +3782,7 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
   if(doneL.length&&(!isRaid||isBloc))h+=`<details class="card done-boss" data-fold="boss-finished"><summary>✅ 已打完 ${doneL.length} 个（点开看）</summary><div class="done-list">${doneL.map(b=>`<span class="dmini">${sprImg(b.bid,false)}<b>${esc(b.title)}</b></span>`).join('')}</div></details>`;
   return h}
 // ---------- 地下 ----------
-let ugCache=null,ugPreference='legend',ugGem745='',ugStartPref602=0,release106='',releaseRev106=0;
+let ugCache=null,ugPreference='mega',ugGem745='',ugStartPref602=0,release106='',releaseRev106=0;
 function applyRelease106(token){
   if(release106===(token||''))return;
   release106=token||'';
@@ -3837,7 +3837,7 @@ try{
   if(globalThis.browser)api.storage.local.get('pcpRaidRelease106').then(read).catch(e=>report588('bridge.raid',e));
   else api.storage.local.get('pcpRaidRelease106',read);
   api.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpRaidRelease106){releaseRev106++;applyRelease106(c.pcpRaidRelease106.newValue)}});
-  chooseGoal201=PCP.ugSelection201(api,setUgGoal,f=>api.storage.onChanged.addListener(f));
+  chooseGoal201=PCP.ugSelection201(api,setUgGoal,f=>api.storage.onChanged.addListener(f),false,'mega');
   chooseGem745=PCP.ugSelection201(api,setUgGem745,f=>api.storage.onChanged.addListener(f),true);
   chooseStart602=PCP.ugStartSelection602(api,setUgStart602,f=>api.storage.onChanged.addListener(f));
 }catch(e){report588('bridge.raid',e)}
@@ -4448,24 +4448,35 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    let r=`<section class="card hero-card remsec"><h3>🚪 地图与后续批次</h3>`;
    r+=`<p class="sub">今天还可派 <b>${runsLeft}</b>/${perDay} 趟（已派 ${+U.sent||0} 趟）</p>`;
    if(shownOnly.length)r+=`<p>当前展示：${shownOnly.map(b=>UG_ICON[b]+' '+BIOME[b]).join('、')}</p>`;
-   // Theme rerolls are display-only here. Never spend shards from the planner.
-   // The official client charges 20 shards on the first reroll, then +20 each time.
-   const rerollCount=Math.max(0,Math.floor(+U.rr||0));
-   const rerollCost=20*(rerollCount+1);
+   // Theme rerolls are a read-only decision aid. The native client owns the
+   // irreversible spend and the planner never mutates the save.
    const shardHave=Number.isFinite(+SNAP.items?.['event-shard'])?Math.max(0,Math.floor(+SNAP.items['event-shard'])):null;
    const idleBays=(fc.bays||[]).filter(b=>!b.active).map(b=>b.bay);
+   const futureTheme=new Map();
+   for(const f of dayP?.future||[])for(const [theme,z] of Object.entries(f.teams||{})){
+     if(!z||futureTheme.has(theme))continue;
+     const loot=SNAP.localUnder689===true&&!SNAP.eggServer&&z.floor>0?PCP.ugPreview(SNAP,z.start||1,z.floor):null;
+      const score=ugPreference==='mega'?loot?.geo?.[4]:ugPreference==='legend'?loot?.geo?.[3]:z.floor;
+      // A missing fixed local preview is unknown. Do not replace an unknown
+      // Supreme-geode value with floor depth and accidentally recommend a
+      // spend on the wrong objective.
+      if(Number.isFinite(score))futureTheme.set(theme,score);
+   }
+   const rerollPlan=PCP.ugRerollPlan?PCP.ugRerollPlan(U,SNAP,{balance:shardHave,score:theme=>futureTheme.has(theme)?futureTheme.get(theme):NaN}):null;
+   const rerollCount=rerollPlan?.count??Math.max(0,Math.floor(+U.rr||0));
+   const rerollCost=rerollPlan?.cost??20*(rerollCount+1);
    if(SNAP.client640){
      const canPay=shardHave==null?null:shardHave>=rerollCost;
-
-     const payLabel=shardHave==null?'&#x788e;&#x7247;&#x4f59;&#x989d;&#x5f85;&#x540c;&#x6b65;':`&#x788e;&#x7247; ${shardHave} ? &#x672c;&#x6b21;&#x9700; ${rerollCost}`;
+      const payLabel=shardHave==null?'碎片余额待同步':rerollPlan?.costKnown===false?`${shardHave} 碎片 · 次数待同步（首刷参考 ${rerollCost}）`:`${shardHave} 碎片 · 本次 ${rerollCost}`;
      const payColor=canPay===false?'#ffadad':canPay===true?'#9beada':'#b8c9ee';
+      const rrText=rerollPlan?.recommendation==='reroll'?'建议刷新':rerollPlan?.recommendation==='keep'?'建议保留':rerollPlan?.recommendation==='unknown'?(rerollPlan?.costKnown===false?'次数或候选数据不足':'候选数据不足'):'无需刷新';
+      const rrGain=rerollPlan&&Number.isFinite(rerollPlan.gain)?` · 预计目标收益差 ${rerollPlan.gain>=0?'+':''}${rerollPlan.gain.toFixed(3)}`:'';
      r+=`<div data-ug-reroll-summary style="margin:7px 0;padding:8px 10px;border:1px solid #8aa8ff35;border-radius:9px;background:#10182bd9;line-height:1.6">`+
-       `<div style="display:flex;flex-wrap:wrap;gap:5px 12px;align-items:baseline"><b>?? &#x7a7a;&#x95f2;&#x4f4d;&#x6362;&#x4e3b;&#x9898;</b><span style="color:${payColor}">${payLabel}</span><span>&#x4eca;&#x65e5;&#x5df2;&#x6362; ${rerollCount} &#x6b21;</span></div>`+
-       `<div class="sub">&#x53ef;&#x6362; ${idleBays.length} &#x4e2a;&#x7a7a;&#x95f2;&#x4f4d;${idleBays.length?` (${idleBays.map(b=>b+1).join(', ')} &#x53f7;&#x4f4d;)`:''} ? &#x4e0b;&#x4e00;&#x6b21; ${20*(rerollCount+2)} &#x7247;</div>`+
-       `<div class="sub">&#x6362;&#x56fe;&#x4e0d;&#x4f1a;&#x63a8;&#x8fdb;&#x6d3e;&#x9063;&#x5e8f;&#x53f7;&#x3002;&#x5177;&#x4f53;&#x54ea;&#x5f20;&#x56fe;&#x65e0;&#x6cd5;&#x63d0;&#x524d;&#x786e;&#x5b9a;&#xff0c;&#x53ea;&#x80fd;&#x6309;&#x4e0b;&#x65b9;&#x5019;&#x9009;&#x6c60;&#x6982;&#x7387;&#x6bd4;&#x8f83;&#x3002;&#x5df2;&#x6709;&#x81f3;&#x5c0a;&#x6676;&#x6d1e;&#x6536;&#x76ca;&#x66f4;&#x9ad8;&#x7684;&#x5730;&#x56fe;&#x65f6;&#xff0c;&#x4f18;&#x5148;&#x4fdd;&#x7559;&#x5f53;&#x524d;&#x56fe;&#x3002;</div></div>`;
+        `<div style="display:flex;flex-wrap:wrap;gap:5px 12px;align-items:baseline"><b>碎片重抽建议</b><span style="color:${payColor}">${payLabel}</span><span>今日已换 ${rerollCount} 次</span></div>`+
+        `<div class="sub">${idleBays.length} 个空闲位置${idleBays.length?`（${idleBays.map(b=>b+1).join('、')} 号）`:''} · 下一次 ${rerollPlan?.nextCost??20*(rerollCount+2)} 碎片 · ${rrText}${rrGain}</div>`+
+        `<div class="sub">一次刷新会同时更换全部空闲位置，空位数量不改变单次价格。费用按游戏日重置，当前冬令时为北京时间 07:00。这里按候选池的期望收益计算，不能提前确定具体地图。实际消耗请在游戏原生页面确认，刷新后重新同步并生成一键派遣。</div></div>`;
    }else{
-     r+=`<div data-ug-reroll-summary class="sub" style="margin:7px 0;padding:7px 9px;border:1px solid #8aa8ff25;border-radius:9px">&#x5f53;&#x524d;&#x5ba2;&#x6237;&#x7aef;&#x6ca1;&#x6709;&#x7a7a;&#x95f2;&#x4f4d;&#x6362;&#x4e3b;&#x9898;&#x529f;&#x80fd;&#xff0c;&#x4ee5;&#x4e0b;&#x53ea;&#x5c55;&#x793a;&#x5df2;&#x77e5;&#x5730;&#x56fe;&#x548c;&#x6d3e;&#x9063;&#x987a;&#x5e8f;&#x3002;</div>`;
-
+     r+=`<div data-ug-reroll-summary class="sub" style="margin:7px 0;padding:7px 9px;border:1px solid #8aa8ff25;border-radius:9px">当前客户端版本未核实，暂不建议消耗碎片。先同步游戏页面，再按实际候选池计算。</div>`;
    }
    if(missingData)r+='<p class="sub">部分主题缺少对战数据，暂不预测后续路线。</p>';
    if(fc.note==='unknown-client')r+='<p data-ug-theme-state745="unknown">客户端版本尚未核实，只列已知地图。</p>';

@@ -8413,6 +8413,56 @@ C.ugThemeForecast=(under,source={})=>{
   }
   return {bays,known,future,note};
 };
+// Reroll planning is deliberately probabilistic. The native client decides the
+// actual themes after the player confirms the spend, so this helper only
+// compares the current known themes with the candidate pools and never mutates
+// the save. A caller can provide score(theme) to compare a real planner result.
+C.ugRerollPlan=(under,source={},opts={})=>{
+  const bays=C.ugBays(under),idle=bays.filter(b=>!b.active),forecast=C.ugThemeForecast(under,source);
+  // The live client has used more than one field name across underground
+  // revisions. Prefer a structured/canonical record and never combine stale
+  // aliases with it. When no receipt exposes the count, keep costKnown=false
+  // instead of claiming that every day starts at 20 shards.
+  const u=under||{}, su=source?.under||{};
+  const records=[u.themeReroll,u.reroll,su.themeReroll,su.reroll,source?.themeReroll,source?.reroll];
+  const scalar=[u.themeRerollCount,u.themeRerolls,u.rerollCount,u.rr,su.themeRerollCount,su.themeRerolls,su.rerollCount,su.rr,source?.themeRerollCount,source?.themeRerolls,source?.rerollCount,source?.rr];
+  let count=null,recordDay=null;
+  for(const r of records){
+    if(r==null||typeof r!=='object')continue;
+    const n=Number(r.count??r.used??r.n);
+    if(Number.isFinite(n)&&n>=0){count=Math.floor(n);recordDay=r.day??r.date??r.resetDay??null;break}
+  }
+  if(count==null){
+    for(const v of scalar){const n=Number(v);if(Number.isFinite(n)&&n>=0){count=Math.floor(n);break}}
+  }
+  const currentDay=source?.gameDay??u.day??su.day??null;
+  if(count!=null&&recordDay!=null&&currentDay!=null&&String(recordDay)!==String(currentDay))count=0;
+  const countKnown=count!=null;
+  if(count==null)count=0;
+  const cost=20*(count+1),nextCost=20*(count+2);
+  const balance=Number.isFinite(+opts.balance)?Math.max(0,Math.floor(+opts.balance)):null;
+  const score=typeof opts.score==='function'?opts.score:()=>0;
+  const byBay=new Map((forecast.future||[]).map(x=>[x.bay,x]));
+  let scoreUnknown=false;
+  const readScore=(theme,b)=>{
+    const n=Number(score(theme,b));
+    if(!Number.isFinite(n)){scoreUnknown=true;return null}
+    return n;
+  };
+  const rows=idle.map(b=>{
+    const f=byBay.get(b.bay),pool=Array.isArray(f?.pool)?f.pool.slice():[];
+    const current=b.cur||b.next||null,base=readScore(current,b);
+    const values=pool.map(k=>readScore(k,b));
+    const ev=pool.length&&values.every(Number.isFinite)?values.reduce((n,v)=>n+v,0)/pool.length:base;
+    return {bay:b.bay,current,pool,prob:pool.length?1/pool.length:0,base,expected:ev,gain:Number.isFinite(ev)&&Number.isFinite(base)?ev-base:null};
+  });
+  const gain=scoreUnknown?null:rows.reduce((n,r)=>n+(Number.isFinite(r.gain)?r.gain:0),0),expected=scoreUnknown?null:rows.reduce((n,r)=>n+(Number.isFinite(r.expected)?r.expected:0),0),current=scoreUnknown?null:rows.reduce((n,r)=>n+(Number.isFinite(r.base)?r.base:0),0);
+  const canPay=balance==null?null:balance>=cost;
+  const recommendation=!idle.length?'skip':!rows.some(r=>r.pool.length)||scoreUnknown?'unknown':canPay===false?'keep':!countKnown?'unknown':gain>1e-9?'reroll':'keep';
+  return Object.freeze({count,cost,nextCost,balance,canPay,costKnown:countKnown,idleBays:idle.map(b=>b.bay),rows,current,expected,gain,
+    recommendation,model:'independent-marginal',confidence:scoreUnknown?'limited':forecast.note==='from-save'?'known-pool':'limited',
+    note:forecast.note});
+};
 
 function expense304(m,r,l,rules){
   let big=0,xp=0;

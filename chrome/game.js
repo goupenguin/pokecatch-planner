@@ -887,7 +887,7 @@ function loadDataOnce(name){
   DATA_PROMISES.set(name,p);return p;
 }
 let saveWorker=null,traceRequest499=null,saveBusy=false,savePending=null,saveSequence=0,saveApplied=0,saveFallback=false,saveProcessor=null,saveCurrent=null;
-let ugPreference='legend',ugGem745='',ugStartPref602=0,release106='';
+let ugPreference='mega',ugGem745='',ugStartPref602=0,release106='';
 function clientSource558(){
   // A preload can point to a different release while a client is updating.
   const script=document.querySelector('script[src*="/bundle/app."]');
@@ -11828,7 +11828,7 @@ function undergroundProgress(data){
   };
   get('pcpRaidRelease106').then(o=>{if(!releaseRevision106)syncRelease106(o.pcpRaidRelease106)});
   window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpRaidRelease106){releaseRevision106++;syncRelease106(c.pcpRaidRelease106.newValue)}});
-  const chooseGoal201=PCP.ugSelection201(B,changeGoal,window.__pcpOnCh);
+  const chooseGoal201=PCP.ugSelection201(B,changeGoal,window.__pcpOnCh,false,'mega');
   const chooseGem745=PCP.ugSelection201(B,value=>{
     if(value===ugGem745)return;
     ugGem745=value;

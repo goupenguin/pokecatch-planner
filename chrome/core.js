@@ -1624,12 +1624,20 @@ function ugStartSelection602(api,apply,listen){
 }
 // One preference for the game, planner and dispatch. In-flight storage reads
 // may resolve after a newer input. A delayed notification is a hint, not a value.
-function ugSelection201(api,apply,listen,gem=false){
+function ugSelection201(api,apply,listen,gem=false,defaultGoal='legend'){
   const field=gem?'pcpUgGem745':'pcpUgGoal';
   let revision=0,writing=false,next=null,dirty=false;
   const read=()=>{
     const at=++revision;
-    const accept=o=>{if(at===revision&&!writing)apply(gem?gemChoice745(o?.[field]):ugGoal({ugGoal:o?.[field]}))};
+    const accept=o=>{
+      if(at!==revision||writing)return;
+      if(gem){apply(gemChoice745(o?.[field]));return}
+      // Keep an explicit saved preference. A brand-new profile follows the
+      // current planner default supplied by the caller without changing the
+      // legacy ugGoal fallback used by old snapshots and tests.
+      const value=Object.hasOwn(o||{},field)?ugGoal({ugGoal:o[field]}):ugGoal({ugGoal:defaultGoal});
+      apply(value);
+    };
     try{
       if(globalThis.browser)api.storage.local.get(field).then(accept,()=>{});
       else api.storage.local.get(field,accept);
