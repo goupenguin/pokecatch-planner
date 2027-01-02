@@ -1,3 +1,4 @@
+| NIGHT910 | 0.6.422 分色五阶 借宠消耗 地下重算 8小时挂机 原生入口 | chrome/core.js chrome/game.js chrome/compute.js | tests/arc422-split.test.cjs tests/lend422.test.cjs tests/ug910-table.test.cjs QA-NIGHT910.md |
 | PROJECT-INVENTORY-20270102 | 主控接手后的项目盘点、6.6.4 正式基线、三端固定地址回读、未测范围 | docs/PROJECT-INVENTORY-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
 | DEV-PLAN-20270102 | 分阶段垂直开发、异构样本、holdout、防过拟合和发布门禁 | docs/DEVELOPMENT-PLAN-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
 | DB-SSOT-CLEANUP-20270102 | SQLite 需求账本清理和证据完整性 | docs/PROJECT-INVENTORY-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |

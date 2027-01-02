@@ -1,0 +1,100 @@
+{
+  "formal": "6.6.4",
+  "draft": "07c9bf149b44adbf756fb3debe72cdc443470068",
+  "source": "scripts/compare454.py",
+  "synthetic": true,
+  "wallUnit": "ms",
+  "cpuUnit": "us",
+  "runs": [
+    {
+      "run": "warm-old",
+      "wall": 102219.346,
+      "cpu": 144807584,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    },
+    {
+      "run": "warm-new",
+      "wall": 76474.607,
+      "cpu": 108341588,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    },
+    {
+      "run": "1-0-old",
+      "wall": 95405.339,
+      "cpu": 126554337,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    },
+    {
+      "run": "1-1-new",
+      "wall": 92630.133,
+      "cpu": 123823079,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    },
+    {
+      "run": "1-2-new",
+      "wall": 107250.453,
+      "cpu": 142659288,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    },
+    {
+      "run": "1-3-old",
+      "wall": 88209.814,
+      "cpu": 117529478,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    },
+    {
+      "run": "2-0-new",
+      "wall": 76918.373,
+      "cpu": 105801850,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    },
+    {
+      "run": "2-1-old",
+      "wall": 85011.718,
+      "cpu": 121422182,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    },
+    {
+      "run": "2-2-old",
+      "wall": 97057.389,
+      "cpu": 136834988,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    },
+    {
+      "run": "2-3-new",
+      "wall": 123497.509,
+      "cpu": 167285114,
+      "valid": false,
+      "bloc": 0,
+      "input": "232ffcef66bfa4f61fb438cf6e18638e6f9ee02a66b031f11af011f883083571",
+      "receipts": 125
+    }
+  ]
+}
