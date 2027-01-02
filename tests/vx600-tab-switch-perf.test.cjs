@@ -20,7 +20,7 @@ function expectedHome(html){
 function checkSettings(html){
   assert.match(html,/data-rk="pad" checked/);
   assert.ok(html.includes('<button class="chip" id="tradeanno" aria-pressed="true" title="普通和异色上新只标记对应心愿单的报价">交换助手 · 开</button>'));
-  assert.ok(html.includes('连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'));
+  assert.ok(html.includes('连续 15 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'));
 }
 const app = fs.readFileSync(path.join(chrome,'app.js'),'utf8');
 const raw = (app.match(/\b(?:document|window)\.addEventListener\(/g)||[]).length;

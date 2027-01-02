@@ -992,7 +992,7 @@ function idleText575(idle){
       return '明日'+cards.join(' · ')+' · '+detail;
     }
   }
-  return !idle ? '连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'
+  return !idle ? '连续 15 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'
     : idle.status==='running' ? '正在算'+job+' · '+finished
     : idle.status==='paused'||idle.status==='deferred' ? job+'已暂停 · '+finished
     : idle.status==='hit' ? job+'已就绪 · 沿用本机结果'
