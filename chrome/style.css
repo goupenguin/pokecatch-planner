@@ -2614,6 +2614,15 @@ html[data-fit] body #main[data-page] :is(.panel-fold699.card,.mq-card:has(>.mq-a
 #main .stone-main699 b{display:block;font-size:1.25em}
 #main .stone-main699 small{display:block;color:var(--muted);font-size:1em}
 #main .stone-main699 .next86{color:var(--mint)}
+#main .mq-card>.mq-add:only-child{margin:0}
+@media(min-width:52rem){
+  #main .stone-main699>button[data-st]>span{
+    flex:1;display:grid;align-items:baseline;gap:0 1rem;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)
+  }
+  #main .stone-main699>button[data-st]>span>small:first-of-type{grid-column:2;grid-row:1}
+  #main .stone-main699 .next86{grid-column:2;grid-row:2}
+}
 html[data-fit] body #main[data-page] .stone-main699 .pcp-go{min-height:var(--hit590,44px);padding-inline:10px;color:var(--mint);font-weight:700}
 /* Collection: one mode, one search and the matching missing or owned rows. */
 body #main .dex-tools699{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}

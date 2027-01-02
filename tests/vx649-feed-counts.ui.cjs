@@ -3,9 +3,10 @@
 // Only the offline synthetic card's labels are delayed. The game owns every save.
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
 const run=require('./candy514.ui.cjs');
-const old=cp.execFileSync('git',['show',(process.env.REF649||'6a714ee0')+':chrome/game.js'],
+// Published 6.5.9 and 6.5.17 before the count and XP receipt changes.
+const old=cp.execFileSync('git',['show',(process.env.REF649||'19e44b31')+':chrome/game.js'],
   {encoding:'utf8',maxBuffer:16e6,windowsHide:true});
-const prevXP=cp.execFileSync('git',['show','288e03ba:chrome/game.js'],
+const prevXP=cp.execFileSync('git',['show','a499d7e6:chrome/game.js'],
   {encoding:'utf8',maxBuffer:16e6,windowsHide:true});
 const current=fs.readFileSync('chrome/game.js','utf8');
 function prepare(mode){
