@@ -1,3 +1,31 @@
+## Candidate 5 · 2027-01-02 北京时间
+
+本轮继续处理地下缓存正确性，未升版本，未重打正式包。固定路线请求使用独立的精确 XP 指纹，缓存记录仍按证明区间决定是否复用。新增在途成员从非满级变为 Lv100 的失效回归，旧路线被拒绝。好友比较的 `mons` 数组即使原地修改等级或 XP，也会重新生成内容指纹。规划页比较 worker 现在收到完整 `search` 和 `fixedPlan252` 证明，避免固定计划被压成布尔值。
+
+通过的关键命令：
+
+- `node tests/ug-mutable-cache.test.cjs`
+- `node tests/plan646-ug-reuse.test.cjs`
+- `node tests/plan665-ug-comparison.test.cjs`
+- `node tests/plan673-ug-index.test.cjs`
+- `node tests/ug689-reserves.test.cjs`
+- `node tests/ug689-path.test.cjs`
+- `node tests/ug689-replay.test.cjs`
+- `node tests/ug-pending-replan.test.cjs`
+- `node tests/ug-friend-fallback.test.cjs`
+- `node tests/ug762-depth.test.cjs`
+- `node tests/ug762-pairs.test.cjs`
+- `node tests/ug874-shared.test.cjs`
+- `node tests/ug888.test.cjs`
+- `node tests/ug895.test.cjs`
+- `node tests/night689-route.test.cjs`
+- `node tests/ug664-idle-accept.test.cjs`
+- `node tests/ug664-night-cache.test.cjs`
+- `node tests/fix884-cache.test.cjs`
+- `node tests/replay-cache-wiring.test.cjs`
+
+`node --check`、`git diff --check`、`project-db.py audit --strict` 和 `knowledge.py --check` 通过。`tests/ug689-route.test.cjs` 仍保留历史 XP 合同冲突，不能把它的失败隐藏成通过。真实存档、实体 Android、Playwright 三尺寸、线上回执、耗电、正式签名和发布包回读仍未测。
+
 # QA-AUDIT-6.6.3-CACHE
 
 ## Candidate 4 · 2027-01-02 21:45 Beijing time

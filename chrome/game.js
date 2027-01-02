@@ -16017,11 +16017,30 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     return view;
   }
   const friendRosterJson617=new WeakMap(),loanXPKeys689=new WeakMap();
+  // The save reader can update member objects in place while keeping the
+  // mons array identity. Cache entries therefore carry a content stamp. A
+  // WeakMap keyed only by the array would reuse a friend-comparison route
+  // after an underground member gained XP or reached a new level.
+  function friendRosterJsonValue617(mons){
+    return JSON.stringify(mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.sb,m.w,m.link89,m.b,m.taste,m._o,m.borrowed,m.lent,m.statMult]));
+  }
+  function friendRosterJsonFor617(mons){
+    const value=friendRosterJsonValue617(mons),hit=friendRosterJson617.get(mons);
+    if(hit?.value===value)return hit.json;
+    friendRosterJson617.set(mons,{value,json:value});
+    return value;
+  }
+  function loanState689(snap){
+    const used=snap.under?.used||{};
+    return JSON.stringify((snap.mons||[]).filter(m=>m.l<100&&!m.borrowed&&!m.lent&&m.w==='box'&&!used[m.u])
+      .map(m=>[m.u,m.l,Math.floor(+m.x||0)]));
+  }
   function loanXP689(snap,day){
     const key=snap.mons,hit=loanXPKeys689.get(key);
-    if(hit&&hit.day===day&&hit.used===snap.under?.used)return hit.value;
+    const state=loanState689(snap);
+    if(hit&&hit.day===day&&hit.used===snap.under?.used&&hit.state===state)return hit.value;
     const value=PCP.ugRoster(snap,day).fixedStamp646();
-    loanXPKeys689.set(key,{value,used:snap.under?.used,day});
+    loanXPKeys689.set(key,{value,used:snap.under?.used,day,state});
     return value;
   }
   function friendKey507(owner,day,target,msg,actors82){
@@ -16035,11 +16054,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       (story?{unlocked:story.unlocked,badges:story.badges}:null);
     const rules=underground?{...restRules,eventTeams:otherTeams,story:storyRule}:
       {...restRules,eventTeams:otherTeams,story:storyRule,cur:curZone,bossWeather,bossNight,raidDaily,league89};
-    let rosterJson=Array.isArray(mons)?friendRosterJson617.get(mons):undefined;
-    if(rosterJson===undefined){
-      rosterJson=JSON.stringify(mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.sb,m.w,m.link89,m.b,m.taste,m._o,m.borrowed,m.lent,m.statMult]));
-      if(Array.isArray(mons))friendRosterJson617.set(mons,rosterJson);
-    }
+    const rosterJson=Array.isArray(mons)?friendRosterJsonFor617(mons):'[]';
     const underKey=underground&&under?{day:under.day,sent:under.sent,extra:under.extra,best:Math.max(Number(under.best)||0,Number(under.top)||0),top:under.top,
       plateOpen:under.plateOpen,plateRemaining252:under.plateRemaining252,used:under.used,next:under.next,
       rules640:under.rules640,lootMask640:under.lootMask640,megaReady:under.megaReady,allGemTypes:under.allGemTypes,

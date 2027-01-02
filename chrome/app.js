@@ -4085,13 +4085,13 @@ pcpAppBus588.on(document,'click',e=>{
     const picks=(price106(result)?.picks||[]).map(x=>({u:x.u,kind:x.kind}));
     const weights=Object.fromEntries([...document.querySelectorAll('[data-ug-weight]')].filter(x=>!x.disabled&&x.validity.valid&&x.valueAsNumber>0).map(x=>[x.dataset.ugWeight,x.valueAsNumber]));
     if(lastScores665?.key!==c.key)lastScores665=null;
-    w.postMessage({s:SNAP,memo665:lastScores665?.memo,weights:Object.keys(weights).length?weights:null,result:{goal:result.goal,route:result.route,plan:result.plan,ugSig:result.ugSig,ugXp646:result.ugXp646,fixedPlan252:!!result.fixedPlan252},now,end,reserve:Number(config7().reserve)||0,delay:ugDelay()*60,picks});
+    // Preserve the fixed-route XP proof and checked-member baselines. Passing
+    // only !!fixedPlan252 made the comparison worker see an incomplete plan,
+    // so a valid underground route was rejected or compared against stale XP.
+    w.postMessage({s:SNAP,memo665:lastScores665?.memo,weights:Object.keys(weights).length?weights:null,result:{goal:result.goal,route:result.route,plan:result.plan,ugSig:result.ugSig,ugXp646:result.ugXp646,search:result.search,fixedPlan252:result.fixedPlan252,over:result.over,budgetLimited:result.budgetLimited},now,end,reserve:Number(config7().reserve)||0,delay:ugDelay()*60,picks});
   }catch{finish('无法启动试算')}
   render();
 });
-// Match only the actors that participated in the completed search. A panel
-// receipt may arrive for every fight. Cache their positions while order is stable.
-let xpView739;
 function updateRouteNotice739(s,changed){
   const notice=document.querySelector('[data-ug-previous739]');
   if(!notice?.hidden)return;
@@ -4099,18 +4099,6 @@ function updateRouteNotice739(s,changed){
   if(!plan?.route)return;
   if(!changed){
     if(!plan.fixedPlan252)return;
-    const actors=plan.search?.checkedXp689;
-    if(Array.isArray(actors)){
-      if(!actors.length)return;
-      if(xpView739?.actors!==actors){
-        const at=new Map(s.mons.map((m,i)=>[m.u,i]));
-        xpView739={actors,indices:actors.map(([uid])=>at.get(uid))};
-      }
-      if(actors.every(([uid,x],i)=>{
-        const m=s.mons[xpView739.indices[i]];
-        return m?.u===uid&&(m.x??0)===x;
-      }))return;
-    }
   }
   if(ugView().matches({tag:'ugday',res:plan},'ugday'))return;
   notice.hidden=false;

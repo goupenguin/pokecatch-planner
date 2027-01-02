@@ -2081,58 +2081,104 @@ function ugRoster(snap,day=ugDate()){
   const pool=theme=>available(bayOf(theme));
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&
     team.every(uid=>!reason(uid,bay))&&(!modern||team.filter(uid=>ugArceus640(members().get(String(uid)))).length<=1);
-  let signature,reviewKey739,growth646;
+  let signature,reviewKey739,growth646,idleXp646;
   const baySigs560=new Map();
   // Only a fixed route simulates level gains on the way down. A few points of
   // XP without a level transition do not change the roster's battle inputs,
   // so they must not invalidate the whole underground plan. Dispatch still
   // performs a strict XP receipt check before clicking the native button.
-  function fixedStamp646(){
-    if(!growth646){
-      const rows=[];
-      for(const m of members().values()){
-        if(m.l>=100||m.borrowed||m.lent||m.w!=='box'||under.used?.[m.u])continue;
-        rows.push([m.u,m.l,m.i,m.r,!!m.s]);
-      }
-      growth646='xp646:'+inputHash(JSON.stringify(rows));
+  function fixedStamp646(exact=false){
+    const cached=exact?idleXp646:growth646;
+    if(cached)return cached;
+    const rows=[];
+    for(const m of members().values()){
+      if(m.l>=100||m.borrowed||m.lent||m.w!=='box'||under.used?.[m.u])continue;
+      rows.push([m.u,m.l,m.i,m.r,!!m.s]);
+      if(exact)rows[rows.length-1].push(Math.floor(+m.x||0));
     }
-    return growth646;
+    const digest=inputHash(JSON.stringify(rows));
+    if(exact)return idleXp646='xp418:'+digest;
+    return growth646='xp646:'+digest;
   }
   function freshXp646(result){
-    if(!result?.fixedPlan252&&!result?.ugXp646)return true;
+    const hasFixedRows=Array.isArray(result?.route)&&result.route.some(row=>row?.fixed252);
+    if(!result?.fixedPlan252&&!result?.ugXp646&&!hasFixedRows)return true;
+    const checkWindow=(w,l,i,r,s,xp)=>{
+      const hi=w?.hi==null?Infinity:w.hi;
+      if(!w||w.l!==l||w.i!==i||w.r!==r||!!w.s!==!!s||
+         !Number.isFinite(w.lo)||!(w.hi==null||Number.isFinite(w.hi)||w.hi===Infinity)||w.lo>hi)return null;
+      return xp>=w.lo&&xp<=hi;
+    };
+    // Fallback route-only plans that attach row.fixed252 without fixedPlan252
+    // must still enforce each row's XP proof window so old proof-less cache
+    // entries cannot pass on fixedStamp646 alone.
+    if(!result?.fixedPlan252&&hasFixedRows){
+      if(result.over||result.budgetLimited||result.ugXp646!==fixedStamp646())return false;
+      return result.route.every(row=>{
+        if(!row?.fixed252)return true;
+        const rowWindows=Array.isArray(row.fixed252.xpWindow)?row.fixed252.xpWindow:null;
+        return (row.team||[]).every(uid=>{
+          const key=String(uid),m=members().get(key);
+          if(!m)return false;
+          if(m.l>=100||m.borrowed||m.lent)return true;
+          if(!rowWindows)return false;
+          const matching=rowWindows.filter(w=>String(w?.u)===key);
+          if(!matching.length)return false;
+          const xp=Math.floor(+m.x||0);
+          return matching.every(w=>checkWindow(w,m.l,m.i,m.r,m.s,xp)===true);
+        });
+      });
+    }
     // A fixed route may survive fractional XP changes only when the exact
     // replay proof covers every growth actor and the new XP stays inside the
     // recorded interval that preserves all level-up encounters.
     const windows=result?.fixedPlan252?.xpWindows689;
-    if(result?.fixedPlan252&&Array.isArray(windows)&&Array.isArray(result?.search?.checkedXp689)){
-      const byUid=new Map(windows.map(row=>[String(row?.u),row]));
+    if(result?.fixedPlan252&&!result.over&&!result.budgetLimited&&
+       Array.isArray(windows)&&Array.isArray(result?.search?.checkedXp689)){
+      const byUid=new Map();
+      for(const row of windows){
+        if(!row||row.u==null)return false;
+        const key=String(row.u);
+        if(!byUid.has(key))byUid.set(key,[]);
+        byUid.get(key).push(row);
+      }
       const baseline=result.search.checkedXpValue689;
-      const safe=result.search.checkedXp689.every(row=>{
+      const sameBaseline=(uid,xp)=>!!baseline&&Object.prototype.hasOwnProperty.call(baseline,uid)&&
+        xp===Math.floor(+baseline[uid]||0);
+      const checkedUids=new Set();
+      const checkedSafe=result.search.checkedXp689.every(row=>{
         if(!Array.isArray(row)||row.length!==5)return false;
-        const m=members().get(String(row[0])),w=byUid.get(String(row[0]));
+        const uid=String(row[0]),m=members().get(uid),list=byUid.get(uid);
+        checkedUids.add(uid);
         const xp=Math.floor(+m?.x||0);
         if(!m||!(m.l===row[1]&&m.i===row[2]&&m.r===row[3]&&!!m.s===!!row[4]))return false;
         // A reserve can change the candidate ordering even when it was not
         // selected for the saved route. Reuse it only when its exact XP is
         // unchanged, unless a fixed replay supplied a proof interval below.
-        if(!w)return !!baseline&&Object.prototype.hasOwnProperty.call(baseline,String(row[0]))&&
-          xp===Math.floor(+baseline[String(row[0])]||0);
-        const hasWindow=!!w&&w.l===row[1]&&w.i===row[2]&&w.r===row[3]&&!!w.s===!!row[4]&&
-          Number.isFinite(w.lo)&&(w.hi==null||Number.isFinite(w.hi)||w.hi===Infinity)&&
-          w.lo<=(w.hi==null?Infinity:w.hi);
-        if(hasWindow)return xp>=w.lo&&(w.hi==null||xp<=w.hi);
-        // A candidate that was simulated without a complete interval proof
-        // may be reused only at its exact recorded XP. Missing baselines from
-        // older entries deliberately fail closed and trigger one recalculation.
-        return !!baseline&&Object.prototype.hasOwnProperty.call(baseline,String(row[0]))&&
-          xp===Math.floor(+baseline[String(row[0])]||0);
+        if(!list?.length)return sameBaseline(uid,xp);
+        return list.every(w=>{
+          const ok=checkWindow(w,row[1],row[2],row[3],row[4],xp);
+          return ok!==null?ok:sameBaseline(uid,xp);
+        });
       });
-      if(safe)return true;
+      const windowsSafe=checkedSafe&&windows.every(w=>{
+        const uid=String(w.u),m=members().get(uid);
+        if(!m||!(m.l===w.l&&m.i===w.i&&m.r===w.r&&!!m.s===!!w.s))return false;
+        const xp=Math.floor(+m.x||0);
+        const ok=checkWindow(w,w.l,w.i,w.r,w.s,xp);
+        return ok!==null?ok:sameBaseline(uid,xp);
+      });
+      const routeCovered=windowsSafe&&(!Array.isArray(result.route)||result.route.every(row=>{
+        if(!row?.fixed252)return true;
+        return (row.team||[]).every(uid=>{
+          const key=String(uid),m=members().get(key);
+          if(!m)return false;
+          if(m.l>=100||m.borrowed||m.lent)return true;
+          return checkedUids.has(key)||byUid.has(key);
+        });
+      }));
+      if(routeCovered)return true;
     }
-    // Statistical plans and fixed plans with no growth actors still use the
-    // compact level/species stamp. A fixed plan with actors but no proof is
-    // deliberately rejected once, so old unsafe cache entries cannot pass.
-    if(result?.ugXp646===fixedStamp646()&&!result?.fixedPlan252)return true;
     // Older fixed-route entries have no interval proof and are rejected once
     // instead of being trusted on an XP-only change.
     if(result?.fixedPlan252)return false;

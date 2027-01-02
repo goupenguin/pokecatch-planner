@@ -2715,6 +2715,10 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     [m.x||0,m.r||0,!!m.s,m.taste,m._o?.taste,m._o?.cm,m._o?.rank,m.statMult,ugGod736(m,sh),ugShinyBonus(m,sh)])]):'';
   // Paths isolate owner, rules, theme, start, limit and departure number.
   // Keep form changes and positional traces on the independent replay path.
+  const bindProof689=list=>list.map((p,idx)=>{
+    const m=team[idx];
+    return m?{...p,u:m.u,l:m.l,i:m.i,r:m.r||0,s:!!m.s,startX:Math.max(0,Math.floor(+m.x||0))}:{...p};
+  });
   let repeated,key762;
   if(one&&fixed.path&&K===3&&!changes){
     repeated=fixed.path.results762??=new Map();
@@ -2723,7 +2727,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(prev){
       C.ugStats.hits++;
       metaOut.seconds=prev.seconds;metaOut.sameOrders689=prev.mask;
-      if(prev.growthProof)metaOut.growthProof=prev.growthProof.map(p=>({...p}));
+      if(prev.growthProof)metaOut.growthProof=bindProof689(prev.growthProof);
       return prev.floor;
     }
   }
@@ -2733,7 +2737,10 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   if(hit?.meta.n===N&&(!samples||hit.floors)&&(!fixed?.trace||hit.meta.trace)){
     C.ugStats.hits++;
     if(samples)for(const floor of hit.floors)samples.push(floor);
-    if(metaOut)Object.assign(metaOut,hit.meta);
+    if(metaOut){
+      Object.assign(metaOut,hit.meta);
+      if(hit.meta.growthProof)metaOut.growthProof=bindProof689(hit.meta.growthProof);
+    }
     return hit.floor;
   }
   // Retain the larger replay. A smaller request can read its exact first N
@@ -3040,7 +3047,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
             const p=growthProof[i],required=p.required;
             p.lo=Math.max(p.lo,required-p.earned);
             p.hi=Math.min(p.hi,required-beforeEarned-1);
-            p.required+=candyCost(level+1,m.r||0,rules);
+            p.required=level+1<rules.cap?p.required+candyCost(level+1,m.r||0,rules):Infinity;
           }
           progress[i]-=needed[i];level++;
           needed[i]=level<rules.cap?candyCost(level,m.r||0,rules):Infinity;
@@ -3177,7 +3184,7 @@ C.ugFixed252=(b,team,sh,start,seed,seq,trace=false,proof=null)=>{
   const xpWindow=meta.growthProof?.map(p=>({
     u:p.u,l:p.l,i:p.i,r:p.r,s:p.s,startX:p.startX,
     lo:Math.max(0,Math.ceil(p.lo)),hi:Number.isFinite(p.hi)?Math.floor(p.hi):null
-  }));
+  })).sort((a,b)=>String(a.u).localeCompare(String(b.u)));
   if(proof&&!trace){proof.mask=meta.sameOrders689||1;if(xpWindow)proof.xpWindow=xpWindow;}
   return {floor,...(trace?{trace:meta.trace}:{}),...(xpWindow?{xpWindow}:{}),reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
 };

@@ -959,16 +959,18 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   // 39-floor route with a 52-floor route, so reserves need the same evidence
   // as selected members before a cached plan may be reused.
   const fixedProofs689=new Map();
+  function mergeFixedProof689(target,p){
+    const key=String(p.u),loOk=Number.isFinite(p.lo);
+    const next={u:p.u,l:p.l,i:p.i,r:p.r||0,s:!!p.s,
+      lo:loOk?p.lo:1,hi:!loOk?-1:p.hi==null?Infinity:Number.isFinite(p.hi)?p.hi:-1};
+    const old=target.get(key);
+    if(!old)target.set(key,next);
+    else if(old.l===next.l&&old.i===next.i&&old.r===next.r&&old.s===next.s){
+      old.lo=Math.max(old.lo,next.lo);old.hi=Math.min(old.hi,next.hi);
+    }else old.hi=-1;
+  }
   function rememberFixedProof689(proof){
-    for(const p of proof?.xpWindow||[]){
-      const key=String(p.u),next={u:p.u,l:p.l,i:p.i,r:p.r||0,s:!!p.s,
-        lo:Number.isFinite(p.lo)?p.lo:0,hi:p.hi==null?Infinity:Number.isFinite(p.hi)?p.hi:-1};
-      const old=fixedProofs689.get(key);
-      if(!old)fixedProofs689.set(key,next);
-      else if(old.l===next.l&&old.i===next.i&&old.r===next.r&&old.s===next.s){
-        old.lo=Math.max(old.lo,next.lo);old.hi=Math.min(old.hi,next.hi);
-      }else old.hi=-1;
-    }
+    for(const p of proof?.xpWindow||[])mergeFixedProof689(fixedProofs689,p);
   }
   // The same member can enter thousands of local trials. Keep one compiled
   // actor per immutable member and record the entire field, including losers.
@@ -2463,13 +2465,18 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     if(!late()&&Number.isFinite(upper)&&upper>=search.after)search.ceiling=upper;
   }
   const plan=route.filter((row,i)=>!row.wave&&row.b&&row.team.length&&(!day226||i<day226.exec.length));
+  // Each exact fixed row carries the integer XP interval that preserves its
+  // level-transition encounters. Intersect intervals when a member appears
+  // in more than one departure. A missing proof intentionally rejects reuse.
+  let xpWindows689;
   if(fixedComplete){
+    const seenChecked=new Set();
     search.checkedXp689=[];
     search.checkedXpValue689={};
+    const windows=new Map();
+    for(const [key,p] of fixedProofs689)windows.set(key,{...p});
     for(const row of route){
-      for(const p of row.fixed252?.xpWindow||[]){
-        search.checkedXp689.push([p.u,p.l,p.i,p.r,!!p.s]);
-      }
+      for(const p of row.fixed252?.xpWindow||[])mergeFixedProof689(windows,p);
     }
     // Keep the complete local candidate set for conservative cache
     // invalidation. Candidates without an exact fixed-route proof are safe
@@ -2478,27 +2485,20 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
       if(m.l<100){
         const uid=String(m.u);
         search.checkedXpValue689[uid]=Math.floor(+m.x||0);
-        if(!search.checkedXp689.some(row=>String(row[0])===uid))
+        if(!seenChecked.has(uid)){
+          seenChecked.add(uid);
           search.checkedXp689.push([m.u,m.l,m.i,m.r,!!m.s]);
+        }
       }
     }
-    search.checkedXp689.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
-  }
-  // Each exact fixed row carries the integer XP interval that preserves its
-  // level-transition encounters. Intersect intervals when a member appears
-  // in more than one departure. A missing proof intentionally rejects reuse.
-  let xpWindows689;
-  if(fixedComplete){
-    const windows=new Map();
-    for(const [key,p] of fixedProofs689)windows.set(key,{...p});
-    for(const row of route){
-      for(const p of row.fixed252?.xpWindow||[]){
-        const key=String(p.u),old=windows.get(key);
-        const next={u:p.u,l:p.l,i:p.i,r:p.r||0,s:!!p.s,lo:Number.isFinite(p.lo)?p.lo:0,hi:p.hi==null?Infinity:Number.isFinite(p.hi)?p.hi:-1};
-        if(!old)windows.set(key,next);
-        else if(old.l===next.l&&old.i===next.i&&old.r===next.r&&old.s===next.s){
-          old.lo=Math.max(old.lo,next.lo);old.hi=Math.min(old.hi,next.hi);
-        }else old.hi=-1;
+    for(const w of windows.values()){
+      if(w.l<100){
+        const uid=String(w.u),m=roster.byUid.get(uid);
+        if(m)search.checkedXpValue689[uid]=Math.floor(+m.x||0);
+        if(!seenChecked.has(uid)){
+          seenChecked.add(uid);
+          search.checkedXp689.push([w.u,w.l,w.i,w.r,!!w.s]);
+        }
       }
     }
     // Check only members in the selected fixed departures. Any selected
@@ -2510,13 +2510,19 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     const selected=new Set(route.filter(row=>row.fixed252).flatMap(row=>row.team||[]).map(String));
     for(const uid of selected){
       const m=roster.byUid.get(String(uid));
-      if(m&&m.l<100)search.checkedXpValue689[String(uid)]=Math.floor(+m.x||0);
-      if(m&&m.l<100&&!windows.has(String(uid))){
-        windows.set(String(uid),{u:m.u,l:m.l,i:m.i,r:m.r||0,s:!!m.s,lo:1,hi:0});
-        search.checkedXp689.push([m.u,m.l,m.i,m.r,!!m.s]);
+      if(m&&m.l<100){
+        search.checkedXpValue689[String(uid)]=Math.floor(+m.x||0);
+        if(!windows.has(String(uid)))windows.set(String(uid),{u:m.u,l:m.l,i:m.i,r:m.r||0,s:!!m.s,lo:1,hi:0});
+        if(!seenChecked.has(String(uid))){
+          seenChecked.add(String(uid));
+          search.checkedXp689.push([m.u,m.l,m.i,m.r,!!m.s]);
+        }
       }
     }
-    xpWindows689=[...windows.values()].sort((a,b)=>String(a.u).localeCompare(String(b.u)));
+    search.checkedXp689.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+    xpWindows689=[...windows.values()]
+      .map(w=>({...w,hi:w.hi===Infinity?null:w.hi}))
+      .sort((a,b)=>String(a.u).localeCompare(String(b.u)));
   }
   const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));
   return {goal,totals,search,...(gem745?{gem745}:{}),checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{day226,order224,count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true,xpWindows689}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};

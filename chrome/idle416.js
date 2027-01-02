@@ -275,7 +275,7 @@ function route418(snap,roster,search,fixed,ver){
   const day=roster.day,owner=G.PCP.ugOwner(snap);
   if(!owner)return;
   const mode=fixed&&snap.under.seqKnown252!==false&&Number.isSafeInteger(snap.under.seq);
-  const key=[ver,day,owner,search,mode?'sequence|'+roster.fixedStamp646():'sample',roster.stamp()].join('|');
+  const key=[ver,day,owner,search,mode?'sequence|'+roster.fixedStamp646(true):'sample',roster.stamp()].join('|');
   // Let the running solver finish when only XP moved. Acceptance still
   // checks every simulated actor against the latest snapshot.
   const basis=mode?[ver,day,owner,search,'sequence',roster.stamp()].join('|'):key;

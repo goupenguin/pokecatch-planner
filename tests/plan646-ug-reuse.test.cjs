@@ -142,6 +142,17 @@ assert.notEqual(key(f,job),key(f,{...job,fixed252:true}),'full jobs must disting
 assert.equal(key(f,fixed),key(extraSugar,fixed));
 assert.notEqual(idle(f,false).key,idle(xp,false).key);
 assert.notEqual(idle(f).key,idle(xp).key,'idle key must include member level');
+const xpTick=structuredClone(f),xpTickMon=xpTick.mons.find(m=>m.u===fr.route[0].team[0]);
+xpTickMon.x=1;
+assert.notEqual(idle(xpTick).key,idle(f).key,'fixed idle key must include exact XP for worker identity');
+assert.equal(idle(xpTick).basis,idle(f).basis,'exact XP changes keep the reusable route basis stable');
+const inFlight=structuredClone(f),inFlightUid=fr.route[0].team[0];
+inFlight.mons.find(m=>m.u===inFlightUid).l=100;
+inFlight.mons.find(m=>m.u===inFlightUid).w='under0';
+inFlight.under.used={[inFlightUid]:1};
+inFlight.under.slots=[{bay:0,theme:'flooded',mons:[inFlightUid],end:now+600000}];
+assert.notEqual(idle(inFlight).key,idle(f).key,'in-flight Lv100 transition must change fixed idle identity');
+assert(!I.usable418(idle(inFlight),{tag:'ugday',res:fr}),'in-flight Lv100 transition must reject the old route');
 assert.equal(fr.fixedPlan252?.count,4);
 assert(I.usable418(idle(f),{tag:'ugday',res:fr}));
 assert(!I.usable418(idle(xp),{tag:'ugday',res:fr}),'fixed route must expire after a level transition');
@@ -269,3 +280,89 @@ const fromWorker=J.run(fixed,sent,'probe646');
 assert(PCP.ugRoster(task).matches({tag:'ugday',res:fromWorker},'ugday'));
 assert.deepEqual(fromWorker,J.run(fixed,task,'direct646'));
 console.log('PASS panel worker snapshot, zone preset, idle and underground exact-route parity');
+
+// Regression coverage for XP proof edge boundaries:
+// 1) Lv99->100 mid-run level-up must keep a finite upper bound (never NaN -> null).
+// 2) Twin identical-stat copies must bind cached growthProof entries to their own UID.
+// 3) Old proof-less row.fixed252 (without fixedPlan252), over/budgetLimited, empty
+//    checkedXp689, and reserve baseline fallback must all fail closed.
+{
+  const rules99=C.candyRules(f);
+  assert(rules99&&rules99.cap===100);
+  const need99=C.candyXpTo({l:99,x:0,r:0},100,rules99);
+  const sh99={...C.shinyCtx(f),ugXp123:rules99,ugActors689:new Map()};
+  // Start slightly below Lv100 so the member levels up mid-run (not on fight 1).
+  const mon99={u:'lv99a',i:149,s:0,l:99,r:0,w:'box',x:need99-80000};
+  const mate1={u:'lv100a',i:384,s:0,l:100,r:5,w:'box',x:0};
+  const mate2={u:'lv100b',i:248,s:0,l:100,r:5,w:'box',x:0};
+  const proof99={};
+  const run99=C.ugFixed252('dark',[mon99,mate1,mate2],sh99,1,f.seed,123,false,proof99);
+  const win99=run99?.xpWindow?.find(w=>w.u==='lv99a');
+  assert(win99&&win99.lo>0&&Number.isFinite(win99.hi)&&win99.hi>=mon99.x&&win99.hi<need99,
+    'Lv99->100 mid-run level-up must have a finite upper bound: '+JSON.stringify(win99));
+  const atHi=C.ugFixed252('dark',[{...mon99,x:win99.hi},mate1,mate2],sh99,1,f.seed,123,false,{});
+  assert.equal(atHi.floor,run99.floor,'Lv99 XP at upper bound must match floor');
+  assert.equal(atHi.seconds,run99.seconds,'Lv99 XP at upper bound must match seconds');
+
+  // Twin identical-stat copies sharing repeated/engUgMemo keys must keep their own UID.
+  const twinA={u:'twinA',i:149,s:0,l:65,r:0,w:'box',x:0};
+  const twinB={u:'twinB',i:149,s:0,l:65,r:0,w:'box',x:0};
+  const pA={},pB={};
+  const rA=C.ugFixed252('dark',[twinA,mate1,mate2],sh99,1,f.seed,124,false,pA);
+  const rB=C.ugFixed252('dark',[twinB,mate1,mate2],sh99,1,f.seed,124,false,pB);
+  assert(rA.xpWindow.some(w=>w.u==='twinA')&&!rA.xpWindow.some(w=>w.u==='twinB'));
+  assert(rB.xpWindow.some(w=>w.u==='twinB')&&!rB.xpWindow.some(w=>w.u==='twinA'),
+    'repeated cache hit must remap growthProof UID to twinB');
+  assert(pB.xpWindow.some(w=>w.u==='twinB')&&!pB.xpWindow.some(w=>w.u==='twinA'));
+  // Also exercise engUgMemo (non-proof path) across twins.
+  const mA=C.ugFixed252('dark',[twinA,mate1,mate2],{...C.shinyCtx(f),ugXp123:rules99},1,f.seed,125,false,null);
+  const mB=C.ugFixed252('dark',[twinB,mate1,mate2],{...C.shinyCtx(f),ugXp123:rules99},1,f.seed,125,false,null);
+  assert(mA.xpWindow.some(w=>w.u==='twinA')&&mB.xpWindow.some(w=>w.u==='twinB')&&!mB.xpWindow.some(w=>w.u==='twinA'),
+    'engUgMemo hit must remap growthProof UID to twinB');
+
+  // JSON round-trip must preserve xpWindows689 without Infinity->null drift.
+  assert.deepEqual(JSON.parse(JSON.stringify(fr.fixedPlan252.xpWindows689)),fr.fixedPlan252.xpWindows689,
+    'xpWindows689 must serialize cleanly without Infinity');
+
+  // Fail-closed checks: over/budgetLimited, empty checkedXp689, reserve baseline fallback,
+  // and proof-less fallback row.fixed252 without fixedPlan252.
+  const rosterF=PCP.ugRoster(f);
+  assert(!rosterF.freshXp646({...fr,over:true}),'over fixed plan must not pass freshXp646');
+  assert(!rosterF.freshXp646({...fr,budgetLimited:true}),'budgetLimited fixed plan must not pass freshXp646');
+  const emptyProof={...fr,fixedPlan252:{...fr.fixedPlan252,xpWindows689:[]},search:{...fr.search,checkedXp689:[],checkedXpValue689:{}}};
+  assert(!rosterF.freshXp646(emptyProof),'truncated empty proof must not bypass freshXp646 for <100 teams');
+
+  const selectedSet=new Set(fr.route.flatMap(row=>row.team||[]).map(String));
+  const reserveRow=fr.search.checkedXp689.find(row=>!selectedSet.has(String(row[0])));
+  assert(reserveRow,'fixture must include a reserve candidate');
+  const reserveNoWindow={
+    ...fr,
+    fixedPlan252:{...fr.fixedPlan252,xpWindows689:fr.fixedPlan252.xpWindows689.filter(w=>String(w.u)!==String(reserveRow[0]))}
+  };
+  assert(rosterF.freshXp646(reserveNoWindow),'reserve without window may reuse at exact baseline XP');
+  const reserveMoved=structuredClone(f);
+  reserveMoved.mons.find(m=>String(m.u)===String(reserveRow[0])).x=1;
+  assert(!PCP.ugRoster(reserveMoved).freshXp646(reserveNoWindow),
+    'reserve without window must invalidate on +1 XP');
+
+  // Fallback row.fixed252 without fixedPlan252 (e.g., routeOnly attachment or legacy 6.6.3 cache).
+  const fallbackNoProof={
+    ...fr,
+    fixedPlan252:undefined,
+    route:fr.route.map(row=>row.fixed252?{...row,fixed252:{...row.fixed252,xpWindow:undefined}}:row)
+  };
+  assert(!rosterF.freshXp646(fallbackNoProof),'legacy proof-less row.fixed252 without fixedPlan252 must fail closed');
+  const fallbackWithProof={...fr,fixedPlan252:undefined};
+  const firstFixedRow=fallbackWithProof.route.find(row=>row.fixed252?.xpWindow?.length);
+  assert(firstFixedRow);
+  const rowWin=firstFixedRow.fixed252.xpWindow.find(w=>w.l<100&&Number.isFinite(w.hi));
+  assert(rowWin);
+  assert(rosterF.freshXp646(fallbackWithProof),'proof-backed row.fixed252 without fixedPlan252 passes inside window');
+  const rowSafe=structuredClone(f);
+  rowSafe.mons.find(m=>String(m.u)===String(rowWin.u)).x=rowWin.hi;
+  assert(PCP.ugRoster(rowSafe).freshXp646(fallbackWithProof),'row.fixed252 reuses at exact proof upper bound');
+  const rowOutside=structuredClone(f);
+  rowOutside.mons.find(m=>String(m.u)===String(rowWin.u)).x=rowWin.hi+1;
+  assert(!PCP.ugRoster(rowOutside).freshXp646(fallbackWithProof),'row.fixed252 invalidates outside proof upper bound');
+  console.log('PASS Lv99->100 upper bound, twin UID proof isolation, JSON parity and fail-closed bypass guards');
+}

@@ -1,3 +1,11 @@
+## 2027-01-02 北京时间 · UG-XP-LEVELUP 候选交接（暂停发版）
+
+独立复核确认地下固定模拟会把当前 XP 带入途中升级。当前工作树补上精确 XP 请求指纹、Lv99→100 有限上界、候补安全区间、同数组原地变更的好友缓存失效，以及比较 worker 的完整固定计划传递。
+
+已通过：`node tests/ug-mutable-cache.test.cjs`、`plan646-ug-reuse`、`plan665-ug-comparison`、`plan673-ug-index`、`ug689-reserves`、`ug689-path`、`ug689-replay`、`ug-pending-replan`、`ug-friend-fallback`、`ug762-depth`、`ug762-pairs`、`ug874-shared`、`ug888`、`ug895`、`night689-route`、`ug664-idle-accept`、`ug664-night-cache`、`fix884-cache`、`replay-cache-wiring`。`node --check` 覆盖 `core.js`、`calc.js`、`compute.js`、`idle416.js`、`game.js`、`app.js`。
+
+`tests/ug689-route.test.cjs` 仍保留一个历史合同冲突。它要求任意 XP 变化都让 `usable418` 失效，与当前已验证的安全区间复用规则相冲突，未删除或改弱该断言。当前不把这项旧测试写成通过。真实存档中的 207→199 数字尚未复现，当前用独立合成在途边界证明旧路线会失效。
+
 ## 2027-01-02 北京时间 · UG-XP 候选撤下
 
 独立复核发现地下成员在途中升到 100 级时，旧缓存可能显示 207 层，清缓存重算只有 199 层。此前记录的 72 只候补证明和三端候选包只覆盖 `43,48,39,46 → 52,45,39,49` 这一类反例，不能覆盖在途升级，因此候选不再算 ready，也没有进入正式包。另有官方 0.6.422 的好友借宠字段差异正在独立复现，两个问题分开修和验收。
