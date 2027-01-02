@@ -1,8 +1,8 @@
-## 2027-01-03 北京时间 · UG-CACHE-STRICT-20270103 交接（6.6.6 候选，待推送）
+## 2027-01-03 北京时间 · UG-CACHE-STRICT-20270103 交接（6.6.6 已发布）
 
-当前候选版本为 6.6.6，正式远端推送尚未完成。地下缓存 P0 修复已在 `chrome/core.js` 和 `chrome/compute.js` 完成。固定路线默认使用精确 XP 指纹，缺少完整 XP 证明或旧 payload 时 fail-closed。正式 PLAN646/665/673、fd507c5f 三项、好友回退、待派重算、闲置接受、夜间缓存和 39→52 阈值回归均通过。详细证据见 `QA-UG-CACHE-STRICT-20270103.md`，完整日志见 `output/ug-cache-regression-20270103.log`。
+6.6.6 已推送到 origin/main，主线提交为 d9bb3ece8604cc57ef31071e789f5ae5d50599de。地下缓存 P0 修复已在 `chrome/core.js` 和 `chrome/compute.js` 完成。固定路线默认使用精确 XP 指纹，缺少完整 XP 证明或旧 payload 时 fail-closed。正式 PLAN646/665/673、fd507c5f 三项、好友回退、待派重算、闲置接受、夜间缓存和 39→52 阈值回归均通过。详细证据见 `QA-UG-CACHE-STRICT-20270103.md`，完整日志见 `output/ug-cache-regression-20270103.log`。
 
-三端候选包已按 6.6.6 源码重打并从 ZIP/XPI 入口回归，正式远端推送尚未完成。真实最新存档、实体 Android、Playwright 三尺寸、线上回执、耗电和正式签名仍未测。下一步先构建候选包并从 ZIP/XPI/用户脚本入口复跑，全部通过后再按发布窗口处理。
+三端候选包已按 6.6.6 源码重打并从 ZIP/XPI 入口回归，固定下载地址已回读通过。真实最新存档、实体 Android、Playwright 三尺寸、线上回执、耗电和正式签名仍未测。下一步先构建候选包并从 ZIP/XPI/用户脚本入口复跑，全部通过后再按发布窗口处理。
 
 ## 2027-01-02 北京时间 · UG-XP-LEVELUP 候选交接（暂停发版）
 

@@ -2,7 +2,7 @@
 
 ## 结论
 
-地下固定路线缓存修复已通过离线门禁，当前只作为未发布候选。固定路线缓存键和回执使用精确 XP 指纹。固定计划缺少完整 XP 证明、证明为空、候补证明缺失、预算超限或在途状态不适用时拒绝复用并重算。
+地下固定路线缓存修复已通过离线门禁，6.6.6 已推送到 origin/main，包固定提交为 b1a89621。固定路线缓存键和回执使用精确 XP 指纹。固定计划缺少完整 XP 证明、证明为空、候补证明缺失、预算超限或在途状态不适用时拒绝复用并重算。
 
 ## 实测
 
@@ -18,7 +18,7 @@
 - `node tests/ug-pending-replan.test.cjs` 通过。
 - `node tests/ug-xp-threshold-20270102.test.cjs` 通过，记录 `728957→728958` 时 `39→52`。
 
-完整日志保存在 `output/ug-cache-regression-20270103.log`。
+完整日志保存在 `output/ug-cache-regression-20270103.log`。三端固定下载地址回读由 `python scripts/check-downloads.py` 验证通过。
 
 ## 代码改动
 
