@@ -1,7 +1,7 @@
 ﻿#!/usr/bin/env python3
 """Local project fact store. SQLite is the source of truth for work state."""
 from __future__ import annotations
-import argparse, sqlite3
+import argparse, sqlite3, re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -78,7 +78,7 @@ def add_requirement(c, ident, title, priority, acceptance, status="open"):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("command", choices=["init","seed","list","requirement","task","decision","evidence","release","audit"])
+    p.add_argument("command", choices=["init","seed","list","requirement","task","decision","evidence","release","audit","import-requests"])
     p.add_argument("args", nargs="*")
     ns=p.parse_args()
     c=connect()
@@ -95,6 +95,29 @@ def main():
         c.execute("INSERT OR REPLACE INTO releases VALUES (?,?,?,?,?,?)",("REL107-UG909","6.5.107","6508610c","candidate","QA-UG909.md",now()))
         c.execute("INSERT OR REPLACE INTO notes_fts VALUES (?,?,?)",("UG909","requirement","地下首轮好友合排 换主题 碎片 worker 缓存"))
         c.commit(); print("seeded",DB); return
+    if ns.command == "import-requests":
+        source = ROOT / "REQUESTS.md"
+        text = source.read_text(encoding="utf-8-sig", errors="replace")
+        imported = 0
+        # Historical rows use several separators and some old exports contain
+        # mojibake. Stable IDs have an uppercase prefix and at least one digit.
+        token_re = re.compile(r"(?<![A-Z0-9])([A-Z]{2,}[A-Z0-9-]*\d[A-Z0-9-]*)(?![A-Z0-9])")
+        for line in text.splitlines():
+            for match in token_re.finditer(line):
+                ident = match.group(1)
+                if ident in {"PASS", "FAIL", "PLAYWRIGHT", "P0", "P1", "P2", "P3"}: continue
+                rest = line[match.end():].strip(" *???|/:")
+                if len(rest) < 3: rest = line[:180]
+                priority = "P0" if re.search(r"\bP0(?:/P1)?\b", line) else "P1" if re.search(r"\bP1\b", line) else "P2" if re.search(r"\bP2\b", line) else "P3"
+                title = re.split(r"(?:\s+P[0-3](?:/P[0-3])?\b|\s+?|\s+?|\s+?)", rest, maxsplit=1)[0].strip(" ???|/")[:180] or ident
+                row = c.execute("SELECT status,title FROM requirements WHERE id=?", (ident,)).fetchone()
+                if row:
+                    status = row[0]
+                    if row[1] and row[1] != "P1": title = row[1]
+                else: status = "imported"
+                add_requirement(c, ident, title, priority, "?? REQUESTS.md?????????????", status)
+                imported += 1
+        c.commit(); print(f"imported\t{imported}"); return
     if ns.command == "list":
         for row in c.execute("SELECT id,priority,status,title FROM requirements ORDER BY priority,id"): print("\t".join(map(str,row)))
         return
