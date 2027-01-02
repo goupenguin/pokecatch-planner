@@ -36,3 +36,6 @@ node --test tests/qa-scope848.test.cjs tests/ug909-friends.test.cjs tests/ug895.
 ## 事实库
 
 data/pokecatch-planner.sqlite 是本项目事实库，使用 python scripts/project-db.py list 查询，使用 seed 或 evidence 更新。数据库记录需求、决定、任务、测试证据和候选版本。
+
+## 6.5.108 候选
+三端包已在 92bfd23e 固定，SHA 记录在 ersion.json。正式上线仍需推送主线并做线上回读。
