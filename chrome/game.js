@@ -10063,6 +10063,9 @@ const themeOf=text=>{
   for(const [key,words] of THEME)if(t.includes(NB[key])||words.some(w=>t.includes(w)))return key;
   return null;
 };
+// Since 0.6.42 the bay and picker use different titles. Only read the
+// dedicated name, never the adjacent opponent types or our own preview.
+const ugBayTheme=bay=>bay.querySelector('.ug-head .ug-hn')||bay.querySelector('.ug-theme');
 const ugThemeOk565=(el,b)=>!!b&&themeOf(el?.textContent)===b;
 let syncNativeStarts602;
 let localDayPlan=null,ugShared8=null,idleUnder418=null;
@@ -10620,7 +10623,7 @@ function undergroundProgress(data){
     }
     for(const r of currentOnly?remaining.slice(0,1):remaining){
       const bay=bay8(r),from=bay?.querySelector('[data-ug-from]');
-      if(!bay||!ugThemeOk565(bay.querySelector('.ug-theme'),r.b)||!roster.canPick(r.b,r.bay))
+      if(!bay||!ugThemeOk565(ugBayTheme(bay),r.b)||!roster.canPick(r.b,r.bay))
         throw Error((r.bay+1)+' 号位已被占用或地图已变化，请重新配队');
       PCP.ugBatch.checkMembers(r,roster);
       if(requireTeams&&(!same8(s.eventTeams?.['under:'+r.bay],r.team)||+(from?.value||1)!==r.start||
@@ -11571,7 +11574,7 @@ function undergroundProgress(data){
       }
     }
     const rechained558=liveOverrides558&&PCP.rechainUgRoute558?PCP.rechainUgRoute558(snap,plan,liveOverrides558):null;
-    for(const bay of document.querySelectorAll('.ug-bay')){let label=bay.querySelector(':scope > [data-pcp-ug-plan]');const text=bay.querySelector('.ug-theme')?.textContent||'';
+    for(const bay of document.querySelectorAll('.ug-bay')){let label=bay.querySelector(':scope > [data-pcp-ug-plan]');const text=ugBayTheme(bay)?.textContent||'';
       let clock=bay.querySelector(':scope > [data-pcp-ug-clock]');const slot=((snap&&snap.under&&snap.under.slots)||[]).find(s=>+s.bay===+bay.dataset.bay);
       if(!bay.classList.contains('idle')&&slot&&slot.rc==null&&+slot.end>0){if(!clock){clock=document.createElement('span');clock.dataset.pcpUgClock='1';clock.style.cssText='display:inline-flex;align-items:center;font-variant-numeric:tabular-nums;margin:4px 0 0;padding:3px 8px;border-radius:6px;background:#17203be6;border:1px solid #6ab0ff55;color:#dff7ec;font:700 12px/1.3 sans-serif;pointer-events:none;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere';bay.appendChild(clock)}clock.dataset.end=String(slot.end);
         const paired=PCP.ugPair(forecasts[slot.bay],slot,snap);
