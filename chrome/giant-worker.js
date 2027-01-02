@@ -71,7 +71,7 @@ function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i])),until=
   const slots=team.map(uid=>byUid.get(uid));
   let wins=0,clean=0,down=0,elapsed=0;
   const delay=Math.max(CONFIG.ACTION_MS,CONFIG.STEP_MS);
-  const template={...base,team,road:team.slice(),mons:[],dex:{}},dexRows=Object.entries(base.dex);
+  const template={...base,team,road:team.slice(),mons:[],dex:{}},dexIds=Object.keys(base.dex);
   const original=Math.random;
   try{for(let seed=1;seed<=trials;seed++){
     if(performance.now()>=until)return false;
@@ -79,7 +79,9 @@ function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i])),until=
     const state=structuredClone(template);
     state.mons=base.mons.map(mon=>({...mon}));
     state._party=new Map(slots.map(index=>[state.mons[index].uid,state.mons[index]]));
-    state.dex=Object.fromEntries(dexRows.map(([id,entry])=>[id,{...entry}]));
+    // Captures may mutate any entry. Keep a fresh copy per trial without
+    // allocating an intermediate array and a pair for every species.
+    for(const id of dexIds)state.dex[id]={...base.dex[id]};
     Game.sandbox(state,()=>{
       Math.random=Game.awayDice(10000+seed);
       Game.setDice(Game.awayDice(seed));
@@ -201,20 +203,23 @@ onmessage=({data})=>{
   const state=prepare(data),picked=Game.sandbox(state,()=>select(state));
   const rows=picked.filter(row=>!row.adjusted),adjusted=picked.filter(row=>row.adjusted);
   const rank={total:state.mons.length,minimum,trainMinimum,trials,signature:data.signature,rows,adjusted};
-  postMessage({...rank,pending:true});
   const byUid=new Map(state.mons.map((mon,i)=>[mon.uid,i]));
   // Keep complete 32-seed records. A continuation uses the exact frozen
   // input and only runs candidates still missing from this ranking.
-  const saved=new Map((data.completedRows||[]).map(r=>[r.index,r]));
-  for(const row of picked)if(saved.has(row.index))Object.assign(row,saved.get(row.index));
-  for(const [index,row] of picked.entries()){
+  const saved=new Map((data.completedRows||[]).filter(r=>r.clean!=null).map(r=>[r.index,r]));
+  const ranked=(a,b)=>a.clean==null?Number(b.clean!=null):b.clean==null?-1:order(a,b);
+  rank.completed=0;
+  for(const row of picked)if(saved.has(row.index)){
+    Object.assign(row,saved.get(row.index));rank.completed++;
+  }
+  if(rank.completed){rows.sort(ranked);adjusted.sort(ranked)}
+  postMessage({...rank,pending:true});
+  for(const row of picked){
     if(row.clean!=null)continue;
     if(performance.now()>=until){rank.partial=true;break}
     if(simulate(state,row,byUid,until)===false){rank.partial=true;break}
-    if(index%10===9)postMessage({signature:rank.signature,pending:true,completed:index+1});
+    if(++rank.completed%10===0)postMessage({signature:rank.signature,pending:true,completed:rank.completed});
   }
-  const ranked=(a,b)=>a.clean==null?Number(b.clean!=null):b.clean==null?-1:order(a,b);
   rows.sort(ranked);adjusted.sort(ranked);
-  rank.completed=picked.filter(r=>r.clean!=null).length;
   postMessage(rank);
 };

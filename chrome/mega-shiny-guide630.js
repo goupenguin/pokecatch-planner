@@ -93,10 +93,12 @@ function training(m,rules,C,rank,gems,D,s){
 }
 const cache=new WeakMap();
 function memo(s,D,C,opts){
-  const key=JSON.stringify([s.seed,!!s.client640,!!s.legacyBoss677,s.bossNight,s.bossWeather,s.dexShiny,s.dexCaught,s.elite,s.travelTo,s.story,s.linkSide,s.league89?.link||s.towerInput?.to,s.under?.gems,s.under?.slots,s.candy?.run?.mons,
-    Object.keys(labels).map(k=>s.items?.[k]),s.mons?.map(m=>[m.u,m.i,m.l,m.x,m.r,m.s,m.b,m.w,m.link89,m.lent,m.borrowed,m.taste,m.td,m.sb,m.statMult]),opts.friendCards]);
-  let entry=cache.get(s);
-  if(entry?.key!==key||entry.D!==D||entry.C!==C)cache.set(s,entry={key,D,C,plans:new Map()});
+  const key=JSON.stringify([s.seed,!!s.client640,!!s.client641,!!s.legacyBoss677,s.bossNight,s.bossWeather,s.dexShiny,s.dexCaught,s.elite,s.god736,s.world736,s.travelTo,s.story,s.linkSide,s.league89?.link||s.towerInput?.to,s.under?.gems,s.under?.slots,s.candy?.run?.mons,
+    Object.keys(labels).map(k=>s.items?.[k]),s.mons?.map(m=>[m.u,m.i,m.l,m.x,m.r,m.s,m.b,m.w,m.link89,m.src,m._o,m.god736,m.godAway736,m.lent,m.borrowed,m.taste,m.td,m.sb,m.statMult]),opts.friendCards]);
+  // One current input per dataset. Wallet-only copies of the snapshot can
+  // reuse a completed trial without retaining older rosters.
+  let entry=cache.get(D);
+  if(entry?.key!==key||entry.C!==C)cache.set(D,entry={key,C,plans:new Map()});
   return entry.plans;
 }
 function analyze(bid,s,D,C,opts={}){
@@ -274,15 +276,84 @@ function farmHtml(rows){
     (r.first.length?'<details><summary>先拿免费首通，每档 1 颗</summary>'+r.first.map(v=>'<div>'+esc(v)+'</div>').join('')+'</details>':'')+
     '<div>'+esc(r.route)+'</div></li>').join('')||'<li>现有材料够用。</li>';
 }
+let pending=null;
+function stop(){
+  const job=pending;
+  if(!job)return;
+  pending=null;
+  clearTimeout(job.timer);
+  job.worker.terminate();
+}
 function render(container,s,D,C,api={}){
-  const opts={friendCards:api.friendCards};
+  const opts={friendCards:api.friendCards},plans=memo(s,D,C,opts);
+  const initial=Number(api.selectedBid??api.bid);
+  const selected=IDS.includes(initial)?initial:IDS[0];
+  const old=container._guide630;
+  if(old?.plans===plans&&old.bid===selected&&(old===pending?.view||old.ready))return plans.get(selected);
+  const view=container._guide630={plans,refresh(next){
+    return render(container,next,D,C,{...api,selectedBid:view.bid});
+  }};
+  const current=()=>container._guide630===view&&(!api.active||api.active());
+  // The eight choices stay mounted, including the focused button. Only
+  // replace the article when the selection or the calculation changes.
+  if(!old)container.innerHTML='<section class="msg630-guide"><nav aria-label="闪光首领">'+IDS.map(id=>
+    '<button type="button" data-msg630="'+id+'">'+sprite(id,true)+'<span>'+esc(name(D,id))+
+      '<small></small></span></button>').join('')+'</nav><article aria-live="polite"></article></section>';
+  const article=container.querySelector('article'),buttons=container.querySelectorAll('[data-msg630]');
+  for(const b of buttons)b.onclick=()=>{
+    const next=+b.dataset.msg630;
+    if(!current()||view.bid===next)return;
+    api.onSelect?.(next);show(next);
+  };
+  function updateMenu(bid){
+    for(const b of buttons){
+      const id=+b.dataset.msg630,q=plans.get(id);
+      const label=b.querySelector('small'),text=q?'现在 '+pct(q.baseWin):'点开试算';
+      if(label.textContent!==text)label.textContent=text;
+      if(b.getAttribute('aria-pressed')!==String(bid===id))b.setAttribute('aria-pressed',String(bid===id));
+    }
+  }
   function show(bid){
-    const p=analyze(bid,s,D,C,opts),plans=memo(s,D,C,opts);
-    const chips=IDS.map(id=>{
-      const q=plans.get(id);
-      return '<button type="button" data-msg630="'+id+'" aria-pressed="'+(bid===id)+'">'+sprite(id,true)+'<span>'+esc(name(D,id))+
-        '<small>'+(q?'现在 '+pct(q.baseWin):'点开试算')+'</small></span></button>';
-    }).join('');
+    if(!current())return;
+    stop();
+    view.bid=bid;view.ready=false;
+    if(plans.has(bid)||!api.worker)return finish(bid);
+    updateMenu(bid);
+    article.setAttribute('aria-busy','true');
+    article.innerHTML='<h3>'+esc(name(D,bid))+' ✦ 闪光档</h3>正在比较队伍和培养材料…';
+    let job;
+    const done=plan=>{
+      if(!job||job!==pending)return;
+      stop();
+      if(!current())return;
+      if(plan?.bid===bid)plans.set(bid,plan);
+      finish(bid);
+    };
+    try{
+      const worker=api.worker();
+      job=pending={worker,view};
+      worker.onmessage=e=>{if(e.data?.t==='megaGuide879')done(e.data.plan)};
+      worker.onerror=worker.onmessageerror=()=>done(null);
+      job.timer=setTimeout(()=>done(null),30000);
+      worker.postMessage({t:'megaGuide879',bid,snap:s,options:opts,base:G.PCP_DATA_BASE});
+    }catch{
+      if(job)done(null);
+      else return finish(bid);
+    }
+  }
+  function finish(bid){
+    let p;
+    // The original solver is also the fallback for browsers blocking workers.
+    try{p=plans.get(bid)||analyze(bid,s,D,C,opts)}
+    catch{
+      updateMenu(bid);
+      article.removeAttribute('aria-busy');
+      article.innerHTML='<p role="alert">这次没算完，<button type="button" data-retry630>重新计算</button></p>';
+      article.querySelector('[data-retry630]').onclick=()=>show(bid);
+      return;
+    }
+    view.ready=true;
+    updateMenu(bid);
     const bill=Object.entries(p.budgetCost),gems=bill.filter(([k])=>k.includes(':')).reduce((a,[,n])=>a+n,0);
     const hypothetical=p.budgetTeam.find(m=>m.borrowed&&m.example);
     const conclusion=p.baseWin>=.6?'现在就能打，省下培养材料。':p.baseWin>=.35?'现在能磨过，先试几次，别急着升阶。':
@@ -294,7 +365,7 @@ function render(container,s,D,C,api={}){
     }).join('');
     const steps=p.steps.map((x,i)=>stepHtml(x,i+1)),more=steps.slice(p.budgetSteps);
     const trial=p.reached?'勉强过线':'本次试算';
-    container.innerHTML='<section class="msg630-guide"><nav>'+chips+'</nav><article aria-live="polite">'+
+    article.innerHTML=
       '<h3>'+esc(name(D,bid))+' ✦ 闪光档</h3><b>'+conclusion+'</b>'+
       (hypothetical?'<p>这队假设能借到'+esc(who(D,hypothetical))+'（100 级、5 阶、异色图鉴 +20%）。先确认好友有，再花材料。</p>':'')+
       '<div class="msg630-rate">现在 '+pct(p.baseWin)+(p.baseWin!==p.budgetWin?' → '+trial+' '+pct(p.budgetWin):'')+'</div>'+
@@ -304,14 +375,12 @@ function render(container,s,D,C,api={}){
       '<button type="button" class="msg630-calc">🧮 去胜率计算器微调</button>'+
       (p.budgetSteps?'<details '+(p.reached?'open':'')+'><summary>'+(p.reached?'按顺序培养':'查看试算，暂不建议投入')+' · '+p.budgetSteps+' 步</summary><ol>'+steps.slice(0,p.budgetSteps).join('')+'</ol></details>':'')+
       (p.farm.length?'<details '+(p.reached?'open':'')+'><summary>缺的资源去哪刷</summary><ul>'+farmHtml(p.farm)+'</ul></details>':'')+
-      (more.length?'<details><summary>想更稳再看 · '+pct(p.finalWin)+'</summary><ol>'+more.join('')+'</ol><h4>算上前面的步骤，总共还缺</h4><ul>'+farmHtml(p.fullFarm)+'</ul></details>':'')+
-      '</article></section>';
-    for(const b of container.querySelectorAll('[data-msg630]'))b.onclick=()=>{const next=+b.dataset.msg630;api.onSelect?.(next);show(next)};
+      (more.length?'<details><summary>想更稳再看 · '+pct(p.finalWin)+'</summary><ol>'+more.join('')+'</ol><h4>算上前面的步骤，总共还缺</h4><ul>'+farmHtml(p.fullFarm)+'</ul></details>':'');
+    article.removeAttribute('aria-busy');
     container.querySelector('.msg630-calc').onclick=()=>api.onOpenCalc?.(bid,p.budgetTeam);
     return p;
   }
-  const initBid=Number(api.selectedBid??api.bid);
-  return show(IDS.includes(initBid)?initBid:IDS[0]);
+  return show(selected);
 }
-G.PCMegaShinyGuide630={IDS,analyze,render,farming,firstClears,tastes};
+G.PCMegaShinyGuide630={IDS,analyze,render,stop,reset(D){stop();cache.delete(D)},farming,firstClears,tastes};
 })(globalThis);

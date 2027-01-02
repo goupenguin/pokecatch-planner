@@ -25,9 +25,11 @@ const Game={S:{trainer:{id:'fixture-746',since:30},eventTeams:{}},time:()=>time,
   DEX:require('../chrome/data/species.json').sp,isLegend:id=>id===150,regionOfDex:()=> 'kanto',regionDone:()=>!closed};
 const t={Game,CONFIG:{FRIENDS,MAX_LEVEL:100,SHINY_DEX:{MAX:.2}},Cloud:{user:{},friends:{loaded:true,list:[a,b]}},
   STORY:{REGIONS:[{key:'kanto',name:'kanto'}]},UI:{esc:String,toast(){}},LegendZones:{get:id=>({wb:id===493})}};
-// Pinned 0.6.41 renames the local game alias and the encounter variable.
+// Stub only the delayed level-up toast. Awarding points uses the real code.
 const root=src.slice(start,lend).match(/const [\w$]+=([\w$]+)\.Game,/)[1];
-const env=vm.createContext({[build.name]:t,[root]:t,t,e:x=>x,Yn:()=>{},Kn:()=>{},Un:()=>{}});
+const delay=src.slice(lend,end).match(/([\w$]+)\(\(\)=>[\w$]+\(\)\.levelUp\([\w$,]+\),600\)/);
+assert.ok(delay,'missing native friendship level-up callback');
+const env=vm.createContext({[build.name]:t,[root]:t,t,e:x=>x,[delay[1]]:()=>{}});
 vm.runInContext(src.slice(start,end+3),env);
 const L=t.FriendLend,F=t.FriendGifts;
 assert.equal(L.MAX,3);assert.equal(L.total(a),79);assert.equal(F.level(79),3);

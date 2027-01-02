@@ -9,7 +9,7 @@ const contents=(base,f)=>(base&&!old?execFileSync('git',['show','4e5a65e8:chrome
   fs.readFileSync(path.join(base?old:current,f),'utf8')).replaceAll('\r\n','\n');
 const mon=(u,i,s=false,w='box',r=1,l=80)=>({u,i,w,r,l,s:+s});
 function load(base){
-  const ctx=vm.createContext({penData678:data,parentTable:null,archive:null,MEM:{},penBusy678:false,penMsg678:'',escH:String});
+  const ctx=vm.createContext({penData678:data,parentTable:null,archive:null,MEM:{},penBusy678:false,penLease893:null,penMsg678:'',escH:String});
   vm.runInContext('globalThis.self=globalThis',ctx);
   for(const f of ['combat-core569.js','core.js','pichu.js'])vm.runInContext(contents(base,f),ctx);
   const js=contents(base,'game.js');
@@ -31,12 +31,12 @@ function trial(instance,n){
   const first=build(snap),cold=reads;
   reads=0;
   for(let i=0;i<30;i++){
-    ctx.penBusy678=i%2===1;ctx.penMsg678='busy'+i;
+    ctx.penBusy678=i%2===1;ctx.penLease893=ctx.penBusy678?{}:null;ctx.penMsg678='busy'+i;
     const result=build(snap);
     assert.deepEqual(picks(result),picks(first));assert(result.html.includes(ctx.penMsg678));
   }
   const warm=reads;reads=0;
-  ctx.penBusy678=false;ctx.penMsg678='';
+  ctx.penBusy678=false;ctx.penLease893=null;ctx.penMsg678='';
   ctx.MEM.pcpCandyWeek=['dark'];build(snap);
   const week=reads;reads=0;
   const actual=P.ugDate;

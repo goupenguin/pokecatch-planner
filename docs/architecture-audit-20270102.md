@@ -1,4 +1,5 @@
 # 架构审计 · 2027-01-02
+﻿# 架构审计 · 2027-01-02
 
 本次只读检查覆盖 `chrome/`、`scripts/`、`tests/` 的运行入口和静态引用。没有删除生产文件。
 
@@ -75,3 +76,4 @@ node tests/qa-scope848.test.cjs
 - `chrome/app.js` 通过 `PCP_CACHE` 管理 `ugday`，页面原生地下又在 `chrome/game.js` 维护 `ugCalc`（`pcpCalcCache026`）、`localDayPlan`、`ugShared8`、`ugMorning689`、`lastUgDay560` 等本地/内存副本。
 - `game.js` 的 `paint()` 会在这些副本之间按优先顺序择一，编辑器和派遣代码又各自从 `ugShared8 || localDayPlan || byTag('ugday') || lastUgDay560` 取方案。好友联合结果、闲置预读和页面热缓存会分别写入不同副本。
 - 这会造成同一输入在首页、原生地下页和编辑器看到不同版本，且每个副本都要维护独立失效条件。这里应保留一个带 owner/day/input/friend 指纹的 `ugday` 结果存储，页面只读投影，联合好友求解和闲置预读都写同一入口。
+上述审计不宣称地下重构完成，尤其没有把 `ugPlanningSnap` 当成已接线功能。

@@ -14,7 +14,7 @@ async function run(fx){
     getElementById:()=>({classList:{contains:()=>open}}),
     createElement:()=>({setAttribute(){},style:{},set textContent(t){toasts.push(t)},remove(){}}),
     addEventListener:(kind,fn)=>{if(kind==='click')click=fn}};
-  const env={Date:class extends Date{static now(){return now}},paused:false,dead:()=>false,document,tabOwner:{tick:()=>true},
+  const env={pauseReady889:false,Date:class extends Date{static now(){return now}},paused:false,dead:()=>false,document,tabOwner:{tick:()=>true},
     onWin:(t,f)=>listeners[t]=f,onGlobal588:(t,k,fn,o)=>t?.addEventListener?.(k,fn,o),swallow588:()=>{},el588:id=>document.getElementById(id),qs588:s=>document.querySelector?.(s)||null,
     saveSnapshot:{seed:{id:1,since:2}},wildFastTimer:0,rawSave:()=>raw,conflict103:()=>false,
     saving110:()=>false,nightStats:null,localStorage:{getItem:()=>marker},[fx?'browser':'chrome']:{runtime},
@@ -25,6 +25,9 @@ async function run(fx){
   const pulse=()=>vm.runInContext('backupTick(Date.now())',env);
   const finish=async(item,reply={})=>{item.done({ok:true,cloud:'confirmed',nextMs:900000,...reply});await Promise.resolve()};
   listeners['pcp-save-ready']?.();
+  press('#save-btn');pulse();flush();
+  assert.equal(sent.length,0,'startup cannot send before the stored pause decision');
+  env.pauseReady889=true;
   press('#save-btn');open=true;press('#modal-root');open=false;flush();
   assert.equal(sent.length,0,'cancel inside 250 ms must never back up a previous save');
   press('#save-btn');open=true;press('#modal-root');open=false;raw='A2';marker='saved';flush();

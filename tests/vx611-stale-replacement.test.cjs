@@ -42,7 +42,7 @@ async function listenerCount(cdp, ids, targets) {
 async function main() {
   const browser = await chromium.launch({headless:true});
   try {
-    const page=await browser.newPage({timezoneId:'Asia/Shanghai',serviceWorkers:'block'});
+    const page=await browser.newPage({timezoneId:'Asia/Shanghai',serviceWorkers:'block',hasTouch:true});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     const cdp=await page.context().newCDPSession(page);
@@ -59,6 +59,10 @@ async function main() {
     await page.clock.install({time:start-10000});
     await page.clock.pauseAt(start);
     await page.goto(origin);
+    await page.evaluate(()=>{
+      const meta=document.createElement('meta');meta.name='viewport';meta.content='width=device-width, initial-scale=1, maximum-scale=4';
+      document.head.appendChild(meta);
+    });
     const files=manifest.content_scripts[0].js;
     await page.evaluate(version=>{
       const event=()=>{
@@ -102,6 +106,7 @@ async function main() {
         delete window.previous611;
         if(pcpGameLifecycle588.options.signal.aborted||!nativeBay.isConnected)throw Error('owner or native bay lost');
         const count=sel=>document.querySelectorAll(sel).length;
+        if(count('style[data-pcp=nozoom]')!==1||!document.querySelector('meta[name=viewport]').content.endsWith('maximum-scale=4'))throw Error('touch settings changed or duplicated');
         for(const key of ['minbar','btn','ball','afk','health220','perfline','style','minbar-style','mark-style','health-style','routes-style']){
           if(count('[data-pcp="'+key+'"]')!==1)throw Error('missing or duplicate '+key);
         }
@@ -125,7 +130,7 @@ async function main() {
       assert.deepEqual(errors,[]);
     }
     const ids=new Set();
-    cdp.on('Debugger.scriptParsed',e=>{if(/\/(game|hud-health|pichu)\.js$/.test(e.url))ids.add(e.scriptId)});
+    cdp.on('Debugger.scriptParsed',e=>{if(/\/(game|hud-health|pichu|render-mode)\.js$/.test(e.url))ids.add(e.scriptId)});
     await cdp.send('Debugger.enable');
     const globals=['window','document','visualViewport','screen.orientation'];
     const before=await listenerCount(cdp,ids,globals);

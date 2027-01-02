@@ -6,7 +6,7 @@ if(typeof importScripts==='function'&&typeof document==='undefined')try{importSc
 if(typeof importScripts==='function')try{if(typeof PCJ==='undefined')importScripts('combat-core569.js','core.js','calc.js','compute.js')}catch(e){bgSwallow588('import.calc',e)}
 if(typeof importScripts==='function')try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){bgSwallow588('import.candy',e)}
 if(typeof importScripts==='function')try{if(typeof PCT==='undefined')importScripts('engine-data570.js','tower-engine.js','tower.js')}catch(e){bgSwallow588('import.tower',e)}
-try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){bgSwallow588('import.sync',e)}
+try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync-targets.js','sync.js')}catch(e){bgSwallow588('import.sync',e)}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(resolve=>{
   const fail=e=>{bgSwallow588('storage.get',e);resolve({})};
@@ -36,17 +36,31 @@ async function startBackground(){
   if(diskBuild431&&!alarms.some(alarm=>alarm.name==='pcp-upd'))bgWatch588('alarms.disk.create',()=>B.alarms.create('pcp-upd',{periodInMinutes:5}));
   if(!alarms.some(alarm=>alarm.name==='pcp-pubver'&&alarm.periodInMinutes===5))bgWatch588('alarms.public.create',()=>B.alarms.create('pcp-pubver',{periodInMinutes:5}));
   bgTimer(checkPublic,8000);
-  reschedule();
+  await reschedule();
+  refreshPad();
 }
 function pollPublic(){bgTimer(pollPublic,5*60*1000);checkPublic()}
-function applyBackgroundPause(value){if(BG_REV&&BG_PAUSED===!!value)return;BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground().catch(e=>bgSwallow588('alarms.start',e))}
+function applyBackgroundPause(value){if(BG_REV&&BG_PAUSED===!!value)return;BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms();refreshPad()}else startBackground().catch(e=>bgSwallow588('alarms.start',e))}
 try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue);if(a==='local'&&pubState211)for(const k of ['pcpPubUpdate','pcpPubError'])if(c[k])pubState211[k]=c[k].newValue})}catch(e){bgSwallow588('storage.pause',e)}
 const pauseAtBoot=BG_REV;const BG_READY=P('pcpPaused').then(o=>{if(BG_REV===pauseAtBoot)applyBackgroundPause(!!o.pcpPaused)});
 async function bgActive(){await BG_READY;return !BG_PAUSED}
 
 
-let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));const m=await r.json();let sp=null;try{const r2=await fetch(B.runtime.getURL('data/species.json'));const j=await r2.json();sp={sp:Object.fromEntries(Object.entries(j.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}}catch(e){bgSwallow588('data.species',e)}MEGA={mega:m,species:sp}}catch(e){bgSwallow588('data.mega',e);MEGA=null}return MEGA}
-// 0.2.9.6：快照和提醒设置读一次放内存，之后只靠变化通知更新（以前每分钟都从存储里整包取一次）
+let MEGA=null;
+async function megaData(){
+  if(MEGA)return MEGA;
+  const json=async name=>{
+    try{return await (await fetch(B.runtime.getURL('data/'+name+'.json'))).json()}
+    catch(e){bgSwallow588('data.'+name,e);return null}
+  };
+  const [mega,route,species]=await Promise.all(['mega','route','species'].map(json));
+  if(!mega)return null;
+  const sp=species&&Object.fromEntries(Object.entries(species.sp||{}).map(([k,v])=>[k,{n:v?.n}]));
+  const data={mega,route,species:sp?{sp}:null};
+  if(route)MEGA=data;
+  return data;
+}
+// Read the initial snapshot once. Storage events own subsequent updates.
 const BMEM={},remKeys705=['pcpSnap','pcpRem'];
 let remBoot705,remData705;
 try{B.storage.onChanged.addListener((c,a)=>{
@@ -63,37 +77,92 @@ async function load(){
 }
 // 0.2.9.6：存档快照变了但提醒时刻没变，就不再把几百个闹钟全删了重建
 // P-14：删除 1 分钟轮询 pcp|tick（省下每天 1,440 次无意义后台唤醒），事件本身已按精确时刻 pcp|ev| 调度。
-let RSIG=null,RDEP=null;async function reschedule(){
-  try{await scheduleAlarms588()}catch(e){RDEP=RSIG=null;bgSwallow588('alarms.schedule',e)}
+let RSIG=null,RDEP=null,remRevision884=0,notifyIssue884='';
+async function notifyAccess884(){
+  if(!B.notifications?.create||!B.alarms||B.runtime?.id==='pcplanner-userscript')return 'unavailable';
+  if(B.notifications.getPermissionLevel)try{
+    if(await B.notifications.getPermissionLevel()!=='granted')return 'denied';
+  }catch(e){bgSwallow588('notify.permission',e);return 'unavailable'}
+  return '';
 }
-async function scheduleAlarms588(){if(!B.notifications||!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
+async function reschedule(){
+  try{await scheduleAlarms588()}catch(e){RDEP=RSIG=null;notifyIssue884='schedule';bgSwallow588('alarms.schedule',e)}
+}
+async function scheduleAlarms588(){if(!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
   // Only inputs used by PCR.events affect an alarm. A battle or an
   // underground dispatch never changes a timer by itself.
-  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs),!!data?.mega,Math.floor(now/3600000)]);
+  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs,true),!!data?.mega,!!data?.route,Math.floor(now/3600000)]);
   if(dep===RDEP&&RSIG!==null)return;
+  const revision=++remRevision884,stale=()=>BG_PAUSED||rev!==BG_REV||revision!==remRevision884;
+  const access=prefs.notify?await notifyAccess884():'off';
+  if(stale())return;
   // One wakeup serves every event at that instant. An October week in
   // Paris can last 169 hours, so include that next Tuesday as well.
   const want=[];
-  if(prefs.notify)for(const e of PCR.events(snap,prefs,data,now)){
+  if(!access)for(const e of PCR.events(snap,prefs,data,now)){
     if(!(e.at>now)||e.at>now+169*3600000||want.at(-1)?.at===e.at)continue;
     want.push(e);if(want.length===200)break;
   }
-  const sig=rev+'|'+want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(BG_PAUSED||rev!==BG_REV)return;
+  const sig=rev+'|'+want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(stale())return;
   if(all.some(a=>a.name==='pcp|tick'))await B.alarms.clear('pcp|tick');
-  RDEP=dep;
-  if(sig===RSIG)return;RSIG=sig;
-  const keep=new Set(want.map(e=>'pcp|ev|'+e.key));for(const a of all)if(!BG_PAUSED&&rev===BG_REV&&a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
-  if(BG_PAUSED||rev!==BG_REV)return;
-  const have=new Map(all.map(a=>[a.name,a.scheduledTime]));for(const e of want){const n='pcp|ev|'+e.key;if(have.get(n)!==e.at)B.alarms.create(n,{when:e.at})?.catch?.(e=>{RDEP=RSIG=null;bgSwallow588('alarms.event',e)})}}
-async function bgNotify(id,opts,rev,snap,kind){
+  const keep=new Set(want.map(e=>'pcp|ev|'+e.key));
+  for(const a of all)if(!stale()&&a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
+  if(stale())return;
+  const have=new Map(all.map(a=>[a.name,a.scheduledTime])),pending=[];
+  for(const e of want){const name='pcp|ev|'+e.key;if(have.get(name)!==e.at)pending.push(B.alarms.create(name,{when:e.at}))}
+  if(pending.length)await Promise.all(pending);
+  if(stale())return;
+  RDEP=dep;RSIG=sig;
+  if(notifyIssue884==='schedule')notifyIssue884='';
+}
+// A ball count is a live observation, not a clock alarm. Only the first
+// observation of a target enters the serialized pcpSent transaction.
+let padKey='',padRetryAt=0,shownPad=null,notifyRevision=0;
+function currentPad(){
+  if(BG_PAUSED||script431||!BMEM.pcpSnap?.rst?.padDay)return;
+  const p=PCR.norm(BMEM.pcpRem);
+  return p.notify?PCR.padEvent(BMEM.pcpSnap,p):undefined;
+}
+function clearPad(id=shownPad?.id){
+  if(!id)return;
+  if(shownPad?.id===id){
+    clearTimeout(shownPad.timer);BG_TIMERS.delete(shownPad.timer);shownPad=null;
+  }
+  if(B.notifications?.clear)bgWatch588('notify.clear',()=>B.notifications.clear(id));
+}
+function refreshPad(){
+  const e=currentPad(),key=e?.key||'';
+  if(shownPad&&(shownPad.key!==key||shownPad.n!==BMEM.pcpSnap?.bossN))clearPad();
+  if(key===padKey&&(!padRetryAt||Date.now()<padRetryAt))return;
+  padKey=key;padRetryAt=0;
+  if(key)fire().catch(err=>{if(padKey===key)padRetryAt=Date.now()+5000;bgSwallow588('alarms.fire',err)});
+}
+function padReceipt(e,snap,ok,valid,job){
+  const id='pcp-'+e.key;
+  if(!valid||currentPad()?.key!==e.key||Date.now()>=e.endMs){
+    if(ok)clearPad(id);
+    return false;
+  }
+  if(BMEM.pcpSnap.bossN!==snap.bossN){
+    if(ok)clearPad(id);
+    job.again=true;
+    return false;
+  }
+  if(!ok){padRetryAt=Date.now()+5000;return false}
+  padRetryAt=0;
+  shownPad={id,key:e.key,n:snap.bossN,timer:bgTimer(()=>clearPad(id),Math.max(0,e.endMs-Date.now()))};
+  return true;
+}
+async function bgNotify(id,opts,valid,snap,kind){
   // Firefox may reject requireInteraction. Keep the same notification id
   // on fallback, and never save a receipt for a rejected request.
   try{return await B.notifications.create(id,opts)===id}
   catch(e){bgSwallow588('notify.create',e)}
   try{
     const current=await load();
-    if(BG_PAUSED||rev!==BG_REV||!current.prefs.notify||!current.prefs.on[kind]||!current.snap||
+    if(!valid()||!current.prefs.notify||!current.prefs.on[kind]||!current.snap||
       current.snap.seed?.id!==snap.seed?.id||current.snap.seed?.since!==snap.seed?.since)return false;
+    if(kind==='pad'&&(current.snap.bossN!==snap.bossN||'pcp-'+currentPad()?.key!==id))return false;
     const fallback={...opts};delete fallback.requireInteraction;
     return await B.notifications.create(id,fallback)===id;
   }catch(e){bgSwallow588('notify.retry',e);return false}
@@ -113,23 +182,32 @@ async function fire(){
 }
 async function fireDue705(job){
   if(!await bgActive())return;
-  const rev=BG_REV,o=await P('pcpSent');
-  if(BG_PAUSED||rev!==BG_REV)return;
-  const {snap,prefs,data}=await load();
-  if(BG_PAUSED||rev!==BG_REV||!prefs.notify||!snap)return;
+  const rev=BG_REV,permission=notifyRevision,o=await P('pcpSent');
+  const valid=()=>!BG_PAUSED&&rev===BG_REV&&permission===notifyRevision;
+  if(!valid())return;
+  const {data}=await load();
+  if(!valid()||!BMEM.pcpSnap||!PCR.norm(BMEM.pcpRem).notify||await notifyAccess884())return;
+  // A permission prompt can outlive a toggle, a throw, or an account.
+  const snap=BMEM.pcpSnap,prefs=PCR.norm(BMEM.pcpRem);
+  if(!valid()||!prefs.notify||!snap)return;
   const sent=o.pcpSent||{},pending=[];let ch=false;
   const now=Date.now();job.again=false;
   for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){
     if(sent[e.key]||(e.legacyKey&&sent[e.legacyKey])||now-e.at>20*60000)continue;
-    const opts={type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent};
-    pending.push(bgNotify('pcp-'+e.key,opts,rev,snap,e.kind).then(ok=>{if(ok){sent[e.key]=now;ch=true}}));
+    const opts={type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent&&e.kind!=='pad'};
+    pending.push(bgNotify('pcp-'+e.key,opts,valid,snap,e.kind).then(ok=>{
+      if(e.kind==='pad')ok=padReceipt(e,snap,ok,valid(),job);
+      if(ok){sent[e.key]=now;ch=true}
+      return ok;
+    }));
   }
-  if(pending.length)await Promise.all(pending);
+  if(pending.length){const results=await Promise.all(pending);if(valid())notifyIssue884=results.every(Boolean)?'':'failed'}
   for(const k of Object.keys(sent))if(now-sent[k]>3*864e5){delete sent[k];ch=true}
   if(ch)await B.storage.local.set({pcpSent:sent})}
 if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire().catch(e=>bgSwallow588('alarms.fire',e))});
 // A stream of saves must not keep moving the first update into the future.
 try{B.storage.onChanged.addListener((c,a)=>{
+  if(a==='local'&&(c.pcpSnap||c.pcpRem))refreshPad();
   if(!BG_PAUSED&&!RQ&&a==='local'&&(c.pcpSnap||c.pcpRem))
     RQ=bgTimer(()=>{RQ=0;return reschedule()},2000);
 })}catch(e){bgSwallow588('storage.reschedule',e)}
@@ -199,9 +277,40 @@ async function reinject(){if(!await bgActive())return;try{const o=await P('pcpRe
   await ensureAll();bgTimer(ensureAll,4000);bgTimer(ensureAll,15000)}catch(e){bgSwallow588('tabs.reinject',e)}}
 try{B.tabs.onActivated.addListener(i=>{if(BG_PAUSED)return;B.tabs.get(i.tabId).then(ensureTab).catch(e=>bgSwallow588('tabs.get',e))})}catch(e){bgSwallow588('tabs.activate',e)}
 try{B.runtime.onInstalled.addListener(()=>{reinject()})}catch(e){bgSwallow588('install.reinject',e)}
-try{B.runtime.onInstalled.addListener(reschedule);B.runtime.onStartup&&B.runtime.onStartup.addListener(reschedule)}catch(e){bgSwallow588('install.alarms',e)}
-// 规划器里点「发一条测试通知」才会发（用户点的）
-try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='test'&&B.notifications?.create){B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'能看到这条，说明 Windows 右下角通知是通的。',priority:2})}})}catch(e){bgSwallow588('notify.test',e)}
+function resetReminders884(){
+  RDEP=RSIG=null;remRevision884++;notifyRevision++;
+  clearPad();padKey='';refreshPad();return reschedule();
+}
+try{
+  B.runtime.onInstalled.addListener(resetReminders884);
+  B.runtime.onStartup?.addListener(resetReminders884);
+  B.notifications?.onPermissionLevelChanged?.addListener(resetReminders884);
+  for(const ev of [B.permissions?.onAdded,B.permissions?.onRemoved])
+    ev?.addListener(change=>{if(change?.permissions?.includes('notifications'))resetReminders884()});
+}catch(e){bgSwallow588('install.alarms',e)}
+async function notifyTest884(m){
+  if(!await bgActive())return 'paused';
+  const rev=BG_REV,access=await notifyAccess884();
+  if(access)return access;
+  const {prefs}=await load();
+  if(BG_PAUSED||rev!==BG_REV)return 'paused';
+  if(!prefs.notify)return 'off';
+  if(m.pcp==='test'&&B.notifications?.create){
+    const id='pcp-test-'+Date.now();
+    try{
+      const ack=await B.notifications.create(id,{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'你可以收到规划器的系统通知了。'});
+      if(ack===id){if(notifyIssue884==='failed')notifyIssue884='';return 'accepted'}
+    }catch(e){bgSwallow588('notify.test',e)}
+    notifyIssue884='failed';
+  }
+  return notifyIssue884||'ready';
+}
+try{B.runtime.onMessage.addListener((m,s,send)=>{
+  if((m?.pcp!=='test'&&m?.pcp!=='notify-status')||s?.id!==B.runtime.id||
+    s?.url?.split(/[?#]/,1)[0]!==B.runtime.getURL('planner.html'))return;
+  notifyTest884(m).then(status=>send({status}),e=>{bgSwallow588('notify.status',e);send({status:'failed'})});
+  return true;
+})}catch(e){bgSwallow588('notify.test',e)}
 // Initial scheduling occurs after BG_READY.
 
 // 解压版只能重新载入已替换的本地目录。磁盘版本和当前运行版分开核对。
@@ -512,6 +621,72 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   return true;
 });
 
+// Single writer for the derived results shared by planner tabs and on-demand
+// boss jobs. A batch only carries the keys this producer actually changed.
+const calcKey884='pcpCalcCache026';
+let calcQueue884=Promise.resolve();
+function mergeCalc884(current,delta,compact=false){
+  const old=current?.v===2||current?.v==null?current:null;
+  if(!delta.reset&&(delta.epoch||0)!==(old?.epoch||0))return null;
+  const byKey=Object.assign(Object.create(null),!delta.reset&&old?.byKey);
+  const byTag=Object.assign(Object.create(null),!delta.reset&&old?.byTag);
+  for(const [key,row] of Object.entries(delta.byKey||{})){
+    const prior=byKey[key];
+    if(!row?.res||row.res.err||prior&&(prior.at>row.at||!prior.partial&&row.partial))continue;
+    byKey[key]=row;
+  }
+  for(const [tag,key] of Object.entries(delta.byTag||{})){
+    if(typeof key!=='string'||!byKey[key])continue;
+    const oldRow=byKey[byTag[tag]];
+    if(!oldRow||!delta.byKey?.[key]||oldRow.at<=byKey[key].at)byTag[tag]=key;
+  }
+  const keys=Object.keys(byKey),limit=compact?Math.max(1,Math.floor(keys.length/2)):256;
+  if(keys.length>limit){
+    keys.reverse().sort((a,b)=>(+byKey[b].at||0)-(+byKey[a].at||0));
+    for(const k of keys.slice(Math.min(256,limit)))delete byKey[k];
+  }
+  for(const [tag,k] of Object.entries(byTag))if(!byKey[k])delete byTag[tag];
+  return {v:2,byKey,byTag,at:Date.now(),epoch:delta.epoch||0};
+}
+function calcIO884(method,arg){
+  const local=B.storage.local;
+  if(globalThis.browser)return local[method](arg);
+  return new Promise((resolve,reject)=>{
+    const r=local[method](arg,v=>B.runtime.lastError?reject(B.runtime.lastError):resolve(v));
+    r?.then?.(resolve,reject);
+  });
+}
+function writeCalc884(delta,active=()=>true){
+  const task=async()=>{
+    const commit=async compact=>{
+      const update=prev=>active()?mergeCalc884(prev,delta,compact):null;
+      const local=B.storage.local;
+      // The userscript has a separate background realm per tab. Its IndexedDB
+      // transaction reads and merges the latest value while holding the write lock.
+      if(local.updateCalc884)return local.updateCalc884(update);
+      const previous=await calcIO884('get',calcKey884);
+      const value=update(previous?.[calcKey884]);
+      if(!value)return false;
+      await calcIO884('set',{[calcKey884]:value});
+      return true;
+    };
+    try{return await commit(false)}
+    catch(e){
+      if(!/quota/i.test((e?.name||'')+' '+(e?.message||'')))throw e;
+      return commit(true);
+    }
+  };
+  const result=calcQueue884.then(task);
+  calcQueue884=result.catch(e=>bgSwallow588('cache.write',e));
+  return result;
+}
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='calcWrite884'||!B.runtime.id||s?.id!==B.runtime.id||
+    s.url?.split(/[?#]/,1)[0]!==B.runtime.getURL('planner.html')||!m.delta)return;
+  writeCalc884(m.delta).then(ok=>send({ok,stale:!ok}),()=>send({ok:false})).catch(e=>bgSwallow588('cache.receipt',e));
+  return true;
+});
+
 // ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
 async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
   const direct36=m.available88&&m.size===6&&m.picker36&&m.owner&&PCP.ugOwner(m.picker36)===m.owner;
@@ -534,7 +709,9 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   const tag=PCJ.tagOf(job);const key=PCJ.keyOf(job,snap,SH,ver);
   const C0=o.pcpCalcCache026&&typeof o.pcpCalcCache026==='object'?o.pcpCalcCache026:{};
   C0.byKey=C0.byKey||{};C0.byTag=C0.byTag||{};
-  const old=C0.byKey[key];if(old&&old.res&&(!m.available88||!old.res.quick)&&!old.res.err&&!old.res.none&&PCC.bossMatches(tag,snap,old.res)){if(m.available88)return reply88(old.res);C0.byTag[tag]=key;await B.storage.local.set({pcpCalcCache026:C0});return {ok:1,cached:1}}
+  const old=C0.byKey[key];if(old&&old.res&&(!m.available88||!old.res.quick)&&!old.res.err&&!old.res.none&&PCC.bossMatches(tag,snap,old.res)){if(m.available88)return reply88(old.res);
+    if(C0.byTag[tag]!==key&&!await writeCalc884({epoch:C0.epoch,byTag:{[tag]:key}},()=>!req?.stopped&&!BG_PAUSED&&rev===BG_REV))return {err:'stale'};
+    return {ok:1,cached:1}}
   if(m.available88)job.noUps=1;
   const t0=Date.now();
   // Firefox MV2 后台页运行在浏览器主线程，必须用独立常驻 Worker；Chrome MV3 Service Worker 本身已在独立线程且无 Worker 构造器，直接运行。
@@ -545,11 +722,11 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   }
   else res=await runWorker588(BG_W_CALC,req,{t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver,deadline:req?.deadline});
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
-  const o2=direct36?{pcpSnap:m.picker36}:await P(['pcpCalcCache026','pcpSnap']);if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache026&&typeof o2.pcpCalcCache026==='object'?o2.pcpCalcCache026:{};
+  const o2=direct36?{pcpSnap:m.picker36}:await P(['pcpSnap']);if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
   if(m.available88)return reply88(res);
-  C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
-  C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
-  await B.storage.local.set({pcpCalcCache026:C1});return {ok:1,ms:Date.now()-t0}}
+  const entry={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};
+  if(!await writeCalc884({epoch:C0.epoch,byKey:{[key]:entry},byTag:{[tag]:key}},()=>!req?.stopped&&!BG_PAUSED&&rev===BG_REV))return {err:'stale'};
+  return {ok:1,ms:Date.now()-t0}}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(req=>bossPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){bgSwallow588('boss.plan.listen',e)}
 
 // ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----
@@ -1022,34 +1199,26 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   })().then(send,err=>{bgSwallow588('support689.read',err);send({ok:false})});
   return true;
 });
-// PLAN678/PLAN679: Route explicit user-approved pension withdrawal / return from Planner panel to active game tab.
+// PLAN678/PLAN679: Route a withdrawal to one game tab. Returns are local.
 B.runtime.onMessage.addListener((m,s,send)=>{
-  if(m?.pcp!=='pensionWithdraw678'&&m?.pcp!=='pensionReturn679')return;
-  // The userscript already delivers this message to the game listener in
-  // the same document. Forwarding through its tabs shim calls us again.
-  if(script431)return;
+  // The userscript already delivers the message to its game listener.
+  if(m?.pcp!=='pensionWithdraw678'||script431)return;
   const native=s?.tab?.id&&s.frameId===0&&s.url?.startsWith('https://pokecatch-online.app/');
   if(s?.id!==B.runtime.id||!native&&!s.url?.startsWith(B.runtime.getURL('planner.html'))){send({ok:false,message:'权限校验未通过'});return}
-  const uids=Array.isArray(m.uids)?m.uids.map(String).filter(Boolean).slice(0,4):[];
-  if(!uids.length){send({ok:false,message:'未指定目标宝可梦'});return}
-  const pull=m.pcp==='pensionWithdraw678';
-  if(pull&&(!m.owner||!m.day||m.uids.length!==uids.length||m.members?.length!==uids.length)){
+  if(m.target!=='candy'||!PCP.pensionRequest893(m.uids,m)){
     send({ok:false,message:'请刷新队伍后重新确认'});return;
   }
   (async()=>{
     const tabs=native?[s.tab]:await B.tabs.query({url:'https://pokecatch-online.app/*'});
-    const preferred=tab=>tab.id===s.tab?.id?2:Number(!!tab.active);
-    for(const tab of (tabs||[]).slice().sort((a,b)=>preferred(b)-preferred(a))){
-      if(!tab?.id)continue;
-      try{
-        const r=await B.tabs.sendMessage(tab.id,{pcp:m.pcp,owner:m.owner,uids,target:m.target||'candy',
-          ...(pull?{day:m.day,members:m.members}:{})},{frameId:0});
-        if(r&&typeof r==='object')return r;
-      }catch(e){bgSwallow588('pension678.forward',e)}
-      // A closed message channel does not prove that the first tab did nothing.
-      if(pull)return {ok:false,message:'未收到游戏页回执，请先查看培育屋'};
-    }
-    return {ok:false,message:'未找到已打开的游戏标签页'};
+    const tab=tabs?.find(t=>t?.id===s.tab?.id)||tabs?.find(t=>t?.id&&t.active)||tabs?.find(t=>t?.id);
+    if(!tab?.id)return {ok:false,message:'未找到已打开的游戏标签页'};
+    try{
+      const {pcp,owner,day,uids,target,members}=m;
+      const r=await B.tabs.sendMessage(tab.id,{pcp,owner,day,uids,target,members},{frameId:0});
+      if(typeof r?.ok==='boolean')return r;
+    }catch(e){bgSwallow588('pension678.forward',e)}
+    // A closed channel does not prove that the first tab did nothing.
+    return {ok:false,message:'未收到游戏页回执，请先查看培育屋'};
   })().then(send,e=>{bgSwallow588('pension678.route',e);send({ok:false,message:'通信失败，请重试'})});
   return true;
 });

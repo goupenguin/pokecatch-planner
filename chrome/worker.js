@@ -1,6 +1,6 @@
 /* 后台计算线程：不占用界面。只读存档副本，纯计算。按任务让出时间并报告进度。 */
 importScripts(...['combat-core569.js','core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
-let marketData72,loaded=null,base=null,loadedData874;
+let marketData72,loaded=null,base=null,loadedData874,eliteSh876;
 // VX590: zero-PII, zero-spam error telemetry. diag569's PCPD lives in the page and
 // is normally absent in this Web Worker, so fall back to a bounded ring of {time,
 // tag} only — never messages, stacks, saves or paths.
@@ -89,6 +89,27 @@ function startPicker709(m,reply){
 }
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='pad881'){
+    try{
+      await ensure(m.base,false,true);
+      if(m.snap)snapshot=m.snap;
+      if(!snapshot)throw Error('等待队伍同步');
+      const result=PCJ.padTrial881(snapshot,m.entry,m.lineup);
+      postMessage({t:'pad881',key:m.entry.key,result});
+    }catch(err){postMessage({t:'pad881',key:m.entry.key,error:err.message||'复核未完成'})}
+    return;
+  }
+  if(m.t==='megaGuide879'){
+    try{
+      if(!self.PCMegaShinyGuide630)importScripts((self.__PCP_BASE||'')+'mega-shiny-guide630.js');
+      const dir=m.base||((self.__PCP_BASE||'')+'data/');
+      const [,guides]=await Promise.all([ensure(dir,false,true),fetchJson(dir+'guides.json')]);
+      loadedData874.guides=guides;
+      const plan=PCMegaShinyGuide630.analyze(m.bid,m.snap,loadedData874,PCC,m.options);
+      postMessage({t:m.t,plan});
+    }catch(err){swallowWorker('mega.guide',err);postMessage({t:m.t,plan:null})}
+    return;
+  }
   if(m.t==='bossSizes667'){
     try{
       await ensure((self.__PCP_BASE||'')+'data/',false,true);
@@ -104,22 +125,22 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='options521'){
     try{
       if(!PCP.wildOptions521)importScripts((self.__PCP_BASE||'')+'wild-options.js');
-      const files=await Promise.all(['wild','species','wx','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
-      postMessage(PCP.wildOptions521(m.snap,...files,m.options));
+      const [w,sp,cap]=await Promise.all(['wild','species','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
+      postMessage(PCP.wildOptions521(m.snap,w,sp,null,cap,m.options));
     }catch(_){postMessage({rows:[],why:'missing'})}
     return;
   }
   if(m.t==='wildFind842'){
     try{
-      const files=await Promise.all(['wild','species','wx','capture','evo'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
-      postMessage(PCP.wildFind842(m.snap,...files,m.queue,m.options));
+      const [w,sp,cap,evo]=await Promise.all(['wild','species','capture','evo'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
+      postMessage(PCP.wildFind842(m.snap,w,sp,null,cap,evo,m.queue,m.options));
     }catch(err){swallowWorker('wild.find',err);postMessage({rows:[],why:'预测资料未载入，请重试'})}
     return;
   }
   if(m.t==='ordinary506'){
     try{
-      const [w,sp,wx,cap]=await Promise.all(['wild','species','wx','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
-      postMessage(PCP.ordinaryPlan506(m.snap,w,sp,wx,cap,m.queue,m.options));
+      const [w,sp,cap]=await Promise.all(['wild','species','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
+      postMessage(PCP.ordinaryPlan506(m.snap,w,sp,null,cap,m.queue,m.options));
     }catch(_){postMessage({rows:[],why:'预测资料未就绪，请重试'})}
     return;
   }
@@ -171,9 +192,17 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         if(m.normal){if(!PCC.setBattleMode(bid,0,false))throw Error('难度未确认')}
         else if(mode575)PCC.setBattleMode(bid,mode575.tier,!!mode575.chroma);
         const rule=m.rule,sh=PCC.shinyCtx(s);
+        // A preference restricts new loans. An already held, verified guest
+        // must still be scored with its actual team, even after a filter change.
         const rows=new Map(own.concat(offers).map(x=>[String(x.u),x]));
+        if(only)for(const guest of m.offers){
+          if(guest.selected&&guest.borrowed&&!rows.has(String(guest.u)))rows.set(String(guest.u),guest);
+        }
         const current=m.current.map(u=>rows.get(String(u)));
-        const ready=current.length===6&&current.every(Boolean)&&PCC.teamLegal(current,rule);
+        const ready=current.length===6&&current.every(Boolean)&&current.filter(x=>x.borrowed).length<=1&&PCC.teamLegal(current,rule);
+        const eligibleBase=ids=>ids.length===6&&ids.every(u=>{
+          const row=rows.get(String(u));return row&&!row.borrowed;
+        })&&PCC.teamLegal(ids.map(u=>rows.get(String(u))),rule);
         let base=m.team||[];
         let unifiedReplay582=null,tempoReady647=!!m.tempo647;
         // In a zone with only five eligible owners there is no other group
@@ -181,13 +210,13 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         if(own.length===5&&PCC.isZoneBoss671(bid)&&PCC.teamLegal(own,rule)){
           const shown=current.length===5&&current.every(x=>x&&!x.borrowed)&&PCC.teamLegal(current,rule);
           base=(shown?current:own).map(x=>x.u);
-        }else if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed)){
+        }else if(!eligibleBase(base)){
           const job560={k:'boss',bid,size:6,rule,...(rule?.elite?{elite:1}:{}),...(mode575?{mode575}:{}),noUps:1};
           const unified560=PCJ.run(job560,PCC.availableBoss496(s,own,bid),m.ver||'unified560');
           PCC.setTiers(s);
           if(m.normal){if(!PCC.setBattleMode(bid,0,false))throw Error('难度未确认')}
           else if(mode575)PCC.setBattleMode(bid,mode575.tier,!!mode575.chroma);
-          base=unified560?.team?.length===6&&unified560.team.every(u=>rows.has(String(u))&&!rows.get(String(u)).borrowed)?
+          base=unified560?.team&&eligibleBase(unified560.team)?
             unified560.team:PCC.bossPlan(bid,own,sh,6,rule)?.team?.map(x=>x.u)||[];
           tempoReady647=!!(unified560?.tempo647&&!unified560.tempo647.limited&&!unified560.quick);
           if(unified560?.team?.length===6&&unified560.team.every((u,i)=>String(u)===String(base[i]))&&
@@ -222,7 +251,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         };
         if(unifiedReplay582)replayMemo582.set(replayKey(base),unifiedReplay582);
         const baseTeam560=base.length===6&&base.every(u=>rows.has(String(u)))?base.map(u=>rows.get(String(u))):null;
-        if(baseTeam560&&!PCC.teamLegal(baseTeam560,rule))throw Error('自有队已变化');
+        if(baseTeam560&&!PCC.teamLegal(baseTeam560,rule))return reply582({reason:'invalid-team',error:'自有队已变化'});
         const baseReplay560=baseTeam560?replayOnce582(base,baseTeam560):null;
         const currentReplay=ready?replayOnce582(m.current,current):null;
         const unbeaten=PCC.bossPerfect514?.(baseReplay560,4000)||PCC.bossPerfect514?.(currentReplay,4000);
@@ -275,7 +304,13 @@ onmessage=async e=>{const m=e.data;if(!m)return;
           if(!fallback){reply582({error:'借宠还没比完',limited676:true});return}
           result={team:(currentReplay?m.current:base).slice(),borrowed:null,win:fallback.win,trial:fallback.trial};
         }
-        if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
+        if(result?.team?.length!==6){
+          if(!currentReplay||currentReplay.invalid||currentReplay.trial?.n!==4000)
+            return reply582({reason:'short-team',error:'可上场成员不足'});
+          // No legal replacement for a complete team. In particular, five
+          // owners and a held loan require no sixth owner to stay in place.
+          result={team:m.current.slice(),borrowed:null,win:currentReplay.win,trial:currentReplay.trial};
+        }
         const zi575=PCC.zoneInfo(bid);
         if(zi575)result.mode575={tier:zi575.tier||0,chroma:!!zi575.chroma};
         if(baseReplay560){
@@ -335,7 +370,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
               const regular=result.win===1?replayOnce582(result.team,result.team.map(u=>rows.get(String(u)))):null;
               const tie=regular&&replay.win===1&&PCC.bossPerfect514?.(regular,4000)&&PCC.bossPerfect514?.(replay,4000)&&
                 regular.stepStreams?.every((v,i)=>v===replay.stepStreams?.[i]);
-              if(Number.isFinite(replay?.win)&&(!regular||tie||PCC.bossUpgrade514(replay,regular))){
+              const preservesCurrent=!ready||pick.team.every((u,i)=>String(u)===String(m.current[i]))||
+                PCC.bossUpgrade514(replay,currentReplay);
+              if(preservesCurrent&&Number.isFinite(replay?.win)&&(!regular||tie||PCC.bossUpgrade514(replay,regular))){
                 result=usePriority(result,{...result,...pick,win:replay.win,trial:replay.trial,
                   retained:ready&&pick.team.every((u,i)=>String(u)===String(m.current[i]))});
               }
@@ -368,6 +405,19 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       const b=same?a:evaluate(m.plan),current=a.win,plan=b.win;
       reply({result:{current,plan,currentTrial:a.trial,planTrial:b.trial,upgrade:!same&&PCC.bossUpgrade514(b,a)}});
     }catch(e){reply({error:e.message})}
+    return;
+  }
+  if(m.t==='elite876'){
+    try{
+      if(m.snap){
+        await ensure(m.base,false,true);
+        snapshot=m.snap;
+        PCC.setTiers(snapshot);
+        eliteSh876=PCC.shinyCtx(snapshot);
+      }
+      const result=PCC.eliteTrial876(snapshot,m.cell,m.n,m.gyms,eliteSh876);
+      postMessage({key:m.cell.key,result});
+    }catch(e){postMessage({key:m.cell.key,error:e.message||'本关未算完'})}
     return;
   }
   if(m.t==='league89'){
@@ -640,8 +690,8 @@ function leaguePick7(s,targets,pool,auto,gate,until){
 async function runSeven(m){
   const until=Date.now()+25800;
   if(m.kind==='flash'){
-    const [W,sp,wx,cap,bloc]=await Promise.all(['wild','species','wx','capture','bloc'].map(k=>fetchJson(m.base+k+'.json')));
-    return PCP.flashPlan(m.snap,W,sp,wx,cap,m.queue,m.mode,Date.now(),20,m.eggs,bloc.sp);
+    const [W,sp,cap,bloc]=await Promise.all(['wild','species','capture','bloc'].map(k=>fetchJson(m.base+k+'.json')));
+    return PCP.flashPlan(m.snap,W,sp,null,cap,m.queue,m.mode,Date.now(),20,m.eggs,bloc.sp);
   }
   await ensure(m.base);
   let s=structuredClone(m.snap);

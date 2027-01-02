@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 global.self=global.window=global;
 for(const f of ['combat-core569','engine-data570','turn-order','core','calc','compute','boss-calc584'])require('../chrome/'+f+'.js');
-const D=Object.fromEntries('dex species moves bloc wbstats evo boss xp live ug wild wx taste meta story route rewards whole403 shortlist403 endgame565 special'
+const D=Object.fromEntries('dex species moves bloc wbstats evo boss xp live ug wild taste meta story route rewards whole403 shortlist403 endgame565 special'
   .split(' ').map(k=>[k,require('../chrome/data/'+k+'.json')]));
 D.live.routes105=D.route;
 D.guides={legends:{145:{}},megaRaids:[{foe:73831}]};
@@ -88,7 +88,7 @@ const lv={k:'lv',goal:'boss:145'},caught=change(v=>v.dexCaught.push(145));
 assert.notEqual(key(lv,s),key(lv,caught),'first capture affects training difficulty');
 const elite={...jobs[0],elite:1,rule:C.BOSSRULE.elite};
 assert.notEqual(key(elite,caught),key(elite,change(v=>v.elite[145]={r:{t:4}},caught)));
-const world=change(v=>{Object.assign(v.world736,{n:4,caught:true,second:true,stage:'capture',stale:false,
+const world=change(v=>{Object.assign(v.world736,{n:4,caught:true,second:true,stage:'capture',captureEnd:time+60000,stale:false,
   types:['fire','water','dragon'],hpx:[1.2,1.6,1.1,1.3]});v.elite[493]={ed:4,t:3}});
 const next=change(v=>v.world736.live=['water','fire','dragon'],world);
 assert.notEqual(key(jobs[1],world),key(jobs[1],next));
@@ -131,6 +131,13 @@ trials(()=>loanOpen(clone(loan)),0);
 trials(()=>loanOpen({...loan,sb:16}));
 trials(()=>loanOpen({...loan,u:'lend440-else'}));
 trials(()=>loanOpen({...loan,l:88}));
+// The same row is unusable at the capture deadline. Do not reuse or
+// start an elite trial until a currently open edition is available.
+const expired=change(v=>v.world736.captureEnd=time,world);
+assert(C.arcRaid873(expired).issue);
+trials(()=>BC.openWith(ctx(expired),493,'elite4',expired.team),0);
+assert.equal(BC._state.lastResult.ok,false);
+assert.equal(C.arcRaid873(world).issue,'');
 trials(()=>BC.openWith(ctx(world),493,'elite4',world.team));
 trials(()=>BC.openWith(ctx(next),493,'elite4',next.team));
 trials(()=>BC.openWith(ctx(next),493,'elite5',next.team));
@@ -148,4 +155,16 @@ trials(()=>act('recalc'));
 BC.resetOwner();
 trials(()=>open(s));
 BC.resetOwner();
+{
+  const squad=[248,473,461,464,471,131].map(i=>({i,u:'s'+i,s:true,l:100,r:0,w:'box'}));
+  const plainSnap=change(v=>{v.dexCaught=[];v.dexShiny=[];v.elite={};v.bossWeather={}});
+  C.setTiers(plainSnap);
+  const sh0=C.shinyCtx(plainSnap);
+  const r600=C.bossWin(249,squad,sh0,600),r1000=C.bossWin(249,squad,sh0,1000);
+  assert.equal(r600.trial?.n,600);
+  assert.equal(r1000.trial?.n,1000);
+  assert.notEqual(PCP.simPct575(r600.win),PCP.simPct575(r1000.win));
+  assert.equal(C.bossWin(249,squad.slice().reverse(),sh0,1000).win,r1000.win);
+  C.setTiers(s);
+}
 console.log('PASS PERF739 owner, worker, exact trial counts, boss/raid/HUD, legacy saves, shiny regions, live world order, loans, clock and manual replay');

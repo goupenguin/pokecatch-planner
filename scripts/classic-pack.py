@@ -12,7 +12,7 @@ encoded=json.loads(subprocess.check_output(
     [node,'--expose-internals','scripts/classic-build.cjs','--assets-only'],cwd=root,creationflags=no_win))
 scripts={f.relative_to(base).as_posix() for f in base.rglob('*.js') if f.is_file()}
 scripts.discard('action-guard569.js')
-assert set(encoded)==scripts|{'data/ug.json','data/boss.json'}
+assert set(encoded)==scripts|{'data/ug.json','data/boss.json','data/bloc.json'}
 packed={n:s.encode('utf-8') for n,s in encoded.items()}
 def payload(rel,f):
     return packed[rel] if rel in packed else f.read_bytes()

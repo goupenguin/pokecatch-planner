@@ -15,7 +15,7 @@ assert.equal(app.match(/new Worker\(/g).length,1);
 const lanes588=[...app.matchAll(/spawnWorker588\([^\n]*?,'([\w-]+)'(,true)?\)/g)];
 assert.equal(app.match(/spawnWorker588\(/g).length-1,lanes588.length);
 assert.deepEqual(lanes588.map(m=>m[1]).sort(),
-  ['bloc','boss-sizes','compare','duel','giant','invest','league','ordinary','raid','replay','skill','story','taste680','tower','trial']);
+  ['bloc','boss-sizes','compare','duel','elite876','giant','invest','league','mega-guide','ordinary','pad881','raid','replay','skill','story','taste680','tower','trial','wild-find']);
 assert.deepEqual(lanes588.filter(m=>m[2]).map(m=>m[1]).sort(),['invest','taste680']);
 assert.equal(app.match(/spawnWorker588\('worker\.js','boss-sizes'\)/g).length,1);
 assert.match(app,/if\(ownerChanged588\)\{(?:(?!\n  \})[\s\S])*\bstopJobs588\(\)/);
@@ -81,16 +81,19 @@ function load(probe=false){
     localStorage:{getItem:()=>null,setItem:noop,removeItem:noop},navigator:{userAgent:''},
     setTimeout:()=>1,clearTimeout:noop,clearInterval:noop,fetch:()=>new Promise(noop),performance,URL,
     PCP_NAMES:{},ResizeObserver:class{observe(){}disconnect(){}},PCGIANT:{},PCC:{scoreIndex:noop},
-    PCDecisions:{makeBudget:noop},PCP:{ugDate:()=>1,ugOwner:s=>s?.owner,programKey106:()=>'',wildFilterNorm:()=>''},
+    PCDecisions:{makeBudget:noop},PCP:{ugDate:()=>1,wbDay736:()=>1,ugOwner:s=>s?.owner,programKey106:()=>'',wildFilterNorm:()=>''},
     Worker:class{constructor(url){this.url=url;this.stopped=0}terminate(){this.stopped++}}});
   ctx.window=ctx.parent=ctx.self=ctx;
   diagScript.runInContext(ctx);
+  vm.runInContext(read('panel-data'),ctx,{filename:'chrome/panel-data.js'});
   if(probe){
     // Expose private state only in this VM. Let setSnap run through the
     // actual identity and cancellation gates, then stop before painting.
     const hook='window.PCP_APP={setSnap,';
     const instrumented=app.replace(hook,`
       Object.assign(window,{spawnWorker588,terminateWorkers588,pcpWorkerPool588,
+        pendingFind(){nearest842={timer:setTimeout(()=>{},15),worker:spawnWorker588('worker.js','wild-find')};return nearest842.worker},
+        hasFind(){return !!nearest842},
         prime(){dataReady=true;SNAP={owner:'old',mons:[]};SNAPSIG='fixed|'}});
       `+hook);
     new vm.Script(instrumented,{filename:'chrome/app.js'}).runInContext(ctx);
@@ -139,7 +142,10 @@ const tastes=[spawn('evtworker.js','taste680',true),spawn('candy-worker.js','tas
 assert.equal(pool.size,4);
 assert.ok(tastes.every(w=>w.stopped===0));
 const before=roots();
+const find=ctx.pendingFind();
 ctx.fire('pagehide',{persisted:true});
+assert.equal(find.stopped,1);
+assert.equal(ctx.hasFind(),false,'suspended search must not retain a dead worker and suppress the next query');
 assert.ok(tastes.every(w=>w.stopped===1));
 assert.equal(replacement.stopped,1);
 assert.equal(newSizes.stopped,1);
@@ -165,9 +171,12 @@ second.prime();
 const snap=owner=>({owner,mons:[],_sig:'fixed',_calcSig:'fixed'});
 second.PCP_APP.setSnap(snap('old'));
 assert.equal(w.stopped,0);
+let syncedOwner;
+second.PCP.trainingSnapshot874=s=>{syncedOwner=s.owner};
 const sentinel=new Error('reached shiny context');
 second.PCC.shinyCtx=()=>{throw sentinel};
 assert.throws(()=>second.PCP_APP.setSnap(snap('new')),e=>e===sentinel);
+assert.equal(syncedOwner,'new');
 assert.equal(w.stopped,1);
 assert.equal(second.pcpWorkerPool588.size,0);
 const manual=second.spawnWorker588('worker.js','manual');

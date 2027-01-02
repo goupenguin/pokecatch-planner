@@ -41,7 +41,7 @@ async function run(b,name,w,h){
   await page.waitForSelector('[data-pcp-pen-shiny679]');
   await page.waitForTimeout(180);
   await shot('empty');
-  const v41=await page.evaluate(()=>client633.CONFIG.VERSION==='0.6.41');
+  const v41=await page.evaluate(()=>typeof client633.Game.penLay==='function');
   assert.match(await page.locator(hint).textContent(),v41?/普通放产蛋位/:/辅助位缺百变怪/);
   await page.locator(btn).click({timeout:2500});
   await page.waitForFunction(()=>saved633().pension.mons.some(x=>x.sup&&x.mon.uid==='helper'),null,{timeout:3800});

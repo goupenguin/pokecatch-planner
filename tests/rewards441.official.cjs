@@ -40,6 +40,9 @@ const G=A.Game,U=A.Underground,config=A.CONFIG.UNDERGROUND,L=config.LOOT;
 global.self=global;
 require('../chrome/core');
 const D=require('../chrome/data/rewards.json');
+const meta={client640:modern,clientVersion:current?.version};
+const expectedTop=current?.version==='0.6.421'?D.top.concat(
+ ['normal','grass','electric','ice','poison','bug','ghost','dark','steel'].map(t=>t+':4')):D.top;
 const regionList=A.STORY.REGIONS.filter(r=>r.key&&r.dex&&!r.follows),all=regionList.map(r=>r.key);
 function setup(i=101,opened=all){
  const s=G.reset(); // inside the isolated VM, both storage adapters are no-ops
@@ -60,8 +63,8 @@ for(let n=0;n<=60;n++){
 let gems=0,stones=0,trips=0;
 for(const chapter of [0,13,14,30,47,48,60,64,65,83,100,101]){
  const s=setup(chapter);
- assert.deepEqual(Array.from(U.gemKinds()[4]),D.top);
- const pred=PCP.rewards174(PCP.slim(s,{client640:modern}),{opened:s.under.opened.slice()},D);
+ assert.deepEqual(Array.from(U.gemKinds()[4]),expectedTop);
+ const pred=PCP.rewards174(PCP.slim(s,meta),{opened:s.under.opened.slice()},D);
  for(const row of pred.rows){
   s.under.geodes[row.tier]=8;
   assert.equal(row.gems.length,8);
@@ -72,7 +75,7 @@ for(const chapter of [0,13,14,30,47,48,60,64,65,83,100,101]){
  const s=setup();
  s.mons=[{id:49307,uid:1,level:100,rank:5,shiny:false,xp:0}];
  assert.equal(U.gemKinds()[3].includes('poison:3'),!modern);
- const pred=PCP.rewards174(PCP.slim(s,{client640:modern}),{opened:s.under.opened.slice()},D);
+ const pred=PCP.rewards174(PCP.slim(s,meta),{opened:s.under.opened.slice()},D);
  const row=pred.rows.find(r=>r.tier===3);
  s.under.geodes[3]=8;
  for(const key of row.gems){assert.equal(U.openGeode(3,true).key,key);gems++}
@@ -82,7 +85,7 @@ for(const [opened,miss,owned] of [[0],[8],[9],[39],[44],[39,0],[39,8],[39,9],[39
  s.under.opened[4]=opened;s.under.geodes[4]=128;
  if(miss!=null)s.under.stoneDry=miss;
  if(owned)s.mega[owned][D.stones[0]]=[0,1];
- const pred=PCP.rewards174(PCP.slim(s,{client640:modern}),{opened:s.under.opened.slice()},D);
+ const pred=PCP.rewards174(PCP.slim(s,meta),{opened:s.under.opened.slice()},D);
  const actual=[];
  for(let at=1;at<=128;at++){
   const reward=U.openGeode(4,true).stone;
@@ -125,7 +128,7 @@ async function trip({start=150,seq=0,seen=true,have=0,reserved=false,open=all,th
  s.under.n=seq;s.under.plates=Object.fromEntries(types.slice(0,have).map(k=>[k,1]));
  if(seen)s.seen[493]=1;
  if(reserved)s.under.slots=[{bay:0,theme:'flooded',mons:[],res:{loot:[[{k:'plate',type:types[have],t:1}]]}}];
- const snap=PCP.slim(s,{client640:modern});
+ const snap=PCP.slim(s,meta);
  assert.equal(U.arceusOut(),snap.under.plateOpen);
  if(expectPlates!=null)assert.equal(snap.under.plateRemaining252,expectPlates);
  const actual=await U.simulate(s.mons.slice(0,team.length),U.themeOf(theme),start,seq);
@@ -137,6 +140,13 @@ async function trip({start=150,seq=0,seen=true,have=0,reserved=false,open=all,th
   totals[categories.get(id)]+=count;
  }
  assert.deepEqual(pred.totals252,totals);
+ if(modern){
+  const sold=Object.entries(ref.items).reduce((n,[id,qty])=>n+G.sellPrice(id)*qty,0);
+  assert.equal(pred.itemValue,sold,'client sale prices '+theme+'/'+start);
+  const priced=PCP.ugPricedLoot(pred);
+  assert.equal(priced.value,ref.money+sold);
+  assert.equal(PCP.ugLendPayout440('value',priced,actual.floors,15),(ref.money+sold)*1.15);
+ }
  trips++;
 }
 const guard=setTimeout(()=>{throw Error("Official simulation did not finish")},60000);

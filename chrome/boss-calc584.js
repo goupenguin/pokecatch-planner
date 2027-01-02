@@ -709,8 +709,8 @@
     if(entry.bid===493){
       state.slotQuery.fill('');
       state.slotPoolMode.fill('own');
-      if(samples===4000)state.samples=samples;
     }
+    if([400,2000,4000].includes(samples))state.samples=samples;
     state.bid=entry.bid;
     state.mode=mode&&entry.modes.includes(mode)?mode:entry.defaultMode;
     state.loanRank=null;

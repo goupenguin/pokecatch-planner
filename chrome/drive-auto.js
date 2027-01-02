@@ -59,5 +59,5 @@ globalThis.PCDriveAuto=(()=>{
     }catch(_){throw Error('未取得云端校验回执，下次备份重试')}
     finally{clearTimeout(timer)}
   }
-  return {endpoint,key,sign,upload,enroll};
+  return {endpoint,key,sign,upload,enroll,canEnroll:!!enrollment};
 })();

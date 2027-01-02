@@ -103,10 +103,11 @@ async function check(p,kind,restored=false,s=null){
   const text=()=>p.locator(note+':visible').allTextContents().then(a=>a.join(''));
   const wait=async (type,state)=>{
     await p.waitForFunction(({type,state})=>audit745.results.some(([g,t,s])=>g==='mega'&&t===type&&s===state),{type,state});
-    await p.waitForFunction(type=>{
+    await p.waitForFunction(({type,state})=>{
       const n=document.querySelector('[data-ug-gem-note745]');
-      return n&&!n.hidden&&(type==='dragon'?/龙系至尊宝石/.test(n.textContent)&&!/计算后看/.test(n.textContent):/毒系至尊宝石不在地下奖池/.test(n.textContent));
-    },type);
+      return n&&!n.hidden&&n.textContent.includes((type==='dragon'?'龙':'毒')+'系至尊宝石')&&
+        !/计算后看|未核实/.test(n.textContent)&&n.textContent.includes('不在地下奖池')===(state==='other');
+    },{type,state});
   };
   try{
     await goal.waitFor();
@@ -163,7 +164,7 @@ async function check(p,kind,restored=false,s=null){
     await choose('mega');await gem.waitFor();assert.equal(await gem.inputValue(),'dragon');
     await gem.selectOption('poison');await saved('poison');
     assert.doesNotMatch(await text(),/龙系/);
-    await wait('poison','other');
+    await wait('poison',selected.version==='0.6.421'?'local':'other');
     console.log(kind,'poison',await text());
     await gem.selectOption('');await saved('');
     assert.equal(await text(),'');

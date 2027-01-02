@@ -12,9 +12,9 @@ function engine(base){
   for(const file of ['combat-core569.js','core.js','calc.js']){
     let src=read(file);
     if(file==='calc.js'){
-      // Also runs from a source archive without Git. Force complete
-      // finishing tables in the reference process only.
-      if(base&&!process.env.PCP_COMPARE778){
+      // Force eager finishing tables for the reference ranking test even
+      // when the comparison commit already supports lazy tables.
+      if(base&&(!process.env.PCP_COMPARE778||src.includes('ni,rTy,rankOnly=false){'))){
         src=src.replace('ni,rTy,rankOnly=false){','ni,rTy,rankOnly=false){rankOnly=false;');
         assert(src.includes('{rankOnly=false;'));
       }
@@ -102,7 +102,10 @@ function replay(e,seed){
 for(const seed of [null,7353323,9713291]){
   const a=replay(old,seed),b=replay(now,seed);
   assert.deepEqual(b.results,a.results);
-  assert.equal(b.ran,a.ran);
+  // The second pass must consume the entire 240-sample prefix, including
+  // custom streams with per-slot damage. A shared hit cannot change results.
+  assert.equal(b.ran,600);
+  assert.ok(b.ran<=a.ran);
   console.log('PASS 240 → 600, permutation, cut, receipts',seed,'executed',a.ran,'→',b.ran);
 }
 

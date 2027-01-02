@@ -12,7 +12,7 @@ async function check(browser,engine,legacy){
       window.PCR={norm:o=>o||{}};
       const state=window.store655={pcpSync:{on:true,relay:'x'.repeat(24)},pcpSyncState:{okAt:Date.now()}};
       window.fail655=true;
-      const runtime={id:'test',getManifest:()=>({version:'6.5.5'}),onMessage:{addListener(){}},
+      const runtime={id:'test',getManifest:()=>({permissions:['https://fixture.test/pcp-sync/v1/*'],version:'6.5.5'}),onMessage:{addListener(){}},
         sendMessage:async()=>{throw Error('offline')}};
       const api={runtime,storage:{onChanged:{addListener(){}},local:{
         get:(k,cb)=>{if(legacy){queueMicrotask(()=>cb(structuredClone(state)));return}return Promise.resolve(structuredClone(state))},
@@ -25,7 +25,8 @@ async function check(browser,engine,legacy){
       if(legacy)window.chrome=api;
       else window.browser=api;
     },legacy);
-    await page.addScriptTag({path:'chrome/glue.js'});
+    await page.addScriptTag({path:'chrome/sync-targets.js'});
+  await page.addScriptTag({path:'chrome/glue.js'});
     const on=page.locator('#rlon'),msg=page.locator('#pairmsg');
     await on.waitFor();assert(await on.isChecked());
     await on.click();await page.waitForFunction(()=>document.getElementById('pairmsg').textContent.includes('没保存'));

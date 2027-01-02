@@ -116,11 +116,32 @@ function update(changes){
   publish843(changes);
 }
 const localStore={
+  async updateCalc884(merge){
+    const k='pcpCalcCache026';
+    if(!db){
+      const value=merge(store[k]);if(!value)return false;
+      await localStore.set({[k]:value});return true;
+    }
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('planner','readwrite'),table=tx.objectStore('planner'),req=table.get(k);
+      let next;
+      tx.onabort=()=>reject(tx.error||Error('Calculation cache write aborted'));
+      req.onsuccess=()=>{
+        try{next=merge(req.result);if(next)table.put(next,k)}
+        catch(e){tx.abort();reject(e)}
+      };
+      tx.oncomplete=()=>{
+        store[k]=next||req.result;
+        publish843({[k]:{oldValue:req.result,newValue:store[k]}});
+        resolve(!!next);
+      };
+    });
+  },
   async getKeys(cb){const keys=Object.keys(store);cb?.(keys);return keys},
   async get(q,cb){
     const out={},cold=[];
     for(const k of q==null?Object.keys(store):typeof q==='string'?[q]:Array.isArray(q)?q:Object.keys(q)){
-      if(store[k]===deferred843)cold.push(k);
+      if(store[k]===deferred843||db&&k==='pcpCalcCache026')cold.push(k);
       else if(Object.hasOwn(store,k))out[k]=store[k];else if(q&&!Array.isArray(q)&&typeof q==='object')out[k]=q[k];
     }
     const copy=structuredClone(out);

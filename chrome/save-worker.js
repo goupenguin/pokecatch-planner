@@ -34,8 +34,8 @@ function carryParty639(prev,next,changed){
   rosters441.set(next,{...prior,members});
 }
 
-let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loadedData ||= Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.ok===false?null:r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp,xp};
-  if(!live||!wild||!sp||!wx||!xp){loadedData=null;retryDataAt=Date.now()+15000}
+let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loadedData ||= Promise.all(['live','wild','species','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.ok===false?null:r.json()).catch(()=>null))).then(([live,wild,sp,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;XPD=xp;candyData={live,species:sp,xp};
+  if(!live||!wild||!sp||!xp){loadedData=null;retryDataAt=Date.now()+15000}
   wildReady=false;lvKey=null;
 });
   function phaseNow(unlocked){return PCP.wildPhaseAt(Date.now(),unlocked)}
@@ -61,7 +61,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
   }
   let wildUpMemo583=null;
   function wildPredict(S0,done,needUp=true){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const skyState=PCP.wildRoamSlim?PCP.wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side):S.roam,pattern=PCP.patternZone508?.(S);
-    const weatherNow=(ci,nm)=>PCP.wildSky(ci,nm,false,Date.now(),skyState,self.__pcpWX);const tr=S.trainer;if(!tr)return null;
+    const weatherNow=(ci,nm)=>PCP.wildSky(ci,nm,false,Date.now(),skyState);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
     let buffSig583='';
     if(PCP.setWildBuff){
@@ -526,7 +526,7 @@ function fingerprints110(snap,quiet=false,worker174=false,blocks639=false,patch6
     if(worker174)rosterHash174={mons,a,b,c,d,marks,blocks};
   }
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
-  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','bossN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
+  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','bossN','capture505','elite876','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   // Park discoveries repaint the guide but never change a battle or a team.
   if(snap.pen734){
@@ -801,6 +801,7 @@ self.onmessage=async event=>{
       const modern=m.client640??!!(state.megaRaid?.pick||state.wb?.fight?.types||Number.isFinite(state.bossN));
       if(modern)snapshot.client640=true;else delete snapshot.client640;
       if(modern&&m.client641)snapshot.client641=true;else delete snapshot.client641;
+      if(m.clientVersion)snapshot.clientVersion=m.clientVersion;else delete snapshot.clientVersion;
       lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
       rosterPatch639=decodedPatch639=null;
       const {mons,dexCaught,dexLost,dexHere,dexNormal,...live}=snapshot;
@@ -826,12 +827,12 @@ self.onmessage=async event=>{
           cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
       }
       self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
-        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs,...(snapshot.client641?{client641:true}:{}),...counters}});
+        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs,...(snapshot.clientVersion?{clientVersion:snapshot.clientVersion}:{}),...(snapshot.client641?{client641:true}:{}),...counters}});
       return;
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
     const epoch221=Math.floor(Date.now()/3600000);
-    const clientKey736=m.client641?'41':m.noMegaSupport?'401':m.client640;
+    const clientKey736=m.clientVersion||(m.client641?'41':m.noMegaSupport?'401':m.client640);
     const worldKey736=m.worldCache736?JSON.stringify(m.worldCache736):'';
     if(worldKey736===slimWorld736&&clientKey736===slimClient736&&save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
       snapshot={...slimSnapshot,readAt:Date.now(),savedAt435:saveTime435};signature=slimSignature;calcSignature=slimCalcSig;
@@ -848,7 +849,7 @@ self.onmessage=async event=>{
       // Patch only a known one-to-one prefix with an unchanged appended tail.
       const changed639=!sameBox&&sameStorage&&decodedPatch639&&decodedPatch639.prev===old.mons&&decodedPatch639.next===now.mons&&
         aligned639.has(slimSnapshot.mons)&&decodedPatch639.indices.every(i=>now.mons[i]?.uid&&now.mons[i].id)?decodedPatch639.indices:null;
-      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,client641:m.client641,noMegaSupport:m.noMegaSupport,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,client641:m.client641,clientVersion:m.clientVersion,noMegaSupport:m.noMegaSupport,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
         old:sameRun?old.mons:null,rows:slimSnapshot?.mons,aligned639,changed639,dex:match&&now.dex===old.dex?slimSnapshot:null});
       // One new five-star form changes every owned Arceus, including the
       // immutable daycare/underground tail. Let the ordinary delta path
@@ -887,6 +888,7 @@ self.onmessage=async event=>{
     if(snapshot.client640){
       pageSave.client640=true;pageSave.bossN=D0.bossN??0;
       if(snapshot.client641)pageSave.client641=true;
+      if(snapshot.clientVersion)pageSave.clientVersion=snapshot.clientVersion;
       const edition=snapshot.world736?.n||D0.wb?.fight?.n;
       if(+z445?.id===493&&edition!=null&&D0.wb?.tryEd!==edition)
         pageSave.legTries={...pageSave.legTries,493:0};
@@ -950,7 +952,7 @@ self.onmessage=async event=>{
     const tradeKey=[D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
       D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)];
     if(sole)tradeKey.push(sole.uid);
-    if(snapshot.client640||D0.shinyNew?.length)tradeKey.push(!!snapshot.client641,D0.shinyNew,snapshot.wildGifts,
+    if(snapshot.client640||D0.shinyNew?.length)tradeKey.push(snapshot.clientVersion||!!snapshot.client641,D0.shinyNew,snapshot.wildGifts,
       D0.pension?.mons?.map(x=>[x.mon?.id,!!x.mon?.shiny,!!x.mon?.fav,PCP.penUntil836(x,snapshot.client641,snapshot.readAt)>snapshot.readAt]));
     pageSave.tradeKey72=JSON.stringify(tradeKey);
     if(save.adv?.zone?.id)pageSave.zoneAvailability220=[

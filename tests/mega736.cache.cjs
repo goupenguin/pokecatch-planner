@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 global.self=global.window=global;
 for(const f of ['combat-core569','engine-data570','turn-order','core','calc','compute'])require('../chrome/'+f+'.js');
-const data=Object.fromEntries('dex species moves bloc wbstats evo boss xp live ug wild wx taste meta story route rewards whole403 shortlist403 endgame565 special'
+const data=Object.fromEntries('dex species moves bloc wbstats evo boss xp live ug wild taste meta story route rewards whole403 shortlist403 endgame565 special'
   .split(' ').map(k=>[k,require('../chrome/data/'+k+'.json')]));
 data.live.routes105=data.route;
 const C=PCC,J=PCJ;
@@ -228,5 +228,41 @@ require('../chrome/save-worker');
     const ally=view(s,u=>u);
     assert.equal(C.bossModel677(ally),C.bossModel677(s),'friend preview must use the same rules');
   }
-  console.log('PASS save processor full/lock, new/old/new, no mega inventory, 0.6.401 and 0.6.41 same payload');
+  // A transferred shiny Ditto and the supreme geode pool change on
+  // different builds. Verify both boundaries without changing the save.
+  const ditto=state.pension.mons[0];
+  ditto.mon.shiny=true;
+  ditto.lay=1;
+  const unchanged=JSON.stringify(state),versions=['0.6.41','0.6.42','0.6.421','0.6.421','0.6.41'];
+  for(const lockOnly of [false,true,false]){
+    const seen=new Map();
+    for(const clientVersion of versions){
+      await run({data:{type:'save',id:++id,raw:unchanged,clientVersion,client640:true,client641:true,
+        noMegaSupport:true,active:false,blocks639:true,lockOnly}});
+      assert.equal(result.type,'result',result.message);
+      const s=result.snapshot;
+      assert.equal(s.clientVersion,clientVersion);
+      assert.equal(result.save.clientVersion,clientVersion);
+      assert.equal(s.client641,true);
+      if(lockOnly){
+        assert.equal(s.lockOnly,true);
+        assert.equal(s.pen734,undefined);
+        assert.equal(s.under,undefined);
+        continue;
+      }
+      const ally=view(s,u=>u),latest=clientVersion==='0.6.421',moved=clientVersion!=='0.6.41';
+      assert.equal(ally.clientVersion,clientVersion);
+      assert.equal(!!ally.under.allGemTypes,latest);
+      assert.equal(!!s.under.allGemTypes,latest);
+      assert.equal(s.pen734.dittoMove,moved?'aid':undefined);
+      assert.equal(!!s.mons.find(m=>m.u==='ditto').penLay,!moved);
+      assert.equal(s.pen734.aid.length,moved?2:1);
+      const sig=[result.signature,result.calcSignature];
+      for(const value of sig)assert.ok(value);
+      if(seen.has(clientVersion))assert.deepEqual(sig,seen.get(clientVersion));
+      else for(const other of seen.values())for(let i=0;i<2;i++)assert.notDeepEqual(sig[i],other[i]);
+      seen.set(clientVersion,sig);
+    }
+  }
+  console.log('PASS save processor full/lock, no mega inventory, same payload through 0.6.401, 41, 42 and 421');
 })().catch(e=>{console.error(e);process.exitCode=1});

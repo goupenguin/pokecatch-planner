@@ -1,7 +1,7 @@
 'use strict';
 // Simulate the extension background page locally. No real account or network.
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const source=fs.readFileSync('chrome/sync.js','utf8');
+const source=['sync-targets','sync'].map(name=>fs.readFileSync('chrome/'+name+'.js','utf8')).join('\n');
 const glue=fs.readFileSync('chrome/glue.js','utf8');
 assert.match(glue,/id="rlon" type="checkbox"/);
 assert.match(glue,/id="pairnow"[^>]*>马上同步一次/);
@@ -13,11 +13,11 @@ const browser={storage:{local:{
   set:async patch=>Object.assign(store,structuredClone(patch))
 },onChanged:event('changed')},tabs:{query:async()=>[{active:false}]},
   alarms:{onAlarm:event('alarm'),create:(k,o)=>alarms.set(k,o.periodInMinutes),clear:k=>alarms.delete(k)},
-  runtime:{onMessage:event('message')}};
+  runtime:{getManifest:()=>({host_permissions:['https://fixture.test/pcp-sync/v1/*']}),onMessage:event('message')}};
 const ctx={browser,self:{},setTimeout,clearTimeout,AbortController,fetch:async(url,req)=>{
   assert.equal(req.credentials,'omit');
   if(req.method==='POST')writes.push(JSON.parse(req.body));
-  return {ok:true,json:async()=>({})};
+  return {ok:true,json:async()=>({ok:true})};
 }};
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 async function test(){

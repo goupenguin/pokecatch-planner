@@ -30,7 +30,7 @@ const html='<!doctype html><meta charset="utf-8"><style>.pc-cell,.slot{display:i
 // Only expose private entry points in the test page. Do not create a game save.
 const game=fs.readFileSync(path.join(root,'game.js'),'utf8')
   .replace('function solve161(pk){',`
-    window.test620={fightOf,ugThemeOk565,pickerFloor514,locks161,friendSlots472,
+    window.test620={fightOf,ugThemeOk565,ugBayTheme,nativeOptimizing,pickerFloor514,locks161,friendSlots472,
       recommend(pk,mons){
         // Legacy shields still use both physical and special base stats.
         SNAP={mons,client640:false}; SP={}; worldStats=Object.fromEntries(mons.map(m=>[m.i,[100,100]]));
@@ -112,16 +112,33 @@ async function main(){
     await page.waitForFunction(()=>[...document.querySelectorAll('.ug-bay select')].every(s=>s.value==='100'));
     await page.evaluate(()=>pk.classList.add('open'));
     await page.waitForFunction(()=>document.querySelector('#evt-go select').value==='100');
+    const busy=await page.evaluate(()=>{
+      const read=()=>test620.nativeOptimizing(pk);
+      const opt=document.createElement('button'),fuse=document.createElement('div'),slot=pk.querySelector('#evt-team .slot');
+      opt.id='evt-opt';fuse.id='evt-fuse';pk.append(opt,fuse);
+      const checks=[read()];
+      opt.disabled=true;checks.push(read());opt.disabled=false;
+      fuse.classList.add('scan');checks.push(read());fuse.classList.remove('scan');
+      slot.classList.add('scan-slot');checks.push(read());slot.classList.remove('scan-slot');
+      checks.push(read());opt.remove();fuse.remove();return checks;
+    });
+    assert.deepEqual(busy,[false,true,true,true,false]);
     const labels=await page.evaluate(rows=>{
       const bay=document.querySelector('.ug-bay .ug-theme'),heading=pk.querySelector('.ug-theme');
+      const current=document.createElement('div');
+      current.innerHTML='<div class="ug-head"><span class="ug-hn"><b></b></span><span class="ug-ht">水淹</span></div>';
+      const name=current.querySelector('b'),read=test620.ugBayTheme;
       return rows.flatMap(([key,...words])=>words.map(word=>{
-        heading.textContent=bay.textContent=word;
+        heading.textContent=bay.textContent=name.textContent=word;
         const f=test620.fightOf(pk);
-        return [test620.ugThemeOk565(bay,key),f?.b,f?.bay,f?.label];
+        const valid=el=>test620.ugThemeOk565(read(el),key);
+        const ok=valid(bay.parentElement)&&valid(current);
+        name.textContent='';
+        return [ok,!valid(current),f?.b,f?.bay,f?.label];
       }));
     },themes);
-    assert.deepEqual(labels,themes.flatMap(([key,,,zh])=>Array.from({length:4},()=>[true,key,0,'地下通道 · '+zh])));
-    console.log('PASS VX620C Chromium 12/12 underground bays and picker headings in FR, EN, ZH, ES');
+    assert.deepEqual(labels,themes.flatMap(([key,,,zh])=>Array.from({length:4},()=>[true,true,key,0,'地下通道 · '+zh])));
+    console.log('PASS VX620C Chromium 12/12 legacy and 0.6.42+ bays, unknown map, picker headings in FR, EN, ZH, ES');
 
     await page.selectOption('#evt-go select','25');
     await page.evaluate(()=>redraw620(25));

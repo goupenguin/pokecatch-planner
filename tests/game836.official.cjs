@@ -1,15 +1,15 @@
 'use strict';
 // Isolated VM, real public functions, disposable rosters only.
 const path=require('node:path'),assert=require('node:assert/strict');
-const file=path.join(process.env.PCP_DIST633||'dist','public-0640-app.js');
+const file=process.argv[2]||path.join(process.env.PCP_DIST633||'dist','public-0640-app.js');
 const info=require('./client673.cjs').client(file);
-assert.equal(info.version,'0.6.41');
+assert.equal(info.rules641,true);
 const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file).win,G=A.Game;
 A.UI={fmt:String};G.load();
 let now=Date.parse('2027-01-01T03:00:00Z');
 A.Clock={now:()=>now,sure:true};Date.now=()=>now;
 global.self=global;for(const f of ['core','pichu','outcomes'])require('../chrome/'+f);
-const key=require('../chrome/data/wild.json').key,pred=PCP.pichu,S=G.S,meta={client640:true,client641:true};
+const key=require('../chrome/data/wild.json').key,pred=PCP.pichu,S=G.S,meta={clientVersion:info.version};
 Object.assign(S,{adv:{gifts:{},badges:['Forêt'],unlocked:102},team:[],travel:{to:['johto','kalos']},mega:{g:{},s:{}},
   trainer:{since:1701000000000,id:'fixture836'},under:{slots:[]},items:{},mons:[]});
 const snap=()=>PCP.slim(S,meta),mon=(id,shiny=false,rank=0,uid='i'+id)=>({id,uid,level:84,xp:0,reg:'kanto',rank,shiny});
@@ -18,7 +18,8 @@ const set=(...aides)=>S.pension={pts:44000,supIn:1,mons:[{mon:mon(25,true),candy
 const lay=(shiny=false)=>row(mon(132,shiny,5,'lay'),{lay:1,at:undefined});
 let holds=0,twin=0,checked=0,auto=0;
 assert.equal(PCP.auditClient558('app.'+info.hash.slice(0,10)+'.js',info.build).version,info.version);
-assert.equal(PCP.auditClient558('app.95b6422fe0.js',info.build).known,false);
+if(info.build)assert.equal(PCP.auditClient558('app.95b6422fe0.js',info.build).known,false);
+else assert.equal(PCP.auditClient558('app.'+info.hash.slice(0,10)+'.js','8d943327fc').known,false);
 for(const key of Object.keys(A.CONFIG.PENSION.SUPPORTS)){
  for(const id of A.CONFIG.PENSION.SUPPORTS[key].mons){
   if(!G.DEX[id]||!G.supportKey(id))continue;
@@ -36,15 +37,48 @@ assert.equal(PCP.wildSupport753(snap(),385),'');
 assert.ok(PCP.wildSupport753(PCP.slim(S,{client640:true,noMegaSupport:true}),385));
 for(const shiny of [false,true]){
  const p=set(lay(shiny),row(mon(113)),row(mon(492,false,5)));
- let s=snap();
+ const s=snap(),leaves=info.transfer&&shiny;
  assert.equal(s.pen734.aid.length,2);
  assert.equal(s.pen734.mult,1);
  assert.equal(s.pen734.open,G.penOpen('support'));
- assert.equal(pred.pensionParents207(s).ditto,1);
+ assert.equal(pred.pensionParents207(s).ditto,leaves?0:1);
  assert.equal(pred.pensionParents207(s).pairShiny,false);
  assert.deepEqual(pred.pensionParents207(s).ids,[25]);
- assert.equal(PCP.pickPensionDitto678(s).status,'present');
+ assert.equal(PCP.pickPensionDitto678(s).status,leaves?'moving':'present');
  assert.equal(p.mons.filter(x=>x.lay).length,1);
+}
+if(info.transfer){
+ for(const [helpers,expected] of [[[],'aid'],[[113],'aid'],[[494],'aid'],[[113,492],'box'],
+     [[132],'box'],[[151],'box'],[[719],'box'],[[113,71151],'box']]){
+  S.mons=[];S.under={slots:[],gems:{}};
+  const p=set(lay(true),...helpers.map(id=>row(mon(id,id===132,3))));
+  p.egg=55000;
+  const original=JSON.stringify(S),before=snap();
+  assert.equal(JSON.stringify(S),original);
+  const tag=helpers.join('/');
+  assert.equal(before.pen734.dittoMove,expected,tag);
+  assert.equal(before.pen734.lay,undefined);
+  assert.equal(before.mons.find(m=>m.u==='lay').w,'pension');
+  assert.equal(!!before.mons.find(m=>m.u==='lay').penLay,false);
+  assert.equal(PCP.pickPensionDitto678(before).status,'moving');
+  assert.equal(PCP.penReturn749(before.pen734).includes(expected==='box'?'回电脑':'辅助位'),true);
+  G.pensionTick();
+  assert.equal(G.penLay(),null,tag);
+  assert.equal(G.penSupports().some(r=>r.mon.uid==='lay'),expected==='aid',tag);
+  assert.equal(S.mons.some(r=>r.uid==='lay'),expected==='box',tag);
+  const after=snap();
+  assert.equal(after.pen734.dittoMove,undefined);
+  assert.equal(after.pen734.mult,G.support('eggs')||1);
+  assert.deepEqual(before.pen734.aid,after.pen734.aid,tag);
+  assert.equal(before.pen734.mult,after.pen734.mult,tag);
+  assert.equal(before.pen734.hatch,after.pen734.hatch,tag);
+  assert.equal(before.pen734.twin,after.pen734.twin,tag);
+  assert.equal(before.pen734.hatch,G.support('hatch')||270,tag);
+  if(helpers.includes(113)){assert.equal(before.pen734.hatch,230);assert.equal(before.pen734.twin,16)}
+  assert.equal(!!pred.pensionParents207(before).ditto,G.pensionHasDitto());
+  assert.equal(p.egg,55000);
+ }
+ S.mons=[];
 }
 {
  const p=set(row(mon(492,false,5)),row(mon(113,false,5)));

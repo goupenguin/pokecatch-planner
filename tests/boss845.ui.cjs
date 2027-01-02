@@ -95,9 +95,25 @@ async function run(width,height){
     await page.evaluate(()=>{
       delete mock.adv.zone;mock.adv.event={date:PCP.ugDate(),reg:'kanto',raid:true};
       mock.adv.battle={raid:true,enemies:[{id:25}]};
-      mock.raids={pity:{kanto:{date:PCP.ugDate(),n:147}}};save845();
+      mock.raids={pity:{kanto:{date:PCP.ugDate(),n:147}}};
+      // Spend the same serial, without conflating a daily raid with a
+      // guaranteed capture on a different encounter.
+      mock.bossN=0;
+      mock.bossN=PCP.bossForecast736({...mock,client640:true},{mode:'fixed'}).first-1;
+      save845();
     });
     await wait('最多再投 3 球保底');
+    await wait('固定 1% 目标还差 1 球');
+    assert.match(await mini.textContent(),/停垫.*1 球/);
+    await fits(head);
+    await page.evaluate(()=>browser.storage.local.set({pcpRem:{on:{pad:false}}}));
+    await page.waitForFunction(()=>!document.querySelector('[data-pcp=boss-eta]').textContent.includes('停垫'));
+    await page.evaluate(()=>browser.storage.local.set({pcpRem:{on:{pad:true}}}));
+    await wait('固定 1% 目标还差 1 球');
+    await page.evaluate(()=>{mock.adv.paused=true;save845()});
+    await page.waitForFunction(()=>!document.querySelector('[data-pcp=boss-eta]').textContent.includes('停垫'));
+    await page.evaluate(()=>{mock.adv.paused=false;mock.bossN++;save845()});
+    await wait('距保底 3 球');
     await page.evaluate(()=>{mock.raids.pity.kanto.n++;save845(5000)});await wait('最多再投 2 球保底');
     await page.evaluate(()=>{mock.raids.pity.kanto.n++;save845(6000)});await wait('下一球保底');
     assert.match(await head.innerText(),/约6秒后到保底.*1 球/);

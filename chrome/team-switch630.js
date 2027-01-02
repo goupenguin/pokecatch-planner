@@ -3,6 +3,14 @@
   'use strict';
   const busy='.evt-lock,.ug-out,[data-out],.evt-gone,.away';
   let pointer=200;
+  // The native client delegates clicks. A team icon inside a battle control
+  // starts a fight too, even if the icon itself has an editor attribute.
+  const battle='#evt-go,[data-bb-go],[data-wb-atk],[data-mr-go],[data-mr-hb-go],[data-zone],[data-league],[data-cr-go],[data-raid-go],[data-f15-go]';
+  const editors='[data-bb-team],[data-wb-pick],[data-lz-team],[data-mr-team],[data-lg-team],[data-cr-team],[data-raid-edit],[data-f15-edit]';
+  function safeControl(el){
+    return !!el?.isConnected&&!el.disabled&&!el.closest('[inert],[aria-disabled=true],'+battle)&&
+      (!el.closest('.mp-go')||el.matches('.mp-go')&&el.matches(editors));
+  }
   const ready=(el,uid)=>!!uid&&el?.isConnected&&el.dataset.uid===uid&&!el.matches(busy);
   const center=r=>[r.left+r.width/2,r.top+r.height/2];
   function gesture(el,start,end,check,valid){
@@ -73,7 +81,7 @@
       if(Number.isFinite(motion.effect.getComputedTiming().endTime))motion.finish();
     }
   }
-  async function dragEl(src,dst,{check,receipt,root,swallow}={}){
+  async function dragEl(src,dst,{check,receipt,root,swallow,signal}={}){
     const uid=src?.dataset.uid;
     const valid=()=>ready(src,uid)&&dst?.isConnected;
     if(!valid())return false;
@@ -94,7 +102,7 @@
     if(Math.hypot(start[0]-end[0],start[1]-end[1])<32)start[0]=end[0]-32;
     if(!gesture(src,start,end,check,valid))return false;
     if(!receipt)return true;
-    const accepted=await waitSlots(root||dst.parentElement||document,receipt);
+    const accepted=await waitSlots(root||dst.parentElement||document,receipt,undefined,signal);
     check?.();
     // false is reserved for a gesture we never sent. Once released, a
     // delayed or missing receipt cannot authorize another drop.
@@ -675,7 +683,7 @@
     if(options.swap)next.peek=()=>ops[step];
     return next;
   }
-  async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,tapKey,check,locate,drag,settle,progress,loanFirst}){
+  async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,tapKey,check,locate,drag,settle,progress,loanFirst,signal}){
     const size=read().length,seen=new Map(),next=nextMove689(target,members,rule,{daily,legalTeam,tapKey,loanFirst});
     let dragOnly=false,since=performance.now(),lastDrop=-1;
     for(let step=0;step<5*size+2;step++){
@@ -708,7 +716,7 @@
           // Modern EventTeam mounts #evt-go even outside battle. Only
           // older drag-only grids need a tap-to-drag compatibility probe.
           const native=!!picker.querySelector('#evt-go');
-          tapped=await waitSlots(picker,changed,native?260:60)||changed();
+          tapped=await waitSlots(picker,changed,native?260:60,signal)||changed();
           check();
           if(!tapped&&native)throw Error('游戏尚未确认换队，请核对队伍');
           if(!tapped)dragOnly=true;
@@ -816,7 +824,7 @@
         const dst=remove?document.querySelector('#screen-team.active #pc-grid'):slots()[to];
         if(!dst)throw Error('目标位置已变化');
         onChange();
-        await setTeamDrag(cell,dst,check,undefined,()=>signature()!==sig);
+        await setTeamDrag(cell,dst,check,undefined,()=>signature()!==sig,signal);
         check();
         if(move.expected){
           const actual=setTeamReadSlots();
@@ -845,5 +853,5 @@
       changed.every(i=>!before[i])?'补齐 '+changed.length+' 位':'调整 '+changed.length+' 个位置';
     return detail?summary+'\n'+changed.map(change).join('\n'):summary;
   }
-  globalThis.PCTeamSwitch630=Object.freeze({describe640,tapEl,dragEl,waitSlots,findCell,synced,planEventOps,runEvent,runMainParty});
+  globalThis.PCTeamSwitch630=Object.freeze({safeControl,describe640,tapEl,dragEl,waitSlots,findCell,synced,planEventOps,runEvent,runMainParty});
 })();

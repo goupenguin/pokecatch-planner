@@ -1,23 +1,8 @@
 'use strict';
 // Real browser pointer events, isolated synthetic rosters, no storage access.
-const fs=require('node:fs'),assert=require('node:assert/strict');
+const assert=require('node:assert/strict');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-const game=fs.readFileSync('chrome/game.js','utf8'),core=fs.readFileSync('chrome/core.js','utf8');
-function section(a,b,src=game){
-  const start=src.indexOf(a),end=src.indexOf(b,start+1);
-  assert(start>=0&&end>start,a);
-  return src.slice(start,end);
-}
-const api=[
-  section('function owner179(','function eligible179('),
-  section('function syncedEventSlots560(','function ugLendOffers440(',core),
-  section('function friendTab472(','function clearPickerFilters560('),
-  section('const busyCell620=', 'function friendCard472('),
-  section('function friendSlots472(','function cloudFriendTier555('),
-  section('function slotUid620(','let fullSaveRaw566='),
-  section('async function setTeamDrag(','async function runSetTeam('),
-  section('async function doSetEventTeam(','async function doSetTeam(')
-].join('\n');
+const {api}=require('./switch-fixture.cjs');
 
 async function exercise(){
   const $=s=>document.querySelector(s),eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -141,7 +126,7 @@ async function exercise(){
     let stopped=false;
     try{await run('wb',6,['a'],own.slice(0,6),{auto,check:()=>{throw Error('换队被取消')}})}
     catch(e){stopped=e.message==='换队被取消'}
-    expect(stopped&&picker.classList.contains('open')!==auto&&input.value==='old','close only auto-opened picker');
+    expect(stopped&&picker.classList.contains('open')&&input.value==='old','cancellation must not click Close or replay search');
   }
   picker.classList.add('open');$('[data-tab="pc"]').click();
   const before=saves;

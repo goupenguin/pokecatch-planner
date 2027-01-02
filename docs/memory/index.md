@@ -1,14 +1,42 @@
+| UG909 | 地下首轮好友合排、换主题碎片提示、同签名 worker 不重启 | chrome/game.js chrome/app.js chrome/cache.js chrome/compute.js | tests/ug909-friends.test.cjs tests/qa-scope848.test.cjs tests/ug-unify568.ui.cjs tests/ug745-theme.ui.cjs tests/ug762-pairs.ui.cjs QA-UG909.md |
 # 项目知识入口
 
 从仓库根运行 python scripts/knowledge.py 糖厂 配队。多词取交集，无命中先拆词或换别名。默认只返回少量片段，路径与行号用于核实原件。历史记录不代表当前状态。
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
-|UX885|闪光狙击 常驻 1～7 期按钮 未来48小时预约 队列展开 面板收起|chrome/app.js chrome/core.js|tests/ux883-shiny-trade.test.cjs QA-UX885.md|
+|REL107 REL898|6.5.107 培育屋 产蛋 领回 扩展 更新说明 版本检查|chrome/game.js chrome/pichu.js scripts/classic-build.cjs|scripts/qa-release443.cjs tests/qa-release443.test.cjs tests/pen893.ui.cjs QA-REL107.md|
+|DEX904|图鉴 异色 未收集 串行 重叠 搜索 悬浮条|chrome/render-mode.js chrome/game.js|tests/dex904.ui.cjs tests/vx579-game-fps.test.cjs|
+|PEN893|培育屋 寄养 放回 中断 产蛋 辅助 领回 滚动|chrome/bg.js chrome/core.js chrome/game.js chrome/pichu.js|tests/pen893.ui.cjs tests/pen730.official.cjs tests/pen730.ui.cjs QA-PEN893.md|
+|BLOC906 SAFE907 FIGHT908 PLAN669|方块 短队 互斥 原生优化 恢复弹窗 暂停|chrome/bloc.js chrome/graduation403.js chrome/grad-view403.js chrome/game.js chrome/diag569.js|tests/bloc905.test.cjs tests/safe889.test.cjs tests/vx620-game-0635.test.cjs tests/plan669-report.test.cjs QA-BLOC905.md|
+|BLOC905|全口味 熔蚁兽 今日 参考队 未能核对活动和阵容 打包招式|chrome/bloc.js chrome/evtworker.js chrome/graduation403.js|tests/bloc905.test.cjs tests/planner879-data.test.cjs QA-BLOC905.md|
+|REL106|6.5.106 首领 借宠 详情 喂糖 消息 发布|chrome/game.js chrome/app.js chrome/worker.js chrome/core.js|scripts/qa-release443.cjs tests/fold896.ui.cjs tests/friend894.ui.cjs tests/feed891.ui.cjs QA-REL106.md|
+|FEED891|喂糖 回执 嵌套 升阶 库存 原生开关 神奇糖果|chrome/game.js chrome/core.js|tests/feed891.test.cjs tests/feed891.ui.cjs tests/vx636-receipt.test.cjs QA-FEED891.md|
+|FRIEND894|FOLD896 UI897 首领 借宠 星标 锁定 比较 详情 展开 捕获提醒|chrome/worker.js chrome/game.js chrome/app.js|tests/friend894.test.cjs tests/friend894.ui.cjs tests/fold896.ui.cjs tests/summary442.test.cjs tests/slim699.ui.cjs QA-FRIEND894.md|
+|UG892|地下 采用队伍 未选好友 亲密度 起始层 重新比较|chrome/game.js|tests/ug-unify568.ui.cjs QA-REL105.md|
+|REL105|6.5.105 天气 解锁条件 云备份 隐私 地下|chrome/app.js chrome/core.js chrome/game.js chrome/sync.js|scripts/qa-release443.cjs tests/fold441.ui.cjs QA-REL105.md|
+|SAFE889|暂停 控制权 多标签 配对 借宠 账号隔离 云备份|chrome/game.js chrome/sync.js chrome/app.js|tests/safe889.test.cjs tests/safe889.ui.cjs tests/fix884-sync.test.cjs QA-SAFE889.md|
+|WX887|天气 雨天 巨沼怪石 雷暴 团战 预报 合并提醒|chrome/core.js chrome/app.js chrome/game.js chrome/reminders.js chrome/bg.js|tests/wx887.official.cjs tests/wx887.test.cjs tests/wx887.perf.cjs tests/wx887.ui.cjs QA-WX887.md|
+|REL104|6.5.104 首领投球 换队 逐件出售 同队胜率 并发缓存 发布|chrome/app.js chrome/core.js chrome/bg.js chrome/game.js|scripts/qa-release443.cjs tests/project-preflight.test.cjs QA-REL104.md|
+|PERF879-2|自动换队 取消 换号 首领投球 垫球 权限方块 共算|chrome/team-switch630.js chrome/game.js chrome/core.js chrome/app.js chrome/bg.js chrome/reminders.js chrome/bloc.js chrome/glue.js|tests/switch879.test.cjs tests/ball879.official.cjs tests/fix884-notifications.test.cjs tests/boss845.ui.cjs tests/mega510.official.cjs tests/planner879-data.test.cjs QA-PERF879.md|
+|UG874-B|首领同队 千场胜率 形态顺序 精英异色 展开刷新|chrome/app.js chrome/calc.js|tests/ug874-shared.test.cjs tests/ug874-shared.ui.cjs tests/ug874-shared-boss-perf.cjs tests/perf739-boss.test.cjs QA-UG874.md|
+|SHOP886|商店 逐件出售 经验糖 清空 保留 钱包|chrome/game.js chrome/core.js|tests/shop760-native.ui.cjs tests/sellqa505.test.cjs QA-SHOP886.md|
+|REL103|6.5.103 PERF850 连续预约 滚动 垫层|chrome/app.js chrome/legend-pace.js|tests/perf850.ui.cjs tests/wild849.ui.cjs tests/wild858.ui.cjs tests/pad881.ui.cjs QA-REL103.md|
+|FIX884-E|多标签 缓存 并发 写入失败 配额 pcpCalcCache026 IndexedDB classic-user.template|chrome/cache.js chrome/bg.js|tests/fix884-cache.test.cjs tests/fix884-cache.ui.cjs tests/plan671-native.ui.cjs tests/world736-picker.ui.cjs QA-FIX884.md|
+|FIX884-D|巨人榜 巨人洞窟 异色单车头 缓存 续算 阿尔宙斯|chrome/giant.js chrome/giant-worker.js chrome/app.js|tests/fix884-giant.test.cjs tests/fix884-giant-parity.test.cjs tests/fix884-giant.ui.cjs tests/giant736.official.cjs QA-FIX884.md|
+|FIX884-C|同步 配对 私有仓库 GitHub Drive 快照 失效回执|chrome/glue.js chrome/sync.js chrome/sync-targets.js chrome/game.js chrome/drive-auto.js chrome/vault.js|tests/fix884-sync.test.cjs tests/fix884-sync.ui.cjs tests/sync700-queue.test.cjs tests/receipts485.test.cjs QA-FIX884.md|
+|PERF879|性能 内存 启动 缓存 导航 焦点 闪光攻略 布局 chrome/style.css|chrome/panel-data.js chrome/app.js chrome/calc.js chrome/worker.js chrome/mega-shiny-guide630.js|tests/planner879.bench.cjs tests/planner879-data.test.cjs tests/panel879-loading.test.cjs tests/nav879.ui.cjs tests/mega879.ui.cjs tests/mega879-packed.ui.cjs QA-PERF879.md|
+|PAD881|传说 BOSS 首领 垫层 垫球 球数 20期 命中 速度榜 异色 保底 捕获 耗时|chrome/app.js chrome/legend-pace.js chrome/compute.js chrome/worker.js chrome/core.js|tests/pad881.test.cjs tests/pad881.official.cjs tests/pad881.ui.cjs QA-PAD881.md|
+|工程门禁|单发布窗口 草稿 ready 三端包 revision 文档卫生|scripts/project-preflight.cjs|tests/project-preflight.test.cjs docs/memory/parallel.md|
+|REL102|6.5.102 8c0dd131 1a6cc095 ELITE876 精英收益 劳动所得 地下十队 闪光预约 交换 饲育 通知 三端 下载|chrome/elite-earnings.js chrome/app.js chrome/core.js chrome/calc.js chrome/worker.js|tests/elite876.test.cjs tests/elite876.ui.cjs tests/elite876.official.cjs tests/ux885-periods.ui.cjs scripts/qa-release443.cjs QA-ELITE876.md QA-REL102.md|
+|FIX884-B|游戏加速 装饰 原生设置 性能模式 触屏 双击 重新注入 监听器|chrome/render-mode.js chrome/app.js chrome/game.js chrome/vx570-ui.js|tests/fix884-render.ui.cjs tests/fix884-decor.ui.cjs tests/vx579-game-fps.test.cjs tests/vx579-game-fps.ui.cjs tests/vx611-stale-replacement.test.cjs QA-FIX884.md|
+|UX884|NPC 交换 状态窗口 物种表未加载 部分数据 防崩|chrome/vx570-ui.js|tests/npc884-status-guard.test.cjs tests/vx570-overhaul.test.cjs QA-UX884.md|
+|FIX884-A|系统通知 提醒 权限 闹钟 暂停 升级 chrome/manifest.json manifests/firefox-classic.json|chrome/bg.js chrome/glue.js chrome/app.js|tests/fix884-notifications.test.cjs tests/fix884-settings.ui.cjs tests/rem705-calendar.test.cjs QA-FIX884.md|
+|ELITE876|精英收益 劳动所得 五阶奖励 联盟宝石 异色登记 逐关复核 带队 头像框|chrome/elite-earnings.js chrome/app.js chrome/calc.js chrome/worker.js chrome/boss-calc584.js chrome/core.js|tests/elite876.test.cjs tests/elite876.ui.cjs tests/elite876.official.cjs tests/elite876.sweep.cjs tests/elite876.perf.cjs QA-ELITE876.md|
+|UX885|闪光狙击 常驻 1～7 期按钮 未来48小时预约 队列展开 面板收起|chrome/app.js chrome/core.js|tests/ux883-shiny-trade.test.cjs tests/ux885-periods.ui.cjs QA-UX885.md|
 |UX883|闪光狙击 未来48小时 预约 七期 交换状态 到点待核对 挂单分组|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/ux883-shiny-trade.test.cjs QA-UX883.md|
-
 |ARC878|阿尔宙斯 个人团战 当期属性 待同步 三属性 查本期属性 公开进度 跨期 异色捕获|chrome/raid417.js chrome/app.js chrome/calc.js chrome/boss-calc584.js|tests/arc873.test.cjs tests/arc873.ui.cjs QA-ARC878.md|
-|UG874|地下十队 最终版 全闪光 终极培养 30只 36只 收集 口味 重复主题 64趟 瘦身 SIZE855 precompute-endgame565.cjs|chrome/core.js chrome/compute.js chrome/app.js chrome/endgame-view565.js chrome/worker.js chrome/calc.js chrome/bg.js chrome/planner-store569.js scripts/classic-build.cjs|tests/ug874-shared.test.cjs tests/ug874-shared.ui.cjs tests/ug874-perf.cjs tests/plan663-ug-all.cjs tests/size855.test.cjs QA-UG874.md|
+|UG874|地下十队 分区替补 未开放 首领候选 形态来源 最终版 全闪光 终极培养 30只 36只 收集 口味 重复主题 64趟 瘦身 SIZE855 precompute-endgame565.cjs|chrome/core.js chrome/compute.js chrome/app.js chrome/endgame-view565.js chrome/worker.js chrome/calc.js chrome/bg.js chrome/planner-store569.js scripts/classic-build.cjs|tests/ug874-shared.test.cjs tests/ug874-shared.ui.cjs tests/fold441.test.cjs tests/ug874-perf.cjs tests/plan663-ug-all.cjs tests/size855.test.cjs QA-UG874.md|
 |REL101|6.5.101 30de83d0 4f359b4e ARC873 阿尔宙斯 个人团战 六档 带队 试算 下载 安卓|chrome/app.js chrome/boss-calc584.js chrome/calc.js chrome/raid417.js|tests/arc873.test.cjs tests/arc873.ui.cjs scripts/qa-release443.cjs QA-ARC873.md QA-REL101.md|
 |ARC873|阿尔宙斯 个人团战 普通捕获 精英 异色 六档 试算 好友借宠 胜率 chrome/style.css|chrome/app.js chrome/boss-calc584.js chrome/calc.js chrome/evtworker.js chrome/raid417.js|tests/arc873.test.cjs tests/arc873.ui.cjs tests/arc736-calculator.test.cjs tests/arc736.official.cjs QA-ARC873.md|
 |REL100|6.5.100 3df9e374 cd0b9da2 闪光狙击 普通预约 搜索 中文输入 重复同步 浮窗 缩放角 误约 安卓 chrome/style.css|chrome/app.js chrome/core.js chrome/hud-style.js scripts/qa-scope848.cjs|tests/ordinary506.ui.cjs tests/ordinary871.perf.cjs tests/wild771.ui.cjs tests/wild842-script.ui.cjs tests/perf850.ui.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/world736-picker.ui.cjs scripts/qa-release443.cjs QA-REL100.md|
@@ -60,6 +88,7 @@
 |AWAY783|多标签 接管 断线 跨小时 存档冲突 夜间 推币机|chrome/game.js chrome/push425.js|tests/away783.test.cjs tests/away783.ui.cjs tests/resume498.test.cjs QA-AWAY783.md|
 |SIZE840 / SIZE765|安卓 安装包 无损 压缩 地下 首领 数据旧版兼容|scripts/deflate765.cjs scripts/classic-build.cjs chrome/calc.js|tests/size765.test.cjs tests/build-release755.test.cjs QA-SIZE765.md|
 |REL88 / UX839|关面板 立即点击 补发 触屏 键盘 产蛋位|chrome/game.js chrome/app.js|tests/nav444.ui.cjs tests/pen734.ui.cjs QA-REL88.md|
+|EGG880|刺刺耳皮丘 异色百变怪 产蛋位 辅助位 混养 双蛋 靛莓果 0.6.41|chrome/pichu.js chrome/core.js|tests/egg880.test.cjs tests/egg880.official.cjs tests/egg880.ui.cjs tests/egg880.perf.cjs QA-EGG880.md|
 |GAME836 / UX837|0.6.41 许愿 基拉祈 饲育屋 百变怪 双蛋 精英 阿尔宙斯 今日 设置|chrome/core.js chrome/pichu.js chrome/calc.js chrome/vx570-ui.js|tests/game836.official.cjs tests/mega736.cache.cjs tests/ux837.ui.cjs QA-GAME836.md|
 |UG762-E / UG838|地下 配队 暂留 已知洞窟 借宠 截止时间|chrome/compute.js chrome/game.js chrome/core.js|tests/ug762-depth.test.cjs tests/ug762-compare.cjs tests/ug-turbo566.ui.cjs QA-UG762-88.md|
 |REL87|PEN-UX834 ARC779 NIGHT775 REG770 闪光狙击 培育屋 夜间准备 世界首领|chrome/pichu.js chrome/grad-view403.js chrome/planner-store569.js|tests/night689.test.cjs tests/arc779-event-rules.test.cjs tests/arc779-event-rules.ui.cjs tests/pen734.ui.cjs tests/visible498.test.cjs QA-REL87.md|
@@ -196,7 +225,7 @@
 |CF687|6.5.47 糖果工厂 糖厂 方块 最少操作 最短路径 点击 拖动 回执 借宠 主队 继续换队|chrome/team-switch630.js chrome/game.js|tests/cf687-minimum.test.cjs tests/cf687-ten.test.cjs tests/cf687-conflicts.test.cjs tests/cf687-native.ui.cjs tests/cf687-loan.ui.cjs tests/cf687-receipt.ui.cjs QA-CF687.md|
 |CF682|6.5.44 糖果工厂 方块 重复换人 调位 借宠 分栏 手动接管 绿框 重复注入 planEventOps|chrome/team-switch630.js chrome/game.js chrome/evtworker.js chrome/bg.js|tests/cf682-picker.ui.cjs tests/cf682-party.ui.cjs tests/cf682-split.ui.cjs tests/cf682-workers.test.cjs tests/audit677-permutations.test.cjs tests/vx588-app-hygiene.test.cjs QA-CF682.md|
 |AWAY685|离线 捕获 自动 首领 异色 标题页 第一球 等待 继续 入包|chrome/game.js  chrome/giant-engine.js chrome/calc.js|tests/away685.official.cjs tests/away685.ui.cjs QA-AWAY685.md|
-|BOSS677|离线 捕获 首领 普通传说 第一球 自动筛选 关页 计时 回执|chrome/game.js   chrome/bg.js scripts/classic-build.cjs|tests/boss677.guard.test.cjs tests/boss677.official.cjs tests/boss677.rates.cjs tests/boss677.chrome.cjs tests/boss677.firefox.cjs tests/boss677.repeated.cjs QA-BOSS677.md|
+|BOSS677|离线 捕获 首领 普通传说 第一球 自动筛选 关页 计时 回执|chrome/game.js   chrome/bg.js scripts/classic-build.cjs|tests/archive/boss677.guard.test.cjs tests/boss677.official.cjs tests/boss677.rates.cjs tests/boss677.chrome.cjs tests/boss677.firefox.cjs tests/boss677.repeated.cjs QA-BOSS677.md|
 |UPD682|6.5.41 旧版 更新 指路 横幅 updates.json Firefox 迁移 兼容|scripts/classic-build.cjs chrome/bg.js chrome/app.js|tests/legacy-update-bridge682.test.cjs tests/update431.test.cjs QA-6.5.41.md|
 |FEED680|安卓 Firefox 离线结算 停帧 长按 waitRank698 nextFeedFrame698 feedModal698 RANK691 官方提升等阶 松手丢失 调换顺序 QA-RANK691.md 6.5.40 喂糖 卡顿 中断 升阶 rk-btn 提升等阶 按钮 样式 特训工坊 拖队 换顺序 重排 teamSorting680 teamPtrDown680 fastReceipt576 rowStart680 tasteCache680 deferredSaveReady680 前端全量测试 E2E|chrome/game.js chrome/render-mode.js|tests/feed698.ui.cjs QA-FEED698.md tests/frontend-e2e680.ui.cjs tests/candy514.ui.cjs tests/feed676.ui.cjs tests/feed615.ui.cjs tests/vx636-receipt.test.cjs tests/vx636-safety.ui.cjs tests/vx648-team-redline.ui.cjs tests/plan680-ui.ui.cjs QA-FEED680.md QA-6.5.40.md|
 |CF681|6.5.39 糖厂 糖果工厂 原始固拉多 73831 同形态 高阶 异色 同位 替换 深度复核 32支 formChecks681 prefer681 rank681 first681 byUid681 replay412.cf681|chrome/cf.js chrome/bg.js chrome/core.js chrome/graduation403.js chrome/grad-view403.js chrome/app.js|tests/cf681.test.cjs tests/cf681-regression.test.cjs tests/cf681-picker.ui.cjs tests/guard494.test.cjs tests/index448.test.cjs tests/cf654.test.cjs QA-6.5.39.md|

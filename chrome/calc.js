@@ -66,22 +66,36 @@ function unpackTables748(d){
       if(c<35||c>126||c===92)fail();
       dig[i]=c-35-(c>92?1:0);
     }
-    const cand={};let exi=0;
+    // The modern battle engine usually needs none of the legacy rows.
+    // Validate every digit and escape before publishing. Only materialize the
+    // individual rows actually read. Enumeration, assignment and clones retain
+    // the same plain-object interface as raw hot-update JSON.
+    const extra=new Map();
+    for(let k=0;k<n;k++){
+      if(dig[k+3*n]!==90||dig[k+4*n]!==90)continue;
+      const v=p.ex[extra.size];
+      if(!Number.isSafeInteger(v)||v<8280||v>0xffffff)fail();
+      extra.set(k,v);
+    }
+    if(extra.size!==p.ex.length)fail();
+    const cand={};
     for(let i=0;i<p.ids.length;i++){
       const id=p.ids[i];
       if(typeof id!=='string'||!Number.isSafeInteger(+id)||+id<=0||String(+id)!==id||Object.hasOwn(cand,id))fail();
-      const row=cand[id]=new Array(width);
-      for(let j=0,k=i*width;j<width;j++,k++){
-        const u0=dig[k]+91*dig[k+n]+8281*dig[k+2*n];
-        let u1=dig[k+3*n]+91*dig[k+4*n];
-        if(u1===8280){
-          if(exi>=p.ex.length||!Number.isSafeInteger(p.ex[exi])||p.ex[exi]<8280||p.ex[exi]>0xffffff)fail();
-          u1=p.ex[exi++];
+      const publish=value=>{
+        Object.defineProperty(cand,id,{value,writable:true,enumerable:true,configurable:true});
+        return value;
+      };
+      Object.defineProperty(cand,id,{enumerable:true,configurable:true,set:publish,get(){
+        const row=new Array(width);
+        for(let j=0,k=i*width;j<width;j++,k++){
+          const u0=dig[k]+91*dig[k+n]+8281*dig[k+2*n];
+          const u1=dig[k+3*n]+91*dig[k+4*n];
+          row[j]=[u0/1e6,(u1===8280?extra.get(k):u1)/100];
         }
-        row[j]=[u0/1e6,u1/100];
-      }
+        return publish(row);
+      }});
     }
-    if(exi!==p.ex.length)fail();
     boss.cand=cand;
     return;
   }
@@ -993,11 +1007,10 @@ function costX(g,nO,o,x,lq){const n=lq.length;let i=0;if(x<=lq[0])i=0;else if(x>
 
 // P-22: O(1) 闭式分段求值；可计价道具按游戏源码 SELL.RATE=0.25 与 SELL.VALUE 折算售价（避免用买价高估 4 倍）。
 const UG_EV_BANDS=[1,25,50,75,100,150,200,250];
-const UG_EV_TABLE=(()=>{
-  const money=[150,300,450,600,800,1000,1000,1000],fight=[100,150,200,250,300,350,350,350],shards=[1,1,1,1,2,2,2,2],guard=[1,1,1,1,2,3,3,3];
+let ugEvTable;
+function buildUgEvTable(){
+  const {money,fight,shards,guard,sellPrices}=G.PCP.ugDropRates;
   const entries=[['money',[800,765,730,709.5,653,617,617],0],['shards',[20,20,20,20,20,20,20],0],['rare',[2,2,6,6,12,12,12],1],['exp',[30,15,5,0,0,0,0],1],['exp',[0,15,15,10,5,0,0],1],['exp',[0,0,10,15,15,15,15],1],['exp',[0,0,0,0,10,15,15],1],['evo',[3,3,1.5,1.5,.5,.5,.5],1],['evo',[0,2,2,2,.7,.7,.7],1],['evo',[0,0,.25,.75,1,1,1],1],['evo',[0,.3,1.4,2.6,3,3,3],1],['berry',[8,8,8,4,4,2,2],1],['berry',[0,5,10,10,20,20,20],1],['berry',[0,0,0,.75,3,4.5,4.5],1],['geode0',[3.2,2.8,2,2,1,1,1],1],['geode1',[.6,2,2.8,3.2,2.8,2.8,2.8],1],['geode2',[0,0,1,1.6,2.8,3.4,3.4],1],['geode3',[0,0,0,0,.9,2.4,2.4],1],['geode4',[0,0,0,0,0,.1,.3],1],['fossil',[0,0,0,2,3,4,4],1],['plate',[0,.15,.6,.6,1.2,1.2,1.2],1]];
-  // 游戏源码 SELL.RATE=0.25：商店价×0.25；rare-candy=20000×0.25=5000，berry(cheri/pinap/lansat)=均5000/3，berry2=12000×0.25=3000，starf=40000×0.25=10000。地下化石在结算时直接复活，不能按背包里的化石道具折现。
-  const sellPrices=[0,0,5000,300,1800,12000,24000,25000,25000,125000,125000,5000/3,3000,10000,0,0,0,0,0,0,0];
   const keys=['money','shards','rare','exp','geode0','geode1','geode2','geode3','geode4','fossil','plate','berry','evo'];
   const norm=[],normNoPlate=[],normNoMega=[],normNoBoth=[],grd=[],grdNoPlate=[],grdNoMega=[],grdNoBoth=[];
   const buildVec=(b,isG,noPlate,noMega)=>{
@@ -1043,7 +1056,7 @@ const UG_EV_TABLE=(()=>{
     return cached;
   }
   return {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys,modern};
-})();
+}
 // Only the immutable public table can share these rates. Ordinary callers
 // get a fresh object; account-specific draws and bonuses are never stored.
 let rateBook689;
@@ -1053,9 +1066,10 @@ C.ugLootEV=function expectedLoot(floorReached,start=1,opts=null,shared=false){
     if(rateBook689?.start!==start||rateBook689.flags!==flags)rateBook689={start,flags,rows:[]};
     return rateBook689.rows[floorReached]??=Object.freeze(expectedLoot(floorReached,start,opts));
   }
-  const {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys}=UG_EV_TABLE;
+  const table=ugEvTable??=buildUgEvTable();
+  const {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys}=table;
   const noP=opts?.plateOpen===false,noM=opts?.megaReady===false;
-  const rates=opts?.rules640?UG_EV_TABLE.modern(opts):null;
+  const rates=opts?.rules640?table.modern(opts):null;
   const nTbl=rates?rates[0]:(noP&&noM?normNoBoth:noP?normNoPlate:noM?normNoMega:norm);
   const gTbl=rates?rates[1]:(noP&&noM?grdNoBoth:noP?grdNoPlate:noM?grdNoMega:grd);
   const out={money:0,shards:0,rare:0,exp:0,geode0:0,geode1:0,geode2:0,geode3:0,geode4:0,fossil:0,plate:0,berry:0,evo:0};
@@ -2694,14 +2708,17 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   // orders) by immutable actor identity. Avoid a second full string key,
   // result copy and three typed arrays for each of those single trials.
   const one=fixed?.owned689===true&&N===1&&!samples&&!fixed.trace;
-  // A change of payout goal can use the same proven fight. Paths already
-  // isolate owner, data, cave, dex limit, start and departure number. Only
-  // reuse fully compiled actors in their original order; never carry over
-  // an XP transition, form change, loot, timing decision or positional trace.
+  // Equal rounded stats at entry can diverge after a level-up. Match every
+  // growth input, in seat order, including the original stat multipliers.
+  // Borrowed members cannot gain XP. Only the final result is shared.
+  const growth=growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>ugIsBorrowed(m)?null:
+    [m.x||0,m.r||0,!!m.s,m.taste,m._o?.taste,m._o?.cm,m._o?.rank,m.statMult,ugGod736(m,sh),ugShinyBonus(m,sh)])]):'';
+  // Paths isolate owner, rules, theme, start, limit and departure number.
+  // Keep form changes and positional traces on the independent replay path.
   let repeated,key762;
-  if(one&&fixed.path&&K===3&&!growing&&!changes){
+  if(one&&fixed.path&&K===3&&!changes){
     repeated=fixed.path.results762??=new Map();
-    key762=allies[0].serial762+','+allies[1].serial762+','+allies[2].serial762+(sh?.ugCoin252?'c':'');
+    key762=allies[0].serial762+','+allies[1].serial762+','+allies[2].serial762+(sh?.ugCoin252?'c':'')+growth;
     const prev=repeated.get(key762);
     if(prev){
       C.ugStats.hits++;
@@ -2709,7 +2726,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     }
   }
   const mk=one?null:[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(changes?'|forms:'+faces.map(a=>a.key).join(';'):'')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh?.ugCoin252]):'')+
-    (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>ugIsBorrowed(m)?['b']:[m.x,m.r,m.taste,m.s,ugShinyBonus(m,sh)])]):'');
+    growth;
   const hit=one?null:engUgMemo.get(mk);
   if(hit?.meta.n===N&&(!samples||hit.floors)&&(!fixed?.trace||hit.meta.trace)){
     C.ugStats.hits++;
@@ -3676,7 +3693,7 @@ const ENG_MAX_N=2000;
 // Each screening summary includes all pruning checkpoints. Reuse only
 // completed simulations with the same ordered squad and battle context.
 const screening=new WeakMap();
-const screenSizes212=[800,320,256,192,160,128,96,64,32,24];
+const screenSizes212=[800,320,256,240,192,160,128,96,64,32,24];
 const burstSpecs212=new WeakMap();
 function burstRow212(ally,cfg,mv,weight,phys){
   let cache=burstSpecs212.get(ally);
@@ -4860,12 +4877,12 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
   const floorNeed=hasFloor?floorWin*N-1e-9:0;
   const stepInitK1=Math.imul(K+1,0x6D2B79F5);
   for(let i=0;i<K;i++){const al=allies[i];if(!al.liveA736&&al.lMax[0]<0)al.lethal(false,0,bMaxHp+1);if(!al.liveB736&&al.lMax[9]<0)al.lethal(true,0,al.maxHp+1)}
-  let wins=state.wins,dealtSum=state.dealtSum,ran=state.ran,totalTurns=state.totalTurns,winSteps=state.winSteps,cursor=state.cursor,parts=state.parts,lossSteps=0;
+  let wins=state.wins,dealtSum=state.dealtSum,ran=state.ran,totalTurns=state.totalTurns,winSteps=state.winSteps,parts=state.parts,lossSteps=0;
   const faces=state.faces;
-  let t;
-  for(let run=ran;run<N;run++){
-    if(C.tick&&(run&63)===63)C.tick();
-    cursor=(((seed|0)^Math.imul(run+1,0x9e3779b1))>>>0)||1;
+  // Give each battle a local frame. The hot action loop can then stay
+  // compiled independently of checkpoint, pruning and reporting branches.
+  function battle(run,allies,bImm,burstPool){
+    let t,cursor=(((seed|0)^Math.imul(run+1,0x9e3779b1))>>>0)||1;
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
     let phase=0,limit=0,order;
     if(faces){
@@ -5111,6 +5128,13 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
     ran++;totalTurns+=turn;
     if(won){wins++;winSteps+=steps;dealtSum+=1}
     else {lossSteps+=steps;dealtSum+=(bMaxHp-bHp)/bMaxHp}
+    state.cursor=cursor;
+    return won;
+  }
+  for(let run=ran;run<N;run++){
+    if(C.tick&&(run&63)===63)C.tick();
+    const won=battle(run,allies,bImm,burstPool);
+    const cursor=state.cursor;
     if(checks&&(ran&15)===0)checks[ran>>4]=wins;
     if(subKey&&(ran&7)===0&&(ran===64||ran===96||ran===160||ran===192||ran===200||ran===320||ran===400||ran===800))saveSubCkpt571(subKey,ran,wins,dealtSum,totalTurns,winSteps);
     if(raidKey&&(ran===24||ran===32||ran===64||ran===128||ran===160||ran===320))parts=state.parts=saveRaidCkpt571(raidKey,parts,ran,ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);
@@ -5119,7 +5143,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
       if(ran>=16&&(ran&15)===0){const zEff=ran<32?zc+0.4:zc;if(wins/ran+zEff*Math.sqrt(floorVar/ran)<floorWin){if(raidKey)parts=state.parts=saveRaidCkpt571(raidKey,parts,'cut',ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);state.cut=true;return}}
     }
   }
-  state.wins=wins;state.dealtSum=dealtSum;state.ran=ran;state.totalTurns=totalTurns;state.winSteps=winSteps;state.cursor=cursor;state.lossSteps=lossSteps;
+  state.wins=wins;state.dealtSum=dealtSum;state.ran=ran;state.totalTurns=totalTurns;state.winSteps=winSteps;state.lossSteps=lossSteps;
 }
 // One slot occurs in many competing teams. Reuse its serialized combat key,
 // checking resolved values (including borrowed bonuses and move bans) on every use.
@@ -5371,7 +5395,9 @@ C.legendEta758=(s,id,shiny,plan)=>{
   if(!s?.client640||s.bossN==null||!LZT[id]||+id===493||LZT[id].mc||LZT[id].mg||P.roamTarget222?.(s,id))return '';
   const berry=!shiny&&P.huntActive(s,'capture',Date.now());
   const mult=berry?.key==='golden-razz-berry'?1.5:berry?.key==='razz-berry'?1.25:1;
-  const f=P.bossForecast736(s,{mode:shiny?'fixed':'legend',tries:shiny?0:s.legTries?.[id]??0,mult});
+  const tries=shiny?0:P.legendThrows(s,id);
+  if(tries==null)return '';
+  const f=P.bossForecast736(s,{mode:shiny?'fixed':'legend',tries,mult});
   if(!f)return '';
   const n=f.first;
   if(!n)return f.limit+' 球内未中';
@@ -6985,7 +7011,7 @@ function storyBetter(a,b){
 // Keep only the current series. Matchups use complete combat profiles
 // including bans, transformations and the effective borrowed shiny bonus.
 let leagueMemo689=null;
-C.league89=(s,gyms,tier,region,offers=[])=>{
+C.league89=(s,gyms,tier,region,offers=[],replayN=1000)=>{
   // Both worker entry points share this solver with the panel. Select the
   // request's rules before compiling either side or consulting the round memo.
   C.setTiers(s);
@@ -7124,7 +7150,9 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
     const solo=finals.find(v=>v.t.every(x=>!x.m.borrowed));
     if(solo)replay(solo.t);
   }
-  const result=[...verified.values()].sort((a,b)=>b.win-a.win||pace(a,b)||a.loan-b.loan||b.score-a.score)[0];
+  const chosen=[...verified.values()].sort((a,b)=>b.win-a.win||pace(a,b)||a.loan-b.loan||b.score-a.score)[0];
+  // The earnings view varies only the final replay, never the shortlist or ranking.
+  const result=replayN===1000?chosen:evaluate(chosen.t,replayN);
   return {team:result.t.map(x=>x.m.u),win:result.win,rows:result.rows,prev:prev?.win??null,checked:seen.size,
     turns:result.win===1?result.slow:null,prevTurns:prev?.win===1?prev.slow:null,
     eligible:guests.length,screened:screened.size,finalists:verified.size};
@@ -8587,6 +8615,44 @@ C.raidPool417=s=>{
   return (s.mons||[]).filter(m=>(!m.w||m.w==='box')&&!m.link89&&m.u!=null&&!ugIsBorrowed(m)&&!busy.has(String(m.u)));
 };
 C.trials304=trials304;C.expense304=expense304;
+// One optional replay of the active, legal team per stage. Never use a forecast
+// for another tier, an occupied team's score, or a truncated search as a win.
+C.eliteTrial876=(s,cell,n,gyms,sh=C.shinyCtx(s))=>{
+  const {bid,reg,t}=cell;
+  if(![400,2000,4000].includes(n)||!Number.isInteger(t)||t<1||t>(reg?5:6))throw Error('复测条件无效');
+  if(reg){
+    const r=C.league89(s,gyms,t,reg,[],n);
+    return {n,team:r.team,win:r.win,rounds:r.rows.map(g=>g.win)};
+  }
+  const rule=C.BOSSRULE.elite,mega=G.PCP.megaIds417.includes(bid);
+  C.setTiers(s);
+  try{
+    if(!C.setBattleMode(bid,Math.min(5,t),t===6))throw Error('该档暂无战斗资料');
+    const pool=C.bossRoster670(s,bid).pool;
+    const saved=C.zoneTeam164(s,C.raidIds417(s,bid),bid,1);
+    const valid=a=>a?.length===6&&C.teamLegal(a,rule);
+    const current=valid(saved)?saved:[];
+    const plan=mega?C.raidPlanner440(bid,pool,sh,current,s)():C.bossPlan(bid,pool,sh,6,rule);
+    if(plan?.partial)throw Error('配队未算完，点此关重试');
+    const candidate=mega?plan?.roster:plan?.team;
+    let team=valid(candidate)?candidate:current;
+    if(!valid(team))throw Error('可上场成员不足六只');
+    const replay=a=>{
+      const r=C.bossTrials661(bid,a,sh,n);
+      if(!r||C.bossTrial674(r)?.n!==n)throw Error('战斗未算完，点此关重试');
+      return r;
+    };
+    let result=replay(team);
+    if(!mega&&current.length===6&&!current.every(m=>team.some(x=>x.u===m.u))){
+      const prior=replay(current);
+      if(prior.win>result.win||prior.win===result.win&&(prior.win===1?C.bossFaster514(prior,result):prior.dealt>=result.dealt)){
+        team=current;result=prior;
+      }
+    }
+    const {wins,meanTurns}=result.trial;
+    return {n,team:team.map(m=>m.u),win:result.win,wins,turns:meanTurns,dealt:result.dealt};
+  }finally{C.setTiers(s)}
+};
 // LEAGUE029 (0.6.332): League trainers pay a one-time 1.8x first-clear bonus and
 // 0.5x on repeat. A trainer is repeatable once its key is in story.paid, or once
 // its chapter is already unlocked (cleared region). Without story.paid the result

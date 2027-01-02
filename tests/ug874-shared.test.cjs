@@ -26,6 +26,13 @@ for(const [scope,mode,tier] of [['open','obtainable',eg],['allMega','all',eg.all
   assert(roster.unique(mons.map(m=>m.u)),scope+' assigns the same daily departure twice');
   assert.equal(new Set(mons.map(m=>m.u)).size,36);
   for(const b of themes){
+    // Scalar calls use the first 64 engine samples. Verify the two
+    // requested budgets against a replay that actually returns each floor.
+    const actual=tier.ug[b].map(graduate),path=[];
+    C.ugDepth(b,actual,sh,1,120,5,path);
+    assert.equal(path.length,120);
+    const mean=path.slice(0,64).reduce((a,v)=>a+v,0)/64;
+    for(const n of [80,120])assert.equal(C.ugDepth(b,actual,sh,1,n,5),mean,scope+' current comparison '+b);
     const alternatives=tier.ugAlts[b];
     assert.equal(alternatives.length,10);
     const other=themes.filter(x=>x!==b).flatMap(x=>tier.ug[x].map(graduate));
@@ -121,4 +128,56 @@ for(const [scope,mode,tier] of [['open','obtainable',eg],['allMega','all',eg.all
   assert(Object.values(next.current).every(t=>t.uids.includes('changed')));
   assert(!Object.values(next.current).some(t=>t.uids.includes(mons[0].u)));
   console.log('PASS cache isolation, ownership, moves, friendship, loot, untouched reads and reused 12-map result');
+}
+
+// Verify boss 600 vs 1,000 divergence on real synthetic squads, slot-order
+// invariance for zone bosses, and explicit invalid reasons for unavailable teams.
+{
+  const bossSnap={...client,dexShiny:[],elite:{},bossWeather:{},mons:[]};
+  C.setTiers(bossSnap);
+  const bsh=C.shinyCtx(bossSnap);
+  const ids6=[248,473,461,464,471,131];
+  for(const [bid,rank] of [[249,0],[144,0],[382,4]]){
+    const team=ids6.map(i=>({i,u:'b'+i,s:true,l:100,r:rank,w:'box'}));
+    const r600=C.bossWin(bid,team,bsh,600),r1000=C.bossWin(bid,team,bsh,1000);
+    const rev1000=C.bossWin(bid,team.slice().reverse(),bsh,1000);
+    assert.equal(r600.trial?.n,600);
+    assert.equal(r1000.trial?.n,1000);
+    assert.notEqual(P.simPct575(r600.win),P.simPct575(r1000.win),bid+' r'+rank+' must distinguish 600 vs 1000');
+    assert.equal(rev1000.win,r1000.win,bid+' zone boss order invariance');
+  }
+  const awayTeam=ids6.map((i,j)=>({i,u:'a'+i,s:true,l:100,r:0,w:'box',godAway736:j===0}));
+  const awayRes=C.bossWin(249,awayTeam,bsh,1000);
+  assert.equal(awayRes.invalid,true);
+  assert.match(awayRes.reason,/地下派遣/);
+  const dupTeam=[ids6[0],ids6[0],...ids6.slice(2)].map((i,j)=>({i,u:'d'+j,s:true,l:100,r:5,w:'box'}));
+  assert.equal(C.bossWin(249,dupTeam,bsh,1000).invalid,true);
+  console.log('PASS boss 600/1000 divergence, zone slot-order invariance and invalid team reasons');
+}
+
+{
+  // Use the panel key with real tier state and real form classification.
+  const src=require('node:fs').readFileSync(require.resolve('../chrome/app.js'),'utf8');
+  const key=new Function('C','PCP',src.slice(src.indexOf('function altKey874('),
+    src.indexOf('function bossTrialText874('))+';return altKey874')(C,P);
+  const [a,b]=faces.map(m=>m.i);
+  assert(a&&b&&a!==b);
+  const one=[a,130,149,248,382,144],two=[a,b,149,248,382,144];
+  const k=(party,foe=249,kind='boss')=>key(kind,foe,party.join(','));
+  const reverse=party=>party.slice().reverse();
+  assert(C.isZoneBoss671(249)&&!C.isZoneBoss671(1));
+  C.setTiers(client);
+  assert.equal(k(one),k(reverse(one)));
+  assert.notEqual(k(two),k(reverse(two)),'first active form depends on slot order');
+  assert.notEqual(k(one,1),k(reverse(one),1),'non-zone battle order');
+  assert.notEqual(k(one,'dark','ug'),k(reverse(one),'dark','ug'));
+  const modes=new Set([k(one)]);
+  for(const [tier,chroma] of [[1,false],[5,false],[5,true]]){
+    assert(C.setBattleMode(249,tier,chroma));
+    modes.add(k(one));
+    assert.equal(k(one),k(reverse(one)));
+  }
+  assert.equal(modes.size,4,'ordinary, elite I, elite V, shiny capture have different keys');
+  C.setTiers(client);
+  console.log('PASS zone-only reuse, two distinct forms, tier and capture boundaries');
 }

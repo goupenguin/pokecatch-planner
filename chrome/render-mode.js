@@ -225,50 +225,78 @@ function raidPanel543(){
   applyPanel.count=()=>changed.size;
   return applyPanel;
 }
-// VX579: Native game UI preference sync (pokecatch-perf ONLY; NEVER touches the player save key).
-// Disables only pure background decorative loops (weather, glint, bg, glass, banner) while
-// preserving gameplay/combat visual prefs (atk, capture, evo, intro, reward, alive, sleep)
-// and keeping an exact reversible backup of the player's prior setting.
-const NATIVE_PERF_KEY579='pokecatch-perf';
-const NATIVE_PERF_BAK579='pcp-perf-backup579';
+// Default acceleration is confined to this page. Only an explicit request
+// can change game decorations. Restore only values we still own.
+const NATIVE_PERF_KEY579='pokecatch-perf',NATIVE_PERF_BAK579='pcp-perf-backup579';
 const DECOR_KEYS579=['weather','glint','bg','glass','banner'];
 function syncNativePerf579(enable){
+  const unchanged={synced:false,changed:false};
   try{
-    if(typeof localStorage==='undefined')return {synced:false,changed:false};
-    if(enable){
-      const raw=localStorage.getItem(NATIVE_PERF_KEY579);
-      if(localStorage.getItem(NATIVE_PERF_BAK579)===null){
-        localStorage.setItem(NATIVE_PERF_BAK579,raw===null?'__ABSENT__':raw);
-      }
-      let cur=null;
-      try{cur=raw?JSON.parse(raw):null}catch(_){cur=null}
-      const next=cur&&typeof cur==='object'&&!Array.isArray(cur)?{...cur}:{
-        atk:true,capture:true,evo:true,intro:true,reward:true,
-        weather:true,glint:true,alive:true,banner:true,bg:false,glass:false,sleep:0
-      };
+    if(typeof localStorage==='undefined')return unchanged;
+    const read=s=>{const obj=JSON.parse(s);if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('invalid display settings');return obj};
+    const backup=localStorage.getItem(NATIVE_PERF_BAK579);
+    const saved=backup&&backup!=='__ABSENT__'?read(backup):null;
+    const opted=saved?.pcpDecor===2&&typeof saved.applied==='string'&&(saved.before===null||typeof saved.before==='string');
+    if(enable==='load'&&opted)return {synced:true,changed:false};
+    if(enable!==true&&backup===null)return unchanged;
+    if(enable===true&&backup!==null)return {synced:opted,changed:false};
+    const raw=localStorage.getItem(NATIVE_PERF_KEY579);
+    const before=enable===true?raw:opted?saved.before:backup==='__ABSENT__'?null:backup;
+    const original=before===null?{atk:true,capture:true,evo:true,intro:true,reward:true,
+      weather:true,glint:true,alive:true,banner:true,bg:false,glass:false,sleep:0}:read(before);
+    const applied={...original};
+    for(const k of DECOR_KEYS579)applied[k]=false;
+    const encoded=JSON.stringify(applied);
+    if(enable===true){
+      if(DECOR_KEYS579.every(k=>original[k]===false))return {...unchanged,alreadyOff:true};
+      localStorage.setItem(NATIVE_PERF_BAK579,JSON.stringify({pcpDecor:2,before,applied:encoded}));
+      try{localStorage.setItem(NATIVE_PERF_KEY579,encoded)}
+      catch(e){localStorage.removeItem(NATIVE_PERF_BAK579);throw e}
+      return {synced:true,changed:true};
+    }
+    if(opted&&encoded!==saved.applied)return unchanged;
+    let next=raw;
+    if(raw===encoded)next=before;
+    else if(raw!==null){
+      const current=read(raw);
       let changed=false;
       for(const k of DECOR_KEYS579){
-        if(next[k]!==false){next[k]=false;changed=true}
+        if(current[k]!==false||original[k]===false)continue;
+        if(before===null||!(k in original))delete current[k];else current[k]=original[k];
+        changed=true;
       }
-      if(changed||raw===null)localStorage.setItem(NATIVE_PERF_KEY579,JSON.stringify(next));
-      return {synced:true,changed};
+      if(changed)next=JSON.stringify(current);
     }
-    const bak=localStorage.getItem(NATIVE_PERF_BAK579);
-    if(bak!==null){
-      if(bak==='__ABSENT__')localStorage.removeItem(NATIVE_PERF_KEY579);
-      else localStorage.setItem(NATIVE_PERF_KEY579,bak);
-      localStorage.removeItem(NATIVE_PERF_BAK579);
-      return {synced:false,changed:true,restored:true};
+    if(next!==raw){
+      if(next===null)localStorage.removeItem(NATIVE_PERF_KEY579);
+      else localStorage.setItem(NATIVE_PERF_KEY579,next);
     }
-    return {synced:false,changed:false};
-  }catch(_){return {synced:false,changed:false}}
+    localStorage.removeItem(NATIVE_PERF_BAK579);
+    return {synced:false,changed:next!==raw,restored:true};
+  }catch(e){swallowRender('render.decor',e);return {...unchanged,error:true}}
 }
 globalThis.PCP.syncNativePerf579=syncNativePerf579;
 globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   const panelStyle=raidPanel543();
   let feeding646=null,applyDeferred679=false;
   let mode='auto',boost=true,until=0,timeout=0,po=null,prev=0,sweepTimer=0,imgTimer=0,imgAt=-Infinity,lazyCount=0;
-  let nativePerfSynced=false,nativePerfRestartHint=false;
+  const initial=syncNativePerf579('load');
+  let nativePerfSynced=initial.synced,nativePerfRestartHint=false,nativePerfNote=initial.changed?'旧版调整过的装饰已恢复。刷新游戏后生效。':'';
+  let disposed=false,feedTimer=0;
+  const ownerDead=dead;dead=()=>disposed||ownerDead();
+  const listeners=[];
+  function bind(target,event,fn,options){
+    target.addEventListener(event,fn,options);
+    listeners.push(()=>target.removeEventListener?.(event,fn,options));
+  }
+  function changeNative(on){
+    if(disposed||on&&(dead()||state.paused||!boost||mode==='full'))return;
+    const result=syncNativePerf579(on);
+    if(!result.error)nativePerfSynced=result.synced;
+    nativePerfRestartHint=on&&result.synced&&result.changed;
+    nativePerfNote=result.error?'游戏画面设置读写失败，未完成调整。':result.alreadyOff?'游戏已关闭这些装饰。':
+      result.restored&&result.changed?'装饰设置已恢复，刷新游戏后生效。':'';
+  }
   const history=[],root=document.documentElement,pausedAnims=new WeakSet(),seenImgs=new WeakSet();
   const addedRootCls=new Set(),addedBodyCls=new Set();
   const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;
@@ -282,8 +310,9 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     html[data-pcp-boost579] #death-counter{contain:layout style paint}
     html[data-pcp-boost579] :is(#screen-adventure .arena-hud,#screen-adventure .adv-controls,#screen-adventure .newsbar,#team-rail,.statbars){contain:layout style}
     html[data-pcp-boost579] [data-pcp=minbar]{contain:layout style}
-    html[data-pcp-boost579] #dex-regions .dex-region{content-visibility:auto;contain-intrinsic-block-size:auto 420px;contain:layout style}
-    html[data-pcp-boost579] #dex-regions .dex-cell{content-visibility:auto;contain-intrinsic-block-size:auto 84px;contain:layout style paint}
+    /* Current VGrid measures one card to place every four-row block.
+       Only legacy flat grids can safely skip individual cards. */
+    html[data-pcp-boost579] #dex-regions .dex-grid>.dex-cell{content-visibility:auto;contain-intrinsic-block-size:auto 84px;contain:layout style paint}
     html[data-pcp-boost579] .bag-grid .bag-cell{content-visibility:auto;contain-intrinsic-block-size:auto 48px;contain:layout style paint}
     html[data-pcp-boost579] .map-body .mp-row{content-visibility:auto;contain-intrinsic-block-size:auto 64px;contain:layout style}
     html[data-pcp-boost579] :is(.ev-card,.ev-lb-row){content-visibility:auto;contain-intrinsic-block-size:auto 72px;contain:layout style}
@@ -422,12 +451,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     root.toggleAttribute('data-pcp-lite',liteOn);
     panelStyle((liteOn||boostActive));
     syncNativeClasses(boostActive&&mode!=='full');
-    if(!state.paused){
-      const perfRes=syncNativePerf579(boost&&mode!=='full');
-      nativePerfSynced=perfRes.synced;
-      if(perfRes.synced&&perfRes.changed)nativePerfRestartHint=true;
-      else if(!perfRes.synced)nativePerfRestartHint=false;
-    }
+    if(nativePerfSynced&&(!boostActive||mode==='full'))changeNative(false);
     syncAnimations(liteOn);
     if(liteOn)sweep();
     if(boostActive)scheduleImages();
@@ -453,7 +477,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
       });po.observe({entryTypes:['longtask']});longTaskActive581=true;
     }
   }catch{po=null;longTaskActive581=false}
-  document.addEventListener('animationstart',e=>{
+  bind(document,'animationstart',e=>{
     if(feeding646||dead()||state.paused||!root.hasAttribute('data-pcp-lite'))return;
     try{
       for(const anim of e.target.getAnimations?.()||[]){
@@ -480,20 +504,31 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
       feeding646=null;
       if(applyDeferred679){
         applyDeferred679=false;
-        window.setTimeout(()=>{if(!dead()&&!feeding646)apply()},0);
+        feedTimer=window.setTimeout(()=>{feedTimer=0;if(!dead()&&!feeding646)apply()},0);
       }else afterInteraction646();
     },{once:true});
   }
-  document.addEventListener('click',afterInteraction646,true);
+  bind(document,'click',afterInteraction646,true);
   const reset=()=>{prev=0;feeding646=null;applyDeferred679=false;apply()};
   onVis(reset,{pre:true});
-  if(document.readyState!=='complete')window.addEventListener('load',()=>{
+  if(document.readyState!=='complete')bind(window,'load',()=>{
     if(!dead()){panelStyle((limited()||boost)&&!state.paused);if(boost&&!state.paused)enhanceImages(true)}
   },{once:true});
-  window.addEventListener('pcp-pause',reset);
-  window.addEventListener('pcp-deep-idle583',apply);
+  bind(window,'pcp-pause',reset);
+  bind(window,'pcp-deep-idle583',apply);
   apply();
   return {
+    changeNative,
+    dispose(){
+      if(disposed)return;
+      if(nativePerfSynced)changeNative(false);
+      disposed=true;feeding646=null;
+      for(const remove of listeners.splice(0))remove();
+      for(const timer of [timeout,imgTimer,sweepTimer,feedTimer])window.clearTimeout(timer);
+      if(po){po.disconnect();po=null;longTaskActive581=false}
+      for(const key of ['boost579','safe','quiet','lite'])root.removeAttribute('data-pcp-'+key);
+      syncNativeClasses(false);syncAnimations(false);panelStyle(false);style.remove?.();
+    },
     beginFeed646,
     limited,
     sweep,
@@ -519,7 +554,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
       const rows=history.filter(x=>Date.now()-x.at<60000);
       const slow=rows.reduce((a,b)=>b.ms>a.ms?b:a,{ms:0,screen:''});
       return {mode,boost,limited:limited(),lite:root.hasAttribute('data-pcp-lite'),
-        nativePerfSynced,nativePerfRestartHint,scopedRules:panelStyle.count(),lazyImgs:lazyCount,
+        nativePerfSynced,nativePerfRestartHint,nativePerfNote,scopedRules:panelStyle.count(),lazyImgs:lazyCount,
         count:rows.length,peak:slow.ms,screen:slow.screen,
         timing:po?'长任务':'定时延迟',online:navigator.onLine!==false,paused:state.paused,waiting:state.waiting,synced:state.synced};
     }

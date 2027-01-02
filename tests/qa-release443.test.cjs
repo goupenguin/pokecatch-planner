@@ -10,3 +10,18 @@ const run=(r)=>checkNative([...start,...r].join('\r\n'));
 run([...rows].reverse());
 for(const r of [rows.slice(1),rows.concat(rows[0]),rows.concat('[#1] SKIP input'),rows.concat('[#2] FAIL other'),[rows[0].replace('firefox','chromium'),...rows.slice(1)]])assert.throws(()=>run(r));
 console.log('PASS 36 unique expected receipts, missing, duplicate, skips, errors and mismatched engines');
+
+const {releaseRow,checkReleaseText}=require('../scripts/classic-build.cjs');
+for(const description of ['同一份更新说明','Quotes " and \' and \\',"$& $1 $$"]){
+  const m={version:'1.2.3',description};
+  const source='const plannerNotes=[\n'+releaseRow(m.version,description)+releaseRow('1.2.2','old')+'];';
+  const loaded=require('node:vm').runInNewContext(source+'plannerNotes[0]');
+  assert.deepEqual([...loaded],[m.version,description]);
+  checkReleaseText(source,m,{...m});
+  const stale={...m,description:'old'};
+  assert.throws(()=>checkReleaseText(source,stale,stale),/version and description/);
+  assert.throws(()=>checkReleaseText(source,m,stale),/Chrome and Firefox/);
+  assert.throws(()=>checkReleaseText(source,{...m,version:'1.2.4'},m),/version and description/);
+  assert.throws(()=>checkReleaseText('',m,m),/version and description/);
+}
+console.log('PASS shared release notes, escaping, stale texts, missing or wrong current entry');

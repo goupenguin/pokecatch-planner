@@ -29,7 +29,7 @@ for(const f of ['core.js','reminders.js'])vm.runInContext(read(f),context);
  const records=new Map();let computations=0;
   const sim={PCR:{...PCR,events(...args){computations++;return PCR.events(...args)}},BG_PAUSED:false,BG_REV:1,bgActive:async()=>true,
    load:async()=>({snap,prefs,data:{}}),
-   B:{notifications:{},alarms:{getAll:async()=>[...records.values()],create:(name,o)=>records.set(name,{name,scheduledTime:o.when}),clear:async key=>records.delete(key)}}};
+   B:{notifications:{create:async id=>id},alarms:{getAll:async()=>[...records.values()],create:(name,o)=>records.set(name,{name,scheduledTime:o.when}),clear:async key=>records.delete(key)}}};
  vm.runInNewContext(bg.slice(start,end),sim);
  await sim.reschedule();assert.equal([...records.keys()].filter(k=>k.includes("berry|")).length,0);
  for(let i=0;i<120;i++){snap.money++;await sim.reschedule()}

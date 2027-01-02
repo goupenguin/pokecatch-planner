@@ -59,3 +59,20 @@ assert.equal(PCP.ugDisplay535(route,[changed[0]])[0],head[0]);
 const noon=Date.parse('2026-12-31T12:00:00+08:00');
 assert.equal(PCP.ugReset479({route:view},{...snap.under,day:PCP.ugDate(noon),extra:1},noon).scheduled,283);
 console.log('PASS UG535 manual settings, saved loans, target win/tie/loss, single and joint');
+
+const switched=changed.map(p=>({...p,baseStart:p.start,start:50}));
+const reordered=PCP.ugDisplay535(route,switched);
+assert.deepEqual(reordered.slice(0,2).map(r=>[r.bay,r.start,r.cleared]),switched.map(r=>[r.bay,50,r.floor-49]));
+assert.equal(PCP.ugDisplay535(route,switched.map(p=>({...p,baseStart:1}))),route);
+assert.equal(PCP.ugDisplay535(route,switched.map(p=>({...p,start:7}))),route);
+assert.deepEqual(route,original,'source route must remain intact');
+const src={bay:0,b:'volcanic',start:1};
+const candidate={...src,baseStart:1,start:150};
+const snap888={under:{best:150},ugStart:0};
+assert(PCP.ugPickMatches(src,candidate,snap888));
+for(const bad of [{start:151},{start:0},{start:NaN},{baseStart:150},{bay:1},{b:'dark'},{fixed252:{start:25}}])
+  assert(!PCP.ugPickMatches(src,{...candidate,...bad},snap888),JSON.stringify(bad));
+assert(!PCP.ugPickMatches(src,candidate,{...snap888,ugStart:1}));
+assert(!PCP.ugPickMatches(src,candidate,{ugStart:0,under:{best:149}}));
+assert(!PCP.ugPickMatches(src,candidate,{under:{best:150}}));
+assert(PCP.ugPickMatches(src,candidate,{ugStart:0,under:{best:5,top:150}}));

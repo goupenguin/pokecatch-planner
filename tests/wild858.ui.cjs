@@ -29,7 +29,9 @@ async function check(browser,width,height,timed){
   },timed);
   await tap('[data-t=wild]:visible');await loc('.ws-board').waitFor();
   const first=await count();
+  if(!timed)assert.match(await loc('[data-ws-bookings883]').innerText(),/闪光预约 · 待测速/);
   await tap('[data-ws-toggle=ws-filter]');await choose(1);await loc(diff('all')).waitFor();
+  assert.equal(await page.locator('[data-ws-bookings883]:visible').count(),0,'current bookings are separate from a delayed departure');
   const ready=await count();
   assert.equal(ready,first+1);
   await shot(timed?'timed':'no-speed');
@@ -55,6 +57,8 @@ async function check(browser,width,height,timed){
   assert.ok(layout.visible&&layout.overflow<=1,JSON.stringify(layout));
   assert.ok(layout.input&&layout.hour&&layout.clipped<=1,'first route, departure and search must be visible together '+JSON.stringify(layout));
   if(height>=800)assert.equal(layout.scroll,0,'do not move a page that already has space');
+  assert.equal(await page.locator('#wild-results .ws-overview').count(),1);
+  assert.match(await loc('.wild-result-head .ws-overview').innerText(),/门槛/);
   const all=await rows();
   await page.evaluate(()=>{window.compare858=document.querySelector('[data-diff312=add]')});
   for(const k of ['add','lost','all','all']){

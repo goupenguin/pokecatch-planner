@@ -16,7 +16,7 @@ for (const f of ['combat-core569.js', 'engine-data570.js', 'core.js', 'calc.js',
 }
 
 const D = Object.fromEntries(
-  ['dex', 'species', 'moves', 'bloc', 'wbstats', 'evo', 'boss', 'xp', 'live', 'ug', 'wild', 'wx', 'taste', 'meta', 'story', 'route', 'rewards', 'whole403', 'shortlist403', 'endgame565', 'special']
+  ['dex', 'species', 'moves', 'bloc', 'wbstats', 'evo', 'boss', 'xp', 'live', 'ug', 'wild', 'taste', 'meta', 'story', 'route', 'rewards', 'whole403', 'shortlist403', 'endgame565', 'special']
     .map(k => [k, readJson('chrome/data/' + k + '.json')])
 );
 D.live.routes105 = D.route;

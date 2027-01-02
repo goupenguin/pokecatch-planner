@@ -492,7 +492,8 @@ async function fallback(page){
   await close(page);
 }
 // Newer clients only choose a world team after receiving the public edition.
-async function worldCase633(page,c){
+const isWorld633=c=>client?.id==='0640'&&(c.key==='wb'||c.key==='zone:493');
+async function prepareWorld633(page,c){
   const {initWorld736,installBossTransport}=require('./world736-picker.ui.cjs');
   const shield=c.key==='wb';
   if(shield){
@@ -516,6 +517,9 @@ async function worldCase633(page,c){
   });
   await page.waitForFunction(phase=>test633.snapshot()?.world736?.stage===phase,shield?'shield':'capture');
   if(!shield)await installBossTransport(page);
+}
+async function runWorld633(page,c){
+  const shield=c.key==='wb';
   await scene(page,{...c,worldLive:true,real:true});
   if(!shield){
     await page.waitForFunction(()=>test633.status().done&&!test633.status().running);
@@ -531,7 +535,6 @@ async function worldCase633(page,c){
   assert.deepEqual(await page.evaluate(key=>client633.Game.S.eventTeams[key],c.key),result.slots);
   if(!shield)assert.deepEqual(await page.evaluate(()=>plans736.at(-1).team),result.slots);
   assert.deepEqual(await page.evaluate(()=>forbidden736),[]);
-  await close(page);
 }
 async function matrix(browser,engine,width,height){
   const run=async fn=>{
@@ -576,8 +579,10 @@ async function matrix(browser,engine,width,height){
   await run(async page=>{
     await inject(page);
     for(const c of cases){
-      if(client?.id==='0640'&&(c.key==='wb'||c.key==='zone:493')){
-        await worldCase633(page,c);
+      if(isWorld633(c)){
+        await prepareWorld633(page,c);
+        await runWorld633(page,c);
+        await close(page);
         continue;
       }
       await scene(page,c);
@@ -612,7 +617,7 @@ async function matrix(browser,engine,width,height){
   await run(batch);
   console.log('PASS VX633B '+engine+' '+width+'x'+height+' 12 scenes, 12 UG themes, real daily worker, 84 offers, manual/auto/offline/retry, priority taps, 25 misses, 0 page errors');
 }
-module.exports={open,inject,scene,close,receipt,cases,daily,party};
+module.exports={open,inject,scene,close,receipt,cases,daily,party,isWorld633,prepareWorld633,runWorld633};
 if(require.main===module)(async()=>{
   for(const engine of ['chromium','firefox']){
     const browser=await play[engine].launch({headless:true});

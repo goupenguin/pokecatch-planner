@@ -62,6 +62,31 @@ function packBoss765(raw){
   });
   return JSON.stringify({...table,cand:{planes765:1,ids:sortedIds,d:chunks.join(''),ex:extra}});
 }
+// In each form, many target types use exactly the same level/move pairs.
+// Refer only to a complete earlier entry in that row. Keep future formats raw.
+function packBloc(raw){
+  const table=JSON.parse(raw),{best,tk,sp,moves}=table;
+  if(!best||!Array.isArray(tk)||!tk.length||!sp||!Array.isArray(moves)||'bestRefs879' in table)return raw;
+  if(Object.keys(best).length!==Object.keys(sp).length)return raw;
+  const compact={};
+  for(const [id,row] of Object.entries(best)){
+    if(!Object.hasOwn(sp,id)||!Array.isArray(row)||row.length!==tk.length||!Number.isSafeInteger(+id)||String(+id)!==id)return raw;
+    const seen=new Map(),next=[];
+    for(const pairs of row){
+      if(!Array.isArray(pairs)||!pairs.length||pairs.length%2)return raw;
+      for(let i=0;i<pairs.length;i+=2){
+        if(!Number.isSafeInteger(pairs[i])||pairs[i]<0||i&&pairs[i]<=pairs[i-2]||
+           !Number.isSafeInteger(pairs[i+1])||!moves[pairs[i+1]])return raw;
+      }
+      const key=JSON.stringify(pairs);
+      if(!seen.has(key)){seen.set(key,next.length);next.push(pairs)}
+      else next.push(seen.get(key));
+    }
+    compact[id]=next;
+  }
+  const packed=JSON.stringify({...table,best:compact,bestRefs879:1});
+  return packed.length<raw.length?packed:raw;
+}
 function packedTables765(files){
   const ug='data/ug.json',boss='data/boss.json',source=files.get(ug);
   const table=JSON.parse(source),levels=table.Q.length;
@@ -124,6 +149,7 @@ function packedTables765(files){
   }
   assert.equal(matched,rows.length,'underground regex match count mismatch');
   const extensions={[ug]:encoded.replace('{','{"grid765":'+JSON.stringify(cfg)+','),[boss]:packBoss765(files.get(boss))};
+  if(files.has('data/bloc.json'))extensions['data/bloc.json']=packBloc(files.get('data/bloc.json'));
   return {extensions,encoded,levels,cfg765:cfg};
 }
 function serializePack765(pack){
@@ -232,6 +258,7 @@ function userScript(files,packed=packedTables765(files)){
   const {extensions,encoded,cfg765}=packed;
   pack['data/ug.json']=encoded;
   pack['data/boss.json']=extensions['data/boss.json'];
+  pack['data/bloc.json']=extensions['data/bloc.json']??files.get('data/bloc.json');
   const decoder=originalCalc.match(/function decodeGrid765\([\s\S]*?\n\}/)?.[0];
   assert.ok(decoder,'missing grid765 decoder');
   const gridRestore=decoder+'\nconst gridCfg765='+JSON.stringify(cfg765)+';\n'+
@@ -270,6 +297,16 @@ function pinned431(info,pin,check){
   const fixed=url.replace('/main/','/'+revision+'/');
   Object.assign(info,{zip:fixed+zip,xpi:fixed+xpi,userscript:fixed+script});
 }
+function releaseRow(version,summary){
+  const literal=JSON.stringify(summary).slice(1,-1).replaceAll("'","\\'");
+  return "  ['"+version+"','"+literal+"'],\n";
+}
+function checkReleaseText(app,chrome,firefox){
+  assert.equal(chrome.description,firefox.description,'Chrome and Firefox release notes differ');
+  const marker='const plannerNotes=[\n',start=app.indexOf(marker);
+  assert.ok(start>=0&&app.startsWith(releaseRow(chrome.version,chrome.description),start+marker.length),
+    'home release notes must match the installed version and description');
+}
 function run(check,pin=false){
   if(!check)require('./combat-table432.cjs')();
   assert.match(version,/^\d+\.\d+\.\d+$/);assert.equal(firefox.version,version);
@@ -286,8 +323,7 @@ function run(check,pin=false){
     if(f.endsWith('.json'))tables.set(f,JSON.parse(source));
   }
   require('./data445.cjs')(tables,files);
-  const latest=files.get('app.js').match(/const plannerNotes=\[\s*\['([^']+)'/)?.[1];
-  assert.equal(latest,version,'home release notes must match the installed package');
+  checkReleaseText(files.get('app.js'),chrome,firefox);
   for(const m of panel.matchAll(/(?:src|href)="([\w./-]+)"/g))assert.ok(list.includes(m[1]),m[1]);
   const packed=packedTables765(files);
   const source=userScript(files,packed);new vm.Script(source,{filename:script});
@@ -329,6 +365,8 @@ function run(check,pin=false){
   console.log('Classic release',version,'verified',info.sha256.slice(0,12),info.firefoxSha256.slice(0,12),info.userscriptSha256.slice(0,12));
 }
 module.exports=run;
+module.exports.releaseRow=releaseRow;
+module.exports.checkReleaseText=checkReleaseText;
 module.exports.userScript=userScript;
 module.exports.packedScripts=packedScripts;
 module.exports.packedTables765=packedTables765;
@@ -336,7 +374,7 @@ if(require.main===module){
   if(process.argv.includes('--script-copies')){
     process.stdout.write(JSON.stringify([...packedScripts(JSON.parse(fs.readFileSync(0,'utf8')))]));
   }else if(process.argv.includes('--assets-only')||process.argv.includes('--tables-only')){
-    const files=new Map(['data/ug.json','data/boss.json'].map(f=>[f,read('chrome/'+f)]));
+    const files=new Map(['data/ug.json','data/boss.json','data/bloc.json'].map(f=>[f,read('chrome/'+f)]));
     const assets=packedTables765(files).extensions;
     if(process.argv.includes('--assets-only')){
       const scripts=list.filter(f=>f.endsWith('.js')).map(f=>[f,read('chrome/'+f)]);

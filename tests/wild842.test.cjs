@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 global.self=global;require('../chrome/core.js');
-const P=global.PCP,D=Object.fromEntries(['species','wild','evo','capture','endgame565','wx'].map(k=>[k,require('../chrome/data/'+k+'.json')]));
+const P=global.PCP,D=Object.fromEntries(['species','wild','evo','capture','endgame565'].map(k=>[k,require('../chrome/data/'+k+'.json')]));
 const now=Date.UTC(2026,11,28,2);
 const snap=(dexShiny=[],live=[],patch={})=>({seed:{id:'offline',since:42},wildN:10,client640:true,client641:true,
  story:{unlocked:101,badges:['Forêt','Maître Johto']},wildGifts:{'rotom-tv':true,'rotom-fan':true},travelTo:['kalos'],

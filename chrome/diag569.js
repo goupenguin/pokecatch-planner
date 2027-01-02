@@ -67,7 +67,7 @@
 
   // Values sent to a report or to the panel must be built from known labels.
   // Keep this list independent of the name or message supplied by an exception.
-  const sourceFiles = 'combat-core569.js cf.js reminders.js glue.js diag569.js planner-store569.js core.js pichu.js pension-view.js outcomes.js wild-panel.js calc.js bloc.js tower.js graduation403.js grad-view403.js endgame-view565.js view140.js compute.js cache.js giant.js decisions.js farm150.js idle416.js raid417.js vx570-ui.js boss-calc584.js mega-shiny-guide630.js app.js report669.js'.split(' ');
+  const sourceFiles = 'combat-core569.js cf.js reminders.js glue.js diag569.js planner-store569.js core.js panel-data.js sync-targets.js legend-pace.js pichu.js pension-view.js pen-fun.js outcomes.js wild-panel.js calc.js bloc.js tower.js graduation403.js grad-view403.js endgame-view565.js view140.js compute.js cache.js giant.js decisions.js farm150.js idle416.js raid417.js vx570-ui.js boss-calc584.js mega-shiny-guide630.js elite-earnings.js app.js report669.js'.split(' ');
   let reportTags;
   function publicTag(tag) {
     if (typeof tag !== 'string' || tag.length > 48) return 'other';

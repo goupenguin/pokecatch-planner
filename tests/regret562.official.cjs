@@ -19,7 +19,7 @@ for (const f of ['core.js', 'calc.js', 'compute.js', 'tower-engine.js', 'tower.j
 }
 
 const D = Object.fromEntries(
-  ['species', 'moves', 'bloc', 'wbstats', 'evo', 'boss', 'xp', 'live', 'ug', 'wild', 'wx', 'taste', 'meta', 'story', 'route', 'rewards']
+  ['species', 'moves', 'bloc', 'wbstats', 'evo', 'boss', 'xp', 'live', 'ug', 'wild', 'taste', 'meta', 'story', 'route', 'rewards']
     .map(k => [k, readJson('chrome/data/' + k + '.json')])
 );
 D.live.routes105 = D.route;

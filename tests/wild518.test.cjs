@@ -17,7 +17,7 @@ const {PCP}=env;
 const W=JSON.parse(fs.readFileSync(path.join(CHROME,'data/wild.json'),'utf8'));
 const SP=JSON.parse(fs.readFileSync(path.join(CHROME,'data/species.json'),'utf8'));
 const CAP=JSON.parse(fs.readFileSync(path.join(CHROME,'data/capture.json'),'utf8'));
-const WX=JSON.parse(fs.readFileSync(path.join(CHROME,'data/wx.json'),'utf8'));
+const WX=null;
 
 const SEED={since:651,id:498};
 const R=PCP.mkRoll(W.key,SEED.since,SEED.id);

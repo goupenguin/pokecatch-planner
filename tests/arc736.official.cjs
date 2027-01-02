@@ -78,7 +78,7 @@ function official(file,id){
       const entry=A.Adventure.step();
       const b=s.adv.battle,e=b.enemies[0];
       assert.equal(b.kind,'static');
-      const snapshot=P.slim(s,{client640:modern,client641:A.CONFIG.VERSION==='0.6.41'});
+      const snapshot=P.slim(s,{client640:modern,clientVersion:A.CONFIG.VERSION});
       const active=team.map(u=>snapshot.mons.find(m=>String(m.u)===String(u)));
       if(modern&&bid===493){
         if(e.trio){
@@ -267,7 +267,7 @@ replay(game,{mode:1,hpx:[.45,.7,.85,.95]},++seed);
 const poisonCase={mode:5,fixtureSeed:3,hpx:[.8,.95,1,1],ids:teams[1]};
 replay(game,poisonCase,-1516944442);
 // Preserve the precise damage boundary as a second case after the 4% cut.
-if(client(modernFile).version==='0.6.41')
+if(client(modernFile).rules641)
   replay(game,{...poisonCase,hpx:[.8,.95,1,1/.96]},-1516944442);
 assert.equal(rows.at(-2).bSt,2);
 assert.equal(rows.at(-2).hp.reduce((a,b)=>a+b),2);

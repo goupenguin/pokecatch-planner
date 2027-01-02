@@ -23,10 +23,30 @@ const Cache={v:2,byKey:{},byTag:{},prog:{total:0,done:0,label:'',running:false},
 const MAX_RESULTS=256;
 function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_RESULTS)return;keys.reverse();
   keys.sort((a,b)=>(+(Cache.byKey[b]||{}).at||0)-(+(Cache.byKey[a]||{}).at||0));
-  for(const k of keys.slice(MAX_RESULTS))delete Cache.byKey[k];
-  for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key]){delete Cache.byTag[tag];Cache.rev=(Cache.rev||0)+1}}
+  for(const k of keys.slice(MAX_RESULTS)){delete Cache.byKey[k];delete pending884.byKey[k]}
+  for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key]){delete Cache.byTag[tag];delete pending884.byTag[tag];Cache.rev=(Cache.rev||0)+1}}
 
 let morningRoute689=null,nativeRoute176=null,idleBossCache579=null,idleBossSingle579=null;
+let epoch884=0,seen884=0,writing884=null;
+const batch884=()=>({epoch:epoch884,byKey:{},byTag:{}});
+let pending884=batch884();
+function adopt884(c){
+  if(c?.v!==Cache.v||!c.byKey)return;
+  const epoch=c.epoch||0;
+  if(epoch!==epoch884){
+    if(pending884.reset||writing884?.reset)return;
+    epoch884=epoch;pending884=batch884();saveDirty=false;
+    if(Cache.busy){Cache.gen++;terminateWorkers();Cache.queue=[];Cache.prog.running=false}
+  }
+  const rows={...c.byKey},tags={...c.byTag};
+  for(const changes of [writing884,pending884]){
+    if(!changes||changes.epoch!==epoch)continue;
+    for(const [key,value] of Object.entries(changes.byKey))
+      if(!rows[key]||rows[key].at<=value.at)rows[key]=value;
+    Object.assign(tags,changes.byTag);
+  }
+  Cache.byKey=rows;Cache.byTag=tags;trimResults();Cache.rev=(Cache.rev||0)+1;
+}
 function bossIdleKey579(tag,snap,codeVer,mode575){
   if(G.PCPIdle416?.bossIdleKey579)return G.PCPIdle416.bossIdleKey579(tag,snap,codeVer,mode575);
   const C=G.PCC,P=G.PCP;if(!C||!P||!snap||!tag)return '';
@@ -49,27 +69,61 @@ function matchIdleBoss579(tag,snap,codeVer,mode575){
 }
 try{
   (G.browser||G.chrome)?.storage?.onChanged?.addListener((changes,area)=>{
+    if(area==='local'&&changes[STORE_KEY]){
+      seen884++;
+      adopt884(changes[STORE_KEY].newValue);
+    }
     if(area==='local'&&changes.pcpRoute176v026)nativeRoute176=changes.pcpRoute176v026.newValue||null;
     if(area==='local'&&changes.pcpMorningUg026)morningRoute689=changes.pcpMorningUg026.newValue||null;
     if(area==='local'&&changes.pcpBossCache579)idleBossCache579=changes.pcpBossCache579.newValue||null;
     if(area==='local'&&changes.pcpBossIdle575)idleBossSingle579=changes.pcpBossIdle575.newValue||null;
   });
 }catch{}
-function loadStore(){return new Promise(res=>{
+function loadStore(){const seen=seen884;return new Promise(res=>{
   try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const warm=o?.pcpMorningUg026;nativeRoute176??=o?.pcpRoute176v026;idleBossCache579??=o?.pcpBossCache579||null;idleBossSingle579??=o?.pcpBossIdle575||null;
   morningRoute689??=warm||null;
-  const c=o&&o[STORE_KEY];if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg026','pcpRoute176v026','pcpBossCache579','pcpBossIdle575'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
-  try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
+  if(seen===seen884)adopt884(o?.[STORE_KEY]);res()};const keys=[STORE_KEY,'pcpMorningUg026','pcpRoute176v026','pcpBossCache579','pcpBossIdle575'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
+  try{adopt884(JSON.parse(localStorage.getItem(STORE_KEY)))}catch(e){}
   res()})}
 let saveTimer=0,saveDirty=false,lastSaveAt=0;
-function flushStore(){
-  clearTimeout(saveTimer);saveTimer=0;if(!saveDirty)return;
+async function flushStore(){
+  clearTimeout(saveTimer);saveTimer=0;if(!saveDirty||writing884)return;
   saveDirty=false;lastSaveAt=Date.now();
-  const payload={v:Cache.v,byKey:Cache.byKey,byTag:Cache.byTag,at:lastSaveAt};
-  try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){B.storage.local.set({[STORE_KEY]:payload});return}}catch(e){}
-  try{localStorage.setItem(STORE_KEY,JSON.stringify(payload))}catch(e){}
+  const batch=writing884=pending884;pending884=batch884();
+  for(const k of Object.keys(batch.byKey))if(!Cache.byKey[k])delete batch.byKey[k];
+  for(const [tag,k] of Object.entries(batch.byTag))if(!Cache.byKey[k])delete batch.byTag[tag];
+  let retry=false;
+  try{
+    const B=G.browser||G.chrome;
+    if(B?.storage?.local){
+      const result=await B.runtime.sendMessage({pcp:'calcWrite884',delta:batch});
+      if(result?.stale){await loadStore();return}
+      if(!result?.ok)throw Error('Cache write was not confirmed');
+    }else{
+      const persist=()=>{
+        if(!batch.reset)adopt884(JSON.parse(localStorage.getItem(STORE_KEY)));
+        if(batch.epoch!==epoch884)return;
+        localStorage.setItem(STORE_KEY,JSON.stringify({v:Cache.v,byKey:Cache.byKey,byTag:Cache.byTag,epoch:epoch884,at:lastSaveAt}));
+      };
+      if(nav.locks?.request)await nav.locks.request(STORE_KEY,persist);else persist();
+    }
+    Cache.storeError=false;
+  }catch(e){
+    Cache.storeError=true;G.PCPD?.swallow?.('cache.write',e);
+    // Never clear a newer calculation or restore a batch from before reset.
+    if(batch.epoch===epoch884&&!pending884.reset){
+      retry=true;saveDirty=true;
+      pending884={epoch:epoch884,reset:batch.reset,byKey:{...batch.byKey,...pending884.byKey},byTag:{...batch.byTag,...pending884.byTag}};
+    }
+  }finally{
+    writing884=null;
+    if(!retry&&saveDirty&&!saveTimer)saveTimer=setTimeout(flushStore,400);
+  }
 }
-function saveStore(immediate){
+function saveStore(immediate,key,tag){
+  if(key&&Cache.byKey[key])pending884.byKey[key]=Cache.byKey[key];
+  if(tag&&Cache.byTag[tag])pending884.byTag[tag]=Cache.byTag[tag];
+  if(!key&&!tag&&!pending884.reset&&!saveDirty)return;
   saveDirty=true;
   if(immediate){clearTimeout(saveTimer);saveTimer=setTimeout(flushStore,400);return}
   if(saveTimer)return;
@@ -180,7 +234,7 @@ function onMsg(e,slot={}){const m=e.data;if(!m)return;
     tickEmit();return;
   }
   if(m.t==='done'){watchdog(slot);Cache.rev=(Cache.rev||0)+1;if(Cache.lastErr&&m.tag)delete Cache.lastErr[m.tag];Cache.byKey[m.key]={res:m.res,at:Date.now(),tag:m.tag};if(m.tag)Cache.byTag[m.tag]=m.key;trimResults();
-    Cache.prog.done++;markDone(m.tag,m.elapsed);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore(false);if(m.tag==='ugday'||m.tag?.startsWith('ug|'))emit();else tickEmit()}
+    Cache.prog.done++;markDone(m.tag,m.elapsed);const lab=(m.tag||'').startsWith('ug|')?'地下 · '+(BIOME[m.tag.slice(3)]||m.tag):m.tag;Cache.prog.label=lab;saveStore(false,m.key,m.tag);if(m.tag==='ugday'||m.tag?.startsWith('ug|'))emit();else tickEmit()}
   if(m.t==='idle'||m.t==='fail'){clearTimeout(slot.wd);if(m.t==='fail'){giveUp(m.err||'计算出错');return}Cache.failCount=0;Cache.failed=false;slot.busy=false;Cache.busy=slots.some(s=>s.busy);pump();if(!Cache.queue.length&&!Cache.busy){Cache.prog.running=false;Cache.prog.label='';saveStore(true);emit();for(const s of slots)armIdle(s)}else if(!slot.busy)armIdle(slot)}}
 
 let retryTimer=0;
@@ -220,6 +274,8 @@ Cache.invalidateAll=()=>{
   clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;
   Cache.gen++;terminateWorkers();Cache.queue=[];Cache.lastArgs=null;
   Cache.byKey={};Cache.byTag={};Cache.rev=(Cache.rev||0)+1;
+  epoch884=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  pending884={...batch884(),reset:true};seen884++;
   Cache.failed=false;Cache.failCount=0;saveStore(true);
 };
 Cache.gen=0;Cache.deb=0;Cache.pendingArgs=null;
@@ -257,19 +313,19 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
       const idleBoss=matchIdleBoss579(tag,snap,codeVer,job.mode575||null);
       if(idleBoss){
         Cache.byKey[key]={res:idleBoss.res,at:idleBoss.at||Date.now(),tag,idle579:1};
-        Cache.byTag[tag]=key;Cache.rev=(Cache.rev||0)+1;saveStore(false);
+        Cache.byTag[tag]=key;Cache.rev=(Cache.rev||0)+1;saveStore(false,key,tag);
       }
     }
     const hit=Cache.byKey[key];if(hit&&!hit.partial&&hit.res&&!hit.res.err&&PCC.bossMatches(tag,snap,hit.res)&&
       PCC.bossCached674(job,snap,hit.res)&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
       if(Cache.byTag[tag]!==key||hit.stale){
         if(hit.stale)delete hit.stale;
-        Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;saveStore(false);
+        Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;saveStore(false,key,tag);
       }
       continue}
     // 存档变了：旧结果先留着给页面立刻显示（标 stale），后台只重算有变化的部分
     const oldK=Cache.byTag[tag];const old=oldK&&Cache.byKey[oldK];
-    if(old&&old.res&&!old.res.err&&!(old.partial&&oldK===key)){Cache.byKey[oldK]={...old,stale:1,at:old.at};if(PCJ.usesUgRoster(job))saveStore(false)}
+    if(old&&old.res&&!old.res.err&&!(old.partial&&oldK===key)){Cache.byKey[oldK]={...old,stale:1,at:old.at};if(PCJ.usesUgRoster(job))saveStore(false,oldK)}
     const warm=tag==='ugday'&&hit?.partial&&roster?.matches(hit,tag);
     need.push({job:warm?{...job,warm:hit.res}:job,key,tag,label:LABEL(job)})}
   if(!need.length){
@@ -354,8 +410,10 @@ Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
     Cache.pendingArgs=[snap,guides,meta,codeVer,opts];
     return {need:0,cached:0,debounced:1};
   }
-  // P-07: 软取消正在跑的旧批次，不销毁常驻 Worker（保留 4MB JSON 与 passMemo），闲置 60s 再回收
-  if(opts.jobs?.some(job=>job.k==='ugday')&&!opts.debounced)opts={...opts,force:1};
+  // P-07: 软取消正在跑的旧批次，不销毁常驻 Worker（保留 4MB JSON 与 passMemo），闲置 60s 再回收。
+  // A matching underground signature is already handled by the fast path above.
+  // Do not force-cancel and restart the worker for every incidental save pulse.
+  if(opts.jobs?.some(job=>job.k==='ugday')&&!opts.debounced&&sg!==Cache.runSig)opts={...opts,force:1};
   if(opts.force){clearTimeout(Cache.deb);Cache.pendingArgs=null}
   if(Cache.busy&&!opts.debounced&&!Cache.failed&&!opts.force){Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];
     Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.prog.label='存档变了，等一会儿重新算';emit();

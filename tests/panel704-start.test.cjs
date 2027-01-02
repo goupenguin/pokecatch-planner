@@ -5,7 +5,7 @@ const baseline=process.argv.includes('--baseline');
 const source=baseline?require('node:child_process').execFileSync('git',['show','c3120c2e:chrome/glue.js'],{encoding:'utf8',windowsHide:true}):
   fs.readFileSync((process.env.CHROME515||'chrome')+'/glue.js','utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function create(style,mode='keys',embedded=false){
+function create(style,mode='keys',embedded=false,early=false){
   const legacy=style==='callback',sub=[],wait=[],applied=[],prefs=[],times=[],traffic=[],messages=[];
   const data={pcpSnap:{owner:1,src:'disk',mons:Array.from({length:1544},(_,i)=>({u:i,i:i%721,l:88,x:11111}))},
     pcpPref:{p:1},pcpRem:{r:1},pcpLvPace:{n:1},pcpXpLog:{n:1},pcpGainLog:{n:1},pcpMegaQ:[1],
@@ -36,6 +36,7 @@ function create(style,mode='keys',embedded=false){
     PCP_APP:{setSnap:(o,why)=>applied.push([o.owner,why]),saveTime435:c=>times.push(c.at)},
     PCP_APPLY_PREF:o=>prefs.push(o.p),[legacy?'chrome':'browser']:api};
   ctx.window=ctx;ctx.parent=embedded?{postMessage:m=>messages.push(m.pcp)}:ctx;
+  if(early)ctx.PCPPanelData={};
   vm.runInNewContext(source,ctx);
   function change(bag,area='local'){
     const c=Object.fromEntries(Object.entries(bag).map(([key,newValue])=>[key,{newValue}]));
@@ -95,6 +96,36 @@ async function race(style){
   wait.shift()();await tick();
   assert.equal(applied.at(-1)[0],7);
 }
+async function prefetch(style){
+  for(const order of ['disk','liveFirst','liveLast','deleted','pending']){
+    const {ctx,wait,applied,traffic,change,prefs,times}=create(style,'keys',false,true);
+    const {PCP_APP,PCP_APPLY_PREF}=ctx;
+    delete ctx.PCP_APP;delete ctx.PCP_APPLY_PREF;
+    await tick();
+    assert.equal(traffic.length,1,'panel can read while the scripts load');
+    assert.equal(wait.length,1);
+    const live=()=>change({pcpSnap:{owner:4},pcpPref:{p:7},pcpSaveClock435:{at:9},pcpRem:{r:2}});
+    if(order==='liveFirst'||order==='pending')live();
+    if(order!=='pending'){wait.shift()();await tick()}
+    if(order==='liveLast'||order==='deleted'){live();change({pcpSnap:{owner:5}})}
+    if(order==='deleted')change({pcpSnap:undefined});
+    assert.deepEqual(applied,[],'no snapshot published before the app is ready');
+    ctx.PCP_APP=PCP_APP;ctx.PCP_APPLY_PREF=PCP_APPLY_PREF;
+    ctx.PCP_ONREADY();ctx.PCP_REFRESH();await tick();
+    if(order==='pending'){
+      assert.deepEqual(applied,[[4,'live572']]);
+      change({pcpSnap:{owner:6}});wait.shift()();await tick();
+    }
+    assert.deepEqual(applied,order==='disk'?[[1,'manual']]:order==='deleted'?[]:
+      order==='pending'?[[4,'live572'],[6,'live572']]:[[order==='liveLast'?5:4,'live572']]);
+    assert.deepEqual(prefs,[order==='disk'?1:7]);
+    assert.deepEqual(times,[order==='disk'?1:9]);
+    assert.equal(ctx.PCP_REM.r,order==='disk'?1:2);
+    assert.equal(ctx.PCP_LVPACE.n,1);
+    assert.equal(traffic.length,1);
+    assert.equal(wait.length,0);
+  }
+}
 async function unavailable(style,throws){
   const {ctx,traffic,applied,wait}=create(style);
   const api=ctx.browser||ctx.chrome,store=api.storage;
@@ -116,6 +147,7 @@ async function unavailable(style,throws){
     if(!baseline)await boot(style,'keys',false,true);
     if(!baseline)for(const throws of [false,true])await unavailable(style,throws);
     await race(style);
+    if(!baseline)await prefetch(style);
     console.log('PASS',style,baseline?'baseline':'current','boot bytes',n,'startup, reverse refresh, removal and live account');
   }
 })().catch(e=>{console.error(e);process.exitCode=1});

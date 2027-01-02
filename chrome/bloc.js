@@ -62,8 +62,41 @@ B.rivals846=(refs,ranked)=>{
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
 B.ITEM=K581?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
 const stages=new Map(),searches689=new Map(),boxes739=new Map();
+// Only the block calculator needs this table. Validate before publishing
+// any rows so a corrupt update cannot damage the previous working dataset.
+function expandBest(d){
+  if(!('bestRefs879' in d))return;
+  const fail=()=>{throw Error('方块招式表损坏')};
+  if(d.bestRefs879!==1||!d.best||!d.sp||!Array.isArray(d.tk)||!d.tk.length||!Array.isArray(d.moves))fail();
+  const ids=Object.keys(d.sp),best=Object.create(null);
+  if(ids.length!==Object.keys(d.best).length)fail();
+  for(const id of ids){
+    const row=d.best[id];
+    if(!Number.isSafeInteger(+id)||String(+id)!==id)fail();
+    if(!Array.isArray(row)||row.length!==d.tk.length)fail();
+    const out=best[id]=[];
+    for(const entry of row){
+      if(Number.isInteger(entry)){
+        if(entry<0||entry>=out.length||!Array.isArray(row[entry]))fail();
+        out.push(out[entry]);
+      }else{
+        if(!Array.isArray(entry)||!entry.length||entry.length%2)fail();
+        for(let i=0;i<entry.length;i+=2){
+          if(!Number.isSafeInteger(entry[i])||entry[i]<0||i&&entry[i]<=entry[i-2]||
+             !Number.isSafeInteger(entry[i+1])||!d.moves[entry[i+1]])fail();
+        }
+        out.push(entry);
+      }
+    }
+  }
+  d.best=best;
+  delete d.bestRefs879;
+}
 B.set=d=>{
+  // calc.js may already have cached a client-specific copy. Unpack the
+  // selected table, or the copy still contains numbers in place of moves.
   if(K581?.bloc736)d=K581.bloc736(d,modern736);
+  expandBest(d);
   boxes739.clear();searches689.clear();stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
   const spSet=new Set(d.cfg?.SPREAD||[]);
   for(const b of Object.keys(d.bosses)){
@@ -376,6 +409,33 @@ function units689(box,boss){
   nightUnits689.set(box,{boss,data:X,moves:MD,modern:modern736,units});
   return units;
 }
+// An ordered damage ranking can start with many mutually exclusive forms.
+// Fill by legality alone, without running a battle for each rejected member.
+function openingTeam(rows,member){
+  const size=X.cfg.TEAM;
+  function fill(team,ordinaryOnly){
+    for(const row of rows){
+      if(team.length===size)break;
+      const m=member(row);
+      if(ordinaryOnly&&evKeyNum575(m)<0)continue;
+      if(B.legal([...team,m]))team.push(m);
+    }
+    return team;
+  }
+  const first=fill([],false);
+  // A Mega can displace both colours of its base. If needed, give ordinary
+  // slots priority, then add compatible special forms in their original order.
+  if(first.length<size&&first.some(m=>evKeyNum575(m)<0)){
+    const alternate=fill(fill([],true),false);
+    if(alternate.length>first.length)return alternate;
+  }
+  return first;
+}
+B.shortlist=(ranked,limit)=>{
+  const out=ranked.slice(0,limit);
+  if(ranked.length>limit)for(const m of openingTeam(ranked,m=>m))if(!out.includes(m))out.push(m);
+  return out;
+};
 B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const size=X.cfg.TEAM,M0=bossAt(boss,0,taste);
   // The worker receives fresh objects on every message. An exact combat
   // input match can skip rebuilding and sorting all units. Save positions,
@@ -411,7 +471,9 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
     const tough=c.hp*Math.min(c.st.def,c.st.spd);return {m,v:d*Math.sqrt(tough)}}).filter(Boolean).sort((a,b)=>b.v-a.v);
   if(o.rankOnly)return sc.map(x=>x.m);
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）
-  const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;let team=[];for(const x of sc){const c=x.m;if(team.length>=size)break;if(evLegal([...team,c]))team.push(c)}if(!team.length)team=cand.slice(0,1);const N=o.days||8;
+  const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;
+  let team=openingTeam(sc,x=>x.m);
+  const N=o.days||8;
   // Only these ranked candidates plus the legal starting lineup can enter
   // this search. If the box changed outside that boundary, a shortlist hit
   // still avoids replaying the winning team.

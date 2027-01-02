@@ -33,23 +33,23 @@ const groups=[
      ['ug689-dispatch',{},'quickDenied','cancelAfter','normal','quick4','stop','owner','partial','expiry'],
      ['ug-unify568',{}],['ug689-support',{}]
    ]},
-  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565|boss-calc584|candy-engine|candy-worker|giant(?:-engine|-worker)?|outcomes|tower(?:-engine)?|training140|turn-order)\.js$|^tests\/(?:league|combat|boss|opt640|team846)|^scripts\/(?:precompute-endgame|team-)/,
-   units:['league848','league541','combat614','boss845','boss863-pair','boss863-render','opt640-view-cache','team846-bloc','team846-candy','team846-live',
-     'tower721-weeks','tower736','outcomes520','night689-candy','arc736-calculator','arc873'],
-   browser:bothEngines('arc873')},
+  {name:'combat',files:/^chrome\/(?:calc|worker|compute|core|combat-core569|app|game|raid417|legend-pace|team-switch630|view140|grad-view403|graduation403|cf|bloc|evtworker|endgame-view565|elite-earnings|boss-calc584|candy-engine|candy-worker|giant(?:-engine|-worker)?|outcomes|tower(?:-engine)?|training140|turn-order)\.js$|^tests\/(?:league|combat|boss|elite876|pad881|opt640|team846|bloc905)|^scripts\/classic-build\.cjs$|^scripts\/(?:precompute-endgame|team-)/,
+   units:['league848','league541','combat614','boss845','boss863-pair','boss863-render','opt640-view-cache','team846-bloc','bloc905','team846-candy','team846-live',
+     'tower721-weeks','tower736','outcomes520','night689-candy','arc736-calculator','arc873','elite876','pad881'],
+   browser:bothEngines('arc873','elite876','pad881')},
   {name:'control',files:/^chrome\/(?:game|app|core|bg|idle416|save-worker|push425|hud-health|grad-view403|render-mode|glue|reminders|wake-lock|diag569|hud-style|action-guard569)\.js$|^tests\/(?:away|hidden|resume|hold847|owner441|control855|receipts485|power492|idle707|vx584-overnight|vx600-soak)/,
    units:['away783','control855','receipts485','resume498','power492','idle707-rest','vx584-overnight-load',
      'wake492','wake693-clock','scheduler492','panel704-start','night723-events'],
    browser:bothEngines('owner441','away783','hold847'),
    serial:[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']]},
-  {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker|wild-panel|wild-options|mega-shiny-guide630)\.js$|^tests\/(?:wild|hunt|ordinary)/,
-   units:['wild842','wild690','wild521','wild480','ordinary506'],browser:bothEngines('ordinary506','wild690','wild849','wild858','wild842','wild842-script','wild480','wild864','wild771','perf850','dex729')},
+  {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker|render-mode|wild-panel|wild-options|mega-shiny-guide630)\.js$|^tests\/(?:wild|hunt|ordinary)/,
+   units:['wild842','wild690','wild521','wild480','ordinary506'],browser:bothEngines('ordinary506','wild690','wild849','wild858','wild842','wild842-script','wild480','wild864','wild771','perf850','dex729','dex904')},
   {name:'feeding',files:/^chrome\/(?:game|calc|core|farm150|farm-worker|save-worker)\.js$|^tests\/(?:feed|candy|lines441|doses)/,
    units:['feed759','feedcost554'],
    browser:bothEngines('feed851')},
   {name:'park',files:/^chrome\/(?:game|app|core|save-worker|pension-view|pen-fun|render-mode|glue)\.js$|^tests\/pen-fun860/,
    units:['pen-fun860'],browser:bothEngines('pen-fun860','pen-fun860-native')},
-  {name:'sync',files:/^chrome\/(?:sync|bg|core|game|app|save-worker|idle416|drive-auto|drive|vault|recovery)\.js$|^tests\/(?:sync|plan664)/,
+  {name:'sync',files:/^chrome\/(?:sync(?:-targets)?|bg|core|game|app|save-worker|idle416|drive-auto|drive|vault|recovery)\.js$|^tests\/(?:sync|plan664|fix884-sync)/,
    units:['sync700-queue','plan664-sync','receipts485'],browser:[['plan664-sync',{}]]},
   {name:'overnight',files:/^chrome\/(?:idle416|game|core|glue|worker|evtworker|compute|calc|app|bloc|cf|candy-engine|candy-worker|planner-store569|cache)\.js$|^tests\/night689/,
    units:['night689','night689-read','night689-route','night689-transport','night689-candy','idle744']},
@@ -87,7 +87,7 @@ function browser(plan){
       delete env[k];
     Object.assign(env,opts);
     if(name==='owner441'){delete env.BEFORE441;env.NETWORK723='1'}
-    if(name.startsWith('ug')||name.startsWith('feed')||name.startsWith('npc')||name==='pen-fun860-native'||name==='shop760-native'){
+    if(name.startsWith('ug')||name.startsWith('feed')||name.startsWith('npc')||name==='pen-fun860-native'||name==='shop760-native'||name==='dex904'){
       env.PCP_CLIENT??='0640';
       if(!fs.existsSync(path.join(env.PCP_DIST633||path.join(root,'dist'),'public-'+env.PCP_CLIENT+'-app.js')))
         throw Error('Missing pinned public client for '+name+'. Set PCP_DIST633 and PCP_CLIENT.');

@@ -217,13 +217,41 @@ function makeSandbox(extra = {}) {
   console.log('PASS 5/10 vx570-ui.js & endgame-view565.js fixes verified');
 }
 
-// 6. P2 core.js wildDeadCandy561: detects slim string/number s.buddy UID
+// 6. P2 wild-lock retirement: candy-only routes are removed and observed
+//    battles remain as normal catch receipts.  The old wildDeadCandy561 route
+//    was retired with WILD842 and must stay absent.
 {
   const ctx = makeSandbox();
   vm.runInContext(read('chrome/core.js'), ctx, { filename: 'core.js' });
+  const P = ctx.PCP;
   const src = read('chrome/core.js');
-  assert.ok(src.includes("const rawBuddy578=s.buddy&&typeof s.buddy==='object'?s.buddy.uid:s.buddy;"), 'wildDeadCandy561 handles string/number slim s.buddy');
-  console.log('PASS 6/10 core.js wildDeadCandy561 handles slim s.buddy UID');
+  assert.equal(P.wildDeadCandy561, undefined, 'retired candy-only planner must not be exported');
+  assert.doesNotMatch(src, /function\s+wildDeadCandy561\s*\(/, 'retired candy-only planner must not be present');
+
+  const wild = {
+    ch: [{ i: 0, reg: 'kanto', label: 'Route 1', routes: [{ nm: 'Route 1', wild: 5 }] }]
+  };
+  const snap = {
+    seed: { since: 1, id: 2 }, wildN: 20,
+    story: { unlocked: 101 }, rst: { ch: 0, node: 0, battleWk: 20 }
+  };
+  const legacy = {
+    uid: 'legacy-candy', at: 20, id: 16, formId: 16, ci: 0,
+    reg: 'kanto', label: 'Route 1', nm: 'Route 1', part: 1,
+    candy561: true, buddy: { uid: 'buddy-1' }
+  };
+  assert.equal(P.wildLockNormalize(legacy, wild, { ...snap, wildN: 10 }), null,
+    'pending candy-only route is discarded');
+  const observed = P.wildLockNormalize({ ...legacy, seenBattleAt: 123 }, wild, snap);
+  assert.ok(observed, 'observed candy encounter remains for receipt reconciliation');
+  assert.equal(observed.candy561, undefined, 'observed receipt no longer carries candy-only flag');
+  assert.equal(observed.requireCatch505, true, 'observed receipt is a normal catch receipt');
+  assert.equal(P.wildLockQueueNormalize({ items: [legacy] }, wild, { ...snap, wildN: 10 }).items.length, 0,
+    'queue normalization removes pending candy-only routes');
+
+  const slimBuddy = P.slim({ seed: { since: 1, id: 2 }, buddy: { uid: 'buddy-1' }, mons: [], team: [], story: {} });
+  assert.equal(slimBuddy.buddy, 'buddy-1', 'slim snapshot keeps buddy UID without old route logic');
+  console.log('PASS 6/10 retired candy-only route removed; observed receipt and buddy UID preserved');
 }
 
 // 7. P2 diag569.js: sampler freezes endAt on stop()
@@ -271,7 +299,7 @@ function makeSandbox(extra = {}) {
   }
   const bg = read('chrome/bg.js');
   assert.ok(bg.includes("m.pcp==='test'&&B.notifications?.create"), 'bg.js guards B.notifications.create');
-  assert.ok(bg.includes('if(script431){send(false);return}'), 'bg.js rejects away309/search310 in userscript');
+  assert.ok(bg.includes('if(script431)return;'), 'bg.js avoids forwarding pension actions from userscript');
   const tpl = read('scripts/classic-user.template.js');
   assert.ok(tpl.includes("sendMessage:(msg,cb)=>sendMessage(msg,cb,base+'planner.html')"), 'userscript frameApi sets planner.html sender url');
   const game = read('chrome/game.js');

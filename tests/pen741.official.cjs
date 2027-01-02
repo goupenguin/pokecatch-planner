@@ -16,8 +16,8 @@ for(const build of process.argv.length>2?process.argv.slice(2):['0640','0640b'])
   Object.assign(S,{adv:{gifts:{},badges:[],unlocked:80},mega:{g:{},s:{}},mons:[],team:[],
     travel:{to:['johto']},trainer:{since:1701000000000,id:'fixture741'}});
   const mon=(id,shiny=false,rank=0)=>({id,uid:'m'+id,level:80,xp:0,reg:'kanto',shiny,rank});
-  const client641=info.version==='0.6.41';
-  const snap=()=>PCP.slim(S,{client641,noMegaSupport:client641||info.version==='0.6.401'});
+  const client641=!!G.penLay;
+  const snap=()=>PCP.slim(S,{clientVersion:info.version});
   const rolls=(s,n=24)=>pred.futureEggs207(s,pred.getSequence166(s,key),n);
   function setup({helper=492,rank=5,seed=8,stock=4,active=0,progress=190,feed=2,guest=true,ditto=true}={}){
     const guests=[{mon:mon(25,guest),candy:0}],helpers=[mon(132,ditto,5)];
