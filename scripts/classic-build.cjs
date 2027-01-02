@@ -297,6 +297,16 @@ function pinned431(info,pin,check){
   const fixed=url.replace('/main/','/'+revision+'/');
   Object.assign(info,{zip:fixed+zip,xpi:fixed+xpi,userscript:fixed+script});
 }
+function releaseRow(version,summary){
+  const literal=JSON.stringify(summary).slice(1,-1).replaceAll("'","\\'");
+  return "  ['"+version+"','"+literal+"'],\n";
+}
+function checkReleaseText(app,chrome,firefox){
+  assert.equal(chrome.description,firefox.description,'Chrome and Firefox release notes differ');
+  const marker='const plannerNotes=[\n',start=app.indexOf(marker);
+  assert.ok(start>=0&&app.startsWith(releaseRow(chrome.version,chrome.description),start+marker.length),
+    'home release notes must match the installed version and description');
+}
 function run(check,pin=false){
   if(!check)require('./combat-table432.cjs')();
   assert.match(version,/^\d+\.\d+\.\d+$/);assert.equal(firefox.version,version);
@@ -313,8 +323,7 @@ function run(check,pin=false){
     if(f.endsWith('.json'))tables.set(f,JSON.parse(source));
   }
   require('./data445.cjs')(tables,files);
-  const latest=files.get('app.js').match(/const plannerNotes=\[\s*\['([^']+)'/)?.[1];
-  assert.equal(latest,version,'home release notes must match the installed package');
+  checkReleaseText(files.get('app.js'),chrome,firefox);
   for(const m of panel.matchAll(/(?:src|href)="([\w./-]+)"/g))assert.ok(list.includes(m[1]),m[1]);
   const packed=packedTables765(files);
   const source=userScript(files,packed);new vm.Script(source,{filename:script});
@@ -356,6 +365,8 @@ function run(check,pin=false){
   console.log('Classic release',version,'verified',info.sha256.slice(0,12),info.firefoxSha256.slice(0,12),info.userscriptSha256.slice(0,12));
 }
 module.exports=run;
+module.exports.releaseRow=releaseRow;
+module.exports.checkReleaseText=checkReleaseText;
 module.exports.userScript=userScript;
 module.exports.packedScripts=packedScripts;
 module.exports.packedTables765=packedTables765;

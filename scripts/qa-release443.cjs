@@ -31,8 +31,8 @@ function syncVersion(version,summary){
   });
   const text=read(app),marker="const plannerNotes=[\n";
   assert(text.includes(marker+"  ['"+current.version+"',"));
-  const literal=JSON.stringify(summary).slice(1,-1).replaceAll("'","\\'");
-  changes.push([app,text.replace(marker,()=>marker+"  ['"+version+"','"+literal+"'],\n")]);
+  const {releaseRow}=require('./classic-build.cjs');
+  changes.push([app,text.replace(marker,()=>marker+releaseRow(version,summary))]);
   for(const [f,next] of changes)fs.writeFileSync(path.join(root,f),next);
 }
 function matrix(){
