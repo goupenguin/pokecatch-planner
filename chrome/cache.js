@@ -410,8 +410,10 @@ Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
     Cache.pendingArgs=[snap,guides,meta,codeVer,opts];
     return {need:0,cached:0,debounced:1};
   }
-  // P-07: 软取消正在跑的旧批次，不销毁常驻 Worker（保留 4MB JSON 与 passMemo），闲置 60s 再回收
-  if(opts.jobs?.some(job=>job.k==='ugday')&&!opts.debounced)opts={...opts,force:1};
+  // P-07: 软取消正在跑的旧批次，不销毁常驻 Worker（保留 4MB JSON 与 passMemo），闲置 60s 再回收。
+  // A matching underground signature is already handled by the fast path above.
+  // Do not force-cancel and restart the worker for every incidental save pulse.
+  if(opts.jobs?.some(job=>job.k==='ugday')&&!opts.debounced&&sg!==Cache.runSig)opts={...opts,force:1};
   if(opts.force){clearTimeout(Cache.deb);Cache.pendingArgs=null}
   if(Cache.busy&&!opts.debounced&&!Cache.failed&&!opts.force){Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];
     Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.prog.label='存档变了，等一会儿重新算';emit();
