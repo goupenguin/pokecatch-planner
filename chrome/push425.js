@@ -526,7 +526,7 @@ function forecast426(container,memory){
   line.append(summary,toggle);container.replaceChildren(line,risk,tracker,strategy,details);
   let stamp='',rows=[],base=null,snap=null,session=null,open=false,played=0,mega=false;
   let reportKey,report,trackerKey='',owner474=null,lastBoard=null,target=null,boardAt=0,drawn='';
-  let limit510=0,left510=0,prior510=null,warning='',expiry552=0,preview552=0;
+  let limit510=0,left510=0,prior510=null,warning='',expiry552=0,preview552=0,renderFrame552=0;
   const fresh552=()=>performance.now()-boardAt<=8500;
   function expire552(){
     expiry552=0;
@@ -537,6 +537,25 @@ function forecast426(container,memory){
   function watch552(){
     if(!expiry552&&(warning||open&&target)&&fresh552())
       expiry552=setTimeout(expire552,Math.ceil(8501-(performance.now()-boardAt)));
+  }
+  // A rapid burst can deliver dozens of paid coin events before the next
+  // paint. Coalesce those indicator updates into one frame so the planner
+  // never competes with the game's board animation for repeated DOM writes.
+  function queueRender552(){
+    if(renderFrame552)return;
+    const raf=typeof requestAnimationFrame==='function'
+      ?requestAnimationFrame
+      :(fn=>setTimeout(fn,0));
+    renderFrame552=raf(()=>{
+      renderFrame552=0;
+      if(container.isConnected)render();
+    });
+  }
+  function cancelRender552(){
+    if(!renderFrame552)return;
+    if(typeof cancelAnimationFrame==='function')cancelAnimationFrame(renderFrame552);
+    else clearTimeout(renderFrame552);
+    renderFrame552=0;
   }
   function setLeft510(left,limit){
     const before=boost510(left510,limit510);
@@ -692,7 +711,7 @@ function forecast426(container,memory){
   return {
     toggle,aim,render,
     preview552(n){if(preview552!==n){preview552=n;render()}},
-    destroy552(){clearTimeout(expiry552);expiry552=0},
+    destroy552(){clearTimeout(expiry552);expiry552=0;cancelRender552()},
     budget510(limit=0){
       preview552=0;
       setLeft510(limit,limit);
@@ -771,14 +790,14 @@ function forecast426(container,memory){
       const updated=limit510&&Number.isSafeInteger(left)&&left>=0&&(recycle568?left!==left510:left<left510);
       if(updated)setLeft510(left,recycle568?Math.max(limit510,left):limit510);
       if(!base||Number.isSafeInteger(count)&&count<=played){
-        if(updated){remember475();render()}
+        if(updated){remember475();queueRender552()}
         return;
       }
       played++;
       const n=played-base.played;
       if(!mega&&!snap?.casino?.push?.alakaziteDone&&base.mc+n-Math.floor((base.gg+n)/50)>=3300)mega='flight';
       remember475();
-      render();
+      queueRender552();
     },
     blocked:()=>!!mega||!!snap?.casino?.push?.hasMega
   };
