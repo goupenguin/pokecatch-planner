@@ -27,7 +27,7 @@ def git(*args):
 def category(path):
     if path in DOCS:
         return DOCS[path]
-    if re.fullmatch(r"QA-[\w.-]+\.md|docs/[^/]+\.md", path):
+    if re.fullmatch(r"QA-[\w.-]+\.md|docs/(?:audit/)?[\w.-]+\.md", path):
         return "验收"
     if re.fullmatch(r"(tests|benchmarks)/[\w./-]+\.(py|js|cjs|mjs)|scripts/(test|bench)[\w.-]+\.(py|js|cjs|mjs)", path):
         return "测试"

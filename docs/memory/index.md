@@ -466,4 +466,4 @@
 # 当前交接
 
 - [2027-01-02 上下文未完成审计](../unfinished-context-audit-20270102.md)
-
+| UG-CACHE-XP-WINDOW | ?????? XP ????????????????????????????? | chrome/calc.js chrome/compute.js chrome/core.js | docs/audit/QA-AUDIT-6.6.3-CACHE.md tests/plan646-ug-reuse.test.cjs tests/plan665-ug-comparison.test.cjs tests/plan673-ug-index.test.cjs |

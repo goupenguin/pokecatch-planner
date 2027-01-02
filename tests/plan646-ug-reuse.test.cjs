@@ -73,6 +73,21 @@ f.under.sent=6;f.under.next=['flooded','crystal','volcanic','dark'];
 f.under.seqKnown252=true;
 f.mons=f.mons.slice(0,72).map(m=>({...m,l:65,x:0}));
 const fr=J.run(fixed,f,version);
+assert(Array.isArray(fr.fixedPlan252?.xpWindows689),'fixed route must persist XP interval proof');
+assert(fr.fixedPlan252.xpWindows689.length>0,'fixed route proof must cover at least one growth actor');
+const safeWindow=fr.fixedPlan252.xpWindows689.find(w=>w.lo<=1&&(w.hi==null||w.hi>=1));
+assert(safeWindow,'fixture must expose a positive safe XP interval');
+const safeXp=structuredClone(f),safeMon=safeXp.mons.find(m=>String(m.u)===String(safeWindow.u));
+safeMon.x=1;
+assert(PCP.ugRoster(safeXp).matches({tag:'ugday',res:fr},'ugday'),'XP inside proof window reuses route');
+const safeCalls=count,safeRun=J.run({...fixed,warm:fr},safeXp,version);
+assert.equal(count,safeCalls,'XP inside proof window must not rerun dispatch');
+assert.deepEqual(safeRun.route,fr.route);
+const unsafeXp=structuredClone(f),unsafeMon=unsafeXp.mons.find(m=>String(m.u)===String(safeWindow.u));
+unsafeMon.x=(safeWindow.hi??1)+1;
+assert(!PCP.ugRoster(unsafeXp).matches({tag:'ugday',res:fr},'ugday'),'XP outside proof window invalidates route');
+const unsafeCalls=count;J.run({...fixed,warm:fr},unsafeXp,version);
+assert(count>unsafeCalls,'XP outside proof window must recalculate');
 // Idle bays, same day, plenty of time. Only the actors the solver actually
 // sent into a fixed battle can affect its level-ups. Do not guess from rank.
 {

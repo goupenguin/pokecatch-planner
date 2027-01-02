@@ -133,12 +133,13 @@ console.log('PASS 12 maps × 6 starts × 128 runs, locked starts, previous HP, w
       run(item,structuredClone(memo));assert(calls>0&&prices>0);
     }
     const fixed=fixture();
-    fixed.result.fixedPlan252=true;fixed.result.ugXp646=P.ugRoster(fixed.s,day).fixedStamp646();
     run(fixed,structuredClone(memo));
-    // Fractional XP does not change battle inputs and must keep the fixed
-    // route. A level transition does change the route and must invalidate it.
+    fixed.result.fixedPlan252=true;fixed.result.ugXp646=P.ugRoster(fixed.s,day).fixedStamp646();
+    // Fractional XP is reusable only when the exact fixed-route replay
+    // persisted an XP interval proof. A hand-built result without that proof
+    // is rejected so an old unsafe cache cannot silently pass.
     fixed.s.mons[0].x=20;
-    assert.doesNotThrow(()=>run(fixed,structuredClone(memo)));
+    assert.throws(()=>run(fixed,structuredClone(memo)),/更新地下计划/);
     fixed.s.mons[0].l++;
     fixed.result.ugSig=P.ugRoster(fixed.s,day).stamp();
     assert.throws(()=>run(fixed,structuredClone(memo)),/更新地下计划/);

@@ -2722,7 +2722,9 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     const prev=repeated.get(key762);
     if(prev){
       C.ugStats.hits++;
-      metaOut.seconds=prev.seconds;metaOut.sameOrders689=prev.mask;return prev.floor;
+      metaOut.seconds=prev.seconds;metaOut.sameOrders689=prev.mask;
+      if(prev.growthProof)metaOut.growthProof=prev.growthProof.map(p=>({...p}));
+      return prev.floor;
     }
   }
   const mk=one?null:[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(changes?'|forms:'+faces.map(a=>a.key).join(';'):'')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh?.ugCoin252]):'')+
@@ -2780,6 +2782,11 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const scales=map?null:ugLastTeam.scales;
   const teamOrder252=K<=3?ugBufOrd252:new Int32Array(K);
   const aHp=K<=3?ugBufHp:new Int32Array(K),aSt=K<=3?ugBufSt:new Uint8Array(K),aSlp=K<=3?ugBufSlp:new Uint8Array(K),aBit=K<=3?ugBufBit:new Uint8Array(K),aCnf=K<=3?ugBufCnf:new Uint8Array(K),aPity=K<=3?ugBufPity:new Uint8Array(K),aSR=K<=3?ugBufSR:new Uint8Array(K),order=K<=3?ugBufOrd:new Int32Array(K);
+  // Fixed-route XP reuse is safe only inside the interval that keeps every
+  // level-up on the same encounter. Keep this outside the statistical/fixed
+  // branch so memo-hit handling can copy the proof without a TDZ lookup.
+  const growthProofEnabled=!!(fixed&&growing&&N===1&&metaOut);
+  const growthProof=growthProofEnabled?team.map(m=>({u:m.u,l:m.l,i:m.i,r:m.r||0,s:!!m.s,startX:Math.max(0,Math.floor(+m.x||0)),lo:0,hi:Infinity,earned:0,required:null})):null;
   let [totFloors,totSec,totSteps,totKo]=prefix?.totals||[0,0,0,0];
   let sameOrders=fixed&&K===3?63:1;
   const statFast=!!(map&&!fixed&&!growing&&!changes&&K===3);
@@ -3023,9 +3030,18 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         const old=changes&&i===godSlot?godBase:allies[i],m=team[i];let level=old.lv;
         // Enemy species and level belong to this encounter. Only the
         // participant bonus differs. Keep XP and level-ups per run.
-        progress[i]+=i===act?(encounter.activeXp??=C.ugEarn123(fid,fLv,true)):
+        const beforeEarned=growthProofEnabled?growthProof[i].earned:0;
+        const gain=i===act?(encounter.activeXp??=C.ugEarn123(fid,fLv,true)):
           (encounter.benchXp??=C.ugEarn123(fid,fLv,false));
+        progress[i]+=gain;
+        if(growthProofEnabled)growthProof[i].earned+=gain;
         while(level<rules.cap&&progress[i]>=needed[i]){
+          if(growthProofEnabled){
+            const p=growthProof[i],required=p.required;
+            p.lo=Math.max(p.lo,required-p.earned);
+            p.hi=Math.min(p.hi,required-beforeEarned-1);
+            p.required+=candyCost(level+1,m.r||0,rules);
+          }
           progress[i]-=needed[i];level++;
           needed[i]=level<rules.cap?candyCost(level,m.r||0,rules):Infinity;
         }
@@ -3059,6 +3075,12 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       if(growing){
         progress=team.map(m=>m.x||0);
         needed=initial.map((a,i)=>a.lv<rules.cap&&!ugIsBorrowed(team[i])?candyCost(a.lv,team[i].r||0,rules):Infinity);
+        if(growthProofEnabled){
+          for(let i=0;i<K;i++){
+            const p=growthProof[i];
+            p.earned=0;p.required=needed[i];p.lo=0;p.hi=Infinity;
+          }
+        }
       }
       misses?.clear();allies=initial.slice();godBase=initial[godSlot];if(!map)encounters=ugLastTeam.tables;
     }
@@ -3123,15 +3145,24 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(samples)samples.push(cleared);
   }
   }
+  if(growthProofEnabled){
+    for(const p of growthProof){
+      if(p.required!==Infinity)p.hi=Math.min(p.hi,p.required-p.earned-1);
+      delete p.earned;delete p.required;
+    }
+    metaOut.growthProof=growthProof.map(p=>({...p}));
+  }
   if(one){
     if(repeated){
       if(repeated.size>=128)repeated.delete(repeated.keys().next().value);
-      repeated.set(key762,{seconds:totSec,mask:sameOrders,floor:totFloors});
+      repeated.set(key762,{seconds:totSec,mask:sameOrders,floor:totFloors,
+        growthProof:growthProofEnabled?growthProof.map(p=>({...p})):null});
     }
     metaOut.seconds=totSec;metaOut.sameOrders689=sameOrders;return totFloors;
   }
   const out={floor:totFloors/N,floors,secs,stepArr,totals:[totFloors,totSec,totSteps,totKo],meta:{...(fixed?.trace?{trace:fixed.trace}:{}),seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N,...(growing?{growth:true}:{})}};
   if(fixed)out.meta.sameOrders689=sameOrders;
+  if(growthProofEnabled)out.meta.growthProof=growthProof;
   if(!hit||N>hit.meta.n||fixed?.trace){
     if(!hit&&engUgMemo.size>=4096)engUgMemo.delete(engUgMemo.keys().next().value);
     engUgMemo.set(mk,out);
@@ -3143,8 +3174,12 @@ C.ugFixed252=(b,team,sh,start,seed,seq,trace=false,proof=null)=>{
   const path=ugPath252(b,sh?.ugLimit??721,start,seed,seq);
   if(!path||!C.canEngUg(b,team))return null;
   const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq,path,owned689:!!(proof&&sh?.ugActors689),trace:trace?[]:null});
-  if(proof&&!trace)proof.mask=meta.sameOrders689||1;
-  return {floor,...(trace?{trace:meta.trace}:{}),reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
+  const xpWindow=meta.growthProof?.map(p=>({
+    u:p.u,l:p.l,i:p.i,r:p.r,s:p.s,startX:p.startX,
+    lo:Math.max(0,Math.ceil(p.lo)),hi:Number.isFinite(p.hi)?Math.floor(p.hi):null
+  }));
+  if(proof&&!trace){proof.mask=meta.sameOrders689||1;if(xpWindow)proof.xpWindow=xpWindow;}
+  return {floor,...(trace?{trace:meta.trace}:{}),...(xpWindow?{xpWindow}:{}),reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
 };
 C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{
   if(C.canEngUg(b,team))return engUgDepth(b,team,sh,start,samples||metaOut?n:Math.min(n,64),seed,samples,metaOut);

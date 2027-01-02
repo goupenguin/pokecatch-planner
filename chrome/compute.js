@@ -2447,12 +2447,59 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   const plan=route.filter((row,i)=>!row.wave&&row.b&&row.team.length&&(!day226||i<day226.exec.length));
   if(fixedComplete){
     search.checkedXp689=[];
-    for(const m of fixedSh.ugActors689.keys()){
-      if(m.l<100)search.checkedXp689.push([m.u,m.l,m.i,m.r,!!m.s]);
+    search.checkedXpValue689={};
+    for(const row of route){
+      for(const p of row.fixed252?.xpWindow||[]){
+        search.checkedXp689.push([p.u,p.l,p.i,p.r,!!p.s]);
+      }
     }
+    // Keep the complete local candidate set for conservative cache
+    // invalidation. Candidates without an exact fixed-route proof are safe
+    // to reuse only when their XP is unchanged from this completed search.
+    for(const m of fixedSh.ugActors689.keys()){
+      if(m.l<100){
+        const uid=String(m.u);
+        if(!search.checkedXp689.some(row=>String(row[0])===uid))
+          search.checkedXp689.push([m.u,m.l,m.i,m.r,!!m.s]);
+      }
+    }
+    search.checkedXp689.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  }
+  // Each exact fixed row carries the integer XP interval that preserves its
+  // level-transition encounters. Intersect intervals when a member appears
+  // in more than one departure. A missing proof intentionally rejects reuse.
+  let xpWindows689;
+  if(fixedComplete){
+    const windows=new Map();
+    for(const row of route){
+      for(const p of row.fixed252?.xpWindow||[]){
+        const key=String(p.u),old=windows.get(key);
+        const next={u:p.u,l:p.l,i:p.i,r:p.r||0,s:!!p.s,lo:Number.isFinite(p.lo)?p.lo:0,hi:p.hi==null?Infinity:Number.isFinite(p.hi)?p.hi:-1};
+        if(!old)windows.set(key,next);
+        else if(old.l===next.l&&old.i===next.i&&old.r===next.r&&old.s===next.s){
+          old.lo=Math.max(old.lo,next.lo);old.hi=Math.min(old.hi,next.hi);
+        }else old.hi=-1;
+      }
+    }
+    // Check only members in the selected fixed departures. Any selected
+    // growth actor without a proof gets an impossible interval, forcing a
+    // fresh calculation instead of silently trusting a partial receipt.
+    // Only departures with a concrete fixed replay can reuse the XP proof.
+    // Conditional/statistical rows may share the same day plan but have no
+    // fixed route receipt, so their members must not make the whole plan stale.
+    const selected=new Set(route.filter(row=>row.fixed252).flatMap(row=>row.team||[]).map(String));
+    for(const uid of selected){
+      const m=roster.byUid.get(String(uid));
+      if(m&&m.l<100)search.checkedXpValue689[String(uid)]=Math.floor(+m.x||0);
+      if(m&&m.l<100&&!windows.has(String(uid))){
+        windows.set(String(uid),{u:m.u,l:m.l,i:m.i,r:m.r||0,s:!!m.s,lo:1,hi:0});
+        search.checkedXp689.push([m.u,m.l,m.i,m.r,!!m.s]);
+      }
+    }
+    xpWindows689=[...windows.values()].sort((a,b)=>String(a.u).localeCompare(String(b.u)));
   }
   const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));
-  return {goal,totals,search,...(gem745?{gem745}:{}),checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{day226,order224,count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
+  return {goal,totals,search,...(gem745?{gem745}:{}),checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{day226,order224,count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true,xpWindows689}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
 }
 // Exact dependencies avoid hash collisions. XP, battle counts and HP do not
 // affect the simulated team stats; dropping them prevents unnecessary reruns.

@@ -1,0 +1,85 @@
+Audit worktree: C:\Temp\pcp-audit-663
+Tests restored from fd507c5f and run against extracted 6.6.3 package
+`n=== node tests/plan646-ug-reuse.test.cjs ===
+cold 566.52 ms 60 shortlists
+same 0.55 ms median 0 shortlists
+money 0.48 ms median 0 shortlists
+xp 0.55 ms median 0 shortlists
+sugar 0.47 ms median 0 shortlists
+eight idle XP changes 0 shortlists 5.33 ms
+node:assert:152
+  throw new AssertionError(obj);
+  ^
+System.Management.Automation.RemoteException
+AssertionError [ERR_ASSERTION]: fixed worker key must include member XP
+    at Object.<anonymous> (C:\Temp\pcp-audit-663\tests\plan646-ug-reuse.test.cjs:112:8)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'ugday|route|fixed252|xp646:cr6hol12vah4l|ug762:1m16d2zhu198u|ycije67cm0sl',
+  expected: 'ugday|route|fixed252|xp646:cr6hol12vah4l|ug762:1m16d2zhu198u|ycije67cm0sl',
+  operator: 'notStrictEqual',
+  diff: 'simple'
+}
+System.Management.Automation.RemoteException
+Node.js v24.22.1
+EXIT=1
+`n=== node tests/plan665-ug-comparison.test.cjs ===
+PASS 12 maps × 6 starts × 128 runs, locked starts, previous HP, wipe, stale roster, elapsed ms 1817
+node:assert:152
+  throw new AssertionError(obj);
+  ^
+System.Management.Automation.RemoteException
+AssertionError [ERR_ASSERTION]: Missing expected exception.
+    at Object.<anonymous> (C:\Temp\pcp-audit-663\tests\plan665-ug-comparison.test.cjs:138:12)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: undefined,
+  expected: /更新地下计划/,
+  operator: 'throws',
+  diff: 'simple'
+}
+System.Management.Automation.RemoteException
+Node.js v24.22.1
+EXIT=1
+`n=== node tests/plan673-ug-index.test.cjs ===
+12 collapsed views, member reads: 0
+node:assert:152
+  throw new AssertionError(obj);
+  ^
+System.Management.Automation.RemoteException
+AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+System.Management.Automation.RemoteException
+'xp646:izder8zsx8xv'
+    at Object.<anonymous> (C:\Temp\pcp-audit-663\tests\plan673-ug-index.test.cjs:79:8)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'xp646:izder8zsx8xv',
+  expected: 'xp646:izder8zsx8xv',
+  operator: 'notStrictEqual',
+  diff: 'simple'
+}
+System.Management.Automation.RemoteException
+Node.js v24.22.1
+EXIT=1
+Candidate 3 (2027-01-02 BJT): proof-backed XP windows added. PASS node --check calc/compute/core and targeted underground, friend, watchdog, depth, tower tests. Inside-window XP reused with zero shortlist calls; outside-window XP invalidated and recalculated. Release package not rebuilt yet; real account/device/UI/download readback not tested.

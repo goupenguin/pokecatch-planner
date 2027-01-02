@@ -2099,20 +2099,42 @@ function ugRoster(snap,day=ugDate()){
     return growth646;
   }
   function freshXp646(result){
-    if(!result?.fixedPlan252&&!result?.ugXp646||result?.ugXp646===fixedStamp646())return true;
-    // Only a complete route worker records every actor whose XP could alter
-    // its decision. Older entries, changed rosters and partial runs stay strict.
-    const checked=result?.search?.checkedXp689;
-    return !!(result?.fixedPlan252&&!result.over&&!result.budgetLimited&&result.ugSig===stamp()&&
-      Array.isArray(checked)&&checked.every(row=>{
-        // Current fixed-route receipts carry the battle-input identity as
-        // [uid, level, species, rank, shiny]. Older two-field receipts cannot
-        // prove that a member still refers to the same combatant, so they are
-        // deliberately rejected and recalculated once.
+    if(!result?.fixedPlan252&&!result?.ugXp646)return true;
+    // A fixed route may survive fractional XP changes only when the exact
+    // replay proof covers every growth actor and the new XP stays inside the
+    // recorded interval that preserves all level-up encounters.
+    const windows=result?.fixedPlan252?.xpWindows689;
+    if(result?.fixedPlan252&&Array.isArray(windows)&&Array.isArray(result?.search?.checkedXp689)){
+      const byUid=new Map(windows.map(row=>[String(row?.u),row]));
+      const baseline=result.search.checkedXpValue689;
+      const safe=result.search.checkedXp689.every(row=>{
         if(!Array.isArray(row)||row.length!==5)return false;
-        const m=members().get(String(row[0]));
-        return m&&m.l===row[1]&&m.i===row[2]&&m.r===row[3]&&!!m.s===!!row[4];
-      }));
+        const m=members().get(String(row[0])),w=byUid.get(String(row[0]));
+        const xp=Math.floor(+m?.x||0);
+        if(!m||!(m.l===row[1]&&m.i===row[2]&&m.r===row[3]&&!!m.s===!!row[4]))return false;
+        // Candidates that were only screened, rather than assigned to a
+        // fixed departure, do not affect the cached route's receipt.
+        if(!w)return true;
+        const hasWindow=!!w&&w.l===row[1]&&w.i===row[2]&&w.r===row[3]&&!!w.s===!!row[4]&&
+          Number.isFinite(w.lo)&&(w.hi==null||Number.isFinite(w.hi)||w.hi===Infinity)&&
+          w.lo<=(w.hi==null?Infinity:w.hi);
+        if(hasWindow)return xp>=w.lo&&(w.hi==null||xp<=w.hi);
+        // A candidate that was simulated without a complete interval proof
+        // may be reused only at its exact recorded XP. Missing baselines from
+        // older entries deliberately fail closed and trigger one recalculation.
+        return !!baseline&&Object.prototype.hasOwnProperty.call(baseline,String(row[0]))&&
+          xp===Math.floor(+baseline[String(row[0])]||0);
+      });
+      if(safe)return true;
+    }
+    // Statistical plans and fixed plans with no growth actors still use the
+    // compact level/species stamp. A fixed plan with actors but no proof is
+    // deliberately rejected once, so old unsafe cache entries cannot pass.
+    if(result?.ugXp646===fixedStamp646()&&!result?.fixedPlan252)return true;
+    // Older fixed-route entries have no interval proof and are rejected once
+    // instead of being trusted on an XP-only change.
+    if(result?.fixedPlan252)return false;
+    return result?.ugXp646===fixedStamp646();
   }
   // A previous route can remain visible through ordinary growth. Only the
   // exact stamp and XP checks below can authorize a lineup or departure.
