@@ -98,25 +98,39 @@ def main():
     if ns.command == "import-requests":
         source = ROOT / "REQUESTS.md"
         text = source.read_text(encoding="utf-8-sig", errors="replace")
+        # A malformed export can contain literal question marks. Prefer the
+        # clean origin blob when available so the database never records a
+        # damaged copy of the request ledger.
+        if text.count("?") > 10:
+            try:
+                import subprocess
+                text = subprocess.check_output(["git", "show", "origin/main:REQUESTS.md"], cwd=ROOT).decode("utf-8-sig")
+            except Exception:
+                pass
+        row_re = re.compile(r"^\s*(?:\*\*)?((?:[A-Z][A-Z0-9-]{2,})(?:\s*/\s*[A-Z][A-Z0-9-]{2,})*)")
+        parsed = {}
+        for line_no, line in enumerate(text.splitlines(), 1):
+            m = row_re.match(line)
+            if not m: continue
+            ids = [x.strip() for x in m.group(1).split("/") if x.strip() and not x.strip().startswith("QA")]
+            if not ids: continue
+            rest = line[m.end():].strip(" *???|/:")
+            priority = "P0" if re.search(r"\bP0(?:/P1)?\b", line) else "P1" if re.search(r"\bP1\b", line) else "P2" if re.search(r"\bP2\b", line) else "P3"
+            title = rest[:180] or ids[0]
+            acceptance = line.strip()[:1200]
+            for ident in ids: parsed.setdefault(ident, (title, priority, acceptance, line_no))
+        # Remove rows imported from an earlier malformed parser while keeping
+        # explicitly maintained requirements and their history.
+        if parsed:
+            placeholders=",".join("?" for _ in parsed)
+            c.execute(f"DELETE FROM requirements WHERE status='imported' AND id NOT IN ({placeholders})", tuple(parsed))
         imported = 0
-        # Historical rows use several separators and some old exports contain
-        # mojibake. Stable IDs have an uppercase prefix and at least one digit.
-        token_re = re.compile(r"(?<![A-Z0-9])([A-Z]{2,}[A-Z0-9-]*\d[A-Z0-9-]*)(?![A-Z0-9])")
-        for line in text.splitlines():
-            for match in token_re.finditer(line):
-                ident = match.group(1)
-                if ident in {"PASS", "FAIL", "PLAYWRIGHT", "P0", "P1", "P2", "P3"}: continue
-                rest = line[match.end():].strip(" *???|/:")
-                if len(rest) < 3: rest = line[:180]
-                priority = "P0" if re.search(r"\bP0(?:/P1)?\b", line) else "P1" if re.search(r"\bP1\b", line) else "P2" if re.search(r"\bP2\b", line) else "P3"
-                title = re.split(r"(?:\s+P[0-3](?:/P[0-3])?\b|\s+?|\s+?|\s+?)", rest, maxsplit=1)[0].strip(" ???|/")[:180] or ident
-                row = c.execute("SELECT status,title FROM requirements WHERE id=?", (ident,)).fetchone()
-                if row:
-                    status = row[0]
-                    if row[1] and row[1] != "P1": title = row[1]
-                else: status = "imported"
-                add_requirement(c, ident, title, priority, "?? REQUESTS.md?????????????", status)
-                imported += 1
+        for ident, (title, priority, acceptance, line_no) in parsed.items():
+            row = c.execute("SELECT status,title FROM requirements WHERE id=?", (ident,)).fetchone()
+            status = row[0] if row else "imported"
+            if row and row[1] and row[1] not in {"P1", "P2", "P3"}: title = row[1]
+            add_requirement(c, ident, title, priority, acceptance, status)
+            imported += 1
         c.commit(); print(f"imported\t{imported}"); return
     if ns.command == "list":
         for row in c.execute("SELECT id,priority,status,title FROM requirements ORDER BY priority,id"): print("\t".join(map(str,row)))
