@@ -61,6 +61,29 @@ function compare(kind,base,after,o){
   const main=gates.slice().sort((a,b)=>b.impact-a.impact)[0];
   return {delta,gain,score:after.score-base.score,mean:after.mean,gate:main?.impact>0?main:gates[0]};
 }
+// Build the tower cost report only from complete fixed-seed team replays.
+// Independent single-member rows must never be combined with a per-sample max.
+function towerCostPlans642(res,job){
+  const planner=G.PCT?.costPlans642,samples=res?.samples635,base=res?.base?.values;
+  if(typeof planner!=='function'||!Array.isArray(base)||!base.length||!samples)return null;
+  const raw=Array.isArray(samples.routes640)?samples.routes640:
+    samples.routes640 instanceof Map?[...samples.routes640]:[];
+  const by=new Map((job?.snap?.mons||[]).map(m=>[String(m.u),m]));
+  const candidates=[];
+  for(const entry of raw){
+    const key=Array.isArray(entry)?entry[0]:null,values=Array.isArray(entry)?entry[1]:null;
+    if(typeof key!=='string'||!Array.isArray(values))continue;
+    let ids;try{ids=JSON.parse(key)}catch{continue}
+    if(!Array.isArray(ids)||![6,8,10].includes(ids.length)||values.length!==base.length)continue;
+    const members=ids.map(id=>by.get(String(id))).filter(Boolean);
+    candidates.push({teamSize:ids.length,members,ids,values});
+  }
+  if(!candidates.length)return null;
+  const record=Number.isFinite(+res.record)&&+res.record>0?+res.record:
+    Number.isFinite(+job?.target635)?+job.target635-10:Math.floor(res.base.mean);
+  const report=planner({baselineValues:base,target:[record+10,record+20],candidates,snap:job.snap,maxCandidates:96});
+  return report?.status==='ok'?report:null;
+}
 const upgraded=m=>({...m,l:100,r:5});
 const trainedEvent736=(m,snap)=>snap?.client640?G.PCF.promoted736(snap,upgraded(m)):upgraded(m);
 const trainable=m=>!m.pickType735&&((m.r||0)<5||m.l<100);
@@ -190,7 +213,7 @@ function used184(result,u,snap){
 }
 function towerRoute(job,deadline,progress,session){
   const res=job.route174;
-  return PCT.route640(res,(selected,u)=>{
+  const routed=PCT.route640(res,(selected,u)=>{
     const trained=new Set(selected);trained.add(u);
     const snap=PCT.trained736(job.snap,m=>trained.has(m.u),upgraded);
     Object.assign(snap,{autoSwitch:true,towerSwitchAt:null,lastTick:res.clock174});
@@ -202,6 +225,9 @@ function towerRoute(job,deadline,progress,session){
       return trial.floor;
     };
   },progress);
+  const cost=towerCostPlans642(routed,job);
+  if(cost)routed.costPlans642=cost;
+  return routed;
 }
 function calculate(job,deadline,progress=()=>{}){
   if(job.kind==='tower'&&job.route174)return towerRoute(job,deadline,progress);
@@ -347,6 +373,8 @@ function calculate(job,deadline,progress=()=>{}){
     const {next,rows:ranked}=outcome;
     if(job.goalFirst215&&ranked.length>1&&next.before<next.n&&ranked[0].hits<next.n&&Date.now()<deadline-1000)
       return towerRoute({...job,route174:outcome},deadline,progress,session);
+    const cost=towerCostPlans642(outcome,job);
+    if(cost)outcome.costPlans642=cost;
     return outcome;
   }
   rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
