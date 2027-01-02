@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.107",
-  "description": "修复宝可方块配队报错、人数不足和异色图鉴串行。适配 0.6.421 地下配队、至尊晶洞和百变怪位置变化。原生优化和存档确认优先，寄养和领回可中止。",
+  "version": "6.5.108",
+  "description": "修复地下首轮好友合排、换主题成本提示和同签名 worker 重启。保留宝可方块、异色图鉴、0.6.421 地下兼容与原生操作保护。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
