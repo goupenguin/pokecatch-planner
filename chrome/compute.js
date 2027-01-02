@@ -957,12 +957,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   // actor per immutable member and record the entire field, including losers.
   const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap),ugActors689:new Map()};
   let fixedChecks=0,fixedComplete=false;
-  function reward218(ev,floor,loot){
-      const g=loot?.geo;
-      let v=target(ev,floor);
-      if(g){if(goal==='mega')v=g[4];else if(goal==='direct')v=g[3];else if(goal==='legend')v=g[3]+.03*(g[2]+.06*(g[1]+.1*g[0]));else if(/^geode[0-4]$/.test(goal))v=g[+goal.at(-1)];else if(loot.totals252&&Object.hasOwn(loot.totals252,goal))v=loot.totals252[goal];}
-      return v;
-  }
+  const reward218=(ev,floor,loot)=>target(PCP.ugPricedLoot(loot,ev),floor);
   // Local object identity includes every stat, loan and growth input in this
   // immutable plan. No result survives the request or a changed departure.
   const memberIds=new Map();
@@ -2874,13 +2869,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     if(!row){
       const draw=PCP.ugPreview(snap,st,floor,turn,left);
       if(supply689&&!draw)return null;
-      let ev=expected689(floor,st);
-      if(draw){
-        // Composite shop prices still include expected item values.
-        const {geo,totals252:t}=draw;
-        ev={...ev,...t,geode0:geo[0],geode1:geo[1],geode2:geo[2],geode3:geo[3],geode4:geo[4],
-          value:ev.value+(t.money-ev.money)};
-      }
+      const ev=PCP.ugPricedLoot(draw,draw?.totals252&&Number.isFinite(draw.itemValue)?null:expected689(floor,st));
       known689.set(key,row={ev,draw,tiers:[]});
     }
     const result=row.tiers[bonus]??={value:PCP.ugLendPayout440(goal,row.ev,floor,bonus),loot:PCP.ugLendTotals689(row.ev,bonus)};
@@ -3881,17 +3870,8 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
           offset++;
         }
         const goal=PCP.ugGoal(snap);
-        linkLoot499(snap,route,(r,loot)=>{
-          const ev=Cc.ugLootEV(r.floor,r.start,snap.under),g=loot?.geo;
-          if(g){
-            if(goal==='mega')return g[4];
-            if(goal==='direct')return g[3];
-            if(goal==='legend')return g[3]+.03*(g[2]+.06*(g[1]+.1*g[0]));
-            if(/^geode[0-4]$/.test(goal))return g[+goal.at(-1)];
-            if(loot.totals252&&Object.hasOwn(loot.totals252,goal))return loot.totals252[goal];
-          }
-          return PCP.ugPayout161(goal,ev,r.floor);
-        });
+        linkLoot499(snap,route,(r,loot)=>PCP.ugPayout161(goal,
+          PCP.ugPricedLoot(loot,Cc.ugLootEV(r.floor,r.start,snap.under)),r.floor));
         return {...joint,route,plan:route.filter(r=>!r.wave&&r.b&&r.team?.length),runs,perDay};
       }
       return {...joint,runs,perDay}

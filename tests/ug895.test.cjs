@@ -104,3 +104,36 @@ const ids=baseline(real),actors=[...snap.mons,loan],value=team=>{
 };
 assert(value(ids)>=value(saved));
 console.log('PASS',checks,'controlled checks and real replay',value(saved),value(ids));
+
+// The planner and the friend picker must quote the same fixed expedition.
+{
+  const s={seed:{id:'test-value',since:12},story:{chapter:100,unlocked:101,badges:['Maître Kalos']},
+   travelTo:['kanto','johto','hoenn','sinnoh','unova','kalos'],dexShiny:[],eventTeams:{},ugGoal:'value',ugStart:150,localUnder689:true,client640:true,client641:true,
+   under:{day:PCP.ugDate(),sent:7,seq:123,seqKnown252:true,rules640:true,extra:0,used:{},best:392,slots:[],regionBlocked:[],next:['ossuary']},
+   mons:[445,149,373].map((i,j)=>({u:'m'+j,i,l:100,r:5,s:0,w:'box',x:0}))};
+  const r=PCJ.run({k:'ugday',fixed252:true,routeOnly:true},s,'test');
+  const row=r.route[0],job={k:'ugPicker',bay:0,b:row.b,start:row.start,locked:[],fixed252:true,offset252:0,turns689:1,
+   lend440:{auto472:true,joint535:true,base:row.team,slot:-1,offers:[{i:25,u:'lend440-w',l:1,r:0,s:0,bonus:0,borrowed:true}],rebalance689:[]}};
+  const p=PCJ.run(job,s,'test');
+  const solo=p.compared514.before,drop=row.fixed252.loot;
+  assert(!r.over&&!r.budgetLimited&&row.conditional252);
+  assert.deepEqual(solo.fixed252.loot,drop);
+  assert.equal(solo.floor,row.floor);
+  assert.equal(row.value,solo.value,'identical itinerary and loot, same price');
+  assert.equal(row.value,drop.totals252.money+drop.itemValue);
+  assert.equal(row.conditional252.value,solo.loot.value);
+  for(const bonus of [0,3,6,10,15]){
+    const adjusted=PCP.ugLendTotals689(PCP.ugPricedLoot(drop),bonus);
+    assert.equal(adjusted.value,row.value*(1+bonus/100));
+    assert.equal(adjusted.fossil,drop.totals252.fossil);
+    assert.equal(adjusted.geodes,drop.geo.reduce((x,y)=>x+y));
+  }
+  // Decreasing and increasing the endpoint exercise both prefix reuse and extension.
+  for(const end of [149,150,174,199,250,319,232,404,199]){
+    const view=PCP.ugPreview(s,150,end);
+    assert(Number.isInteger(view.itemValue)&&view.itemValue>=0);
+    if(end===149)assert.equal(view.itemValue,0);
+    if(end===199&&row.floor===199)assert.deepEqual(view,drop);
+  }
+  console.log('PASS matched fixed value',row.start,row.floor,row.value,'including item sales',drop.itemValue);
+}

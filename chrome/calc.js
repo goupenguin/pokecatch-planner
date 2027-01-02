@@ -1007,11 +1007,10 @@ function costX(g,nO,o,x,lq){const n=lq.length;let i=0;if(x<=lq[0])i=0;else if(x>
 
 // P-22: O(1) 闭式分段求值；可计价道具按游戏源码 SELL.RATE=0.25 与 SELL.VALUE 折算售价（避免用买价高估 4 倍）。
 const UG_EV_BANDS=[1,25,50,75,100,150,200,250];
-const UG_EV_TABLE=(()=>{
-  const money=[150,300,450,600,800,1000,1000,1000],fight=[100,150,200,250,300,350,350,350],shards=[1,1,1,1,2,2,2,2],guard=[1,1,1,1,2,3,3,3];
+let ugEvTable;
+function buildUgEvTable(){
+  const {money,fight,shards,guard,sellPrices}=G.PCP.ugDropRates;
   const entries=[['money',[800,765,730,709.5,653,617,617],0],['shards',[20,20,20,20,20,20,20],0],['rare',[2,2,6,6,12,12,12],1],['exp',[30,15,5,0,0,0,0],1],['exp',[0,15,15,10,5,0,0],1],['exp',[0,0,10,15,15,15,15],1],['exp',[0,0,0,0,10,15,15],1],['evo',[3,3,1.5,1.5,.5,.5,.5],1],['evo',[0,2,2,2,.7,.7,.7],1],['evo',[0,0,.25,.75,1,1,1],1],['evo',[0,.3,1.4,2.6,3,3,3],1],['berry',[8,8,8,4,4,2,2],1],['berry',[0,5,10,10,20,20,20],1],['berry',[0,0,0,.75,3,4.5,4.5],1],['geode0',[3.2,2.8,2,2,1,1,1],1],['geode1',[.6,2,2.8,3.2,2.8,2.8,2.8],1],['geode2',[0,0,1,1.6,2.8,3.4,3.4],1],['geode3',[0,0,0,0,.9,2.4,2.4],1],['geode4',[0,0,0,0,0,.1,.3],1],['fossil',[0,0,0,2,3,4,4],1],['plate',[0,.15,.6,.6,1.2,1.2,1.2],1]];
-  // 游戏源码 SELL.RATE=0.25：商店价×0.25；rare-candy=20000×0.25=5000，berry(cheri/pinap/lansat)=均5000/3，berry2=12000×0.25=3000，starf=40000×0.25=10000。地下化石在结算时直接复活，不能按背包里的化石道具折现。
-  const sellPrices=[0,0,5000,300,1800,12000,24000,25000,25000,125000,125000,5000/3,3000,10000,0,0,0,0,0,0,0];
   const keys=['money','shards','rare','exp','geode0','geode1','geode2','geode3','geode4','fossil','plate','berry','evo'];
   const norm=[],normNoPlate=[],normNoMega=[],normNoBoth=[],grd=[],grdNoPlate=[],grdNoMega=[],grdNoBoth=[];
   const buildVec=(b,isG,noPlate,noMega)=>{
@@ -1057,7 +1056,7 @@ const UG_EV_TABLE=(()=>{
     return cached;
   }
   return {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys,modern};
-})();
+}
 // Only the immutable public table can share these rates. Ordinary callers
 // get a fresh object; account-specific draws and bonuses are never stored.
 let rateBook689;
@@ -1067,9 +1066,10 @@ C.ugLootEV=function expectedLoot(floorReached,start=1,opts=null,shared=false){
     if(rateBook689?.start!==start||rateBook689.flags!==flags)rateBook689={start,flags,rows:[]};
     return rateBook689.rows[floorReached]??=Object.freeze(expectedLoot(floorReached,start,opts));
   }
-  const {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys}=UG_EV_TABLE;
+  const table=ugEvTable??=buildUgEvTable();
+  const {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys}=table;
   const noP=opts?.plateOpen===false,noM=opts?.megaReady===false;
-  const rates=opts?.rules640?UG_EV_TABLE.modern(opts):null;
+  const rates=opts?.rules640?table.modern(opts):null;
   const nTbl=rates?rates[0]:(noP&&noM?normNoBoth:noP?normNoPlate:noM?normNoMega:norm);
   const gTbl=rates?rates[1]:(noP&&noM?grdNoBoth:noP?grdNoPlate:noM?grdNoMega:grd);
   const out={money:0,shards:0,rare:0,exp:0,geode0:0,geode1:0,geode2:0,geode3:0,geode4:0,fossil:0,plate:0,berry:0,evo:0};

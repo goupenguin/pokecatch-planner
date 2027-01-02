@@ -1483,7 +1483,7 @@ const ugGoals=Object.freeze({legend:'传说宝石',direct:'仅算直掉的传说
 const ugVisibleGoals570=Object.freeze({
   legend:'🟠 橙色晶洞（传说宝石）',
   mega:'💎 至尊晶洞',
-  value:'💰 综合折钱（全道具折钱）',
+  value:'💰 金币和道具售价',
   money:'🪙 金币',
   plate:'🪨 阿尔宙斯石板',
   depth:'🧗 单洞冲层'
@@ -1781,6 +1781,16 @@ function ugLendTotals689(ev,bonus){
   loot.legend=ev.geode3||0;loot.mega=ev.geode4||0;
   loot.value=ugLendPayout440('value',ev,0,bonus)||0;
   return loot;
+}
+// Fixed and statistical plans have the same units. Sellable items are
+// valued at the client shop's resale price, never its purchase price.
+// Earlier clients put different berries in one bucket (average price).
+function ugPricedLoot(draw,expected){
+  if(!draw?.geo)return expected;
+  const g=draw.geo,t=draw.totals252||expected;
+  return {money:t.money,shards:t.shards,rare:t.rare,exp:t.exp,evo:t.evo,berry:t.berry,
+    fossil:t.fossil,plate:t.plate,geode0:g[0],geode1:g[1],geode2:g[2],geode3:g[3],geode4:g[4],
+    value:Number.isFinite(draw.itemValue)?t.money+draw.itemValue:expected?.value};
 }
 function ugPayout161(goal,ev,floor){
   if(goal==='legend')return ev.geode3+.03*(ev.geode2+.06*(ev.geode1+.10*ev.geode0));
@@ -7136,7 +7146,13 @@ function ugGate640(travel,unlocked){
   return (j||s?1:0)|(j||h||s?2:0)|(s?4:0);
 }
 const ugPreviewMemo252=new Map(),ugPreviewPaths252=new Map(),ugWeights252Memo=new Map();let ugPreviewOwner252=null;
-const ugMoney252=[150,300,450,600,800,1000,1000,1000],ugFight252=[100,150,200,250,300,350,350,350],ugShards252=[1,1,1,1,2,2,2,2],ugGuard252=[1,1,1,1,2,3,3,3];
+// Keep one table for projected rolls and expected rewards. Underground
+// fossils hatch directly. Geodes, plates and shards have no shop price.
+const ugMoney252=Object.freeze([150,300,450,600,800,1000,1000,1000]),ugFight252=Object.freeze([100,150,200,250,300,350,350,350]);
+const ugShards252=Object.freeze([1,1,1,1,2,2,2,2]),ugGuard252=Object.freeze([1,1,1,1,2,3,3,3]);
+const ugSellPrices=Object.freeze([0,0,5000,300,1800,12000,24000,25000,25000,125000,125000,5000/3,3000,10000,0,0,0,0,0,0,0]);
+G.PCP.ugDropRates=Object.freeze({money:ugMoney252,fight:ugFight252,shards:ugShards252,guard:ugGuard252,sellPrices:ugSellPrices});
+G.PCP.ugPricedLoot=ugPricedLoot;
 function ugLootGrid252(mask,open,modern=false,mega=true){
   const key=mask+(open?8:0)+(modern?16:0)+(mega?32:0);
   if(ugWeights252Memo.has(key))return ugWeights252Memo.get(key);
@@ -7177,8 +7193,8 @@ function ugPreview(s,start,last,offset=0,plateRemaining){
   if(cached)return {...cached,geo:cached.geo.slice(),rare:cached.rare.map(x=>x.slice()),totals252:{...cached.totals252}};
   let R;
   const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1);
-  const totals=[0,0,0,0,0,0,0,0],geo=[0,0,0,0,0],rare=[];
-  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug252-r3:'+seq+':'+start+':'+Number(!!open)+':'+knownPlates+':'+poolKey);
+  const totals=[0,0,0,0,0,0,0,0,0],geo=[0,0,0,0,0],rare=[];
+  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug252-r4:'+seq+':'+start+':'+Number(!!open)+':'+knownPlates+':'+poolKey);
   let remaining=knownPlates;
   const prior=ugPreviewPaths252.get(key)||forecast100.get(key),grid=ugLootGrid252(gate,open,modern,mega);
   let from=start;
@@ -7189,13 +7205,13 @@ function ugPreview(s,start,last,offset=0,plateRemaining){
     for(const ev of prior[1]){
       if(ev[0]>end)break;
       events.push(ev);
-      for(let j=0;j<8;j++)totals[j]+=ev[j+1];if(remaining!=null)remaining=Math.max(0,remaining-ev[2]);
-      for(let i=9;i<ev.length;i++){geo[ev[i]]++;if(ev[i]>=3)rare.push([ev[0],ev[i]])}
+      for(let j=0;j<totals.length;j++)totals[j]+=ev[j+1];if(remaining!=null)remaining=Math.max(0,remaining-ev[2]);
+      for(let i=1+totals.length;i<ev.length;i++){geo[ev[i]]++;if(ev[i]>=3)rare.push([ev[0],ev[i]])}
     }
   }
   for(let f=from;f<=end;f++){
     forecast100.stats.floors++;
-    const event=[f,0,0,0,0,0,0,0,0];
+    const event=[f,0,0,0,0,0,0,0,0,0];
     const band=modern&&f>=250?7:f>=200?6:f>=150?5:f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;
     let k=0;R??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);const tag=seq+':'+f,roll=()=>R('under',tag,k++);
     for(let guard=0;guard<=(f%10===0?1:0);guard++){
@@ -7214,16 +7230,17 @@ function ugPreview(s,start,last,offset=0,plateRemaining){
           if(index>=7&&index<=10)event[6]++;
           if(index>=11&&index<=13)event[7]++;
           if(index===19)event[8]++;
+          event[9]+=ugSellPrices[index];
           if(index>=2&&index<=13||index===19)roll();
           if(index>=14&&index<=18){event.push(index-14);geo[index-14]++;if(index>=17)rare.push([f,index-14])}
           if(index===20&&(remaining==null||remaining>0)){event[2]++;if(remaining!=null)remaining--;roll();roll()}
         }
       }
     }
-    for(let j=0;j<8;j++)totals[j]+=event[j+1];events.push(event);
+    for(let j=0;j<totals.length;j++)totals[j]+=event[j+1];events.push(event);
   }
   if(end>=from){const row=[end,events];if(ugPreviewPaths252.size>=64)ugPreviewPaths252.delete(ugPreviewPaths252.keys().next().value);ugPreviewPaths252.set(key,row);forecast100.put(key,row);}
-  const out={seq,geo,rare,candy:totals[0],plateRolls:totals[1],plateOpen:open,totals252:{rare:totals[0],plate:totals[1],money:totals[2],shards:totals[3],exp:totals[4],evo:totals[5],berry:totals[6],fossil:totals[7]}};
+  const out={seq,geo,rare,itemValue:totals[8],candy:totals[0],plateRolls:totals[1],plateOpen:open,totals252:{rare:totals[0],plate:totals[1],money:totals[2],shards:totals[3],exp:totals[4],evo:totals[5],berry:totals[6],fossil:totals[7]}};
   if(ugPreviewMemo252.size>=160)ugPreviewMemo252.delete(ugPreviewMemo252.keys().next().value);
   ugPreviewMemo252.set(memoKey,out);
   return {...out,geo:geo.slice(),rare:rare.map(x=>x.slice()),totals252:{...out.totals252}};
