@@ -30,7 +30,26 @@ async function run(browser,mode){
     await page.addScriptTag({content:code});
   }
   await page.waitForFunction(()=>window.guard893?.tabOwner.tick()&&document.querySelector('[data-pcp-pen-ditto678]'));
-  const result=await page.evaluate(async mode=>{
+  // Keep the second native tile out of view until the next trusted gesture.
+  // This models a delayed game redraw between two acknowledged withdrawals.
+  const gesture=mode.replace(/^take-/,'');
+  if(['key','pause','touch'].includes(gesture))await page.evaluate(()=>{
+    const pending=()=>document.querySelector('#pen-res [data-take="second"]');
+    const hide=()=>pending()?.remove();
+    if(!pending())throw Error('second tile missing before delay');
+    hide();
+    const obs=new MutationObserver(hide);
+    obs.observe(document.getElementById('screen-pension'),{subtree:true,childList:true});
+    const seen=e=>{
+      if(!e.isTrusted)return;
+      log893.gesture=e.type;
+      obs.disconnect();
+      client633.Screens.pension.render();
+    };
+    document.addEventListener('pointerdown',seen,{once:true,capture:true});
+    document.addEventListener('keydown',seen,{once:true,capture:true});
+  });
+  const operation=page.evaluate(async mode=>{
     const api=guard893,s=PCP.slim(saved633(),{client640:true,client641:true});
     const m=s.mons.filter(x=>x.w==='pension').map(x=>({u:String(x.u),i:x.i,s:+!!x.s}));
     const day=PCP.ugDate(),owner=PCP.ugOwner(s);
@@ -63,7 +82,17 @@ async function run(browser,mode){
     if(hold)api.autoFree('set-team',hold);
     return {mode,active,stillHeld,result,log:log893,actual:saved633().pension.mons.map(x=>x.mon.uid)};
   },mode);
-  const ok=mode.endsWith('-ok'),put=mode.startsWith('put'),partial=/interrupt|leave|superseded/.test(mode);
+  if(['key','pause','touch'].includes(gesture)){
+    await page.waitForFunction(()=>log893.take>=1,null,{timeout:2600});
+    assert.equal(await page.evaluate(()=>guard893.active()),'pension','gesture arrives while waiting for the second tile');
+    if(gesture==='key')await page.keyboard.press('Shift');
+    else if(gesture==='pause')await page.locator('[data-pcp=pause]').tap();
+    else await page.touchscreen.tap(3,450);
+    if(gesture==='pause')assert.equal(await page.evaluate(()=>localStorage.getItem('pcpPaused')),'1');
+    assert.equal(await page.evaluate(()=>log893.gesture),gesture==='key'?'keydown':'pointerdown');
+  }
+  const result=await operation;
+  const ok=mode.endsWith('-ok'),put=mode.startsWith('put'),partial=/interrupt|leave|superseded|key|pause|touch/.test(mode);
   console.log('OBS',mode,JSON.stringify(result));
   assert.equal(result.log.start,0);
   assert.equal(result.result.ok,ok);
@@ -78,7 +107,7 @@ async function run(browser,mode){
 (async()=>{
  const b=await pw[process.env.ENGINE407||'chromium'].launch({headless:true}),failed=[];
  try{
-  for(const mode of ['put-busy','take-busy','take-interrupt','take-leave','put-lost','take-lost','put-offline','take-offline','put-wild','take-wild','put-modal','take-modal','take-superseded','put-ok','take-ok']){
+  for(const mode of process.argv.length>2?process.argv.slice(2):['take-key','take-touch','take-pause','put-busy','take-busy','take-interrupt','take-leave','put-lost','take-lost','put-offline','take-offline','put-wild','take-wild','put-modal','take-modal','take-superseded','put-ok','take-ok']){
     try{await run(b,mode)}catch(e){console.error('FAIL',mode,e);failed.push(mode)}
   }
   assert.deepEqual(failed,[]);
