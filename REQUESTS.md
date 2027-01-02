@@ -1,4 +1,6 @@
-UG-CACHE-RESERVE-20270102｜P0｜地下固定路线缓存必须把已模拟候补的 XP 变化纳入失效判断，不能因候补只差 1 点经验就继续复用会改变推荐顺序的旧路线｜修复中，`chrome/compute.js` 保存候补基线和证明，`chrome/core.js` 对无证明或越界候补严格失效；`tests/plan646-ug-reuse.test.cjs` 已通过；6.6.3 独立审查的 39/52 层反例保留，真实存档复现和正式包重打待做。
+UG-P0-UI-20270102｜P0｜地下好友回退、四槽位派出、手动重排和中性点击保护需要页面级回归｜阶段 1 夹具已通过，证据 `QA-UG-P0-20270102.md`；真实账号、当前存档、实体安卓和线上回执仍未测，保留原需求状态。
+
+UG-CACHE-RESERVE-20270102｜P0｜地下固定路线缓存必须把已模拟候补的 XP 变化纳入失效判断，不能因候补只差 1 点经验就继续复用会改变推荐顺序的旧路线｜候选已验证，`chrome/compute.js` 保存候补基线和证明，`chrome/core.js` 对无证明或越界候补严格失效；72 只离线夹具复现 `43,48,39,46 → 52,45,39,49`，ZIP/XPI 直接回归和用户脚本压缩包代码检查通过；正式升版、真实存档和实体设备待做。
 
 DB-SSOT-CLEANUP-20270102｜P0｜修复需求库字段、来源行、证据路径和问号导出记录，保留原始行｜已完成，`python scripts/project-db.py audit --strict` 和 `node scripts/project-preflight.cjs --base HEAD --json` 通过；SQLite 记录见 `data/pokecatch-planner.sqlite`。
 ARCH-GOV-20270102｜P1｜标清 `chrome/` 生产入口和 `src/` 离线对照入口｜已完成，对照表见 `docs/architecture-audit-20270102.md`，后续生产验收必须覆盖 `chrome/`。
