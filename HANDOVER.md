@@ -2292,3 +2292,7 @@ Firefox Android identity 弹窗仍有兼容问题（Mozilla 1986765）。候选�
 
 6.6.1 已正式发布，提交 `f54a1034`，三端包已构建并通过验包和隐私门禁。对战塔成本卡与闲置预读已接入，固定样本保持 `guaranteed=false`。两轮核心各有 5 项因环境缺少 `playwright` 未启动。夜算和日间性能存在回退，真实账号、真实存档、实体安卓、真实同步端和正式签名未测。详见 [QA-REL6.6.1](QA-REL6.6.1.md) 与 [QA-TOWER-NEXT10](QA-TOWER-NEXT10.md)。
 
+## 2027-01-02 北京时间 · TOWER-UX-CONCLUSION · 对战塔结论卡补显
+
+分支 `side/TOWER-UX-MISSING-CONCLUSION`。在 `chrome/view140.js` 让 230/240 层成本卡始终可见，完整回放时默认展开 230 层并明确写“结论：练这 N 只”，缺回放时显示不可用原因。`node --check chrome/view140.js`、`tower-next10-cost` 和 `tower-cost-view` 通过。Playwright 三尺寸、真实账号、实体安卓和正式签名仍未测。详见 [QA-TOWER-UX-CONCLUSION](QA-TOWER-UX-CONCLUSION.md)。
+

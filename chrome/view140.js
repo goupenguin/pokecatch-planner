@@ -151,8 +151,17 @@ function towerCostPlans642(body,res,by){
   const report=res?.costPlans642||res?.costPlans||res?.towerCostPlans;
   const targets=Array.isArray(report?.targets)?report.targets:
     Array.isArray(report)?report:[];
-  if(!targets.length)return;
   const box=add(body,'','margin:8px 0 2px;padding:8px;border-radius:9px;background:#10243a;border:1px solid #31506e');
+  if(!targets.length){
+    const reason=report?.reason||'后台尚未完成 6 / 8 / 10 只完整队伍的固定种子回放';
+    add(box,'230 / 240 层最低培养成本','font-weight:800;color:#ffda88');
+    add(box,reason+'。当前单只试算不能替代整队结论，暂时不能据此承诺“练完谁就一定到 230 层”。',
+      'font-size:12px;color:#ffbd82');
+    if(report?.evidence==='fixed-seed-replay')
+      add(box,'保持页面静置后会由后台补算。结果出来后这里会直接列出 6、8、10 只方案、名单、成本和样本命中率。',
+        'font-size:12px;color:#b9cbe1');
+    return;
+  }
   const targetLabel=targets.map(t=>Number(t?.target??t?.floor)).filter(Number.isFinite).join(' / ')||'下一目标';
   add(box,targetLabel+' 层培养成本比较（固定种子样本）','font-weight:800;color:#ffda88');
   add(box,'按样本命中率、总成本、平均层数排序。样本不能保证实战必过。','font-size:12px;color:#b9cbe1');
@@ -176,10 +185,11 @@ function towerCostPlans642(body,res,by){
     }).filter(Boolean);
     return names.length?names.join('、'):'名单待同步';
   };
-  for(const target of targets){
+  for(const [targetIndex,target] of targets.entries()){
     const floor=Number(target?.target??target?.floor);
     const title=Number.isFinite(floor)?floor+' 层目标':'目标层待同步';
     const d=add(box,'','margin-top:6px','details');
+    d.open=targetIndex===0;
     add(d,title,'cursor:pointer;color:#9ed8ff;font-weight:750','summary');
     const solutions=target?.solutions||target?.plans||target;
     for(const size of [6,8,10]){
@@ -192,7 +202,7 @@ function towerCostPlans642(body,res,by){
       const sampleText=Number.isFinite(samples)?' · '+samples+' 趟样本':'';
       const meanText=Number.isFinite(mean)?' · 平均 '+fmt(mean)+' 层':'';
       const price=row.price||row.cost||row.trainingCost;
-      add(d,size+' 只：'+memberText(row)+' · 命中 '+hitText+sampleText+meanText+' · '+costText(price,row.costKnown),
+      add(d,'结论：练这 '+size+' 只（'+memberText(row)+'） · 命中 '+hitText+sampleText+meanText+' · '+costText(price,row.costKnown),
         'font-size:12px;color:'+(row.guaranteed===true?'#ffbd82':'#d2e1f3'));
     }
   }
