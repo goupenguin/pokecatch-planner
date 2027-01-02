@@ -463,3 +463,7 @@
 | UG909-6.6 | 地下好友首轮合排、碎片重抽次数与候选池、官方 07:00 重置 | chrome/game.js chrome/app.js chrome/calc.js chrome/cache.js | tests/ug909-friends.test.cjs tests/ug-reroll-plan.test.cjs tests/qa-scope848.test.cjs QA-UG909.md |
 | 6.6.0-QA | 地下优先候选、三端构建、核心回归缺失 playwright 的环境限制 | chrome/app.js chrome/calc.js chrome/legend-pace.js | QA-REL6.6.md |
 | REL6.6.1 | 对战塔成本规划正式包、三端 SHA、核心回归与未测项 | chrome/tower.js chrome/view140.js chrome/training140.js chrome/idle416.js | QA-REL6.6.1.md QA-TOWER-NEXT10.md |
+# 当前交接
+
+- [2027-01-02 上下文未完成审计](../unfinished-context-audit-20270102.md)
+
