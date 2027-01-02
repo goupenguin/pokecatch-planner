@@ -237,13 +237,12 @@ function style(){
     #screen-pension [data-pcp-slot600="pension-eta"]>div:first-child>div:first-child{gap:3px 8px!important}
     #screen-pension [data-pcp-slot600="pension-eta"]>div:first-child>div:first-child>b{display:block;font-size:15px;line-height:1.3;color:#ffe08a!important}
     #screen-pension [data-pcp-slot600="pension-eta"]>div:first-child>div:first-child>span{display:block;color:#c7d4e8;font-size:12px;line-height:1.4}
-    #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-actions678]{margin:7px 8px 0!important;padding:7px 0 0!important;border-top:1px solid #ffffff22!important;gap:6px!important}
-    #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-actions678]::before{content:"现在可以做";flex:1 0 100%;font-size:11px;font-weight:800;letter-spacing:.04em;color:#83f2d2}
-    #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-actions678] button{min-height:38px!important;padding:6px 9px!important;font-size:12px!important;line-height:1.3!important}
-    #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-actions678] button[data-pcp-pen-ditto678],#screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-actions678] button[data-pcp-pen-fill678]{flex:1 1 46%!important;font-size:12.5px!important;font-weight:750!important}
+    #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-actions678]{margin:8px 8px 0!important;padding:0!important;border:0!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important}
+    #screen-pension [data-pcp-pen-actions678] button{min-width:0;min-height:44px!important;padding:6px!important;font-size:12.5px!important;line-height:1.3!important;white-space:normal!important;overflow-wrap:anywhere}
+    #screen-pension [data-pcp-pen-actions678] button:not([data-pcp-pen-ditto678],[data-pcp-pen-fill678]){grid-column:1/-1}
+    #screen-pension [data-pcp-pen-actions678] button:disabled{border-color:transparent!important;background:#202b40!important;color:#a9b9d1!important}
     #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-pair730]{display:block;margin:8px 8px 0!important;padding:8px 10px!important;border-left:3px solid #6de1ba!important;border-radius:0 8px 8px 0!important;background:#1b3a3c!important;color:#e8fff8!important;font-size:13px!important;line-height:1.5!important}
-    #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-pair730]::before{content:"当前结论";display:block;margin-bottom:2px;font-size:11px;font-weight:800;color:#83f2d2}
-    #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-preview678],#screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-shiny-preview679]{display:block;margin:5px 8px 0!important;padding:6px 9px!important;border:1px solid #ffffff14;border-radius:7px!important;background:#1d283b!important;color:#c8d6eb!important;font-size:11px!important;line-height:1.45!important}
+    #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-preview678],#screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-shiny-preview679]{display:block;margin:5px 8px 0!important;padding:6px 9px!important;border:1px solid #ffffff14;border-radius:7px!important;background:#1d283b!important;color:#c8d6eb!important;font-size:12px!important;line-height:1.45!important}
     #screen-pension [data-pcp-slot600="pension-eta"]>[data-family-summary528]{display:block;margin:8px 8px 0!important;padding:7px 9px!important;border:1px solid #4e9d7c66;border-radius:8px;background:#18352f!important;color:#a7f3d0!important;font-size:12.5px!important;line-height:1.45!important}
     #screen-pension [data-pcp-slot600="pension-eta"]>[data-pen-family528]{display:block;margin:8px 8px 0!important;padding:7px 0 0!important;border-top:1px solid #ffffff1c;color:#dbe7f5!important;line-height:1.45!important}
     #screen-pension [data-pcp-slot600="pension-eta"]>[data-pen-family528]>b{display:block;margin-bottom:5px;color:#9ec5ff;font-size:12px;letter-spacing:.03em}
@@ -254,8 +253,6 @@ function style(){
     @media(max-width:480px){
       #screen-pension [data-pcp-slot600="pension-eta"]{margin:7px 8px 9px!important}
       #screen-pension [data-pcp-slot600="pension-eta"]>div:first-child{padding:8px 9px 6px}
-      #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-actions678] button{flex:1 1 100%!important}
-      #screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-actions678] button[data-pcp-pen-ditto678],#screen-pension [data-pcp-slot600="pension-eta"]>[data-pcp-pen-actions678] button[data-pcp-pen-fill678]{flex-basis:100%!important}
     }
     @media(max-width:480px){#pcp-pichu{font-size:12px;padding:6px 8px;gap:4px}#screen-pension #pcp-pichu{margin:8px 8px 0}
       #pcp-pichu .pp-icon{width:34px;height:34px}#pcp-pichu .pp-top{gap:9px}
@@ -900,8 +897,9 @@ function layerBlock730(s,m,pen){
     if(!s.wildGifts)return '任务待核';
     if(!s.wildGifts[gift]||id>479&&!s.wildGifts['rotom-tv'])return '任务未完成';
   }
-  // Audino waits for its own stone only in a mixed, post-league nursery.
-  if((id===531||id===75311)&&pen.some(other=>other!==m&&+other.i!==132)){
+  // The modern client tests every guest, including a second Ditto.
+  // Only support and laying slots were removed from this list.
+  if((id===531||id===75311)&&pen.some(other=>other!==m&&(s.pen734||+other.i!==132))){
     const stones=s.mega?.[m.s?'s':'g'];
     if(!stones?.audinite){
       if(!s.story||!PCP.kalosMegaOpen633)return '待核';
