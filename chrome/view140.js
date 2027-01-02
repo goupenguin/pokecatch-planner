@@ -153,9 +153,11 @@ function towerCostPlans642(body,res,by){
     Array.isArray(report)?report:[];
   if(!targets.length)return;
   const box=add(body,'','margin:8px 0 2px;padding:8px;border-radius:9px;background:#10243a;border:1px solid #31506e');
-  add(box,'230 / 240 层培养成本比较（固定种子样本）','font-weight:800;color:#ffda88');
+  const targetLabel=targets.map(t=>Number(t?.target??t?.floor)).filter(Number.isFinite).join(' / ')||'下一目标';
+  add(box,targetLabel+' 层培养成本比较（固定种子样本）','font-weight:800;color:#ffda88');
   add(box,'按样本命中率、总成本、平均层数排序。样本不能保证实战必过。','font-size:12px;color:#b9cbe1');
-  const costText=price=>{
+  const costText=(price,costKnown)=>{
+    if(costKnown===false)return '成本待同步';
     if(!price||typeof price!=='object')return '成本待同步';
     if(price.costKnown===false)return '成本待同步';
     try{const t=G.PCC?.candyText?.(price);if(t)return t}catch{}
@@ -190,7 +192,7 @@ function towerCostPlans642(body,res,by){
       const sampleText=Number.isFinite(samples)?' · '+samples+' 趟样本':'';
       const meanText=Number.isFinite(mean)?' · 平均 '+fmt(mean)+' 层':'';
       const price=row.price||row.cost||row.trainingCost;
-      add(d,size+' 只：'+memberText(row)+' · 命中 '+hitText+sampleText+meanText+' · '+costText(price),
+      add(d,size+' 只：'+memberText(row)+' · 命中 '+hitText+sampleText+meanText+' · '+costText(price,row.costKnown),
         'font-size:12px;color:'+(row.guaranteed===true?'#ffbd82':'#d2e1f3'));
     }
   }
