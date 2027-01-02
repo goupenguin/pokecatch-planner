@@ -144,12 +144,64 @@ function towerRoute303(res){
   const single=res.rows.find(x=>x.hits===n),path=res.path174||[];
   return single?[single]:path.length>1?path:res.rows.slice(0,1);
 }
+// Render the cost comparison produced by the idle tower worker.  The worker
+// result is a fixed-seed sample, so the card deliberately shows hit rate and
+// sample size and never labels a plan as guaranteed.
+function towerCostPlans642(body,res,by){
+  const report=res?.costPlans642||res?.costPlans||res?.towerCostPlans;
+  const targets=Array.isArray(report?.targets)?report.targets:
+    Array.isArray(report)?report:[];
+  if(!targets.length)return;
+  const box=add(body,'','margin:8px 0 2px;padding:8px;border-radius:9px;background:#10243a;border:1px solid #31506e');
+  add(box,'230 / 240 层培养成本比较（固定种子样本）','font-weight:800;color:#ffda88');
+  add(box,'按样本命中率、总成本、平均层数排序。样本不能保证实战必过。','font-size:12px;color:#b9cbe1');
+  const costText=price=>{
+    if(!price||typeof price!=='object')return '成本待同步';
+    if(price.costKnown===false)return '成本待同步';
+    try{const t=G.PCC?.candyText?.(price);if(t)return t}catch{}
+    const p=[];
+    for(const [k,label] of [['big','特大糖'],['xl','XL 糖'],['m','大糖'],['s','小糖'],['rare','神奇糖果'],['short','经验缺口'],['missing','缺少宝石']]){
+      const v=Number(price[k]);if(Number.isFinite(v)&&v>0)p.push(label+' '+fmt(v));
+    }
+    return p.join('、')||'成本待同步';
+  };
+  const memberText=(row)=>{
+    const list=Array.isArray(row.members)?row.members:(Array.isArray(row.ids)?row.ids:[]);
+    const names=list.map(x=>{
+      const id=typeof x==='object'?(x.id??x.u??x.key):x;
+      const m=by?.get?.(String(id));
+      return m?(m.s?'✨':'')+name(m.i):String(id??'未知');
+    }).filter(Boolean);
+    return names.length?names.join('、'):'名单待同步';
+  };
+  for(const target of targets){
+    const floor=Number(target?.target??target?.floor);
+    const title=Number.isFinite(floor)?floor+' 层目标':'目标层待同步';
+    const d=add(box,'','margin-top:6px','details');
+    add(d,title,'cursor:pointer;color:#9ed8ff;font-weight:750','summary');
+    const solutions=target?.solutions||target?.plans||target;
+    for(const size of [6,8,10]){
+      const row=solutions?.[size]??solutions?.[String(size)];
+      if(!row){add(d,size+' 只：暂无结果','font-size:12px;color:#b9cbe1');continue;}
+      if(row.status==='unavailable'||row.available===false){add(d,size+' 只：'+(row.reason||'当前样本不可行'),'font-size:12px;color:#ffbd82');continue;}
+      const hit=Number(row.hitRate),samples=Number(row.sampleCount??row.samples??target.sampleCount);
+      const mean=Number(row.meanFloor??row.mean??row.meanLayer);
+      const hitText=Number.isFinite(hit)?(hit*100).toFixed(1)+'%':'待同步';
+      const sampleText=Number.isFinite(samples)?' · '+samples+' 趟样本':'';
+      const meanText=Number.isFinite(mean)?' · 平均 '+fmt(mean)+' 层':'';
+      const price=row.price||row.cost||row.trainingCost;
+      add(d,size+' 只：'+memberText(row)+' · 命中 '+hitText+sampleText+meanText+' · '+costText(price),
+        'font-size:12px;color:'+(row.guaranteed===true?'#ffbd82':'#d2e1f3'));
+    }
+  }
+}
 function towerGoal215(body,res,job,by,label,portrait){
   const n=res.base.values.length,target=res.next?.f||200,h=res.base.values.filter(f=>f>=target).length;
   add(body,'冲击 '+target+' 层','font-size:19px;font-weight:800;color:#ffda88');
   const shortfall=target-res.base.mean;
   add(body,'重打平均 '+fmt(res.base.mean)+' 层 · '+h+'/'+n+' 趟达标'+(shortfall>0?' · 平均差 '+fmt(shortfall)+' 层':''),'color:#c6d6e9;margin-bottom:4px');
   if(res.uncalibrated184){add(body,'本周已过 '+res.record+' 层，高于本批重打最高 '+Math.max(...res.base.values)+' 层。请重算。','color:#ffcd75');return;}
+  towerCostPlans642(body,res,by);
   if(h===n){
     add(body,((job.snap.autoSwitch??job.snap.training?.autoSwitch)===false?'先开自动换人，':'')+'模拟每趟都能过，先用现有阵容打，不用花糖。','font-weight:700;color:#82e4c4');
     return;
