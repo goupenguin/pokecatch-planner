@@ -1451,6 +1451,15 @@ function zoneRoster218(s,id,active=false){
     if(!id||ug&&z.riddle||!s)return;
     const r=zoneRoster218(s,id,ug);if(!r)return;
     if(ug){
+      // The native page can keep adv.zone and eventTeams after leaving a
+      // battle. Only protect the current boss party while the battle still
+      // has live enemies. A configured underground trio must be dispatchable
+      // after returning to the underground screen.
+      const battleLive=!!(s.adv?.battle&&(
+        Array.isArray(s.adv.battle.enemies)&&s.adv.battle.enemies.length||
+        Array.isArray(s.adv.battle.foes)&&s.adv.battle.foes.length||
+        s.adv.battle.active===true));
+      if(!battleLive)return;
       const team=s.eventTeams?.['under:'+b.dataset.ugGo]||[];
       const n=new Set(team.map(String).filter(u=>r.ids.has(u))).size;
       if(!n)return;
