@@ -127,7 +127,10 @@ function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
   const memo=new Map();
   function test(t){
     if(!F.legal(t)||Date.now()>=deadline-450)return null;
-    const key=JSON.stringify(t.map(x=>[x.u,x.i,x.l,x.r,!!x.s]));
+    // The battle unit is derived from every field below.  Keeping only the
+    // UID and level reused a stale simulation after a taste, move set or
+    // friendship/God bonus changed in the snapshot.
+    const key=JSON.stringify(t.map(x=>[x.u,x.i,x.l,x.r,!!x.s,x.taste||null,x.b||null,x.god736??null,x.statMult??null,x.sb??null,!!x.borrowed,!!x.lent,x.w||null,x.link89??null]));
     if(!memo.has(key))memo.set(key,summarize('candy',play(t,0),{}));
     return memo.get(key);
   }
@@ -253,10 +256,10 @@ function calculate(job,deadline,progress=()=>{}){
     const days=Array(12).fill(day);
     const memo172=new Map(),units=new Map(),waves=[],safe311=new WeakMap();
     function simulate172(t){
-      const key=JSON.stringify(t.map(m=>[m.u,m.i,m.l,m.r,!!m.s]));
+      const key=JSON.stringify(t.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.statMult??null,m.sb??null,!!m.borrowed,!!m.lent,m.w||null,m.link89??null]));
       if(!memo172.has(key)){
         const a=t.map(m=>{
-          const k=JSON.stringify([m.u,m.i,m.l,m.r,!!m.s]);
+          const k=JSON.stringify([m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.statMult??null,m.sb??null,!!m.borrowed,!!m.lent,m.w||null,m.link89??null]);
           if(!units.has(k))units.set(k,Object.assign(F._ally(m,shb),{table176:[]}));
           return units.get(k);
         });

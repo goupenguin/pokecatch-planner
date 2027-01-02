@@ -1,0 +1,27 @@
+﻿'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const ROOT=path.resolve(__dirname,'..');
+const view=fs.readFileSync(path.join(ROOT,'chrome','view140.js'),'utf8');
+const training=fs.readFileSync(path.join(ROOT,'chrome','training140.js'),'utf8');
+
+test('underground investment cache key includes mutable combat inputs',()=>{
+  const start=view.indexOf("active==='under'?");
+  const end=view.indexOf(']:null,pendingTypes735',start);
+  assert.ok(start>=0&&end>start,'underground investment cache key was not found');
+  const key=view.slice(start,end);
+  assert.match(key,/m\.l/,'level must invalidate underground investment advice');
+  assert.match(key,/m\.r/,'rank must invalidate underground investment advice');
+  assert.match(key,/m\.taste/,'taste must invalidate underground investment advice');
+  assert.match(key,/s\.ugFriends/,'verified friend cards must invalidate underground investment advice');
+});
+
+test('candy simulation memo key includes stats that allyUnit consumes',()=>{
+  const m=training.match(/const key=JSON\.stringify\(t\.map\(m=>\[[^\]]+\]\)\);/);
+  assert.ok(m,'candy simulation memo key was not found');
+  assert.match(m[0],/m\.taste/,'taste must invalidate candy simulation');
+  assert.match(m[0],/m\.b/,'form/ban must invalidate candy simulation');
+  assert.match(m[0],/m\.statMult/,'stat multiplier must invalidate candy simulation');
+});

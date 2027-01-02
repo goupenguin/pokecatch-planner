@@ -565,7 +565,14 @@ function controller(makeWorker,url,name,portrait){
     }
     if(active==='tower'&&typeof job!=='string')job.reserve635=ctx.reserve635;
     const next=active==='tower'&&typeof job!=='string'?towerKey577(s,job):JSON.stringify(['v304',owner,active,!!s.client640,active==='bloc'||active==='candy'?[s.mons.map(m=>[m.u,m.i,m.r,m.l,m.s,m.w,m.taste,m.b]),s.under?.gems,s.dexShiny,s.eventTeams?.[active],job.used]:null,typeof job==='string'?job:[job.day,job.arg,job.taste,
-      active==='candy'?['gain311',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,pendingTypes735(s)]]);
+      active==='candy'?['gain311',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?[
+        // Underground advice consumes the complete combat identity.  UID-only
+        // keys reused a result after level, rank, taste, moves or loan bonus
+        // changed. Include verified friend cards and occupied slots as well.
+        s.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.sb??null,!!m.borrowed,!!m.lent,m.w||null,m.link89??null]),
+        (s.ugFriends||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.sb??null,m.group??m.friendGroup??null]),
+        s.under?.slots?.map(x=>x?.mons?.map(m=>m?.u))||null
+      ]:null,pendingTypes735(s)]]);
     if(active==='tower'&&typeof job!=='string'){
       // Only the final key component is the goal. All combat/owner/week,
       // roster, mode, gem and reward inputs must match before reusing trials.
