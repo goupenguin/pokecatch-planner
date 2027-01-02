@@ -1,3 +1,4 @@
+| UG909 | 地下首轮好友合排、换主题碎片提示、同签名 worker 不重启 | chrome/game.js chrome/app.js chrome/cache.js chrome/compute.js | tests/ug909-friends.test.cjs tests/qa-scope848.test.cjs tests/ug-unify568.ui.cjs tests/ug745-theme.ui.cjs tests/ug762-pairs.ui.cjs QA-UG909.md |
 # 项目知识入口
 
 从仓库根运行 python scripts/knowledge.py 糖厂 配队。多词取交集，无命中先拆词或换别名。默认只返回少量片段，路径与行号用于核实原件。历史记录不代表当前状态。
