@@ -3,6 +3,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const source=f=>fs.readFileSync(path.resolve(process.env.PCP_EXT728||'chrome',f+'.js'),'utf8');
+global.self=global;
+require(path.resolve(process.env.PCP_EXT728||'chrome','core.js'));
 function relay(){
   const s=source('bg'),a=s.indexOf('// PLAN678/PLAN679:'),b=s.indexOf('function readMatchingFriends662',a);
   assert(a>0&&b>a);
@@ -14,7 +16,7 @@ function relay(){
       tabs:{query:async()=>[{id:2,active:true},{id:5}],sendMessage:async(id,body,frame)=>{
         sent.push([id,body,frame.frameId]);if(fail)throw Error('unconfirmed');return {ok:true};
       }}};
-    script.runInNewContext({B,script431:caller==='script',bgSwallow588(){}});
+    script.runInNewContext({B,PCP,script431:caller==='script',bgSwallow588(){}});
     const sender={id:'unit',frameId:0,tab:{id:5},url:B.runtime.getURL('planner.html?open=1')};
     if(caller==='native')sender.url='https://pokecatch-online.app/';
     if(caller==='outside')sender.id='elsewhere';
@@ -80,7 +82,13 @@ async function test(browser,w,h){
     const lost=await send(msg,'embedded',true);
     assert.equal(lost.sent.length,1);assert.equal(lost.result.ok,false);
     for(const caller of ['script','outside'])assert.equal((await send(msg,caller)).sent.length,0);
-    assert.equal((await send({...msg,day:null},'native')).sent.length,0);
+    const duplicates=Array(2).fill(msg.members[0]);
+    const five=Array.from({length:5},(_,i)=>({...msg.members[0],u:'id'+i}));
+    for(const patch of [{day:null},{owner:''},{members:[]},{uids:[null]},{uids:['not-approved']},
+        {members:duplicates,uids:duplicates.map(m=>m.u)},{members:five,uids:five.map(m=>m.u)},
+        {pcp:'pensionReturn679'},{target:'boss'}]){
+      assert.equal((await send({...msg,...patch},'native')).sent.length,0);
+    }
     console.log('PASS',w,'UG only / pension only / mixed / single trusted request / no second tab');
   }finally{await p.close()}
 }

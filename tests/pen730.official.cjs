@@ -12,6 +12,8 @@ async function verify(browser,engine){
     const out=await page.evaluate(({ids,key})=>{
       const {Game:G}=client633,S=G.S,p=PCP.pichu;
       start712(10);
+      const modern=!!G.penSupports,v41=!!G.penLay;
+      if(modern)PCP.client640=Object.assign(()=>true,{client641:v41,noMegaSupport:v41||client633.CONFIG.VERSION==='0.6.401'});
       const pen=S.pension,fail={},checks={};
       const check=(type,pass,info)=>{
         checks[type]=(checks[type]||0)+1;
@@ -19,12 +21,16 @@ async function verify(browser,engine){
       };
       const set=list=>{
         pen.mons=list.map(([id,shiny=false,noEgg=false],i)=>({mon:{id,shiny,noEgg,level:82,uid:'case'+i,rank:1,reg:'kanto'},candy:0}));
+        if(modern){
+          const ditto=pen.mons.find(x=>x.mon.id===132);
+          if(ditto)Object.assign(ditto,{sup:1,...v41&&!ditto.mon.shiny?{lay:1}:{}});
+        }
       };
       const snap=()=>PCP.slim({trainer:S.trainer,adv:S.adv,mega:S.mega,pension:pen,items:S.items},{});
       const checkList=(type,list)=>{
         set(list);
         const q=p.pensionParents207(snap()),want=G.pensionLayers().map(x=>x.mon);
-        check(type,q.ditto===list.filter(m=>m[0]===132).length&&q.colors.length===want.length&&
+        check(type,q.ditto===(modern?Number(G.pensionHasDitto()):list.filter(m=>m[0]===132).length)&&q.colors.length===want.length&&
           want.every((m,i)=>!!m.shiny===q.colors[i]&&(!q.ids||m.id===q.ids[i])),[list,want.map(m=>m.id),q.colors]);
       };
       S.adv.gifts={};S.mega={g:{},s:{}};
@@ -76,7 +82,7 @@ async function verify(browser,engine){
           const roll=G.fixedRoll('egg',k);
           if(G.fixedRoll('egg',k,2)<.01||roll>=.125)continue;
           const parent=layers[Math.floor(G.fixedRoll('egg',k,1)*layers.length)].mon;
-          const rate=parent.shiny?1/16:1/512;
+          const rate=G.eggRate({reg:parent.reg,sp:parent.shiny?2:0,sd:s.pen734?.mult||1});
           if(roll<rate||roll>=rate*2)continue;
           const current={...s,eggLaid:k};
           check('fruit',p.eggAdvice300(current,key).includes('用靛莓果后预计会闪')&&p.fruitRisk710(current,key,'berry-oran')?.now===true,[list,k]);
