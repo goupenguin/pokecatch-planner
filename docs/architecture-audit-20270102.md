@@ -69,3 +69,9 @@ node tests/qa-scope848.test.cjs
 - 这些入口都加载 `chrome/worker.js` → `combat-core569.js`、`core.js`、`calc.js`、`compute.js`，所以同一页面可能同时复制静态数据和模拟缓存。`WORKER_SRC566` 只缓存脚本文本，不缓存 worker 实例或 solver 状态。
 - 这与 AGENTS 中“单一常驻 `src/workers/sim-worker.js`”的目标不一致，也与实际包的 `chrome/worker.js` 不是同一文件。高频切换地下/好友/首领时会反复初始化，影响启动耗时、内存和串行竞态。
 - 建议先统一一个正式包内的 resident compute host，按 owner/day/input 指纹复用，前台请求只排队和取消，不再各入口自行创建/终止 worker。改动必须保持取消、换号和页面隐藏时立即让出 CPU，并用同输入冷/热测试确认结果位级一致。
+
+## 追加发现：地下结果存在多个缓存权威
+
+- `chrome/app.js` 通过 `PCP_CACHE` 管理 `ugday`，页面原生地下又在 `chrome/game.js` 维护 `ugCalc`（`pcpCalcCache026`）、`localDayPlan`、`ugShared8`、`ugMorning689`、`lastUgDay560` 等本地/内存副本。
+- `game.js` 的 `paint()` 会在这些副本之间按优先顺序择一，编辑器和派遣代码又各自从 `ugShared8 || localDayPlan || byTag('ugday') || lastUgDay560` 取方案。好友联合结果、闲置预读和页面热缓存会分别写入不同副本。
+- 这会造成同一输入在首页、原生地下页和编辑器看到不同版本，且每个副本都要维护独立失效条件。这里应保留一个带 owner/day/input/friend 指纹的 `ugday` 结果存储，页面只读投影，联合好友求解和闲置预读都写同一入口。
