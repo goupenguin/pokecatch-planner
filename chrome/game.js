@@ -987,6 +987,35 @@ function localUnder689(){
     return /app[.](?:4fd8e4e847|7babe62851|c278bcb03f|a81aa0cb63)[.]js(?:[?#]|$)/.test(url||clientSource558());
   }catch(_){return false}
 }
+let ugFriendWarm106=null;
+let ugFriendCards106={owner:null,day:null,source:null,cards:null};
+function verifiedUndergroundFriends106(view,list){
+  if(!view?.under||!Array.isArray(list)||!list.length)return null;
+  const owner=PCP.ugOwner(view),day=PCP.ugDate();
+  if(!owner||view.under.day!==day)return null;
+  if(ugFriendCards106.owner===owner&&ugFriendCards106.day===day&&ugFriendCards106.source===list)return ugFriendCards106.cards;
+  let mem;
+  try{
+    const size=Math.max(1+Math.min(3,Math.max(0,Math.floor(+view.under.extra||0))),view.under.slots?.length||0);
+    const bays=Array.from({length:size},(_,i)=>i);
+    mem=cloudRead566(list,view,bays,day);
+  }catch(err){swallow588('friend.snapshot',err);mem=null}
+  const cards=mem?.allCards?.map(card=>{
+    const from=String(card.uid).split(':')[1]||'';
+    return {...card,borrowed:true,group:PCP.inputHash(from),statMult:1+(+card.bonus||0)/100};
+  }).filter(card=>card.u!=null||card.uid!=null)||[];
+  ugFriendCards106={owner,day,source:list,cards};
+  return cards;
+}
+async function warmUndergroundFriends106(view){
+  if(!view?.under||view.under.day!==PCP.ugDate()||navigator.onLine===false||window.ONLINE===0)return null;
+  const owner=PCP.ugOwner(view),day=PCP.ugDate();
+  if(ugFriendWarm106?.owner===owner&&ugFriendWarm106.day===day)return ugFriendWarm106.promise;
+  const job={owner,day};
+  job.promise=Promise.resolve(cloudLiveList566()||refreshFriendBridge570(false,Date.now()+1600)).catch(err=>{swallow588('friend.warm',err);return null});
+  ugFriendWarm106=job;
+  return job.promise;
+}
 function undergroundSnap106(s){
   if(!s||s.lockOnly)return s;
   const view={...s,ugGoal:ugPreference,ugGem745,ugStart:ugStartPref602,program8:program8(),release106};
@@ -995,6 +1024,13 @@ function undergroundSnap106(s){
   view.localUnder689=!s.eggServer&&localUnder689()&&!!s.client640===(PCP.client640?.()===true);
   const loans=s.ugLend440||(s===saveSnapshot&&saveObject?.ugLend440);
   if(loans)Object.defineProperty(view,'ugLend440',{value:loans});
+  // Friends are part of the first planner input. They stay in memory and are
+  // checked again before a native click. No friend names or raw lists are saved.
+  if(!Array.isArray(view.ugFriends)){
+    const list=cloudLiveList566?.();
+    const cards=verifiedUndergroundFriends106(view,list);
+    if(cards?.length)view.ugFriends=cards;
+  }
   if(legacyBossClient677())view.legacyBoss677=true;
   else if(bossClient677===false&&view.legacyBoss677)delete view.legacyBoss677;
   return view;
@@ -11125,7 +11161,13 @@ function undergroundProgress(data){
     }catch(err){swallow588('friend.list',err);return null}
   }
   async function paint(){if(dead()||paused||!ugActive()||document.hidden||!document.querySelector('.ug-bay'))return;
-    const snap=undergroundSnap106(saveSnapshot||MEM.pcpSnap);if(!snap||snap.lockOnly)return;
+    let snap=undergroundSnap106(saveSnapshot||MEM.pcpSnap);if(!snap||snap.lockOnly)return;
+    // Wait briefly for the same friend source used by the picker so the first
+    // daily route already compares owned and lendable teams together.
+    if(!Array.isArray(snap.ugFriends)&&!pureAFK){
+      const list=await warmUndergroundFriends106(snap);
+      if(list){snap=undergroundSnap106(saveSnapshot||MEM.pcpSnap);}
+    }
     // The save worker sends a ready event. Leave the last rendered route in
     // place during a background refresh. All actions still check the live save.
     if(saveApplied!==saveSequence&&saveSnapshot&&lastUgRoster?.day===PCP.ugDate()&&

@@ -4456,14 +4456,14 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    const idleBays=(fc.bays||[]).filter(b=>!b.active).map(b=>b.bay);
    if(SNAP.client640){
      const canPay=shardHave==null?null:shardHave>=rerollCost;
-     const payLabel=shardHave==null?'shards syncing':`shards ${shardHave} ? cost ${rerollCost}`;
+     const payLabel=shardHave==null?'碎片同步中':`可用碎片 ${shardHave} · 本次消耗 ${rerollCost}`;
      const payColor=canPay===false?'#ffadad':canPay===true?'#9beada':'#b8c9ee';
      r+=`<div data-ug-reroll-summary style="margin:7px 0;padding:8px 10px;border:1px solid #8aa8ff35;border-radius:9px;background:#10182bd9;line-height:1.6">`+
-       `<div style="display:flex;flex-wrap:wrap;gap:5px 12px;align-items:baseline"><b>Reroll idle themes</b><span style="color:${payColor}">${payLabel}</span><span>${rerollCount} rerolls today</span></div>`+
-       `<div class="sub">${idleBays.length} idle bay${idleBays.length===1?'':'s'}${idleBays.length?` (${idleBays.map(b=>b+1).join(', ')}):`:''} next cost ${20*(rerollCount+2)} shards</div>`+
-       `<div class="sub">A reroll does not advance the dispatch sequence. The exact theme is random, so use the candidate pools below. Keep a theme when its expected Supreme Geode yield is higher.</div></div>`;
+       `<div style="display:flex;flex-wrap:wrap;gap:5px 12px;align-items:baseline"><b>换主题建议（只读）</b><span style="color:${payColor}">${payLabel}</span><span>当天已换 ${rerollCount} 次</span></div>`+
+       `<div class="sub">${idleBays.length} 个空闲洞位${idleBays.length?`（${idleBays.map(b=>b+1).join('、')}号）`:''} · 下次消耗 ${20*(rerollCount+2)} 个碎片</div>`+
+       `<div class="sub">换主题不会推进派遣序号。具体主题由随机池决定，请看下面的候选概率。至尊晶洞期望收益更高时，保留当前主题。</div></div>`;
    }else{
-     r+=`<div data-ug-reroll-summary class="sub" style="margin:7px 0;padding:7px 9px;border:1px solid #8aa8ff25;border-radius:9px">This client has no idle-theme reroll. Only known themes and dispatch order are shown.</div>`;
+     r+=`<div data-ug-reroll-summary class="sub" style="margin:7px 0;padding:7px 9px;border:1px solid #8aa8ff25;border-radius:9px">当前客户端没有空闲洞位换主题功能，只显示已知主题和派遣顺序。</div>`;
    }
    if(missingData)r+='<p class="sub">部分主题缺少对战数据，暂不预测后续路线。</p>';
    if(fc.note==='unknown-client')r+='<p data-ug-theme-state745="unknown">客户端版本尚未核实，只列已知地图。</p>';
