@@ -999,7 +999,7 @@ function verifiedUndergroundFriends106(view,list){
     const size=Math.max(1+Math.min(3,Math.max(0,Math.floor(+view.under.extra||0))),view.under.slots?.length||0);
     const bays=Array.from({length:size},(_,i)=>i);
     mem=cloudRead566(list,view,bays,day);
-  }catch(err){swallow588('friend.snapshot',err);mem=null}
+  }catch(err){if(typeof swallow588==='function')swallow588('friend.snapshot',err);mem=null}
   const cards=mem?.allCards?.map(card=>{
     const from=String(card.uid).split(':')[1]||'';
     return {...card,borrowed:true,group:PCP.inputHash(from),statMult:1+(+card.bonus||0)/100};
@@ -1012,7 +1012,9 @@ async function warmUndergroundFriends106(view){
   const owner=PCP.ugOwner(view),day=PCP.ugDate();
   if(ugFriendWarm106?.owner===owner&&ugFriendWarm106.day===day)return ugFriendWarm106.promise;
   const job={owner,day};
-  job.promise=Promise.resolve(cloudLiveList566()||refreshFriendBridge570(false,Date.now()+1600)).catch(err=>{swallow588('friend.warm',err);return null});
+  const live=typeof cloudLiveList566==='function'?cloudLiveList566():null;
+  const refresh=typeof refreshFriendBridge570==='function'?refreshFriendBridge570(false,Date.now()+1600):null;
+  job.promise=Promise.resolve(live||refresh).catch(err=>{if(typeof swallow588==='function')swallow588('friend.warm',err);return null});
   ugFriendWarm106=job;
   return job.promise;
 }
@@ -1027,7 +1029,7 @@ function undergroundSnap106(s){
   // Friends are part of the first planner input. They stay in memory and are
   // checked again before a native click. No friend names or raw lists are saved.
   if(!Array.isArray(view.ugFriends)){
-    const list=cloudLiveList566?.();
+    const list=typeof cloudLiveList566==='function'?cloudLiveList566():null;
     const cards=verifiedUndergroundFriends106(view,list);
     if(cards?.length)view.ugFriends=cards;
   }
