@@ -5637,7 +5637,7 @@ window.__pcpOnCh((changes,area)=>{
     const change=changes[k];
     return change&&JSON.stringify(change.oldValue)!==JSON.stringify(change.newValue);
   })){
-    opening454=null;
+    pending.cancel();
     pending.changed();
   }
 });
@@ -5657,7 +5657,7 @@ reviewPilot216=()=>{
   waitForSync216(p,now,why);
 };
 onWin('pcp-interrupt200',()=>{
-  opening454=null;
+  opening454?.cancel();
   const p=pilot7;
   if(!p?.on||!p.saved216)return;
   if(p.pendingRaid631)return hold216(p,'团战开战回执中断，核对剩余次数和当前战斗后再恢复');
@@ -5928,7 +5928,7 @@ function pilotStop7(reason){
 }
 function pilotHuman7(e){
   if(!e.isTrusted||e.target?.closest?.('[data-pcp=afk],[data-night454]'))return;
-  if(opening454){opening454=null}
+  opening454?.cancel();
   if(!pilotLive7())return;
   if(e.target?.closest?.('#screen-casino')&&!casinoManualGesture207(e))return;
   if(e.type==='click'&&!e.target?.closest?.('#screen-casino'))return;
@@ -8312,21 +8312,39 @@ function mountNight454(quick){
     if(report.open&&p?.clock216)text(report.lastElementChild,clockReport216(p,now)+'\n'+balanceReport216(p));
   }
   async function start(){
-    const clicked454=Date.now(),owner=PCP.ugOwner(saveSnapshot);
+    const clicked454=Date.now(),owner=PCP.ugOwner(saveSnapshot),day=PCP.ugDate();
     if(!owner||!wildFresh()||saveSnapshot.lockOnly)return '等完整同步后再开启';
     const keys=['pcp.schedule216.','pcp.settings454.','pcp.earn164.','pcp.queue645.'].map(k=>k+owner);
-    const token=opening454={owner,keys,changed(){notice='设置已变更，请重新启动';paint()}};
+    // A storage callback can disappear when the extension is suspended.
+    // Cancel just this launch. A late callback must not touch the next one.
+    const limit=10000;
+    let timer,wake;
+    const cancelled=new Promise(resolve=>{wake=resolve});
+    const token=opening454={owner,keys,
+      cancel(){
+        if(opening454!==token)return;
+        opening454=null;
+        cancelRaw588(timer);
+        wake();
+        paint();
+      },
+      changed(){notice='设置已变更，请重新启动';paint()}
+    };
+    timer=rawTimer588(()=>wake(token),Math.max(0,limit-(Date.now()-clicked454)));
     paint();
     try{
       // Other reads use defaults on storage failure. Starting an unattended
       // session must distinguish an empty profile from a failed settings read.
-      const o=await (globalThis.browser?B.storage.local.get(keys):
-        new Promise((resolve,reject)=>B.storage.local.get(keys,data=>B.runtime.lastError?reject(Error('storage')):resolve(data))));
+      const read=globalThis.browser?B.storage.local.get(keys):
+        new Promise((resolve,reject)=>B.storage.local.get(keys,data=>B.runtime.lastError?reject(Error('storage')):resolve(data)));
+      const o=await Promise.race([read,cancelled]);
       if(opening454!==token)return;
+      if(o===token||Date.now()-clicked454>=limit)return '读取挂机设置超时，未启动，请重试';
+      if(day!==PCP.ugDate())return '游戏已跨日，请重新核对任务后启动';
       if(!o||typeof o!=='object'||!!o[keys[0]]!==!!o[keys[1]])return '设置同步不完整，未启动';
       if(conflict103())return conflictMsg103;
       const elapsed=Date.now()-clicked454;
-      if(pilot7?.on||!snapshot20()||owner!==PCP.ugOwner(saveSnapshot)||!wildFresh()||elapsed<0||elapsed>10000)return '状态已变化，未启动';
+      if(pilot7?.on||!snapshot20()||owner!==PCP.ugOwner(saveSnapshot)||!wildFresh()||elapsed<0||elapsed>=limit)return '状态已变化，未启动';
       const why=teamBlock216(saveSnapshot)||wait96();
       if(why)return why;
       const prefs=o[keys[1]]||{},cfg=o[keys[0]]||{};
@@ -8345,7 +8363,7 @@ function mountNight454(quick){
       return session()?.on?'':'未启动，请核对前台、限额和队伍同步';
     }catch(_){
       if(opening454===token)return '无法核对挂机设置，未启动';
-    }finally{if(opening454===token)opening454=null}
+    }finally{if(opening454===token){cancelRaw588(timer);opening454=null}}
   }
   root.addEventListener('pointerdown',e=>e.stopPropagation());
   root.addEventListener('click',e=>e.stopPropagation());
@@ -8361,7 +8379,7 @@ function mountNight454(quick){
   };
   stop.onclick=e=>{
     if(!e.isTrusted)return;
-    opening454=null;notice='';
+    opening454?.cancel();notice='';
     const p=session();if(p&&(p.on||p.interrupted))pilotCommand7({action:'stop',owner:p.owner});paint();
   };
   goal.onchange=e=>{

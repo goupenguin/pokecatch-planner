@@ -461,11 +461,21 @@ async function testBrowserBehaviors() {
           pcpCalcCache026: { byTag: { ugday: key }, byKey: { [key]: { tag: 'ugday', res: planRes } } }
         });
         delete window.Cloud; // force DOM picker path in batchTurbo566 so #evt-pick actually opens during prepare!
+        // UG909 may reuse the all-owned plan without posting ugPicker.
+        // Keep that worker interception below, and also model a real pending
+        // native picker render. No switch has been sent in this phase.
+        const panel617=document.querySelector('#evt-team');
+        const slots617=[...panel617.children];
+        window.renderSlots617=()=>panel617.replaceChildren(...slots617);
+        window.opens617=0;
+        window.sends617=0;
+        document.querySelectorAll('[data-ug-go]').forEach(button=>button.addEventListener('click',()=>window.sends617++));
         document.querySelector('[data-ug-slot="0.0"]').onclick = () => {
           const pk = document.getElementById('evt-pick');
           pk.querySelector('#evt-pick-head h2').textContent = '队伍 1 · 地下通道';
           const slots = pk.querySelectorAll('#evt-team > .slot');
           ['1', '2', '3'].forEach((u, idx) => { slots[idx].dataset.uid = u; });
+          if(++window.opens617===1)panel617.replaceChildren();
           pk.classList.add('open');
         };
       });
@@ -506,6 +516,14 @@ async function testBrowserBehaviors() {
         health: window.__pcpHealthSummary600()
       }));
       assert.equal(afterEscape.pkStillOpen, false, `${engine} batch8 error/abort MUST close #evt-pick.open so huntBlocked is never stuck`);
+      // Late native render cannot resurrect the cancelled batch. Then replay
+      // with the original three mounted slots and withhold the native receipt.
+      await page.evaluate(()=>window.renderSlots617());
+      await page.waitForTimeout(80);
+      assert.deepEqual(await page.evaluate(()=>[opens617,sends617,!!document.querySelector('#evt-pick.open')]),[1,0,false]);
+      await page.click('[data-batch8=prepare]');
+      await page.waitForFunction(()=>document.querySelector('[data-pcp-batch8]')?.textContent.includes('游戏尚未确认换队'), null, {timeout:4000});
+      assert.deepEqual(await page.evaluate(()=>[opens617,sends617,!!document.querySelector('#evt-pick.open')]),[2,0,false]);
       assert.deepEqual(pageErrors, [], `${engine} zero uncaught pageerrors`);
       console.log(`PASS 4/5 (${engine}) batch8 survives neutral clicks/Shift, aborts on Escape & auto-closes stray #evt-pick.open`);
 

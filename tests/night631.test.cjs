@@ -29,7 +29,7 @@ function fixture(){
    },
    clicks:0,wlWaitDom:async()=>false,offerSave(){},document:{querySelector:()=>null}};
  h.window=h;h.opening454=null;h.onWin=(_event,fn)=>h.interrupt=fn;h.interruptClock216=()=>{};
- vm.runInNewContext(take("onWin('pcp-interrupt200',()=>{\n  opening454=null;",'// A manual casino visit')+
+ vm.runInNewContext(take("onWin('pcp-interrupt200',()=>{\n  opening454?.cancel();",'// A manual casino visit')+
    take('async function dispatch83(', 'function stoneGap301('),h);
  vm.runInNewContext(take('function gap83(', 'function routes87(')+
    take('function handoffBudget216(', 'function hold216(')+
