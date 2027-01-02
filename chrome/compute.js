@@ -2478,7 +2478,8 @@ function remember211(slot,key,r){
 function snapBaseIn(snap){
   let s=JOB_IN_WM.get(snap);
   if(s===undefined){
-    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.sb,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o,!!(m.borrowed||m.lent)]),snap.dexShiny,snap.dexCaught]);
+    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.sb,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o,!!(m.borrowed||m.lent)]),
+      (snap.ugFriends||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.bonus,m.group]),snap.dexShiny,snap.dexCaught]);
     JOB_IN_WM.set(snap,s);
   }
   return s;
@@ -4000,12 +4001,54 @@ function combatPool(snap){if(!snap||!Array.isArray(snap.mons))return snap;const 
 J.combatPool=combatPool;
 // The worker owns one structured clone until the next snapshot arrives.
 // Page callers may edit their input and must rebuild on each invocation.
+// Merge the already-verified friend cards into the first underground planning
+// roster. The page supplies `ugFriends` only after checking owner, day, card
+// fields, friendship tier and current lending quota. Keeping this merge here
+// prevents the old two-pass behaviour where the first plan ignored friends and
+// a later picker tried to repair it. Friend cards stay separate from the save
+// roster and never become eligible for XP or permanent reservations.
+function ugPlanningSnap(snap){
+  if(!snap||!Array.isArray(snap.ugFriends)||!snap.ugFriends.length||!Array.isArray(snap.mons))return snap;
+  const seen=new Set(snap.mons.map(m=>String(m?.u)));
+  const friends=[];
+  for(const raw of snap.ugFriends){
+    if(!raw||raw.u==null||seen.has(String(raw.u))||!raw.borrowed)continue;
+    // The foreground verifier is the authority for these fields. Reject an
+    // incomplete card instead of inventing a strength or friendship bonus.
+    if(!Number.isInteger(+raw.i)||!Number.isInteger(+raw.l)||+raw.l<1||+raw.l>100||
+       !Number.isInteger(+raw.r)||+raw.r<0||+raw.r>5||![0,1].includes(+!!raw.s)||
+       ![0,3,6,10,15].includes(+raw.bonus))continue;
+    seen.add(String(raw.u));
+    friends.push({...raw,u:String(raw.u),w:'box',borrowed:true,
+      statMult:Number.isFinite(+raw.statMult)?+raw.statMult:1,
+      // `group` is the stable lender key used by the daily three-loan quota.
+      group:raw.group==null?null:String(raw.group)});
+  }
+  return friends.length?{...snap,mons:snap.mons.concat(friends)}:snap;
+}
+function ugFriendGroup(m){
+  if(!m?.borrowed&&!m?.lent)return null;
+  const g=m.group??m.friendGroup??m.lent?.from;
+  return g==null||g===''?null:String(g);
+}
+function ugTeamFriendLegal(team,usage=new Map()){
+  const groups=new Set();
+  for(const m of team||[]){
+    const g=ugFriendGroup(m);if(!g)continue;
+    if(groups.has(g)||(usage.get(g)||0)>=3)return false;
+    groups.add(g);
+  }
+  return true;
+}
+function ugAddFriendUsage(team,usage){
+  for(const m of team||[]){const g=ugFriendGroup(m);if(g)usage.set(g,(usage.get(g)||0)+1)}
+}
 function roster212(snap,cache){
   if(!cache)return PCP.ugRoster(snap);
   const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
   const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),PCP.gemKey745(snap),PCP.ugStart(snap),PCP.ugPeak611(snap.under),!!PCP.stoneCheck(null,'',snap).block]);
   if(key!==cache.key){
-    cache.roster=PCP.ugRoster(snap,day);
+    cache.roster=PCP.ugRoster(ugPlanningSnap(snap),day);
     cache.key=key;
   }
   return cache.roster;
@@ -4018,7 +4061,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
   if(planned&&(job.k!=='ugday'||!job.routeOnly||job.warm||job.planAt689!==PCP.resetAt479(Date.now())||
       snap?.under?.day!==PCP.ugDate(job.planAt689)||snap.under.sent!==0||!snap.under.used||Object.keys(snap.under.used).length))
     throw Error('Invalid underground planning day');
-  const roster=planned?PCP.ugRoster(snap,snap.under.day):J.usesUgRoster(job)?roster212(snap,frameCache):null;
+  const roster=planned?PCP.ugRoster(ugPlanningSnap(snap),snap.under.day):J.usesUgRoster(job)?roster212(snap,frameCache):null;
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   // Stale scheduled work may outlive a release, a capture or a save change.
@@ -4095,43 +4138,32 @@ J.padTeam881=(s,{bid,shiny},ids)=>{
 J.padTrial881=(s,entry,base)=>{
   const {bid,shiny}=entry,c=C(),sh=sharedShiny(s),mode575={tier:shiny?5:0,chroma:shiny};
   const rule=shiny?c.BOSSRULE.elite:c.BOSSRULE.legend;
-  const setup=()=>{
-    c.setTiers(s);
-    if(!c.setBattleMode(bid,mode575.tier,shiny))throw Error('当前阶段没有战斗资料');
-  };
+  const setup=()=>{ c.setTiers(s); if(!c.setBattleMode(bid,mode575.tier,shiny))throw Error('当前阶段没有战斗资料'); };
   setup();
   try{
     if(base){
-      const team=J.padTeam881(s,entry,base.team);
-      if(team.length!==6)throw Error('请先核对六人队');
-      const sizes=c.bossSizes667(bid,team,sh);
-      if(!sizes)throw Error('精简队复核未完成');
+      const team=J.padTeam881(s,entry,base.team); if(team.length!==6)throw Error('请先核对六人队');
+      const sizes=c.bossSizes667(bid,team,sh); if(!sizes)throw Error('精简队复核未完成');
       let best=base;
-      for(const r of sizes.rows){
-        if(!r.omit.length||!(r.cost>0)||best.ms!=null&&r.cost*1000>=best.ms)continue;
-        best={team:base.team.filter((u,i)=>!r.omit.includes(i)),wins:r.wins,n:4000,ms:r.cost*1000,saved:base.saved};
-      }
+      for(const r of sizes.rows){ if(!r.omit.length||!(r.cost>0)||best.ms!=null&&r.cost*1000>=best.ms)continue;
+        best={team:base.team.filter((u,i)=>!r.omit.includes(i)),wins:r.wins,n:4000,ms:r.cost*1000,saved:base.saved}; }
       return best;
     }
-    // Reuse the interactive boss encounter shortlist and its ordered team.
     const job={k:'boss',bid,size:6,rule,elite:+shiny,mode575,noUps:1,splitAlt:true};
     const p=J.run(job,available671(job,s),'pad881');
     if(p?.quick||p?.partial||p?.budgetLimited||p?.err||p?.invalid)throw Error('配队未算完');
     setup();
-    const teams=[J.padTeam881(s,entry,p?.team),c.zoneTeam164(s,c.raidIds417(s,bid),bid,+shiny)];
-    let best=null;
+    const teams=[J.padTeam881(s,entry,p?.team),c.zoneTeam164(s,c.raidIds417(s,bid),bid,+shiny)]; let best=null;
     for(const [i,team] of teams.entries()){
       if(!team.length||team.length>6||!c.teamLegal(team,rule)||new Set(team.map(m=>String(m.u))).size!==team.length)continue;
       if(i&&team.length===teams[0].length&&team.every((m,k)=>m.u===teams[0][k].u))continue;
-      const r=c.bossTrials661(bid,team,sh,4000,{lossSteps667:true});
-      const steps=c.throwSteps845(r),t=c.bossTrial674(r);
-      if(t?.n!==4000||t.wins&&!steps)throw Error('计时样本不完整');
-      const ms=steps?c.bossTime514({trial:{wins:t.wins,meanWinSteps:steps}},4):null;
+      const r=c.bossTrials661(bid,team,sh,4000,{lossSteps667:true}); const steps=c.throwSteps845(r),t=c.bossTrial674(r);
+      if(t?.n!==4000||t.wins&&!steps)throw Error('计时样本不完整'); const ms=steps?c.bossTime514({trial:{wins:t.wins,meanWinSteps:steps}},4):null;
       if(!best||ms!=null&&(best.ms==null||ms<best.ms))best={team:team.map(m=>m.u),wins:t.wins,n:t.n,ms,saved:!!i};
     }
-    if(!best)throw Error('暂无可用队伍');
-    return best;
+    if(!best)throw Error('暂无可用队伍'); return best;
   }finally{c.setTiers(s)}
 };
-J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
+J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;J.ugPlanningSnap=ugPlanningSnap;J.ugFriendGroup=ugFriendGroup;J.ugTeamFriendLegal=ugTeamFriendLegal;J.ugAddFriendUsage=ugAddFriendUsage;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);
+
