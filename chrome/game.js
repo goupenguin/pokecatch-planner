@@ -7892,13 +7892,14 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const team=auto&&el588('screen-team')?.classList.contains('active')&&el588('pc-grid');
     const trade=auto&&el588('screen-trade')?.classList.contains('active')&&el588('trade-root');
     const shop=auto&&qs588('#screen-shop.active')?.querySelector('[data-pcp=shop760]');
-    const page=team?'screen-team':trade?'screen-trade':shop?'screen-shop':document.querySelector('#screen-casino.active .cs-tabs,#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-casino,#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
+    const dex=auto&&el588('screen-pokedex')?.classList.contains('active')&&el588('dex-search');
+    const page=team?'screen-team':trade?'screen-trade':shop?'screen-shop':dex?'screen-pokedex':document.querySelector('#screen-casino.active .cs-tabs,#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-casino,#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
     if(hudPage418===page)return;
     const active=!!page;
     hudPage418=page;
     line.toggleAttribute('data-event416',active);
     if(raidView416===active){
-      if((team||trade||shop)&&!MINI)setMini(true,true);
+      if((team||trade||shop||dex)&&!MINI)setMini(true,true);
       else if(!POS)applyPos();
       return;
     }
@@ -7948,7 +7949,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       if(gap&&gap.width>=w&&gap.top>=h/2)
         return FDC=limit(Math.round(gap.left+(gap.width-w)/2),Math.round(gap.top-h/2));
       const edge=bar?.getBoundingClientRect().bottom;
-      if((hudPage418==='screen-team'||hudPage418==='screen-trade'||hudPage418==='screen-pension'||hudPage418==='screen-underground'||hudPage418==='screen-shop')&&edge>0&&edge<innerHeight/3)
+      if((hudPage418==='screen-team'||hudPage418==='screen-trade'||hudPage418==='screen-pension'||hudPage418==='screen-underground'||hudPage418==='screen-shop'||hudPage418==='screen-pokedex')&&edge>0&&edge<innerHeight/3)
         return FDC={...limit(Math.round((innerWidth-w)/2),Math.ceil(edge)),reserve:h+4};
       if(innerWidth<=640&&edge>0&&edge<innerHeight/3&&h<=38)
         return FDC=limit(8,Math.ceil(edge));
@@ -8252,12 +8253,12 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar][data-mode]:not(.mini){border-color:rgba(128,158,255,.28)!important;
   background:linear-gradient(180deg,rgba(26,33,56,var(--pcp-op,.86)),rgba(20,25,43,var(--pcp-op,.86)))!important}
 [data-pcp=minbar][data-mode].mini{border-color:rgba(128,158,255,.28)!important;background:linear-gradient(135deg,#1c2440,#12172a)!important}
-body[data-pcp-dock694] :is(#screen-team,#screen-trade,#screen-pension,#screen-underground,#screen-shop).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
+body[data-pcp-dock694] :is(#screen-team,#screen-trade,#screen-pension,#screen-underground,#screen-shop,#screen-pokedex).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
 #toasts[style*="--pcp-note734"]{top:var(--pcp-note734)}
 body[data-pcp-dock694] #screen-trade.active #trade-root>.ot-headonly{margin-top:0}
 body[data-pcp-dock694] #screen-trade.active :is(button,input,select,summary){scroll-margin-top:calc(var(--topbar-h,56px) + var(--pcp-gap694))}
 body[data-pcp-dock694] #team-mini{top:calc(var(--topbar-h,0px) + var(--pcp-gap694))}
-body[data-pcp-dock694] #screen-team .pc-sticky{top:calc(var(--topbar-h,0px) + var(--pcp-gap694) + var(--mini-h,0px))}
+body[data-pcp-dock694] :is(#screen-team,#screen-pokedex) .pc-sticky{top:calc(var(--topbar-h,0px) + var(--pcp-gap694) + var(--mini-h,0px))}
 [data-ug-gem-label745]:not([hidden]){display:flex;align-items:center;gap:5px;flex:1 1 154px;min-width:0}
 [data-ug-gem-note745]:not([hidden]){margin:4px 0 8px;color:var(--text,#fff);line-height:1.55}
 [data-pcp-ug-route] [data-ug-recheck739]{font:inherit;min-width:44px;min-height:42px;color:var(--text,#fff);background:var(--card,#25304a);border:1px solid var(--line,#586786);border-radius:9px;cursor:pointer}
@@ -22049,6 +22050,7 @@ const now=Date.now();
       syncQuick();
     }
     watchScreen('screen-team',syncQuickPage694,'.pc-filters,#pc-grid');
+    watchScreen('screen-pokedex',()=>raidHud416?.(),'#dex-search');
     // watchScreen remounts on return, including saves received on other pages.
     function quickSave724(){
       if(!document.hidden&&!paused&&!pureAFK&&el588('screen-team')?.classList.contains('active')){queueQuick();return}

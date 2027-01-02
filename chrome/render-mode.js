@@ -310,8 +310,9 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     html[data-pcp-boost579] #death-counter{contain:layout style paint}
     html[data-pcp-boost579] :is(#screen-adventure .arena-hud,#screen-adventure .adv-controls,#screen-adventure .newsbar,#team-rail,.statbars){contain:layout style}
     html[data-pcp-boost579] [data-pcp=minbar]{contain:layout style}
-    html[data-pcp-boost579] #dex-regions .dex-region{content-visibility:auto;contain-intrinsic-block-size:auto 420px;contain:layout style}
-    html[data-pcp-boost579] #dex-regions .dex-cell{content-visibility:auto;contain-intrinsic-block-size:auto 84px;contain:layout style paint}
+    /* Current VGrid measures one card to place every four-row block.
+       Only legacy flat grids can safely skip individual cards. */
+    html[data-pcp-boost579] #dex-regions .dex-grid>.dex-cell{content-visibility:auto;contain-intrinsic-block-size:auto 84px;contain:layout style paint}
     html[data-pcp-boost579] .bag-grid .bag-cell{content-visibility:auto;contain-intrinsic-block-size:auto 48px;contain:layout style paint}
     html[data-pcp-boost579] .map-body .mp-row{content-visibility:auto;contain-intrinsic-block-size:auto 64px;contain:layout style}
     html[data-pcp-boost579] :is(.ev-card,.ev-lb-row){content-visibility:auto;contain-intrinsic-block-size:auto 72px;contain:layout style}

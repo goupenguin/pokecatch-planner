@@ -173,7 +173,9 @@ const gameSrc = fs.readFileSync(path.join(ROOT, 'chrome/game.js'), 'utf8');
   // Style rules include containment & non-VGrid large lists & pokedex
   assert.equal(store.has('pokecatch-perf'),false,'page acceleration alone cannot change native settings');
   assert.ok(injectedStyle && injectedStyle.textContent.includes('#battle-log'), 'battle-log containment injected');
-  assert.ok(injectedStyle.textContent.includes('#dex-regions .dex-cell'), 'dex-cell content-visibility injected');
+  assert.deepEqual(injectedStyle.textContent.split(/[{}]/).filter(s=>s.includes('#dex-regions'))
+    .map(s=>s.replace(/\/\*[\s\S]*?\*\//g,'').trim()),
+    ['html[data-pcp-boost579] #dex-regions .dex-grid>.dex-cell'], 'never estimate heights on native VGrid cards or regions');
   assert.ok(injectedStyle.textContent.includes('.bag-grid .bag-cell'), 'bag-cell content-visibility injected');
   assert.ok(injectedStyle.textContent.includes('#screen-pokedex'), 'screen-pokedex selector fixed');
   assert.ok(injectedStyle.textContent.includes('will-change:auto!important'), 'will-change stripped in lite');

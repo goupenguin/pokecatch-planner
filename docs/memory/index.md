@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|DEX904|图鉴 异色 未收集 串行 重叠 搜索 悬浮条|chrome/render-mode.js chrome/game.js|tests/dex904.ui.cjs tests/vx579-game-fps.test.cjs|
 |PEN893|培育屋 寄养 放回 中断 产蛋 辅助 领回 滚动|chrome/bg.js chrome/core.js chrome/game.js chrome/pichu.js|tests/pen893.ui.cjs tests/pen730.official.cjs tests/pen730.ui.cjs QA-PEN893.md|
 |REL106|6.5.106 首领 借宠 详情 喂糖 消息 发布|chrome/game.js chrome/app.js chrome/worker.js chrome/core.js|scripts/qa-release443.cjs tests/fold896.ui.cjs tests/friend894.ui.cjs tests/feed891.ui.cjs QA-REL106.md|
 |FEED891|喂糖 回执 嵌套 升阶 库存 原生开关 神奇糖果|chrome/game.js chrome/core.js|tests/feed891.test.cjs tests/feed891.ui.cjs tests/vx636-receipt.test.cjs QA-FEED891.md|
