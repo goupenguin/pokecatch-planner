@@ -96,6 +96,19 @@ assert(count>unsafeCalls,'XP outside proof window must recalculate');
   const start=J.run(fixed,extra,version);
   assert(start.fixedPlan252?.day226&&!start.search.reset.miss);
   assert(!start.search.checkedXp689.some(([u])=>u==='newbie'));
+  const selected=new Set(start.route.flatMap(row=>row.team||[]).map(String));
+  const reserve=start.search.checkedXp689.find(row=>!selected.has(String(row[0])));
+  assert(reserve,'fixture must include a checked reserve candidate');
+  assert(Object.prototype.hasOwnProperty.call(start.search.checkedXpValue689,String(reserve[0])),
+    'reserve candidates must persist their baseline XP');
+  const reserveProof=start.fixedPlan252.xpWindows689.find(row=>String(row.u)===String(reserve[0]));
+  assert(reserveProof,'every simulated reserve must carry an XP proof interval');
+  if(Number.isFinite(reserveProof.hi)){
+    const outside=structuredClone(extra),member=outside.mons.find(m=>String(m.u)===String(reserve[0]));
+    member.x=reserveProof.hi+1;
+    assert(!PCP.ugRoster(outside).matches({tag:'ugday',res:start},'ugday'),
+      'reserve XP outside its proof interval must invalidate the cached route');
+  }
   const times=[],begin=count;
   for(let i=1;i<=8;i++){
     const next=structuredClone(extra);
