@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {spawnSync} = require('node:child_process');
+const run = args => spawnSync('python', ['scripts/project-db.py', ...args], {encoding:'utf8'});
+assert.equal(run(['task','DB-AUDIT-CLI','DB-SSOT-COVERAGE','root','scripts/project-db.py','done','main','CLI supports task updates']).status, 0);
+assert.equal(run(['decision','DB-AUDIT-DECISION','DB-SSOT-COVERAGE','数据库是唯一事实源','跨会话恢复直接查 SQLite']).status, 0);
+const audit = run(['audit']);
+assert.equal(audit.status, 0);
+assert.match(audit.stdout, /requirements\t/);
+assert.match(audit.stdout, /tasks\t/);
+assert.match(audit.stdout, /decisions\t/);
+console.log('PASS project DB task, decision and audit commands');

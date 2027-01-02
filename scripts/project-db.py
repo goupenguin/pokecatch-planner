@@ -78,7 +78,7 @@ def add_requirement(c, ident, title, priority, acceptance, status="open"):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("command", choices=["init","seed","list","requirement","evidence","release"])
+    p.add_argument("command", choices=["init","seed","list","requirement","task","decision","evidence","release","audit"])
     p.add_argument("args", nargs="*")
     ns=p.parse_args()
     c=connect()
@@ -101,12 +101,29 @@ def main():
     if ns.command == "requirement":
         if len(ns.args)<4: raise SystemExit("requirement ID TITLE PRIORITY ACCEPTANCE [STATUS]")
         add_requirement(c,*ns.args[:4],*(ns.args[4:5] or ["open"])); c.commit(); print(ns.args[0]); return
+    if ns.command == "task":
+        if len(ns.args)<5: raise SystemExit("task ID REQUIREMENT OWNER SCOPE STATUS [BRANCH] [NOTE]")
+        t=now(); c.execute("INSERT OR REPLACE INTO tasks VALUES (?,?,?,?,?,?,?,?,?)",(
+            ns.args[0],ns.args[1],ns.args[2],ns.args[3],ns.args[4],
+            ns.args[5] if len(ns.args)>5 else None,None,None,ns.args[6] if len(ns.args)>6 else None))
+        c.commit(); print(ns.args[0]); return
+    if ns.command == "decision":
+        if len(ns.args)<4: raise SystemExit("decision ID REQUIREMENT DECISION RATIONALE")
+        c.execute("INSERT OR REPLACE INTO decisions VALUES (?,?,?,?,?)",(ns.args[0],ns.args[1],ns.args[2],ns.args[3],now()))
+        c.commit(); print(ns.args[0]); return
     if ns.command == "evidence":
         if len(ns.args)<4: raise SystemExit("evidence ID REQUIREMENT COMMAND RESULT [PATH]")
         c.execute("INSERT OR REPLACE INTO test_evidence VALUES (?,?,?,?,?,?)",(ns.args[0],ns.args[1],ns.args[2],ns.args[3],ns.args[4] if len(ns.args)>4 else None,now())); c.commit(); print(ns.args[0]); return
     if ns.command == "release":
         if len(ns.args)<3: raise SystemExit("release ID VERSION COMMIT [STATUS] [PATH]")
         c.execute("INSERT OR REPLACE INTO releases VALUES (?,?,?,?,?,?)",(ns.args[0],ns.args[1],ns.args[2],ns.args[3] if len(ns.args)>3 else "candidate",ns.args[4] if len(ns.args)>4 else None,now())); c.commit(); print(ns.args[0]); return
+    if ns.command == "audit":
+        for table in ("requirements","tasks","decisions","test_evidence","releases"):
+            print(f"{table}\t{c.execute('SELECT count(*) FROM '+table).fetchone()[0]}")
+        print("open_requirements")
+        for row in c.execute("SELECT id,priority,title FROM requirements WHERE status NOT IN ('verified','closed') ORDER BY priority,id"):
+            print("\t".join(row))
+        return
 
 if __name__ == "__main__": main()
 
