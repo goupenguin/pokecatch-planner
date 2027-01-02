@@ -1,6 +1,6 @@
 | PROJECT-INVENTORY-20270102 | 主控接手后的项目盘点、6.6.4 正式基线、三端固定地址回读、未测范围 | docs/PROJECT-INVENTORY-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
 | DEV-PLAN-20270102 | 分阶段垂直开发、异构样本、holdout、防过拟合和发布门禁 | docs/DEVELOPMENT-PLAN-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
-| DB-SSOT-CLEANUP-20270102 | SQLite 需求账本清理和证据完整性 | scripts/project-db.py data/pokecatch-planner.sqlite | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
+| DB-SSOT-CLEANUP-20270102 | SQLite 需求账本清理和证据完整性 | scripts/project-db.py | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
 | ARCH-GOV-20270102 | chrome 生产入口与 src 离线对照边界 | ARCHITECTURE.md chrome/app.js src/engine/engine-core.js | scripts/knowledge.py tests/project-preflight.test.cjs |
 
 | UG909 | 地下首轮好友合排、换主题碎片提示、同签名 worker 不重启 | chrome/game.js chrome/app.js chrome/cache.js chrome/compute.js | tests/ug909-friends.test.cjs tests/qa-scope848.test.cjs tests/ug-unify568.ui.cjs tests/ug745-theme.ui.cjs tests/ug762-pairs.ui.cjs QA-UG909.md |
