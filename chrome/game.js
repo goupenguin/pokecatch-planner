@@ -10757,15 +10757,15 @@ function undergroundProgress(data){
   const interrupt514=e=>{
     if(!e.isTrusted||!ugBatch.busy)return;
     if(e.type==='keydown'){
-      if(e.key==='Escape')invalidate8();
-      return;
+      if(e.key==='Escape'){invalidate8();return}
+      if(e.key!=='Enter'&&e.key!==' ')return;
     }
     if(e.target?.closest?.('[data-batch8=cancel]'))return;
     if(e.target?.closest?.('[data-ug-slot]')){
       if(ugBatch.job)ugBatch.job.picker848=null;
       invalidate8();return;
     }
-    if(e.target?.closest?.('[data-evt-close],#tabs [data-screen]:not([data-screen="underground"]),#side [data-screen]:not([data-screen="underground"]),#chapter-btn,[data-ug-go],[data-ug-recall]'))invalidate8();
+    if(e.target?.closest?.('[data-evt-close],#tabs [data-screen]:not([data-screen="underground"]),#side [data-screen]:not([data-screen="underground"]),#chapter-btn,[data-ug-go],[data-ug-stop],[data-ug-themes],[data-ug-tab],[data-ug-take],[data-ug-buyslot]'))invalidate8();
   };
   onWin('pointerdown',interrupt514,true);onWin('keydown',interrupt514,true);
   onWin('pcp-interrupt200',invalidate8);
@@ -13840,6 +13840,10 @@ function verifyOffer472(list,m){
     throw Error('好友借用状态已变化');
   return offer;
 }
+// The native optimizer owns the slots until its asynchronous search settles.
+function nativeOptimizing(pk){
+  return !!pk?.querySelector('#evt-opt:disabled,#evt-fuse.scan,#evt-team > .scan-slot');
+}
 let fillOpenPicker=null,progressPicker640=null,verifyHeld848=null,batchTurbo566=null,verifyLoansMem566=null,warmLoanWorker566=null;
 let bridgeFriends570=null,bridgePromise570=null,bridgeState709=null;
 const rosterWait709=9000;
@@ -14129,7 +14133,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }).catch(()=>{});
   }
   function validEntry411(s){
-    if(!s||s.cancelled||s.day!==PCP.ugDate()||dead()||conflict103())return false;
+    if(!s||s.cancelled||s.day!==PCP.ugDate()||dead()||conflict103()||nativeOptimizing(s.picker))return false;
     if(s.screen&&(!s.screen.isConnected||!s.screen.classList.contains('active')))return false;
     if(s.owner&&s.owner!==PCP.ugOwner(saveSnapshot))return false;
     if(wildDomGuard207(saveSnapshot?.rst))return false;
@@ -15548,6 +15552,16 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   // 玩家自己点「换成方案一/二」：只换粉框标的队伍，不替玩家点游戏里的任何东西
   const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94],[data-retry97],[data-pcp-pen-pull678],[data-pcp-pen-dismiss678]');if(!b)return;e.stopPropagation();
     if(e.type!=='click')return;e.preventDefault();
+    if((b.dataset.pcpResume||b.hasAttribute('data-pcp-tg'))&&nativeOptimizing(PKEL)){
+      const parent=b.parentElement;
+      if(parent&&!parent.querySelector('[data-wait-optimizer]')){
+        const note=document.createElement('span');
+        note.dataset.waitOptimizer='';note.setAttribute('role','status');
+        note.textContent='游戏正在优化队伍，请稍后再试';
+        parent.append(note);rawTimer588(()=>note.remove(),2500);
+      }
+      return;
+    }
     const offerIndex=b.dataset.pcpPenPull678||b.dataset.pcpPenDismiss678;
     if(offerIndex){
       const offer=offer728;
@@ -18681,6 +18695,7 @@ let liveEta33;
     const check=()=>{
       opts.check();
       if(closed||!picker.isConnected||!picker.classList.contains('open'))throw Error('活动编队窗口已关闭或切换');
+      if(nativeOptimizing(picker))throw Error('游戏正在优化队伍，请稍后再试');
       if(signal.aborted)throw Error('已停止自动选队');
       checkOffer?.();
     };

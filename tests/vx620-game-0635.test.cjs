@@ -30,7 +30,7 @@ const html='<!doctype html><meta charset="utf-8"><style>.pc-cell,.slot{display:i
 // Only expose private entry points in the test page. Do not create a game save.
 const game=fs.readFileSync(path.join(root,'game.js'),'utf8')
   .replace('function solve161(pk){',`
-    window.test620={fightOf,ugThemeOk565,ugBayTheme,pickerFloor514,locks161,friendSlots472,
+    window.test620={fightOf,ugThemeOk565,ugBayTheme,nativeOptimizing,pickerFloor514,locks161,friendSlots472,
       recommend(pk,mons){
         // Legacy shields still use both physical and special base stats.
         SNAP={mons,client640:false}; SP={}; worldStats=Object.fromEntries(mons.map(m=>[m.i,[100,100]]));
@@ -112,6 +112,17 @@ async function main(){
     await page.waitForFunction(()=>[...document.querySelectorAll('.ug-bay select')].every(s=>s.value==='100'));
     await page.evaluate(()=>pk.classList.add('open'));
     await page.waitForFunction(()=>document.querySelector('#evt-go select').value==='100');
+    const busy=await page.evaluate(()=>{
+      const read=()=>test620.nativeOptimizing(pk);
+      const opt=document.createElement('button'),fuse=document.createElement('div'),slot=pk.querySelector('#evt-team .slot');
+      opt.id='evt-opt';fuse.id='evt-fuse';pk.append(opt,fuse);
+      const checks=[read()];
+      opt.disabled=true;checks.push(read());opt.disabled=false;
+      fuse.classList.add('scan');checks.push(read());fuse.classList.remove('scan');
+      slot.classList.add('scan-slot');checks.push(read());slot.classList.remove('scan-slot');
+      checks.push(read());opt.remove();fuse.remove();return checks;
+    });
+    assert.deepEqual(busy,[false,true,true,true,false]);
     const labels=await page.evaluate(rows=>{
       const bay=document.querySelector('.ug-bay .ug-theme'),heading=pk.querySelector('.ug-theme');
       const current=document.createElement('div');
