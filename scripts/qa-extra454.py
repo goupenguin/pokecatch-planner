@@ -27,6 +27,8 @@ if __name__ == '__main__':
     run('node', 'scripts/combat454.cjs')
     run('node','scripts/training576.cjs')
     run('node','tests/night576.test.cjs')
+    run('node','tests/arc422-split.test.cjs')
+    run('node','tests/ug874-shared.test.cjs')
     run('node','tests/night874.test.cjs')
     run('node','tests/night627.test.cjs')
     run('node','tests/night630.test.cjs')

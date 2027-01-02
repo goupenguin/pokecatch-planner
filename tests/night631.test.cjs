@@ -113,6 +113,7 @@ function fixture(){
  dispatch.h.PCP.schedule83=()=>({tasks:['xp','mega','dex']});
  dispatch.h.PCP.nightRoute216=()=>({ci:2,until:dispatch.p.end,task:'xp'});
  const deps=[];dispatch.h.loadDataOnce=async k=>deps.push(k);
+ Object.defineProperty(dispatch.h,'__pcpWX',{get(){deps.push('wx');return {}}});
  dispatch.h.move83=(_,plan)=>plan.task;
  assert.equal(await dispatch.h.dispatch83(dispatch.p,dispatch.now.t),'xp');
  assert.deepEqual(deps,[]);

@@ -6026,7 +6026,7 @@ async function dispatch83(p,now){
   const enabled=task=>tasks.includes(task)&&(!p.saved216||!p.goal216||p.goal216===task);
   const needDex=enabled('dex')&&saveSnapshot.huntCapture!==false;
   const needStone=enabled('mega');
-  const [live,wx,capture,species]=await Promise.all([needStone&&loadDataOnce('live'),window.__pcpWX||((needStone||needDex)&&loadDataOnce('wx')),needDex&&loadDataOnce('capture'),needDex&&loadDataOnce('species')]);
+  const [live,wx,capture,species]=await Promise.all([needStone&&loadDataOnce('live'),(needStone||needDex)&&window.__pcpWX,needDex&&loadDataOnce('capture'),needDex&&loadDataOnce('species')]);
   if(p!==pilot7||!pilotReady7()||!gap83(p)||revision!==p.revision216)return;
   const s=saveSnapshot;
   if(p.saved216)now=Date.now();

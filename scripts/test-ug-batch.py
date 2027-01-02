@@ -17,13 +17,15 @@ with sync_playwright() as pw:
  <section id="evt-pick"><div id="evt-pick-head"></div><div id="evt-team"></div><input id="evt-search"><div id="evt-pc"></div><button data-evt-close>Close</button></section>''')
  for name in ['combat-core569','core','calc','joint-loans','ug-batch','team-switch630']:p.add_script_tag(path='chrome/'+name+'.js')
  p.add_script_tag(content=part("let stopped588=","function teardownGame588(")+part("function receiptReader712(","// Optional public signal")+part("let bossClient677,verifiedClient736;","function undergroundSnap106(")+part("const nodes588=","const pcpDomCache588=")+"""
- const B={runtime:{getURL:path=>new URL(path,"https://offline.invalid/").href,getManifest:()=>({version:"6.5.100"})}};
+ const B={runtime:{getURL:path=>new URL(path,"https://offline.invalid/").href,getManifest:()=>({version:"6.6.4"})}};
  let batchTurbo566,verifyLoansMem566,warmLoanWorker566;
  const cloudLiveList566=()=>null,refreshFriendBridge570=async()=>null,bridgeLoading709=()=>false;
  const ugBatch=PCP.ugBatch.createBatch(),ugReadCache566={raw:'',key:'',s:null,roster:null};
  let saveApplied=1,saveSequence=1,ugBlock205='',ugRead205=null,localDayPlan=null,ugRouteSig='',release106='';
  const program8=()=>null,conflict103=()=>!!document.querySelector('#modal-root.open .cl-warn');
- const control20={valid:lease=>lease===true&&!paused,wait:async ms=>{await sleep(ms);return !paused}};
+ const waiting=new Set();
+ """+part('function nativeOptimizing(', 'let fillOpenPicker=')+part('  function switchController(){','  const events=[];')+"""
+ const control20={switchController,valid:lease=>lease===true&&!paused,wait:async ms=>{await sleep(ms);return !paused}};
  const mapActions={confirmLease20:control20.valid};
  """+part("const ugThemeWords565=","let syncNativeStarts602;")+part("  const ugCore565=","  const ugActive=")+part("let ugUnified568=null;", "let ugSearch=")+part("function undergroundSnap106(","let quietTeam34=")+"""
  const sleep=ms=>new Promise(r=>setTimeout(r,ms)),waitSel=async ss=>document.querySelector(ss[0]);

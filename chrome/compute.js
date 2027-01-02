@@ -2686,7 +2686,7 @@ function trainingBest874(b,mons,sh,shK,workspace){
   const cached=ugCurMemo.get(key);
   if(cached)return {team:cached.slots.map(i=>pool[i]),floor:cached.floor,pool};
   const result=c.ugBest(b,mons,sh,1,pool);
-  if(result&&!expired&&!partial176){
+  if(result&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
     if(ugCurMemo.size>=48)ugCurMemo.delete(ugCurMemo.keys().next().value);
     ugCurMemo.set(key,{slots:result.team.map(m=>pool.indexOf(m)),floor:result.floor});
   }

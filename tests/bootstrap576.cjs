@@ -4,6 +4,7 @@ module.exports=file=>{
   const source=require('node:fs').readFileSync(file,'utf8');
   const hash=require('node:crypto').createHash('sha256').update(source).digest('hex');
   const version={
+    '6dc1e3bcd9477f01dd188061a403e3ed79e237fbc571fe642c99ec2cfa0d425e':['At().catch(Ct)','vs'],
     'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9':['_().catch(yt)','cs'],
     'a1d85fb417e219a91033558c1585adf8fa86c87c79a43aa329e50549142d033f':['ht().catch(Ba)','Rs'],
     'a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4':['ft().catch(Ga)','Os'],
