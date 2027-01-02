@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.106",
-  "description": "超级石按实时天气和团战时段预报。未选好友有变化时，重新比较地下队伍。保护云端弹窗，暂停或失去控制权时停止写入共享快照。私有同步隐藏借宠标识和队名。",
+  "version": "6.5.107",
+  "description": "培育屋放入和领回时，触屏、按键或暂停都能中止。修正差不多娃娃的产蛋判断，快捷放入后页面保持原位。更新说明与面板同步。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
