@@ -18,12 +18,14 @@ test('underground investment cache key includes mutable combat inputs',()=>{
   assert.match(key,/s\.ugFriends/,'verified friend cards must invalidate underground investment advice');
 });
 
-test('candy simulation memo key includes stats that allyUnit consumes',()=>{
+test('candy simulation memo key includes every allyUnit input',()=>{
   const m=training.match(/const unitKey172=m=>\[[^\]]+\];/);
   assert.ok(m,'shared candy unit key was not found');
   assert.match(m[0],/m\.taste/,'taste must invalidate candy simulation');
   assert.match(m[0],/m\.b/,'form/ban must invalidate candy simulation');
-  assert.match(m[0],/m\.statMult/,'stat multiplier must invalidate candy simulation');
+  assert.match(m[0],/m\.god736/,'God bonus must invalidate candy simulation');
+  assert.match(m[0],/m\.sb/,'borrowed shiny bonus must invalidate candy simulation');
+  assert.doesNotMatch(m[0],/m\.w/,'unrelated storage location must not invalidate candy simulation');
   assert.match(training,/JSON\.stringify\(t\.map\(unitKey172\)\)/,'team memo must use shared unit key');
   assert.match(training,/JSON\.stringify\(unitKey172\(m\)\)/,'member memo must use shared unit key');
 });

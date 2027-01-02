@@ -8,7 +8,7 @@ function merge(a,b,k=1){
 }
 // Single cache identity for all candy what-if paths. Keep this list in one
 // place so the team memo and the per-member unit memo cannot drift apart.
-const unitKey172=m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.statMult??null,m.sb??null,!!m.borrowed,!!m.lent,m.w||null,m.link89??null];
+const unitKey172=m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.sb??null,!!m.borrowed,!!m.lent];
 // Four nearby guaranteed payouts. Reuse the existing battle samples.
 function candySteps164(base){
   const start=Math.floor(base.mean),prior=PCF.predictRewards(start);
