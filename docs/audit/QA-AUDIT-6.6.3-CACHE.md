@@ -95,3 +95,19 @@ The watchdog suite passed in Chromium and Firefox. Its A/B/B/A benchmark measure
 `python -X utf8 scripts/knowledge.py --check` passed with 441 modules and 2204 indexed files after adding support for `docs/audit/*.md` entries.
 
 Not tested in this candidate: real account, current save, physical Android device, Playwright UI screenshots, live server receipts, power use, formal signing, and fixed download URL readback. The underground reroll remains probability-based and read-only. No hidden random sequence has been proven recoverable.
+## Candidate 6 · 2027-01-03 北京时间 · 6.6.5 当前结论
+
+前面 Candidate 2–5 对 6.6.3 和 6.6.4 的拒绝结论保留为历史记录，不能当作当前正式版本状态。6.6.5 已把固定地下路线改为严格 XP 回执校验，参与固定回放的成员必须同时匹配 UID、等级、种族、阶位、异色和精确 XP。XP 安全区间只用于诊断展示，不能授权缓存命中。缺少完整证明、候补证明或固定计划外壳时直接失效并重算。
+
+当前正式主线为 `ef9412e2`，版本 `6.6.5`，包内容固定在 `60ed593d`。当前回归实测如下：
+
+- `node tests/ug-xp-threshold-20270102.test.cjs` 通过，`728957 → 728958` 为 `39 → 52` 层。
+- `node tests/plan646-ug-reuse.test.cjs` 通过，包含候补 XP 和在途 Lv99→100 失效回归。
+- `node tests/plan665-ug-comparison.test.cjs` 通过。
+- `node tests/plan673-ug-index.test.cjs` 通过。
+- `node scripts/verify-release.cjs --require-pin` 通过。
+- `python scripts/check-downloads.py` 通过，三端固定下载逐字节一致。
+
+真实存档、实体 Android、Playwright 三尺寸、线上回执、耗电和正式签名仍未测。历史拒绝结论不被删除，当前正式状态以 6.6.5 证据为准。
+
+\n
