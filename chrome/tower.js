@@ -907,6 +907,88 @@
     }
     return out;
   }
+  // Cost-only tower projection used by the idle report. The worker supplies
+  // baseline and candidate replays. This helper never runs combat, never
+  // mutates the save, and never treats a fixed-seed sample as a guarantee.
+  function costPlans642(input={}){
+    const baseline=Array.isArray(input.baselineValues)?input.baselineValues.filter(Number.isFinite):null;
+    const maxCandidates=Math.max(1,Math.min(12,Math.floor(+input.maxCandidates||12)));
+    const targets=Array.isArray(input.target)?input.target.map(Number).filter(Number.isFinite):
+      Number.isFinite(+input.target)?[+input.target+10,+input.target+20]:[];
+    const shape={targets:[],guaranteed:false,evidence:'fixed-seed-replay',objective:'先看样本达标率，再看总培养成本，最后看平均层数'};
+    if(!baseline?.length||!targets.length)return {...shape,status:'waiting',reason:'缺少当前层或固定样本',solutions:[]};
+    const candidates=(Array.isArray(input.candidates)?input.candidates:[]).slice(0,maxCandidates).filter(Boolean);
+    if(!candidates.length)return {...shape,status:'waiting',reason:'缺少候选宝可梦',solutions:[]};
+    const fields=['big','xl','m','s','rare','short','missing'];
+    const normalizePrice=price=>{
+      if(!price||typeof price!=='object')return {price:null,costKnown:false};
+      const out=Object.fromEntries(fields.map(k=>[k,
+        price[k]===null||price[k]===undefined||price[k]===''?null:
+          Number.isFinite(+price[k])?+price[k]:null]));
+      return {price:out,costKnown:fields.every(k=>Number.isFinite(out[k]))};
+    };
+    const costFn=root.PCC?.trainingPrice172;
+    const costOf=(members,source)=>{
+      const supplied=source?.price??source?.cost;
+      const direct=normalizePrice(supplied);
+      if(supplied&&direct.costKnown)return direct;
+      try{
+        if(typeof costFn==='function'&&input.snap){
+          const mons=members.map(x=>x.mon||x).filter(x=>x&&x.i!=null);
+          if(mons.length===members.length){
+            const p=normalizePrice(costFn(mons,input.snap));
+            if(p.price)return p;
+          }
+        }
+      }catch{}
+      return supplied?direct:{price:null,costKnown:false};
+    };
+    const plans=[];
+    let rejected=0;
+    for(const candidate of candidates){
+      // A candidate is a complete fixed-seed replay. Combining independent
+      // single-member replays by taking a per-sample maximum is unsound, so
+      // callers must provide the actual team replay when asking for 6/8/10.
+      const values=Array.isArray(candidate.values)?candidate.values.map(Number):null;
+      if(!values||values.length!==baseline.length||!values.every(Number.isFinite)){rejected++;continue;}
+      const rawMembers=Array.isArray(candidate.members)?candidate.members:
+        Array.isArray(candidate.team)?candidate.team:
+        Array.isArray(candidate.mons)?candidate.mons:
+        candidate.u!=null?[candidate]:[];
+      const members=rawMembers.map(m=>m&&typeof m==='object'?(m.u??m.id??m.uid??m.i):m).filter(x=>x!=null);
+      const teamSize=Number.isInteger(+candidate.teamSize)&&+candidate.teamSize>0?+candidate.teamSize:
+        Number.isInteger(+candidate.size)&&+candidate.size>0?+candidate.size:
+        (members.length||1);
+      const cost=costOf(rawMembers,candidate);
+      const meanFloor=values.reduce((a,v)=>a+v,0)/values.length;
+      plans.push({
+        ids:members.slice(),members:members.slice(),teamSize,trainCount:members.length||1,
+        values,meanFloor,sampleCount:values.length,price:cost.price,costKnown:cost.costKnown,
+        evidence:'fixed-seed-replay',guaranteed:false
+      });
+    }
+    if(!plans.length)return {...shape,status:'waiting',reason:rejected?'缺少完整队伍固定样本回放':'缺少候选宝可梦',solutions:[]};
+    const costTuple=plan=>{
+      if(!plan.costKnown||!plan.price)return [1,Number.POSITIVE_INFINITY,Number.POSITIVE_INFINITY];
+      const p=plan.price;
+      return [0,p.missing,p.rare*1e6+p.big*1e4+p.xl*1e3+p.m*100+p.s+p.short];
+    };
+    const cmp=(a,b)=>{
+      const ac=a.hitRate>=1,bc=b.hitRate>=1;if(ac!==bc)return ac?-1:1;
+      if(!ac&&Math.abs(a.hitRate-b.hitRate)>1e-12)return b.hitRate-a.hitRate;
+      const at=costTuple(a),bt=costTuple(b);
+      for(let i=0;i<3;i++){const d=at[i]-bt[i];if(d)return d}
+      return b.meanFloor-a.meanFloor;
+    };
+    for(const target of targets){
+      const evaluated=plans.map(x=>({...x,target,hitRate:x.values.filter(v=>v>=target).length/x.sampleCount}));
+      const bySize=Object.fromEntries([6,8,10].map(n=>[n,null]));
+      for(const n of [6,8,10])bySize[n]=evaluated.filter(x=>(x.teamSize??x.trainCount)===n).sort(cmp)[0]||
+        {teamSize:n,trainCount:n,target,status:'unavailable',reason:'尚未同步该人数的完整固定样本重放',members:[],ids:[],price:null,costKnown:false,meanFloor:null,sampleCount:baseline.length,hitRate:null,guaranteed:false,evidence:'fixed-seed-replay'};
+      shape.targets.push({target,solutions:bySize,best:evaluated.sort(cmp)[0]||null,checked:evaluated.length,guaranteed:false,evidence:'fixed-seed-replay'});
+    }
+    return {...shape,status:'ok',candidateCount:candidates.length,checked:plans.length,rejected};
+  }
   function retarget640(previous,target,week){
     const s=previous?.samples635;
     if(!s||s.week640!==week||!validGoal635(target)||s.checked>96||s.checked!==s.best?.length||
@@ -915,7 +997,7 @@
     if(!r||r.rows.length<2||r.next.before===s.values.length||r.rows[0].hits===s.values.length)return r;
     return route640(r);
   }
-  root.PCT = {planSteps689,quick736,trained736,place739,runFloor749,rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {planSteps689,quick736,trained736,place739,runFloor749,rankTraining640,route640,costPlans642,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     roster459,reasons721,weeks721,floorOf:(week, floor, snap={client640:root.PCP?.client640?.()}) => tower(snap).floorOf(floor, week),
     themeOf:theme478,
