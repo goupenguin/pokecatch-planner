@@ -401,6 +401,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.6.5','地下固定路线严格 XP 校验与派出稳定性修复'],
   ['6.6.4','地下派出稳定性修复、XP 安全区间缓存与弹珠台合帧'],
   ['6.6.0','地下首轮好友合排、碎片重抽只读规划、次数待同步保护与垫层预测修复。'],
   ['6.5.108','修复地下首轮好友合排、换主题成本提示和同签名 worker 重启。保留宝可方块、异色图鉴、0.6.421 地下兼容与原生操作保护。'],

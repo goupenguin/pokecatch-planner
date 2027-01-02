@@ -2103,81 +2103,37 @@ function ugRoster(snap,day=ugDate()){
   function freshXp646(result){
     const hasFixedRows=Array.isArray(result?.route)&&result.route.some(row=>row?.fixed252);
     if(!result?.fixedPlan252&&!result?.ugXp646&&!hasFixedRows)return true;
-    const checkWindow=(w,l,i,r,s,xp)=>{
-      const hi=w?.hi==null?Infinity:w.hi;
-      if(!w||w.l!==l||w.i!==i||w.r!==r||!!w.s!==!!s||
-         !Number.isFinite(w.lo)||!(w.hi==null||Number.isFinite(w.hi)||w.hi===Infinity)||w.lo>hi)return null;
-      return xp>=w.lo&&xp<=hi;
-    };
-    // Fallback route-only plans that attach row.fixed252 without fixedPlan252
-    // must still enforce each row's XP proof window so old proof-less cache
-    // entries cannot pass on fixedStamp646 alone.
-    if(!result?.fixedPlan252&&hasFixedRows){
-      if(result.over||result.budgetLimited||result.ugXp646!==fixedStamp646())return false;
-      return result.route.every(row=>{
-        if(!row?.fixed252)return true;
-        const rowWindows=Array.isArray(row.fixed252.xpWindow)?row.fixed252.xpWindow:null;
-        return (row.team||[]).every(uid=>{
-          const key=String(uid),m=members().get(key);
-          if(!m)return false;
-          if(m.l>=100||m.borrowed||m.lent)return true;
-          if(!rowWindows)return false;
-          const matching=rowWindows.filter(w=>String(w?.u)===key);
-          if(!matching.length)return false;
-          const xp=Math.floor(+m.x||0);
-          return matching.every(w=>checkWindow(w,m.l,m.i,m.r,m.s,xp)===true);
-        });
-      });
-    }
-    // A fixed route may survive fractional XP changes only when the exact
-    // replay proof covers every growth actor and the new XP stays inside the
-    // recorded interval that preserves all level-up encounters.
-    const windows=result?.fixedPlan252?.xpWindows689;
-    if(result?.fixedPlan252&&!result.over&&!result.budgetLimited&&
-       Array.isArray(windows)&&Array.isArray(result?.search?.checkedXp689)){
-      const byUid=new Map();
-      for(const row of windows){
-        if(!row||row.u==null)return false;
-        const key=String(row.u);
-        if(!byUid.has(key))byUid.set(key,[]);
-        byUid.get(key).push(row);
-      }
-      const baseline=result.search.checkedXpValue689;
-      const sameBaseline=(uid,xp)=>!!baseline&&Object.prototype.hasOwnProperty.call(baseline,uid)&&
-        xp===Math.floor(+baseline[uid]||0);
-      const checkedUids=new Set();
-      const checkedSafe=result.search.checkedXp689.every(row=>{
+    // Fixed routes use XP as an exact receipt identity. The level-transition
+    // interval is still kept in the result for explanation and diagnostics,
+    // but it cannot authorize reuse. A one-point change can alter a candidate
+    // order before a level-up and has historically changed 39 floors to 52.
+    const exactChecked=(checked,baseline)=>Array.isArray(checked)&&checked.length>0&&baseline&&
+      checked.every(row=>{
         if(!Array.isArray(row)||row.length!==5)return false;
-        const uid=String(row[0]),m=members().get(uid),list=byUid.get(uid);
-        checkedUids.add(uid);
-        const xp=Math.floor(+m?.x||0);
-        if(!m||!(m.l===row[1]&&m.i===row[2]&&m.r===row[3]&&!!m.s===!!row[4]))return false;
-        // A reserve can change the candidate ordering even when it was not
-        // selected for the saved route. Reuse it only when its exact XP is
-        // unchanged, unless a fixed replay supplied a proof interval below.
-        if(!list?.length)return sameBaseline(uid,xp);
-        return list.every(w=>{
-          const ok=checkWindow(w,row[1],row[2],row[3],row[4],xp);
-          return ok!==null?ok:sameBaseline(uid,xp);
-        });
+        const uid=String(row[0]),m=members().get(uid);
+        return !!m&&m.l===row[1]&&m.i===row[2]&&m.r===row[3]&&!!m.s===!!row[4]&&
+          Object.prototype.hasOwnProperty.call(baseline,uid)&&
+          Math.floor(+m.x||0)===Math.floor(+baseline[uid]||0);
       });
-      const windowsSafe=checkedSafe&&windows.every(w=>{
-        const uid=String(w.u),m=members().get(uid);
-        if(!m||!(m.l===w.l&&m.i===w.i&&m.r===w.r&&!!m.s===!!w.s))return false;
-        const xp=Math.floor(+m.x||0);
-        const ok=checkWindow(w,w.l,w.i,w.r,w.s,xp);
-        return ok!==null?ok:sameBaseline(uid,xp);
-      });
-      const routeCovered=windowsSafe&&(!Array.isArray(result.route)||result.route.every(row=>{
-        if(!row?.fixed252)return true;
-        return (row.team||[]).every(uid=>{
-          const key=String(uid),m=members().get(key);
-          if(!m)return false;
-          if(m.l>=100||m.borrowed||m.lent)return true;
-          return checkedUids.has(key)||byUid.has(key);
-        });
-      }));
-      if(routeCovered)return true;
+    // Route-only results from older workers have no complete plan envelope.
+    // Require the same exact checked-XP receipt when present, otherwise fail
+    // closed and force one fresh fixed replay.
+    if(!result?.fixedPlan252&&hasFixedRows){
+      if(result.over||result.budgetLimited)return false;
+      return false;
+    }
+    if(result?.fixedPlan252&&!result.over&&!result.budgetLimited&&
+       Array.isArray(result.fixedPlan252.xpWindows689)){
+      const checked=result.search?.checkedXp689;
+      const proofUids=new Set(result.fixedPlan252.xpWindows689.map(w=>String(w?.u)));
+      const completeProof=Array.isArray(checked)&&checked.length>0&&
+        checked.every(row=>Array.isArray(row)&&proofUids.has(String(row[0])));
+      const noGrowth=Array.isArray(checked)&&checked.length===0&&Array.isArray(result.route)&&
+        result.route.every(row=>(row?.team||[]).every(uid=>{
+          const m=members().get(String(uid));
+          return !!m&&(m.l>=100||m.borrowed||m.lent);
+        }));
+      if(noGrowth||completeProof&&exactChecked(checked,result.search?.checkedXpValue689))return true;
     }
     // Older fixed-route entries have no interval proof and are rejected once
     // instead of being trusted on an XP-only change.

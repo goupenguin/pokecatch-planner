@@ -266,20 +266,13 @@ async function runOvernightSuite(clock){
     'independent cold run confirms need-1 XP on selected member changes fixed route outcome'
   );
 
-  // 1. Safe in-flight mutations MUST be accepted and persisted with updated key/snapshot.
+  // 1. Only members outside the fixed replay's checked set may change while
+  // the worker is running. Checked-member XP is an exact receipt identity.
   let savedSafeMorningRecord=null;
   const safeCases=[
     {
       name:'unrelated XP ticks + huge XP',
       mutate(snap,step){return withMon(snap,unrelated.u,{x:step<7?step+1:needSel-1})}
-    },
-    {
-      name:'selected safe fractional XP ticks',
-      mutate(snap,step){return withMon(snap,selected.u,{x:step+1})}
-    },
-    {
-      name:'simulated reserve safe fractional XP ticks',
-      mutate(snap,step){return withMon(snap,simReserve.u,{x:step+1})}
     },
     {
       name:'irrelevant economy fields (money & candy stock)',
@@ -313,12 +306,32 @@ async function runOvernightSuite(clock){
     assert.deepEqual(saved.entry.res,baseRes,tc.name+': saved entry must hold computed result');
     assert.equal(h.getAccepted()[0].entry.res,baseRes,tc.name+': accepted entry must hold computed result');
     assert(h.queue.state().finished.includes('next-under'),tc.name+': job must be marked finished');
-    if(tc.name==='selected safe fractional XP ticks')savedSafeMorningRecord=saved;
+    if(tc.name==='unrelated XP ticks + huge XP')savedSafeMorningRecord=saved;
     h.queue.stop();
   }
   assert(savedSafeMorningRecord,'must capture saved morning record for panel cache check');
 
-  // 1b. Persisted morning record: safe XP hits stored cache without launching worker;
+  // Checked-member XP changes invalidate the in-flight result, even when the
+  // value remains inside the old level-transition proof interval.
+  for(const tc of [
+    {name:'selected fractional XP ticks',uid:selected.u},
+    {name:'simulated reserve fractional XP ticks',uid:simReserve.u}
+  ]){
+    clock.set(START_AT);
+    const h=createIdleHarness({clock,initialSnap:baseSnap,prepare});
+    const w=await h.startJob();
+    for(let step=0;step<8;step++){
+      h.setSnapshot(withMon(h.getSnapshot(),tc.uid,{x:step+1}));
+      h.queue.changed();
+    }
+    w.deliverDone(baseRes);
+    await flush();
+    assert.equal(h.getStoreWrites(),0,tc.name+': stale fixed result must not persist');
+    assert.equal(h.getAccepted().length,0,tc.name+': stale fixed result must not be accepted');
+    h.queue.stop();
+  }
+
+  // 1b. Persisted morning record: unrelated XP hits stored cache without launching worker;
   // threshold-crossing XP (selected or simulated reserve) misses cache and launches worker.
   {
     clock.set(START_AT);
@@ -329,7 +342,7 @@ async function runOvernightSuite(clock){
     };
     let workerStarts=0;
     const hitAccepted=[];
-    const hitSnap=withMon(baseSnap,selected.u,{x:101});
+    const hitSnap=withMon(baseSnap,unrelated.u,{x:101});
     const hitResult=await I.prepareRoute418(prepare(hitSnap),{
       store:memStore,
       signal:new AbortController().signal,
@@ -338,7 +351,7 @@ async function runOvernightSuite(clock){
       accept:(entry,live)=>hitAccepted.push({entry,live}),
       makeWorker(){workerStarts++;throw Error('safe cached morning route must not launch worker')}
     });
-    assert.equal(hitResult,'hit','safe XP must hit persisted morning route');
+    assert.equal(hitResult,'hit','unrelated XP must hit persisted morning route');
     assert.equal(workerStarts,0,'cache hit must not spawn worker');
     assert.equal(hitAccepted.length,1,'cache hit must deliver entry to accept');
 
@@ -540,8 +553,8 @@ async function runDaytimeSuite(clock){
   const needSel=xpToNextLevel(baseSnap,selected);
   const needRes=xpToNextLevel(baseSnap,simReserve);
 
-  // Safe small XP -> accepts and saves to pcpRoute176v026.
-  for(const [label,uid] of [['unrelated',unrelated.u],['selected',selected.u]]){
+  // Only unrelated XP may be ignored while a fixed replay is running.
+  for(const [label,uid] of [['unrelated',unrelated.u]]){
     clock.set(DAYTIME_AT);
     const h=createIdleHarness({clock,initialSnap:baseSnap,prepare,kind:'under',overnight:false,slot:'pcpRoute176v026'});
     const w=await h.startJob();
@@ -559,6 +572,8 @@ async function runDaytimeSuite(clock){
 
   // Unsafe XP threshold (selected & reserve) + member change + day rollover + user cancel -> NO writeback.
   const rejectCases=[
+    {name:'daytime selected fractional XP',action:h=>{h.setSnapshot(withMon(baseSnap,selected.u,{x:8}));h.queue.changed()}},
+    {name:'daytime reserve fractional XP',action:h=>{h.setSnapshot(withMon(baseSnap,simReserve.u,{x:8}));h.queue.changed()}},
     {name:'daytime selected XP threshold',action:h=>{h.setSnapshot(withMon(baseSnap,selected.u,{x:needSel-1}));h.queue.changed()}},
     {name:'daytime reserve XP threshold',action:h=>{h.setSnapshot(withMon(baseSnap,simReserve.u,{x:needRes-1}));h.queue.changed()}},
     {name:'daytime selected level-up',action:h=>{h.setSnapshot(withMon(baseSnap,selected.u,{l:selected.l+1}));h.queue.changed()}},
@@ -632,8 +647,8 @@ async function runPanelCacheSuite(ctx){
   probe(live,true,0);
   probe(live,false,1,true);
   probe(withMon(live,unrelated.u,{x:needSel-1}),true,0);
-  probe(withMon(live,selected.u,{x:101}),true,0);
-  probe(withMon(live,simReserve.u,{x:101}),true,0);
+  probe(withMon(live,selected.u,{x:101}),true,1,false);
+  probe(withMon(live,simReserve.u,{x:101}),true,1,false);
 
   // Threshold-crossing XP & member/owner changes invalidate both route reuse and warm seeding.
   probe(withMon(live,selected.u,{x:needSel-1}),true,1,false);

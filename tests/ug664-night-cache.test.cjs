@@ -32,7 +32,7 @@ const ver = 'ug664-night-cache-test';
 const meta = { game: { version: 'test' } };
 const FIXED_CASES = [
   { dx: 0, expectHit: true, expectTotal: 671 },
-  { dx: 100, expectHit: true, expectTotal: 671 },
+  { dx: 100, expectHit: false, expectTotal: 671 },
   { dx: 33537960, expectHit: false, expectTotal: 694 },
 ];
 

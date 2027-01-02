@@ -84,13 +84,11 @@ async function underground(time,fixed,busy=false){
   }
   if(fixed){
     const who=next.entry.res.route[0].team[0];
-    const proof=next.entry.res.fixedPlan252?.xpWindows689?.find(row=>String(row.u)===String(who));
     const member=live.mons.find(m=>String(m.u)===String(who));
     const changed=lookup({...live,mons:live.mons.map(m=>m.u===who?{...m,x:m.x+100}:m)});
-    if(proof&&Number.isFinite(proof.hi)&&member){
-      const inside=Math.floor(+member.x||0)+100<=proof.hi;
-      assert.equal(I.usable418(changed,next.entry),inside);
-    }else assert(I.usable418(changed,next.entry));
+    assert(member);
+    assert.equal(I.usable418(changed,next.entry),false,
+      'any XP change on a fixed-route actor must reject the stored route');
   }
   now=target.reset;
   PCJ.setDeadline(0);PCJ.setData({...D});
@@ -185,7 +183,7 @@ async function xpAndPanel(){
   const live={...s,under:{...s.under,sent:0,used:{},day:PCP.ugDate()}};
   probe(live,true,0);probe(live,false,1,true);
   probe({...live,seed:{id:42,since:123}},true,1);
-  probe({...live,mons:live.mons.map(m=>m===active?{...m,x:101}:m)},true,0);
+  probe({...live,mons:live.mons.map(m=>m===active?{...m,x:101}:m)},true,1);
   probe({...live,mons:live.mons.map(m=>m===active?{...m,l:m.l+1}:m)},true,1);
   save({...record,entry:{...record.entry,res:{...record.entry.res,route:[]}}});probe(live,true,1);
   save(null);probe(live,true,1);

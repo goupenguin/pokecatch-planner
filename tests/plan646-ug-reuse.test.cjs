@@ -79,10 +79,10 @@ const safeWindow=fr.fixedPlan252.xpWindows689.find(w=>w.lo<=1&&(w.hi==null||w.hi
 assert(safeWindow,'fixture must expose a positive safe XP interval');
 const safeXp=structuredClone(f),safeMon=safeXp.mons.find(m=>String(m.u)===String(safeWindow.u));
 safeMon.x=1;
-assert(PCP.ugRoster(safeXp).matches({tag:'ugday',res:fr},'ugday'),'XP inside proof window reuses route');
+assert(!PCP.ugRoster(safeXp).matches({tag:'ugday',res:fr},'ugday'),'any checked XP change invalidates fixed route');
 const safeCalls=count,safeRun=J.run({...fixed,warm:fr},safeXp,version);
-assert.equal(count,safeCalls,'XP inside proof window must not rerun dispatch');
-assert.deepEqual(safeRun.route,fr.route);
+assert(count>safeCalls,'checked XP change must rerun dispatch even inside the old proof window');
+assert(safeRun.route?.length===fr.route.length);
 const unsafeXp=structuredClone(f),unsafeMon=unsafeXp.mons.find(m=>String(m.u)===String(safeWindow.u));
 unsafeMon.x=(safeWindow.hi??1)+1;
 assert(!PCP.ugRoster(unsafeXp).matches({tag:'ugday',res:fr},'ugday'),'XP outside proof window invalidates route');
@@ -220,11 +220,11 @@ console.log('PASS daily eligibility, current day, owner, search and battle inval
 
   const safe=structuredClone(synthetic);
   safe.mons.find(m=>String(m.u)===actor).x=proof.hi;
-  assert(PCP.ugRoster(safe).matches({tag:'ugday',res:syntheticBase},'ugday'),
-    'XP at the proof upper bound must reuse the fixed route');
+  assert(!PCP.ugRoster(safe).matches({tag:'ugday',res:syntheticBase},'ugday'),
+    'XP at the proof upper bound must still reject exact-XP cache reuse');
   const safeRun=J.run({...fixed,warm:syntheticBase},safe,'plan646-synthetic-safe');
-  assert.deepEqual(safeRun.route.map(row=>Math.round(row.floor)),syntheticFloors,
-    'safe-window XP must preserve the route floors');
+  assert(safeRun.route?.length===syntheticBase.route.length,
+    'changed XP must force a complete fixed replay');
 
   const changed=structuredClone(synthetic);
   changed.mons.find(m=>String(m.u)===actor).x=5000000;
@@ -339,7 +339,7 @@ console.log('PASS panel worker snapshot, zone preset, idle and underground exact
     ...fr,
     fixedPlan252:{...fr.fixedPlan252,xpWindows689:fr.fixedPlan252.xpWindows689.filter(w=>String(w.u)!==String(reserveRow[0]))}
   };
-  assert(rosterF.freshXp646(reserveNoWindow),'reserve without window may reuse at exact baseline XP');
+  assert(!rosterF.freshXp646(reserveNoWindow),'missing reserve proof must fail closed');
   const reserveMoved=structuredClone(f);
   reserveMoved.mons.find(m=>String(m.u)===String(reserveRow[0])).x=1;
   assert(!PCP.ugRoster(reserveMoved).freshXp646(reserveNoWindow),
@@ -357,10 +357,10 @@ console.log('PASS panel worker snapshot, zone preset, idle and underground exact
   assert(firstFixedRow);
   const rowWin=firstFixedRow.fixed252.xpWindow.find(w=>w.l<100&&Number.isFinite(w.hi));
   assert(rowWin);
-  assert(rosterF.freshXp646(fallbackWithProof),'proof-backed row.fixed252 without fixedPlan252 passes inside window');
+  assert(!rosterF.freshXp646(fallbackWithProof),'route-only fixed rows require a complete fixed plan envelope');
   const rowSafe=structuredClone(f);
   rowSafe.mons.find(m=>String(m.u)===String(rowWin.u)).x=rowWin.hi;
-  assert(PCP.ugRoster(rowSafe).freshXp646(fallbackWithProof),'row.fixed252 reuses at exact proof upper bound');
+  assert(!PCP.ugRoster(rowSafe).freshXp646(fallbackWithProof),'route-only proof never authorizes reuse');
   const rowOutside=structuredClone(f);
   rowOutside.mons.find(m=>String(m.u)===String(rowWin.u)).x=rowWin.hi+1;
   assert(!PCP.ugRoster(rowOutside).freshXp646(fallbackWithProof),'row.fixed252 invalidates outside proof upper bound');

@@ -2353,3 +2353,11 @@ Firefox Android identity 弹窗仍有兼容问题（Mozilla 1986765）。候选�
 
 分支 `side/TOWER-UX-MISSING-CONCLUSION`。在 `chrome/view140.js` 让 230/240 层成本卡始终可见，完整回放时默认展开 230 层并明确写“结论：练这 N 只”，缺回放时显示不可用原因。`node --check chrome/view140.js`、`tower-next10-cost` 和 `tower-cost-view` 通过。Playwright 三尺寸、真实账号、实体安卓和正式签名仍未测。详见 [QA-TOWER-UX-CONCLUSION](QA-TOWER-UX-CONCLUSION.md)。
 
+## 2027-01-02 北京时间 · UG-XP-THRESHOLD-20270102 候选交接
+
+本轮把地下固定路线缓存改成严格 XP 回执校验。参与固定回放的成员必须同时匹配 UID、等级、种族、阶位、异色和精确 XP。XP 安全区间继续保留用于诊断展示，不能授权旧缓存命中。缺少完整证明或固定计划外壳时按失效处理。
+
+离线复现队伍 `[445,149,373]`、65 级、1 阶、dark、起点 1、`seq=123`，XP `728957 → 728958` 时固定回放从 39 层变为 52 层。`tests/ug-xp-threshold-20270102.test.cjs`、`plan646-ug-reuse`、`plan665-ug-comparison`、`plan673-ug-index`、`ug689-route`、`ug-mutable-cache`、`ug664-idle-accept`、`ug664-night-cache` 和 `night689-route` 已在本地复跑通过。另一个最小夹具得到 53 层，输入封装不同，不能当作同一结果。
+
+候选版本已升到 6.6.5，三端候选包已按源码重打，尚未推送。真实存档、实体 Android、线上回执、正式签名和长时功耗仍未验证。地下碎片重抽仍是概率规划，尚未证明能从页面可靠倒推主题随机序列。
+
