@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL106|6.5.106 首领 借宠 详情 喂糖 消息 发布|chrome/game.js chrome/app.js chrome/worker.js chrome/core.js|scripts/qa-release443.cjs tests/fold896.ui.cjs tests/friend894.ui.cjs tests/feed891.ui.cjs QA-REL106.md|
 |FEED891|喂糖 回执 嵌套 升阶 库存 原生开关 神奇糖果|chrome/game.js chrome/core.js|tests/feed891.test.cjs tests/feed891.ui.cjs tests/vx636-receipt.test.cjs QA-FEED891.md|
 |FRIEND894|FOLD896 UI897 首领 借宠 星标 锁定 比较 详情 展开 捕获提醒|chrome/worker.js chrome/game.js chrome/app.js|tests/friend894.test.cjs tests/friend894.ui.cjs tests/fold896.ui.cjs tests/summary442.test.cjs tests/slim699.ui.cjs QA-FRIEND894.md|
 |UG892|地下 采用队伍 未选好友 亲密度 起始层 重新比较|chrome/game.js|tests/ug-unify568.ui.cjs QA-REL105.md|
