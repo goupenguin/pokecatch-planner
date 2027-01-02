@@ -1,7 +1,3 @@
-## 2027-01-03 北京时间 · UG-PACK-CHECK-0103
-
-发版检查在原校验后实测三份成品的好友缓存。基线 `99393e67`，实现 `613cd797`。旧包能复现原地升级漏检，新包每份 10 例通过，独立复测中位耗时 0.190 秒。仅改工具，无须单独发版。未测真机、个人存档或具体层数。原发布负责人合入时用 `node scripts/verify-release.cjs` 随最新候选再验，详见 QA-UG-PACK-CHECK-0103.md。
-
 ## 2027-01-02 北京时间 · UG-XP-LEVELUP 候选交接（暂停发版）
 
 独立复核确认地下固定模拟会把当前 XP 带入途中升级。当前工作树补上精确 XP 请求指纹、Lv99→100 有限上界、候补安全区间、同数组原地变更的好友缓存失效，以及比较 worker 的完整固定计划传递。
@@ -9,6 +5,10 @@
 已通过：`node tests/ug-mutable-cache.test.cjs`、`plan646-ug-reuse`、`plan665-ug-comparison`、`plan673-ug-index`、`ug689-reserves`、`ug689-path`、`ug689-replay`、`ug-pending-replan`、`ug-friend-fallback`、`ug762-depth`、`ug762-pairs`、`ug874-shared`、`ug888`、`ug895`、`night689-route`、`ug664-idle-accept`、`ug664-night-cache`、`fix884-cache`、`replay-cache-wiring`。`node --check` 覆盖 `core.js`、`calc.js`、`compute.js`、`idle416.js`、`game.js`、`app.js`。
 
 `tests/ug689-route.test.cjs` 仍保留一个历史合同冲突。它要求任意 XP 变化都让 `usable418` 失效，与当前已验证的安全区间复用规则相冲突，未删除或改弱该断言。当前不把这项旧测试写成通过。真实存档中的 207→199 数字尚未复现，当前用独立合成在途边界证明旧路线会失效。
+
+## 2027-01-03 北京时间 · UG-PACK-CHECK-0103
+
+发版检查在原校验后实测三份成品的好友缓存。基线 `99393e67`，实现 `613cd797`。旧包能复现原地升级漏检，新包每份 10 例通过，独立复测中位耗时 0.190 秒。仅改工具，无须单独发版。未测真机、个人存档或具体层数。原发布负责人合入时用 `node scripts/verify-release.cjs` 随最新候选再验，详见 QA-UG-PACK-CHECK-0103.md。
 
 ## 2027-01-02 北京时间 · UG-XP 候选撤下
 
