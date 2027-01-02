@@ -562,7 +562,7 @@ function createSwitchRuntime() {
   const { win, doc, FakeElement, FakeEvent } = dom;
   const ctx = vm.createContext(win);
 
-  for (const f of ['core.js', 'calc.js', 'team-switch630.js']) {
+  for (const f of ['core.js', 'calc.js', 'ug-batch.js', 'team-switch630.js']) {
     vm.runInContext(readChrome(f), ctx, { filename: f });
   }
   ctx.PCC.setData({ species: speciesData });
@@ -1176,6 +1176,7 @@ function createSwitchRuntime() {
     sliceGame('function bridgeOwner570(', '// A missing badge is not a zero.'),
     sliceGame('  let visit447=null;', '  // Native adventure setup can append badges'),
     sliceGame('  function emptyRaidGo555(', '  // Touch browsers can hit-test again'),
+    'const ugBatch=PCP.ugBatch.createBatch();',
     sliceGame('  function takeOverPicker(', '  onGlobal588(document,\'pointerdown\',takeOverPicker,true);'),
     'const sleep=ms=>control20.wait(ms);let arRawStr=null,arRawObj=null,readSwitch689=null;',
     sliceGame('  function beginSwitchRead689(', '  function advNow(){'),

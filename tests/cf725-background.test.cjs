@@ -38,6 +38,7 @@ async function check(mode,n=12){
   F.graduation654=()=>({team:ids});
   let problem;
   Object.assign(env,{BG_WORKERS:jobs,BG_PAUSED:false,completed315:completed,calcData:async()=>{},
+    endgameData874:async()=>require("../chrome/data/endgame565.json"),
     bgSwallow588:(tag,e)=>{problem=e||tag},
     fetch:async()=>({json:()=>({})}),B:{runtime:{getURL:()=>''},storage:{local:store,onChanged:{
       addListener:f=>listeners.add(f),removeListener:f=>listeners.delete(f)}}},

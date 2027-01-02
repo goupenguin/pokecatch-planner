@@ -475,7 +475,7 @@ async function testBrowserBehaviors() {
           pk.querySelector('#evt-pick-head h2').textContent = '队伍 1 · 地下通道';
           const slots = pk.querySelectorAll('#evt-team > .slot');
           ['1', '2', '3'].forEach((u, idx) => { slots[idx].dataset.uid = u; });
-          if(++window.opens617===1)panel617.replaceChildren();
+          if(++window.opens617!==3)panel617.replaceChildren();
           pk.classList.add('open');
         };
       });
@@ -521,9 +521,19 @@ async function testBrowserBehaviors() {
       await page.evaluate(()=>window.renderSlots617());
       await page.waitForTimeout(80);
       assert.deepEqual(await page.evaluate(()=>[opens617,sends617,!!document.querySelector('#evt-pick.open')]),[1,0,false]);
+      // A real tab selection is manual control, even while slots are loading.
+      // It must revoke automatic writes and leave the user's picker open.
+      await page.click('[data-batch8=prepare]');
+      await page.waitForFunction(()=>window.opens617===2&&!!document.querySelector('#evt-pick.open'),null,{timeout:5000});
+      await page.click('#evt-seg [data-tab="pc"]');
+      await page.waitForFunction(()=>!document.querySelector('[data-batch8=cancel]')?.textContent?.includes('停止'),null,{timeout:4000});
+      await page.evaluate(()=>window.renderSlots617());
+      await page.waitForTimeout(80);
+      assert.deepEqual(await page.evaluate(()=>[opens617,sends617,!!document.querySelector('#evt-pick.open')]),[2,0,true]);
+      await page.click('[data-evt-close]');
       await page.click('[data-batch8=prepare]');
       await page.waitForFunction(()=>document.querySelector('[data-pcp-batch8]')?.textContent.includes('游戏尚未确认换队'), null, {timeout:4000});
-      assert.deepEqual(await page.evaluate(()=>[opens617,sends617,!!document.querySelector('#evt-pick.open')]),[2,0,false]);
+      assert.deepEqual(await page.evaluate(()=>[opens617,sends617,!!document.querySelector('#evt-pick.open')]),[3,0,false]);
       assert.deepEqual(pageErrors, [], `${engine} zero uncaught pageerrors`);
       console.log(`PASS 4/5 (${engine}) batch8 survives neutral clicks/Shift, aborts on Escape & auto-closes stray #evt-pick.open`);
 

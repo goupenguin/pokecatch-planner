@@ -11416,7 +11416,13 @@ function undergroundProgress(data){
       if(e.key!=='Enter'&&e.key!==' ')return;
     }
     if(e.target?.closest?.('[data-batch8=cancel]'))return;
-    if(e.target?.closest?.('[data-ug-slot]')){
+    // A player choosing a tab or editing the team owns the open picker.
+    // Release it before cancelling so delayed native renders and cleanup
+    // cannot overwrite the selection or close the player's window.
+    const picker=ugBatch.job?.picker848;
+    const editing=picker&&e.target?.closest?.('#evt-pick.open')===picker&&
+      e.target.closest('.pc-cell,#evt-team .slot,[data-tab],#evt-opt,#evt-shiny,#evt-sf,#evt-active,#evt-go,input,select,button:not([data-evt-close])');
+    if(editing||e.target?.closest?.('[data-ug-slot]')){
       if(ugBatch.job)ugBatch.job.picker848=null;
       invalidate8();return;
     }
@@ -11440,7 +11446,7 @@ function undergroundProgress(data){
       Number(pk.querySelector('#evt-pick-head h2')?.textContent.match(/\d+/)?.[0])===r.bay+1&&
       ugThemeOk565(pk.querySelector('#evt-pick-head .ug-theme'),r.b);
     if(!valid()){
-      if(pk?.isConnected&&pk.classList.contains('open'))try{pk.querySelector('[data-evt-close]')?.click()}catch(err){swallow588('friend.close',err)}
+      if(job.picker848===pk&&pk?.isConnected&&pk.classList.contains('open'))try{pk.querySelector('[data-evt-close]')?.click()}catch(err){swallow588('friend.close',err)}
       throw Error('地下编队窗口与规划不符');
     }
     return {pk,valid};
