@@ -10,7 +10,7 @@ const G=A.Game,U=A.Underground,Z=A.LegendZones,X=A.CONFIG.UNDERGROUND;
 global.self=global;require('../chrome/core');
 const data=require('../chrome/data/rewards.json');
 const regions=A.STORY.REGIONS.filter(r=>r.key&&r.dex&&!r.follows);
-const slim=s=>PCP.slim(s,{client640:true});
+const slim=s=>PCP.slim(s,{clientVersion:client.version});
 function make(){
   const s=G.reset();
   for(const r of regions)r.open=true;
@@ -58,8 +58,11 @@ async function mapAndBattle(){
 function awards(){
   const s=make(),under=s.under;
   const pool=Array.from(U.gemKinds()[4]);
-  assert.deepEqual(pool,['psychic','fighting','dragon','water','ground','fire','flying','rock','fairy'].map(t=>t+':4'));
-  assert.deepEqual(data.top,pool);
+  const common=['psychic','fighting','dragon','water','ground','fire','flying','rock','fairy'];
+  const added=['normal','grass','electric','ice','poison','bug','ghost','dark','steel'];
+  assert.deepEqual(data.top,common.map(t=>t+':4'));
+  assert.deepEqual(pool,(client.version==='0.6.421'?common.concat(added):common).map(t=>t+':4'));
+  assert.equal(!!slim(s).under.allGemTypes,pool.length===18);
   assert(!U.gemKinds()[3].includes('poison:3'));
   const drop=X.LOOT.ITEMS.find(x=>x.tier===4);
   for(const weights of [drop.w,drop.g]){
@@ -84,8 +87,11 @@ function awards(){
   assert.deepEqual([1,2,4,5].map(t=>Z.eliteGem(73831,t)),['ground:4','ground:4','ground:4','fire:4']);
   assert.deepEqual(Array.from(U.rankKeys(49307)),['poison:4']);
   assert.deepEqual(Array.from(U.rankKeys(49317)),['fairy:4']);
-  // The trainer may have several forms of Arceus. No owned form adds an
-  // extra legendary type to the geode pool in the new client.
+  // Ownership never gates a type. Compare both the stock and an empty box.
+  const owns=s.mons;
+  s.mons=[];
+  assert.deepEqual(Array.from(U.gemKinds()[4]),pool);
+  s.mons=owns;
   for(const start of [0,8,43,91]){
     under.opened=Array(5).fill(start);
     const forecast=PCP.rewards174(slim(s),{opened:[...under.opened]},data);
@@ -99,12 +105,14 @@ function awards(){
     under.geodes[4]=129;under.opened[4]=cursor;
     const snap={...slim(s),ugGoal:'mega',localUnder689:true};
     const actual=Array.from({length:128},()=>U.openGeode(4,true)?.key);
+    const plan=PCP.geodePlan867(snap,data,4);
+    assert.deepEqual(plan.rows.filter(r=>r.available).map(r=>r.type).sort(),pool.map(k=>k.split(':')[0]).sort());
     for(const key of pool){
       const p=PCP.gemTarget745({...snap,ugGem745:key.split(':')[0]},data.top);
       assert.deepEqual(p.hits,actual.flatMap((v,i)=>key===v?[i+1]:[]),key+' cursor '+cursor);
     }
   }
-  console.log('PASS 160 mixed and 384 supreme geode draws, 9 types, floor 150+, world choices, Mega rewards and Arceus');
+  console.log('PASS',client.version,'160 mixed and 384 supreme geode draws,',pool.length,'types, floor 150+, world choices, Mega rewards and Arceus');
 }
 function favorites(){
   const s=make();

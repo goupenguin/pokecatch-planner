@@ -13,7 +13,7 @@ async function verify(browser,engine){
       const {Game:G}=client633,S=G.S,p=PCP.pichu;
       start712(10);
       const modern=!!G.penSupports,v41=!!G.penLay;
-      if(modern)PCP.client640=Object.assign(()=>true,{client641:v41,noMegaSupport:v41||client633.CONFIG.VERSION==='0.6.401'});
+      if(modern)PCP.client640=Object.assign(()=>true,{clientVersion:client633.CONFIG.VERSION,client641:v41,noMegaSupport:v41||client633.CONFIG.VERSION==='0.6.401'});
       const pen=S.pension,fail={},checks={};
       const check=(type,pass,info)=>{
         checks[type]=(checks[type]||0)+1;

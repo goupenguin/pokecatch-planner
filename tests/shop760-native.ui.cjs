@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 process.env.PCP_CLIENT||='0640';
 const {selected}=require('./client673.cjs'),{open}=require('./vx633-all-teamswitch-matrix.test.cjs');
-assert(['0.6.401','0.6.41'].includes(selected.version),'unexpected pinned shop client '+selected.version);
+assert(selected.version==='0.6.401'||selected.rules641,'unexpected pinned shop client '+selected.version);
 console.log('SHOP760',selected.version,selected.build);
 const engine=process.argv[2]||process.env.ENGINE407||'chromium',shots=process.env.SHOTS760||'dist/shop760';
 const box='[data-pcp=shop760]',start='[data-sell760]',settings='[data-settings760]',status=box+' [role=status]';

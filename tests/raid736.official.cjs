@@ -16,9 +16,11 @@ const snap={client640:true,mons:team,team:team.map(m=>m.u),dexCaught:[],dexShiny
 const sh=C.shinyCtx(snap);
 const cfg=id=>C.cfg736(id,C.bossIdx(id),team,null,sh);
 const file=process.argv[2]||path.join(process.env.PCP_DIST633||'dist','public-0640-app.js');
-assert.equal(client(file).id,'0640');
+const build=client(file);
+assert.equal(build.id,'0640');
 const A=loadOfficialBundle(file).win,{Game:G,LegendZones:L,WorldBoss:W}=A;
-snap.client641=A.CONFIG.VERSION==='0.6.41';
+assert.equal(A.CONFIG.VERSION,build.version);
+snap.client641=!!build.rules641;
 G.reset();G.S.adv={unlocked:101,chapter:101,badges:[]};
 const checks=legendaryZoneRules(A,source);
 assert.deepEqual(Object.entries(checks).filter(([,ok])=>!ok),[]);

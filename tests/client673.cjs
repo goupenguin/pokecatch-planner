@@ -17,11 +17,11 @@ const builds=[
  // hash, actual version and matching boot for a particular client.
  {id:'0640',version:'0.6.401',liveRage:true,build:'facbf5cb7b',tail:'An().catch(Ka)}()})();',name:'ds',
   hash:'95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'},
- {id:'0640',version:'0.6.41',liveRage:true,build:'8d943327fc',tail:'_().catch(yt)}()})();',name:'cs',
+ {id:'0640',version:'0.6.41',rules641:true,liveRage:true,build:'8d943327fc',tail:'_().catch(yt)}()})();',name:'cs',
   hash:'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9'},
- {id:'0640',version:'0.6.42',liveRage:true,build:'',tail:'Ft().catch(It)}()})();',name:'bs',
+ {id:'0640',version:'0.6.42',rules641:true,transfer:true,liveRage:true,build:'',tail:'Ft().catch(It)}()})();',name:'bs',
   hash:'5af94fde344872f0a30bde49125fdb702b36acd4be675f5190cf3ba27773d36e'},
- {id:'0640',version:'0.6.421',liveRage:true,build:'7f173c6f82',tail:'Tt().catch(Rt)}()})();',name:'Es',
+ {id:'0640',version:'0.6.421',rules641:true,transfer:true,liveRage:true,build:'7f173c6f82',tail:'Tt().catch(Rt)}()})();',name:'Es',
   hash:'f69a4c4cb9f1f9c219c236d05f53e88977d3eb1d6f316399520e4f836f592e47'}
 ];
 const digest=source=>createHash('sha256').update(source).digest('hex');

@@ -951,9 +951,11 @@ const detectClient736=()=>{
   if(!src&&!build)return undefined;
   const v=PCP.auditClient558?.(src,build);
   if(!v?.known)return undefined;
-  detectClient736.client641=v.version==='0.6.41';
-  detectClient736.noMegaSupport=detectClient736.client641||v.version==='0.6.401';
-  return verifiedClient736=detectClient736.noMegaSupport||v.version==='0.6.40';
+  const rules=PCP.clientRules(v.version);
+  detectClient736.clientVersion=v.version;
+  detectClient736.client641=!!rules.client641;
+  detectClient736.noMegaSupport=!!rules.noMegaSupport;
+  return verifiedClient736=!!rules.client640;
 };
 PCP.client640=detectClient736;
 cleanup588(()=>{if(PCP.client640===detectClient736)delete PCP.client640});
@@ -976,7 +978,7 @@ function localUnder689(){
     const url=document.querySelector('script[src*="/bundle/app."]')?.src||'';
     if(url.includes('/bundle/app.')){
       const client=PCP.auditClient558(url,root.BUILD);
-      if(client.known&&['0.6.354','0.6.40','0.6.401','0.6.41'].includes(client.version))return true;
+      if(client.known&&PCP.clientRules(client.version).native354)return true;
     }
     return /app[.](?:4fd8e4e847|7babe62851|c278bcb03f|a81aa0cb63)[.]js(?:[?#]|$)/.test(url||clientSource558());
   }catch(_){return false}
@@ -1270,7 +1272,7 @@ function offerSave(why,force,raw=rawSave()){
        last.active===(!paused&&!pureAFK)&&last.rewards174===rewards174&&last.trace499===traceRequest499&&last.quiet110===quiet110&&last.needWildUp===needWildUp&&last.candy429===reserve429)return false;
   }
   const client640=PCP.client640();
-  saveRaw=raw;const job={type:'save',client640,client641:!!PCP.client640.client641,noMegaSupport:!!PCP.client640.noMegaSupport,worldCache736:client640&&!pureAFK?worldCache736():undefined,candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,blocks639:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
+  saveRaw=raw;const job={type:'save',client640,clientVersion:PCP.client640.clientVersion,client641:!!PCP.client640.client641,noMegaSupport:!!PCP.client640.noMegaSupport,worldCache736:client640&&!pureAFK?worldCache736():undefined,candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,blocks639:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 function snapshot20(full=true){
@@ -9435,6 +9437,7 @@ function nurseryStrip422(valid){
       }
       const arrived=receipt&&live.rows.get(list[done.length].u)?.w==='pension';
       const count=done.length+Number(arrived);
+      if(live.pen734?.dittoMove)stop('请等游戏更新百变怪位置');
       if(!!plan.modern!==!!live.pen734||!!plan.client641!==!!live.client641)stop('培育屋规则已改变，请刷新');
       initial??=live.residents;
       const helper=m=>!!live.pen734&&m.i===132&&!returning;
@@ -9605,6 +9608,7 @@ function nurseryStrip422(valid){
       const live=read();
       if(!live)stop('未读到完整的新存档，请先核对');
       if(live.wild)stop('先处理野生异色');
+      if(live.pen734?.dittoMove)stop('请等游戏更新百变怪位置');
       if(live.owner!==opts.owner||seed&&!PCP.sameSaveOwner702(seed,live.seed))stop('游戏账号已改变');
       seed=live.seed;
       for(const [i,m] of members.entries()){
@@ -9761,7 +9765,7 @@ function nurseryStrip422(valid){
     const roster=PCP.quickBox693(snap.mons),prev=penMemo?.snap;
     const sameDex=(a,b)=>a===b||Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((id,i)=>id===b[i]);
     const key=JSON.stringify([snap.team,snap.eggs?.map(e=>e.id),snap.penSlots107,
-      snap.pen734&&[!!snap.client641,snap.pen734.lay,snap.pen734.open,snap.pen734.aid.map(m=>[m.id,m.shiny])],
+      snap.pen734&&[!!snap.client641,snap.pen734.dittoMove,snap.pen734.lay,snap.pen734.open,snap.pen734.aid.map(m=>[m.id,m.shiny])],
       snap.wildGifts,!!snap.story,PCP.kalosMegaOpen633(snap),
       !!snap.mega?.g,!!snap.mega?.g?.audinite,!!snap.mega?.s,!!snap.mega?.s?.audinite,
       snap.under?.next,snap.candyWeek679,snap.program8?.day,snap.program8?.candy,snap.program8?.bloc?.boss,
@@ -9811,6 +9815,9 @@ function nurseryStrip422(valid){
     return parts.join(' · ');
   }
   function buildActionBar678(snap){
+    if(snap.pen734?.dittoMove&&!penLease893){
+      return {sig:'moving/'+snap.pen734.dittoMove,html:'<div data-pcp-pen-pair730>'+PCP.penReturn749(snap.pen734)+'</div>'};
+    }
     const {mergedD,ditto,lvPlan,shinyPlan,pair,day}=actionPlans730(snap);
     const loanMons=lvPlan.free>0?activePenLoanMons679(snap).slice(0,lvPlan.free):[];
     const spMap=(penData678?.species?.sp||archive?.species?.sp||parentTable?.species?.sp)||{};
@@ -9998,7 +10005,7 @@ function nurseryStrip422(valid){
         rows.push('<div style="margin:4px 0">'+x.pts+' 点 · '+(x.next?'再攒 '+(x.next-x.pts)+' 点开放新'+unlock[x.unlock]:'已满级')+
           ' · 新蛋孵化 '+x.hatch+' 分钟 · 出生最高 Lv.'+x.born+(x.juice?' · 果汁 '+x.juice+' 次':'')+'</div>');
         if(x.lay)rows.push('<div>产蛋位 · '+(x.lay.shiny?'✨':'')+'百变怪 · 可随时领回</div>');
-        if(x.returning)rows.push('<div>'+PCP.penReturn749(x)+'</div>');
+        if(x.returning&&!x.dittoMove)rows.push('<div>'+PCP.penReturn749(x)+'</div>');
         for(const a of x.aid)rows.push('<div>辅助 · '+escH(spName(a.id))+' '+a.rank+' 阶 · '+(a.until>now?fmtDur(a.until-now)+' 后可领回':'可领回')+'</div>');
       }
       if(entries.length){
@@ -15814,6 +15821,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(snap.client640){
       view.client640=true;
       if(snap.client641)view.client641=true;
+      if(snap.clientVersion)view.clientVersion=snap.clientVersion;
       if(snap.world736)view.world736=snap.world736;
       if(snap.megaPick640)view.megaPick640=snap.megaPick640;
       if(snap.bossN!=null)view.bossN=snap.bossN;
@@ -15856,7 +15864,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     const underKey=underground&&under?{day:under.day,sent:under.sent,extra:under.extra,best:Math.max(Number(under.best)||0,Number(under.top)||0),top:under.top,
       plateOpen:under.plateOpen,plateRemaining252:under.plateRemaining252,used:under.used,next:under.next,
-      rules640:under.rules640,lootMask640:under.lootMask640,megaReady:under.megaReady,
+      rules640:under.rules640,lootMask640:under.lootMask640,megaReady:under.megaReady,allGemTypes:under.allGemTypes,
       regionBlocked:under.regionBlocked,slots:(under.slots||[]).map(row=>row?.mons)}:under?.slots?.map(row=>row?.mons);
     const fixed=underground&&(msg.jobs?.some(x=>x.job?.fixed252)||target==='under:batch'&&snap.localUnder689);
     const factors=[scope,target,input,rules];
@@ -21096,7 +21104,7 @@ const now=Date.now();
   function discardDrop713(g){
     if(!g?.el||dead())return false;
     const client=PCP.clientCompat558?.();
-    if(!client?.known||!['0.6.354','0.6.40','0.6.401','0.6.41'].includes(client.version))return false;
+    if(!client?.known||!PCP.clientRules(client.version).native354)return false;
     if(!g.el.classList.contains('dragging'))return !document.body.classList.contains('mon-sorting');
     const zones=[g.row,el588('team-slots'),el588('team-mini'),el588('pc-grid')].filter(Boolean);
     // A swallowed cancel may already have moved outside once. Use another

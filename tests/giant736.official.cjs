@@ -8,11 +8,14 @@ const inject=(s,needle,hook)=>{
   assert.equal(s.split(needle).length,2,needle);
   return s.replace(needle,()=>hook+needle);
 };
-const v41=build.version==='0.6.41';
-const [deploy,head]=v41?['oo','const j=[],dt=$s(E).slice(0,bo(E));']:build.version==='0.6.401'?['Qr','const U=[],ot=Hs(R).slice(0,Jo(R));']:
-  build.hash.startsWith('279cf4dacc')?['si','const K=[],nt=zs(R).slice(0,er(R));']:['ni','const K=[],nt=Ys(R).slice(0,Zo(R));'];
 const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file,{
-  instrument:s=>inject(s,'function '+deploy+(v41?'(E){':'(R){')+head,(v41?'R':'S')+'.deploy736='+deploy+';')
+  instrument(src){
+    // Select by the foe-slot bound and the adjoining native send-in function.
+    // The external bundle digest is checked before any instrumentation.
+    const found=src.match(/\.foeSlots\|\|Math\.min\([\w$]+\.slots,3\);(function ([\w$]+)\(([\w$]+)\)\{const [\w$]+=\[\],[\w$]+=[\w$]+\(\3\)\.slice\(0,[\w$]+\(\3\)\);)/);
+    assert.ok(found,'missing native send-in function');
+    return inject(src,found[1],build.name+'.Game.deploy736='+found[2]+';');
+  }
 }).win;
 const ctx=vm.createContext(vm.constants.DONT_CONTEXTIFY);
 const read=f=>fs.readFileSync('chrome/'+f,'utf8');
