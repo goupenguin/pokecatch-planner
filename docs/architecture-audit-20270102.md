@@ -51,3 +51,14 @@ node tests/qa-scope848.test.cjs
 ```
 
 上述审计不宣称地下重构完成，尤其没有把 `ugPlanningSnap` 当成已接线功能。
+
+## 追加发现：两套计算栈并存（高风险拼接）
+
+- 当前正式扩展的 `chrome/manifest.json` 只加载 `chrome/*.js`，`scripts/classic-build.cjs` 也只读取并打包 `chrome/`。正式运行的地下入口是 `chrome/compute.js` + `chrome/worker.js`。
+- 根目录 `src/` 仍保留另一套 v4 模块栈，入口是 `src/workers/sim-worker.js`，它会加载 `src/core/solvers/*`，并提供 `solveUndergroundOptimal`、`solveBossTeam` 等统一动作协议。仓库内没有 manifest 或构建步骤把这个 worker 接到当前 Chrome/Firefox 包。
+- 这不是可直接删除的死代码，因为 `tests/`、`scripts/precompute-static.cjs`、`src/` 自测仍依赖它。但它和正式 `chrome/` 逻辑已经分叉，容易出现“测试通过的是 src，用户运行的是 chrome”的假绿灯。
+- 处理建议：先在数据库/需求账本登记正式运行路径，给 `src/` 标注“离线求解/预计算工具”或迁移到 `chrome` 的单一协议。禁止继续给两套栈各自加功能。任何地下、好友、团战改动必须先证明正式包入口覆盖，至少跑一次 `scripts/classic-build.cjs` 后检查包内没有只存在于 `src` 的关键行为。
+
+## 追加发现：好友读取有四种来源，校验重复
+
+`chrome/game.js` 同时维护 `friendOffers677`（Cloud list）、`localFriends662`（好友页 DOM）、`cloudRead566`（全量卡片快照）、`friendRows472`（借宠页 DOM），地下、每日团战、首领编辑器各自拼接。建议抽成只读 `friendCandidateSnapshot`，统一 owner/day/status/tier/bonus/UID 指纹，页面只提供来源适配器，求解器只接标准快照。
