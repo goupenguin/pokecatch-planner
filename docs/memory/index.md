@@ -1,3 +1,4 @@
+| UG-PACK-CHECK-0103 | 三份成品的好友缓存失效、原地升级与混版检查 | QA-UG-PACK-CHECK-0103.md scripts/classic-build.cjs | tests/ug-packed-cache.test.cjs tests/ug-mutable-cache.test.cjs |
 | PROJECT-INVENTORY-20270102 | 主控接手后的项目盘点、6.6.4 正式基线、三端固定地址回读、未测范围 | docs/PROJECT-INVENTORY-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
 | DEV-PLAN-20270102 | 分阶段垂直开发、异构样本、holdout、防过拟合和发布门禁 | docs/DEVELOPMENT-PLAN-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
 | DB-SSOT-CLEANUP-20270102 | SQLite 需求账本清理和证据完整性 | docs/PROJECT-INVENTORY-2027-01-02.md | scripts/project-preflight.cjs tests/project-preflight.test.cjs |
