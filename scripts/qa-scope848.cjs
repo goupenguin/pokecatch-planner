@@ -42,8 +42,8 @@ const groups=[
      'wake492','wake693-clock','scheduler492','panel704-start','night723-events'],
    browser:bothEngines('owner441','away783','hold847'),
    serial:[['vx600-soak-cdp'],['vx600-soak-cdp','--stale-replacement']]},
-  {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker|wild-panel|wild-options|mega-shiny-guide630)\.js$|^tests\/(?:wild|hunt|ordinary)/,
-   units:['wild842','wild690','wild521','wild480','ordinary506'],browser:bothEngines('ordinary506','wild690','wild849','wild858','wild842','wild842-script','wild480','wild864','wild771','perf850','dex729')},
+  {name:'wild',files:/^chrome\/(?:game|app|core|worker|save-worker|render-mode|wild-panel|wild-options|mega-shiny-guide630)\.js$|^tests\/(?:wild|hunt|ordinary)/,
+   units:['wild842','wild690','wild521','wild480','ordinary506'],browser:bothEngines('ordinary506','wild690','wild849','wild858','wild842','wild842-script','wild480','wild864','wild771','perf850','dex729','dex904')},
   {name:'feeding',files:/^chrome\/(?:game|calc|core|farm150|farm-worker|save-worker)\.js$|^tests\/(?:feed|candy|lines441|doses)/,
    units:['feed759','feedcost554'],
    browser:bothEngines('feed851')},
@@ -87,7 +87,7 @@ function browser(plan){
       delete env[k];
     Object.assign(env,opts);
     if(name==='owner441'){delete env.BEFORE441;env.NETWORK723='1'}
-    if(name.startsWith('ug')||name.startsWith('feed')||name.startsWith('npc')||name==='pen-fun860-native'||name==='shop760-native'){
+    if(name.startsWith('ug')||name.startsWith('feed')||name.startsWith('npc')||name==='pen-fun860-native'||name==='shop760-native'||name==='dex904'){
       env.PCP_CLIENT??='0640';
       if(!fs.existsSync(path.join(env.PCP_DIST633||path.join(root,'dist'),'public-'+env.PCP_CLIENT+'-app.js')))
         throw Error('Missing pinned public client for '+name+'. Set PCP_DIST633 and PCP_CLIENT.');
