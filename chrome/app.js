@@ -4456,14 +4456,16 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    const idleBays=(fc.bays||[]).filter(b=>!b.active).map(b=>b.bay);
    if(SNAP.client640){
      const canPay=shardHave==null?null:shardHave>=rerollCost;
-     const payLabel=shardHave==null?'碎片同步中':`可用碎片 ${shardHave} · 本次消耗 ${rerollCost}`;
+
+     const payLabel=shardHave==null?'&#x788e;&#x7247;&#x4f59;&#x989d;&#x5f85;&#x540c;&#x6b65;':`&#x788e;&#x7247; ${shardHave} ? &#x672c;&#x6b21;&#x9700; ${rerollCost}`;
      const payColor=canPay===false?'#ffadad':canPay===true?'#9beada':'#b8c9ee';
      r+=`<div data-ug-reroll-summary style="margin:7px 0;padding:8px 10px;border:1px solid #8aa8ff35;border-radius:9px;background:#10182bd9;line-height:1.6">`+
-       `<div style="display:flex;flex-wrap:wrap;gap:5px 12px;align-items:baseline"><b>换主题建议（只读）</b><span style="color:${payColor}">${payLabel}</span><span>当天已换 ${rerollCount} 次</span></div>`+
-       `<div class="sub">${idleBays.length} 个空闲洞位${idleBays.length?`（${idleBays.map(b=>b+1).join('、')}号）`:''} · 下次消耗 ${20*(rerollCount+2)} 个碎片</div>`+
-       `<div class="sub">换主题不会推进派遣序号。具体主题由随机池决定，请看下面的候选概率。至尊晶洞期望收益更高时，保留当前主题。</div></div>`;
+       `<div style="display:flex;flex-wrap:wrap;gap:5px 12px;align-items:baseline"><b>?? &#x7a7a;&#x95f2;&#x4f4d;&#x6362;&#x4e3b;&#x9898;</b><span style="color:${payColor}">${payLabel}</span><span>&#x4eca;&#x65e5;&#x5df2;&#x6362; ${rerollCount} &#x6b21;</span></div>`+
+       `<div class="sub">&#x53ef;&#x6362; ${idleBays.length} &#x4e2a;&#x7a7a;&#x95f2;&#x4f4d;${idleBays.length?` (${idleBays.map(b=>b+1).join(', ')} &#x53f7;&#x4f4d;)`:''} ? &#x4e0b;&#x4e00;&#x6b21; ${20*(rerollCount+2)} &#x7247;</div>`+
+       `<div class="sub">&#x6362;&#x56fe;&#x4e0d;&#x4f1a;&#x63a8;&#x8fdb;&#x6d3e;&#x9063;&#x5e8f;&#x53f7;&#x3002;&#x5177;&#x4f53;&#x54ea;&#x5f20;&#x56fe;&#x65e0;&#x6cd5;&#x63d0;&#x524d;&#x786e;&#x5b9a;&#xff0c;&#x53ea;&#x80fd;&#x6309;&#x4e0b;&#x65b9;&#x5019;&#x9009;&#x6c60;&#x6982;&#x7387;&#x6bd4;&#x8f83;&#x3002;&#x5df2;&#x6709;&#x81f3;&#x5c0a;&#x6676;&#x6d1e;&#x6536;&#x76ca;&#x66f4;&#x9ad8;&#x7684;&#x5730;&#x56fe;&#x65f6;&#xff0c;&#x4f18;&#x5148;&#x4fdd;&#x7559;&#x5f53;&#x524d;&#x56fe;&#x3002;</div></div>`;
    }else{
-     r+=`<div data-ug-reroll-summary class="sub" style="margin:7px 0;padding:7px 9px;border:1px solid #8aa8ff25;border-radius:9px">当前客户端没有空闲洞位换主题功能，只显示已知主题和派遣顺序。</div>`;
+     r+=`<div data-ug-reroll-summary class="sub" style="margin:7px 0;padding:7px 9px;border:1px solid #8aa8ff25;border-radius:9px">&#x5f53;&#x524d;&#x5ba2;&#x6237;&#x7aef;&#x6ca1;&#x6709;&#x7a7a;&#x95f2;&#x4f4d;&#x6362;&#x4e3b;&#x9898;&#x529f;&#x80fd;&#xff0c;&#x4ee5;&#x4e0b;&#x53ea;&#x5c55;&#x793a;&#x5df2;&#x77e5;&#x5730;&#x56fe;&#x548c;&#x6d3e;&#x9063;&#x987a;&#x5e8f;&#x3002;</div>`;
+
    }
    if(missingData)r+='<p class="sub">部分主题缺少对战数据，暂不预测后续路线。</p>';
    if(fc.note==='unknown-client')r+='<p data-ug-theme-state745="unknown">客户端版本尚未核实，只列已知地图。</p>';
