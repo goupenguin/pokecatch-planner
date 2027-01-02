@@ -39,3 +39,6 @@ data/pokecatch-planner.sqlite 是本项目事实库，使用 python scripts/proj
 
 ## 6.5.108 候选
 三端包已在 92bfd23e 固定，SHA 记录在 ersion.json。正式上线仍需推送主线并做线上回读。
+
+## 正式回读
+6.5.108 已推送 origin/main，主线提交 24959449。固定下载地址来自包提交 8e10675c，远端三端 SHA-256 与 ersion.json 一致。
