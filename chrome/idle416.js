@@ -531,20 +531,22 @@ async function prepareTowerInvest577(item,{store,makeWorker,url,valid,signal,pla
   // remain useful for the old panel, but are deliberately reported as
   // unavailable for a team-size conclusion instead of being combined by a
   // per-sample maximum.
-  let costPlans642;
-  try{
-    const baselineValues=data.res.base?.values||data.res.values||data.res.floors;
-    const currentFloor=Number.isFinite(+snap.tower?.bestFloor)?+snap.tower.bestFloor:
-      Number.isFinite(+data.res.record)?+data.res.record:
-      Number.isFinite(+data.res.next?.f)?+data.res.next.f-10:null;
-    const supplied=Array.isArray(data.res.costCandidates)?data.res.costCandidates:
-      Array.isArray(data.res.teamPlans)?data.res.teamPlans:[];
-    const candidates=supplied.length?supplied:(data.res.rows||[]).map(row=>({
-      ...row, members:row.members||row.team||[row.u], values:row.values
-    }));
-    costPlans642=T.costPlans642?.({baselineValues,target:currentFloor,candidates,snap});
-  }catch(err){
-    costPlans642={status:'waiting',targets:[],guaranteed:false,evidence:'fixed-seed-replay',reason:'成本方案数据无效'};
+  let costPlans642=data.res.costPlans642||null;
+  if(!costPlans642){
+    try{
+      const baselineValues=data.res.base?.values||data.res.values||data.res.floors;
+      const currentFloor=Number.isFinite(+snap.tower?.bestFloor)?+snap.tower.bestFloor:
+        Number.isFinite(+data.res.record)?+data.res.record:
+        Number.isFinite(+data.res.next?.f)?+data.res.next.f-10:null;
+      const supplied=Array.isArray(data.res.costCandidates)?data.res.costCandidates:
+        Array.isArray(data.res.teamPlans)?data.res.teamPlans:[];
+      const candidates=supplied.length?supplied:(data.res.rows||[]).map(row=>({
+        ...row, members:row.members||row.team||[row.u], values:row.values
+      }));
+      costPlans642=T.costPlans642?.({baselineValues,target:currentFloor,candidates,snap});
+    }catch(err){
+      costPlans642={status:'waiting',targets:[],guaranteed:false,evidence:'fixed-seed-replay',reason:'成本方案数据无效'};
+    }
   }
   const ids=new Set([...(data.res.rotation?.roster||[]),...data.res.rows.map(x=>x.u),...(data.res.path174||[]).map(x=>x.u)].map(String));
   const members=[];
