@@ -62,3 +62,10 @@ node tests/qa-scope848.test.cjs
 ## 追加发现：好友读取有四种来源，校验重复
 
 `chrome/game.js` 同时维护 `friendOffers677`（Cloud list）、`localFriends662`（好友页 DOM）、`cloudRead566`（全量卡片快照）、`friendRows472`（借宠页 DOM），地下、每日团战、首领编辑器各自拼接。建议抽成只读 `friendCandidateSnapshot`，统一 owner/day/status/tier/bonus/UID 指纹，页面只提供来源适配器，求解器只接标准快照。
+
+## 追加发现：计算 worker 仍是多套临时实例
+
+- `chrome/game.js` 的 `createPCPWorker('worker.js')` 在地下路线、借宠、每日团战、首领比较、队伍配队等多个入口重复创建并在完成后终止。`chrome/cache.js` 另维护自己的 worker pool，`chrome/app.js` 还有独立 worker，`chrome/bg.js` 也会单独 bind worker。
+- 这些入口都加载 `chrome/worker.js` → `combat-core569.js`、`core.js`、`calc.js`、`compute.js`，所以同一页面可能同时复制静态数据和模拟缓存。`WORKER_SRC566` 只缓存脚本文本，不缓存 worker 实例或 solver 状态。
+- 这与 AGENTS 中“单一常驻 `src/workers/sim-worker.js`”的目标不一致，也与实际包的 `chrome/worker.js` 不是同一文件。高频切换地下/好友/首领时会反复初始化，影响启动耗时、内存和串行竞态。
+- 建议先统一一个正式包内的 resident compute host，按 owner/day/input 指纹复用，前台请求只排队和取消，不再各入口自行创建/终止 worker。改动必须保持取消、换号和页面隐藏时立即让出 CPU，并用同输入冷/热测试确认结果位级一致。
