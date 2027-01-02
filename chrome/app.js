@@ -4473,9 +4473,13 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
      const payColor=canPay===false?'#ffadad':canPay===true?'#9beada':'#b8c9ee';
       const rrText=rerollPlan?.recommendation==='reroll'?'建议刷新':rerollPlan?.recommendation==='keep'?'建议保留':rerollPlan?.recommendation==='unknown'?(rerollPlan?.costKnown===false?'次数或候选数据不足':'候选数据不足'):'无需刷新';
       const rrGain=rerollPlan&&Number.isFinite(rerollPlan.gain)?` · 预计目标收益差 ${rerollPlan.gain>=0?'+':''}${rerollPlan.gain.toFixed(3)}`:'';
+     const jointText=rerollPlan?.joint&&Number.isFinite(rerollPlan.joint.outcomes)
+       ?`联合估计 ${rerollPlan.joint.slots} 个空位 · ${rerollPlan.joint.outcomes} 种候选组合 · 期望 ${Number(rerollPlan.joint.expectedGain||0).toFixed(3)}（范围 ${Number(rerollPlan.joint.worstCaseGain||0).toFixed(3)}～${Number(rerollPlan.joint.bestCaseGain||0).toFixed(3)}）`
+       :'';
      r+=`<div data-ug-reroll-summary style="margin:7px 0;padding:8px 10px;border:1px solid #8aa8ff35;border-radius:9px;background:#10182bd9;line-height:1.6">`+
         `<div style="display:flex;flex-wrap:wrap;gap:5px 12px;align-items:baseline"><b>碎片重抽建议</b><span style="color:${payColor}">${payLabel}</span><span>今日已换 ${rerollCount} 次</span></div>`+
         `<div class="sub">${idleBays.length} 个空闲位置${idleBays.length?`（${idleBays.map(b=>b+1).join('、')} 号）`:''} · 下一次 ${rerollPlan?.nextCost??20*(rerollCount+2)} 碎片 · ${rrText}${rrGain}</div>`+
+        `<div class="sub" style="color:#aebbd1">${jointText}</div>`+
         `<div class="sub" style="color:#aebbd1">主题由游戏随机抽取，当前存档不能预读下一次结果；这里比较的是候选池的期望收益，不是保证值。</div>`+
         `<div class="sub">一次刷新会同时更换全部空闲位置，空位数量不改变单次价格。费用按游戏日重置，当前冬令时为北京时间 07:00。这里按候选池的期望收益计算，不能提前确定具体地图。实际消耗请在游戏原生页面确认，刷新后重新同步并生成一键派遣。</div></div>`;
    }else{

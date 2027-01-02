@@ -8454,12 +8454,20 @@ C.ugRerollPlan=(under,source={},opts={})=>{
     const current=b.cur||b.next||null,base=readScore(current,b);
     const values=pool.map(k=>readScore(k,b));
     const ev=pool.length&&values.every(Number.isFinite)?values.reduce((n,v)=>n+v,0)/pool.length:base;
-    return {bay:b.bay,current,pool,prob:pool.length?1/pool.length:0,base,expected:ev,gain:Number.isFinite(ev)&&Number.isFinite(base)?ev-base:null};
+    return {bay:b.bay,current,pool,values,prob:pool.length?1/pool.length:0,base,expected:ev,gain:Number.isFinite(ev)&&Number.isFinite(base)?ev-base:null};
   });
   const gain=scoreUnknown?null:rows.reduce((n,r)=>n+(Number.isFinite(r.gain)?r.gain:0),0),expected=scoreUnknown?null:rows.reduce((n,r)=>n+(Number.isFinite(r.expected)?r.expected:0),0),current=scoreUnknown?null:rows.reduce((n,r)=>n+(Number.isFinite(r.base)?r.base:0),0);
+  const joint=scoreUnknown?null:{
+    slots:rows.length,
+    outcomes:rows.reduce((n,r)=>n*Math.max(1,r.pool.length),1),
+    expectedGain:gain,
+    bestCaseGain:rows.reduce((n,r)=>n+(r.values.length?Math.max(...r.values)-r.base:0),0),
+    worstCaseGain:rows.reduce((n,r)=>n+(r.values.length?Math.min(...r.values)-r.base:0),0),
+    model:'independent-pool'
+  };
   const canPay=balance==null?null:balance>=cost;
   const recommendation=!idle.length?'skip':!rows.some(r=>r.pool.length)||scoreUnknown?'unknown':canPay===false?'keep':!countKnown?'unknown':gain>1e-9?'reroll':'keep';
-  return Object.freeze({count,cost,nextCost,balance,canPay,costKnown:countKnown,idleBays:idle.map(b=>b.bay),rows,current,expected,gain,
+  return Object.freeze({count,cost,nextCost,balance,canPay,costKnown:countKnown,idleBays:idle.map(b=>b.bay),rows,current,expected,gain,joint,
     recommendation,model:'independent-marginal',confidence:scoreUnknown?'limited':forecast.note==='from-save'?'known-pool':'limited',
     note:forecast.note});
 };
