@@ -1199,34 +1199,26 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   })().then(send,err=>{bgSwallow588('support689.read',err);send({ok:false})});
   return true;
 });
-// PLAN678/PLAN679: Route explicit user-approved pension withdrawal / return from Planner panel to active game tab.
+// PLAN678/PLAN679: Route a withdrawal to one game tab. Returns are local.
 B.runtime.onMessage.addListener((m,s,send)=>{
-  if(m?.pcp!=='pensionWithdraw678'&&m?.pcp!=='pensionReturn679')return;
-  // The userscript already delivers this message to the game listener in
-  // the same document. Forwarding through its tabs shim calls us again.
-  if(script431)return;
+  // The userscript already delivers the message to its game listener.
+  if(m?.pcp!=='pensionWithdraw678'||script431)return;
   const native=s?.tab?.id&&s.frameId===0&&s.url?.startsWith('https://pokecatch-online.app/');
   if(s?.id!==B.runtime.id||!native&&!s.url?.startsWith(B.runtime.getURL('planner.html'))){send({ok:false,message:'权限校验未通过'});return}
-  const uids=Array.isArray(m.uids)?m.uids.map(String).filter(Boolean).slice(0,4):[];
-  if(!uids.length){send({ok:false,message:'未指定目标宝可梦'});return}
-  const pull=m.pcp==='pensionWithdraw678';
-  if(pull&&(!m.owner||!m.day||m.uids.length!==uids.length||m.members?.length!==uids.length)){
+  if(m.target!=='candy'||!PCP.pensionRequest893(m.uids,m)){
     send({ok:false,message:'请刷新队伍后重新确认'});return;
   }
   (async()=>{
     const tabs=native?[s.tab]:await B.tabs.query({url:'https://pokecatch-online.app/*'});
-    const preferred=tab=>tab.id===s.tab?.id?2:Number(!!tab.active);
-    for(const tab of (tabs||[]).slice().sort((a,b)=>preferred(b)-preferred(a))){
-      if(!tab?.id)continue;
-      try{
-        const r=await B.tabs.sendMessage(tab.id,{pcp:m.pcp,owner:m.owner,uids,target:m.target||'candy',
-          ...(pull?{day:m.day,members:m.members}:{})},{frameId:0});
-        if(r&&typeof r==='object')return r;
-      }catch(e){bgSwallow588('pension678.forward',e)}
-      // A closed message channel does not prove that the first tab did nothing.
-      if(pull)return {ok:false,message:'未收到游戏页回执，请先查看培育屋'};
-    }
-    return {ok:false,message:'未找到已打开的游戏标签页'};
+    const tab=tabs?.find(t=>t?.id===s.tab?.id)||tabs?.find(t=>t?.id&&t.active)||tabs?.find(t=>t?.id);
+    if(!tab?.id)return {ok:false,message:'未找到已打开的游戏标签页'};
+    try{
+      const {pcp,owner,day,uids,target,members}=m;
+      const r=await B.tabs.sendMessage(tab.id,{pcp,owner,day,uids,target,members},{frameId:0});
+      if(typeof r?.ok==='boolean')return r;
+    }catch(e){bgSwallow588('pension678.forward',e)}
+    // A closed channel does not prove that the first tab did nothing.
+    return {ok:false,message:'未收到游戏页回执，请先查看培育屋'};
   })().then(send,e=>{bgSwallow588('pension678.route',e);send({ok:false,message:'通信失败，请重试'})});
   return true;
 });

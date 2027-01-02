@@ -32,7 +32,7 @@ async function exercise(browser,engine,width,height){
         q('#screen-raid').classList.add('active');
       };
       document.addEventListener('click',e=>{
-        if(e.target.closest('#pen-res .pen-res'))clicks.resident++;
+        if(e.target.closest('#pen-res .pen-res,#pen-res .pen-guest[data-take]'))clicks.resident++;
         if(e.target.closest('#modal-root .modal-actions button:not(.ghost)'))clicks.confirmed++;
         if(e.target.closest('#evt-go,[data-cr-go]'))clicks.start++;
       },true);
@@ -47,11 +47,12 @@ async function exercise(browser,engine,width,height){
     }else{
       for(const f of require(path.join(root,'manifest.json')).content_scripts[0].js)await p.addScriptTag({path:path.join(root,f)});
     }
-    const data=await p.evaluate(()=>({name:document.querySelector('#pen-res [data-uid=t25] .meta b')?.firstChild.textContent.trim(),
+    const data=await p.evaluate(()=>({name:document.querySelector('#pen-res [data-uid=t25] :is(.meta,.pen-name) b')?.firstChild.textContent.trim(),
+      modern:!!client633.Game.penSupports,
       initial:saved633().pension.mons.map(x=>x.mon.uid)}));
     assert.ok(data.name);
     const reply=await panel.evaluate(asScript=>{
-      const snap=PCP.slim(JSON.parse(localStorage.getItem('gachamon-save-v1')));
+      const snap=PCP.slim(PCP.unpack(JSON.parse(localStorage.getItem('gachamon-save-v1'))));
       const msg={pcp:'pensionWithdraw678',owner:PCP.ugOwner(snap),day:PCP.ugDate(),target:'candy',
         members:[{u:'t25',i:25,s:1}],uids:['t25']};
       if(asScript)return browser.runtime.sendMessage(msg);
@@ -69,7 +70,7 @@ async function exercise(browser,engine,width,height){
     console.log(engine,script?'script':'extension',width,JSON.stringify({data,reply,result}));
     assert.deepEqual(data.initial,['t132','t25']);
     assert.equal(reply?.withdrawn,1);assert.equal(reply.ok,true);
-    assert.deepEqual(result.clicks,{resident:1,confirmed:1,edit:1,start:0});
+    assert.deepEqual(result.clicks,{resident:1,confirmed:data.modern?0:1,edit:1,start:0});
     assert.deepEqual(result.pen,['t132']);assert.equal(result.box,1);assert.ok(result.open);
     assert.deepEqual(p.errors,[]);
   }finally{await p.close()}
