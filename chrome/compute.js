@@ -953,6 +953,23 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   }
   // Per-plan caches only. Sequence, order, start and theme are significant.
   const battles210=new Map(),loot210=new Map(),allSeats762=new WeakSet();
+  // Keep XP proofs for every fixed candidate that was actually simulated.
+  // The final route is not the only thing that can change. A one-point XP
+  // change on a reserve can change the candidate ordering and replace a
+  // 39-floor route with a 52-floor route, so reserves need the same evidence
+  // as selected members before a cached plan may be reused.
+  const fixedProofs689=new Map();
+  function rememberFixedProof689(proof){
+    for(const p of proof?.xpWindow||[]){
+      const key=String(p.u),next={u:p.u,l:p.l,i:p.i,r:p.r||0,s:!!p.s,
+        lo:Number.isFinite(p.lo)?p.lo:0,hi:p.hi==null?Infinity:Number.isFinite(p.hi)?p.hi:-1};
+      const old=fixedProofs689.get(key);
+      if(!old)fixedProofs689.set(key,next);
+      else if(old.l===next.l&&old.i===next.i&&old.r===next.r&&old.s===next.s){
+        old.lo=Math.max(old.lo,next.lo);old.hi=Math.min(old.hi,next.hi);
+      }else old.hi=-1;
+    }
+  }
   // The same member can enter thousands of local trials. Keep one compiled
   // actor per immutable member and record the entire field, including losers.
   const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap),ugActors689:new Map()};
@@ -992,6 +1009,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
       if(!r){
         const proof={};
         r=calc.ugFixed252(biome,team,fixedSh,start,snap.seed,under.seq+offset,false,proof);
+        rememberFixedProof689(proof);
         if(r){
           results.set(seats,r);
           if(proof.mask===63)allSeats762.add(r);
@@ -2459,6 +2477,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     for(const m of fixedSh.ugActors689.keys()){
       if(m.l<100){
         const uid=String(m.u);
+        search.checkedXpValue689[uid]=Math.floor(+m.x||0);
         if(!search.checkedXp689.some(row=>String(row[0])===uid))
           search.checkedXp689.push([m.u,m.l,m.i,m.r,!!m.s]);
       }
@@ -2471,6 +2490,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   let xpWindows689;
   if(fixedComplete){
     const windows=new Map();
+    for(const [key,p] of fixedProofs689)windows.set(key,{...p});
     for(const row of route){
       for(const p of row.fixed252?.xpWindow||[]){
         const key=String(p.u),old=windows.get(key);

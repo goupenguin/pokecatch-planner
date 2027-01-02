@@ -2112,9 +2112,11 @@ function ugRoster(snap,day=ugDate()){
         const m=members().get(String(row[0])),w=byUid.get(String(row[0]));
         const xp=Math.floor(+m?.x||0);
         if(!m||!(m.l===row[1]&&m.i===row[2]&&m.r===row[3]&&!!m.s===!!row[4]))return false;
-        // Candidates that were only screened, rather than assigned to a
-        // fixed departure, do not affect the cached route's receipt.
-        if(!w)return true;
+        // A reserve can change the candidate ordering even when it was not
+        // selected for the saved route. Reuse it only when its exact XP is
+        // unchanged, unless a fixed replay supplied a proof interval below.
+        if(!w)return !!baseline&&Object.prototype.hasOwnProperty.call(baseline,String(row[0]))&&
+          xp===Math.floor(+baseline[String(row[0])]||0);
         const hasWindow=!!w&&w.l===row[1]&&w.i===row[2]&&w.r===row[3]&&!!w.s===!!row[4]&&
           Number.isFinite(w.lo)&&(w.hi==null||Number.isFinite(w.hi)||w.hi===Infinity)&&
           w.lo<=(w.hi==null?Infinity:w.hi);

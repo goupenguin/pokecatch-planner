@@ -1,4 +1,4 @@
-Audit worktree: C:\Temp\pcp-audit-663
+﻿Audit worktree: C:\Temp\pcp-audit-663
 Tests restored from fd507c5f and run against extracted 6.6.3 package
 `n=== node tests/plan646-ug-reuse.test.cjs ===
 cold 566.52 ms 60 shortlists
@@ -83,3 +83,20 @@ System.Management.Automation.RemoteException
 Node.js v24.22.1
 EXIT=1
 Candidate 3 (2027-01-02 BJT): proof-backed XP windows added. PASS node --check calc/compute/core and targeted underground, friend, watchdog, depth, tower tests. Inside-window XP reused with zero shortlist calls; outside-window XP invalidated and recalculated. Release package not rebuilt yet; real account/device/UI/download readback not tested.
+
+=== Candidate 4 · 2027-01-02 21:45 Beijing time ===
+source: chrome/compute.js + chrome/core.js
+synthetic fixture: 72 members, offline only
+baseline floors: [43,48,39,46]
+changed lead XP: 5000000
+changed floors: [52,45,39,49]
+proof upper bound observed: 203268
+working-tree targeted suite: PASS
+ZIP direct plan646 replay: PASS
+XPI direct plan646 replay: PASS
+userscript packed reserve-proof wiring: PASS
+build: PASS
+verify-release: PASS
+formal version: 6.6.4 unchanged
+untested: real account, current save, physical Android, Playwright UI, live receipts, power use, formal signing
+reroll: probability-based read-only, hidden sequence recovery unproven
