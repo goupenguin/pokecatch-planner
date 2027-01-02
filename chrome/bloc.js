@@ -93,8 +93,10 @@ function expandBest(d){
   delete d.bestRefs879;
 }
 B.set=d=>{
-  expandBest(d);
+  // calc.js may already have cached a client-specific copy. Unpack the
+  // selected table, or the copy still contains numbers in place of moves.
   if(K581?.bloc736)d=K581.bloc736(d,modern736);
+  expandBest(d);
   boxes739.clear();searches689.clear();stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
   const spSet=new Set(d.cfg?.SPREAD||[]);
   for(const b of Object.keys(d.bosses)){

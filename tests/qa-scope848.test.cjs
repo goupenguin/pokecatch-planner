@@ -75,6 +75,8 @@ for(const f of ['chrome/game.js','chrome/calc.js','chrome/core.js','chrome/farm1
 assert.deepEqual(select(['tests/feed851.ui.cjs']).groups,['feeding']);
 for(const f of ['chrome/data/endgame565.json','scripts/precompute-endgame565.cjs','chrome/bloc.js'])
   assert(select([f]).units.includes('team846-bloc'),f);
+for(const f of ['chrome/evtworker.js','chrome/bloc.js','chrome/combat-core569.js','scripts/classic-build.cjs','tests/bloc905.test.cjs'])
+  assert(select([f]).units.includes('bloc905'),f);
 for(const f of ['chrome/data/endgame565.json','chrome/app.js','chrome/style.css']){
   const {units,browser}=select([f]);
   assert(units.includes('wild690'),f);
