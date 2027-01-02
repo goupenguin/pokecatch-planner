@@ -2,14 +2,15 @@
 // Compare official, public 0.6.41 functions on a disposable in-memory save.
 const path=require('node:path'),assert=require('node:assert/strict');
 const file=path.join(process.env.PCP_DIST633||'dist','public-0640-app.js');
-assert.equal(require('./client673.cjs').client(file).version,'0.6.41');
+const client=require('./client673.cjs').client(file);
+assert.equal(client.rules641,true);
 const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file).win;
 const G=A.Game,Z=A.LegendZones;A.UI={fmt:String};G.load();
 global.self=global;
 for(const f of ['combat-core569','core','calc','elite-earnings'])require('../chrome/'+f);
 const D=Object.fromEntries(['species','guides','story'].map(k=>[k,require('../chrome/data/'+k+'.json')]));
 PCC.setData(D);
-const S=G.S,meta={client640:true,client641:true};
+const S=G.S,meta={clientVersion:client.version};
 Object.assign(S,{adv:{badges:['Forêt'],gifts:{},unlocked:102},mons:[],dex:{},under:{slots:[]},elite:{},eliteLeague:{},items:{auroraticket:1}});
 const ids=[...Z.ZONES,...Z.ROAM_ZONES,...Z.MEGA_ZONES];
 for(const id of new Set(ids.flatMap(z=>z.forms||[z.base||z.id]))){
@@ -74,4 +75,4 @@ for(const z of ids.filter(z=>z.when)){
   assert.equal(!PCElite876.windowReason(z.id,false,now),z.when==='day');
 }
 assert.equal(awards,370);
-console.log(JSON.stringify({client:'0.6.41',awards,moons,forms,entries,leagueBoundaries:12,aurora:3,clockGates:20}));
+console.log(JSON.stringify({client:client.version,awards,moons,forms,entries,leagueBoundaries:12,aurora:3,clockGates:20}));

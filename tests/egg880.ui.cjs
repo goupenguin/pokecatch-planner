@@ -30,7 +30,7 @@ async function run(b,engine,w,h){
   await p.evaluate(setupPension710);
   const first=await p.evaluate(()=>{
    const {Game:G,STORY,Perf,CONFIG,Screens}=client633,S=G.S;
-   if(CONFIG.VERSION!=='0.6.41')throw Error('wrong client');
+   if(typeof G.penLay!=='function')throw Error('missing native egg slot');
    Perf.set('preset','eco');STORY.REGIONS[1].open=true;
    S.travel={to:['johto']};S.trainer={...S.trainer,since:1701000000000,id:'test-egg-880'};
    let k=0;
@@ -56,6 +56,7 @@ async function run(b,engine,w,h){
   });
   await inject(p);
   const stable=async()=>assert(await p.evaluate(()=>base880===localStorage.getItem(client633.CONFIG.SAVE_KEY)),'game save changed');
+  const transfer=require('./client673.cjs').selected.transfer;
   const inspect=async(root,mode,screen)=>{
    const d=root.locator('[data-rare303]');
    await d.waitFor({state:'attached',timeout:12000});
@@ -105,8 +106,10 @@ async function run(b,engine,w,h){
   await go.click();
   frame=await (await p.waitForSelector('iframe[data-pcp=panel][data-health=ok]',{timeout:15000})).contentFrame();
   const panel=frame.locator('[data-breed-lazy=eggs]');
-  for(const [i,mode] of ['helper','active','lay','mixed','reverse','helper'].entries()){
-    if(i)await p.evaluate(mode=>step880(mode),mode);
+  for(const [i,input] of ['helper','active','lay','mixed','reverse','helper'].entries()){
+    if(i)await p.evaluate(mode=>step880(mode),input);
+    const mode=transfer&&input==='lay'?'helper':input;
+    if(input!==mode)await frame.locator('.pen-now767').filter({hasText:'异色百变怪将转到辅助位'}).waitFor();
     const target=mode==='lay'?'产蛋位不加成':'×1.25';
     await frame.locator('.pen-now767').filter({hasText:mode==='lay'?'此位置不加成':target}).waitFor({timeout:14000});
     await frame.locator('.pen-level767').filter({hasText:'寄养 '+(['mixed','reverse'].includes(mode)?2:1)+'/'}).waitFor();

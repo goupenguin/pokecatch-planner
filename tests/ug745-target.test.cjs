@@ -28,10 +28,15 @@ assert.notDeepEqual(goal({...s,seed:{...s.seed,id:'different'}}).hits,original.h
 assert.equal(goal({...s,eggServer:true}).state,'unknown');
 assert.equal(goal({...s,under:{...s.under,opened4:-1}}).state,'unknown');
 assert.equal(goal({...s,ugGem745:'poison'}).state,'other');
+const newPool={...s,ugGem745:'poison',under:{...s.under,allGemTypes:true}};
+assert.equal(goal(newPool).state,'local');
+assert.notEqual(PCP.gemKey745(s),PCP.gemKey745({...newPool,ugGem745:s.ugGem745}));
+assert.equal(data.rewards.top.length,9,'no shared data changes');
+assert.equal(goal({...s,ugGem745:'poison'}).state,'other','old tab keeps the original types');
 assert.equal(goal({...s,ugGem745:'not-a-type'}),null);
 assert.equal(goal({...s,ugGoal:'legend'}),null);
 const real=solve('dragon'),entry={tag:'ugday',res:real};
-for(const edit of [a=>a.ugGem745='fire',a=>a.under.opened4++,a=>a.under.geodes[4]++,a=>a.seed.id+='x']){
+for(const edit of [a=>a.ugGem745='fire',a=>a.under.opened4++,a=>a.under.geodes[4]++,a=>a.under.allGemTypes=true,a=>a.seed.id+='x']){
   const other=structuredClone(s);edit(other);
   const roster=PCP.ugRoster(other);
   assert(!roster.matches(entry,'ugday')&&!roster.review739(entry,true));

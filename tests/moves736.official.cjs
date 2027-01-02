@@ -6,15 +6,23 @@ const {client}=require('./client673.cjs'),{loadOfficialBundle}=require('../scrip
 const folder=process.argv[2]||process.env.PCP_DIST633;
 if(!folder){console.log('SKIP MOVES736 requires public-06354-app.js and public-0640-app.js');process.exit(0)}
 function official(id){
-  const file=path.join(folder,'public-'+id+'-app.js'),modern=id==='0640';
+  const file=path.join(folder,'public-'+id+'-app.js');
   const build=client(file),first=build.hash.startsWith('89f6c77a6f');
   assert.equal(build.id,id);
-  const v41=build.version==='0.6.41';
-  const marker=v41?'offline:Di,zonePool':modern?(first?'offline:$i,zonePool':'offline:Ti,zonePool'):'offline:dr,zonePool';
-  const functions=v41?'Kn:Qn,Zn:ln,ys:as,Tt:Do,ya:wa,ro:qs,Vn:En,ao:Gs,Bt:bt':
-    build.version==='0.6.401'?'Kn:Xn,Zn:_n,ys:fs,Tt:zo,ya:ba,ro:Qs,Vn:qn,ao:Bs,Bt:zt':
-    modern?(first?'Kn,Zn,ys,Tt,ya,ro,Vn,ao,Bt':'Kn,Zn,ys,Tt,ya:ga,ro,Vn,ao,Bt'):'Kn:Fs,Tt:co,ro:fo,Vn:zr,ao:Gr,Bt:Nt';
+  // Only expose selectors from a hash-pinned public bundle. Keep their
+  // native aliases together so renamed symbols cannot select an old harness.
+  const selectors={
+    '0.6.41':'Kn:Qn,Zn:ln,ys:as,Tt:Do,ya:wa,ro:qs,Vn:En,ao:Gs,Bt:bt',
+    '0.6.42':'Kn:rs,Zn:nn,ys:jn,Tt:fo,ya:Ns,ro:xo,Vn:hr,ao:Xr,Bt:ca',
+    '0.6.421':'Kn:us,Zn:Ua,ys:jn,Tt:ko,ya:Is,ro:yo,Vn:gr,ao:Hr,Bt:wa',
+    '0.6.401':'Kn:Xn,Zn:_n,ys:fs,Tt:zo,ya:ba,ro:Qs,Vn:qn,ao:Bs,Bt:zt',
+    '0.6.40':first?'Kn,Zn,ys,Tt,ya,ro,Vn,ao,Bt':'Kn,Zn,ys,Tt,ya:ga,ro,Vn,ao,Bt',
+    '0.6.354':'Kn:Fs,Tt:co,ro:fo,Vn:zr,ao:Gr,Bt:Nt'
+  };
+  const functions=selectors[build.version];
+  assert.ok(functions,'missing move selectors for '+build.version);
   return loadOfficialBundle(file,{instrument(src){
+    const marker=src.match(/offline:[\w$]+,zonePool/)[0];
     assert.equal(src.split(marker).length,2);
     return src.replace(marker,()=>'test736:{'+functions+'},'+marker);
   }}).win;

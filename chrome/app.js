@@ -9315,7 +9315,7 @@ function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now(),wish=PCP.wis
     ${SNAP.client641?`<div class="pen-aids767"><span>产蛋位</span><span class="aid767">${x.lay?sprImg(132,x.lay.shiny,'ag-face')+(x.lay.shiny?'异色百变怪 · 此位置不加成':'普通百变怪'):x.aid.some(m=>m.id===132)?'辅助位已有百变怪，可留空':'空闲 · 可放普通百变怪'}</span></div>`:''}
     <div class="pen-aids767"><span>辅助 ${x.aid.length}/${x.open}</span>${aides||'空闲'}</div>
     ${wish?`<div class="pen-aids767" data-wish836>${sprImg(385,wish.shiny,'ag-face')}基拉祈 ${wish.rank} 阶 · ${wish.ready?'今天可许愿，不占辅助位':'今天已许愿'}</div>`:''}
-    ${x.returning?'<p>'+PCP.penReturn749(x)+'</p>':''}
+    ${x.returning||x.dittoMove?'<p>'+PCP.penReturn749(x)+'</p>':''}
     ${x.autoFruit?'<p>谢米每 '+x.autoFruit+' 分钟检查用果</p>':''}
     ${x.juice?'<p>果汁 '+x.juice+' 次，每次加速效果 +'+Math.round(100*x.jv)+'%</p>':''}
     <div class="pen-level767">饲育屋 Lv.${x.lv} · ${x.pts} 点 · ${x.next?'还差 '+(x.next-x.pts)+' 点开放新'+({eggs:'孵化位',support:'辅助位',slots:'寄养位'})[x.unlock]:'已满级'} · 寄养 ${SNAP.mons.filter(m=>m.w==='pension'&&!m.penSupport).length}/${x.slots} · 出生最高 Lv.${x.born}</div>`:'';
@@ -12858,7 +12858,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   const checklistChanged638=SNAP&&!calcChanged&&dexExtras638(SNAP)!==dexExtras638(s);
   // VX572/578：非基本面变动（仅金币/经验/战斗计数/背包掉落，!calcChanged）在重计算规划页、盒子及饲育屋蛋数不变时直接跳过重排与 900 怪遍历
   const breedChanged749=SNAP&&TAB==='breed'&&(PCP.penFun860.changed(SNAP,s)||SNAP.eggLaid!==s.eggLaid||SNAP.belue!==s.belue||
-    SNAP.wishAt836!==s.wishAt836||SNAP.pen734?.lay?.shiny!==s.pen734?.lay?.shiny||
+    SNAP.wishAt836!==s.wishAt836||SNAP.pen734?.dittoMove!==s.pen734?.dittoMove||SNAP.pen734?.lay?.shiny!==s.pen734?.lay?.shiny||
     SNAP.pen734?.autoBelueFrom!==s.pen734?.autoBelueFrom||SNAP.pen734?.oneFeed!==s.pen734?.oneFeed||
     SNAP.items?.['belue-berry']!==s.items?.['belue-berry']||
     !!SNAP.eggWait165!==!!s.eggWait165||!!SNAP.eggEstimated165!==!!s.eggEstimated165||

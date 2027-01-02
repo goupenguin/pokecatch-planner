@@ -21,7 +21,7 @@ async function run(b,engine,w,h){
     return {version:CONFIG.VERSION,limit:CONFIG.PENSION.FUN,alive:Perf.on('alive'),keys:[132,...PensionScene.funs()].sort((a,b)=>a-b),
       types:[...new Set(Object.values(G.DEX).flatMap(m=>m?.types||[]).map(t=>t.toLowerCase()))].sort()};
   });
-  assert.equal(spec.version,'0.6.41');assert.equal(spec.limit,50);assert.equal(spec.alive,false);
+  assert.equal(spec.version,require('./client673.cjs').selected.version);assert.equal(spec.limit,50);assert.equal(spec.alive,false);
   if(user){
    await page.evaluate(()=>{delete window.browser});
    await page.addScriptTag({path:path.resolve(user)});

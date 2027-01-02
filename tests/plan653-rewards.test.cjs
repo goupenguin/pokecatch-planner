@@ -5,17 +5,23 @@ global.self=global;
 require('../chrome/core.js');
 const D=require('../chrome/data/rewards.json');
 const client=process.argv[2]?require('./client673.cjs').client(process.argv[2]):null;
-const week='2026-12-28',ver=client?.version||'0.6.351',build=client?.build||'ab134b0fa7';
+const week='2026-12-28',ver=client?.version||'0.6.351',build=client?.build??'ab134b0fa7';
 const sample={seed:{id:1,since:2},story:{chapter:1,unlocked:1},mons:[],dexShiny:[]};
 function pick(ids,extra={},p={},version=ver){
   const d={...D,by:{...D.by,kanto:{...D.by.kanto,eggs:ids}}};
   return PCP.rewards174({...sample,...extra},p,d,week,version);
 }
 const history={dexShiny:[3,4]};
-for(const v of ['0.6.351','0.6.353','0.6.354','0.6.40','0.6.401'])assert.equal(pick([1,4,7],history,{},v)[0].size,1,v+' history');
+for(const v of ['0.6.351','0.6.353','0.6.354','0.6.40','0.6.401','0.6.41','0.6.42','0.6.421'])assert.equal(pick([1,4,7],history,{},v)[0].size,1,v+' history');
 for(const v of ['0.6.35','0.6.352','0.6.355',''])assert.equal(PCP.towerHistory174(v),false);
 for(const [hash,version,tag] of [['a01ad7ce1a','0.6.351'],['a8d6877e98','0.6.353'],['a1d85fb417','0.6.354','94ea9c5723'],
-    ['89f6c77a6f','0.6.40','4e68b45bee'],['279cf4dacc','0.6.40','4e68b45bee'],['95b6422fe0','0.6.401','facbf5cb7b']]){
+    ['89f6c77a6f','0.6.40','4e68b45bee'],['279cf4dacc','0.6.40','4e68b45bee'],['95b6422fe0','0.6.401','facbf5cb7b'],
+    ['b24eef4629','0.6.41','8d943327fc'],['5af94fde34','0.6.42'],['f69a4c4cb9','0.6.421','7f173c6f82']]){
+  for(const other of ['8d943327fc','7f173c6f82']){
+    if(tag===other)continue;
+    const wrong=PCP.auditClient558('/bundle/app.'+hash+'.js',other);
+    assert(!wrong.known&&!wrong.rewardsAllowed&&!wrong.oddsKnown,'mismatched '+hash+' / '+other);
+  }
   const src='/bundle/app.'+hash+'.js?new';
   const a=PCP.auditClient558(src,tag||'unverified');
   if(tag){
@@ -49,7 +55,17 @@ const audit=PCP.auditClient558('/bundle/app.'+(client?.hash.slice(0,10)||'a01ad7
 assert.equal(audit.version,ver);
 assert(audit.rewardsAllowed&&audit.oddsKnown&&audit.known);
 const tag=PCP.auditClient558('',build);
-assert.equal(tag.version,ver);assert(!tag.rewardsAllowed&&!tag.oddsKnown);
+if(build)assert.equal(tag.version,ver);
+else assert(!tag.known,'an absent bootstrap tag must not identify 0.6.42');
+assert(!tag.rewardsAllowed&&!tag.oddsKnown);
+for(const b of ['8d943327fc','7f173c6f82','future']){
+  const only=PCP.auditClient558('',b);
+  assert(!only.rewardsAllowed&&!only.oddsKnown);
+  assert.equal(only.known,b!=='future');
+  assert.equal(PCP.auditClient558('/bundle/app.future.js',b).known,false);
+}
+assert.deepEqual(PCP.clientRules('0.6.422'),{});
+assert(Object.isFrozen(PCP.clientRules('0.6.421')));
 const bad=PCP.auditClient558('/bundle/app.future.js',build);
 assert(!bad.known&&!bad.oddsKnown&&!bad.rewardsAllowed);
 console.log('PASS PLAN653',ver,'/ legacy / unknown / server, history, regions, capacity and queue');

@@ -2,7 +2,8 @@
 const assert=require('node:assert/strict');
 const file=process.argv[2]||process.env.PCP_PUBLIC_APP;
 if(!file){console.log('SKIP ARC866 requires a pinned 0.6.41 client');process.exit(0)}
-assert.equal(require('./client673.cjs').client(file).version,'0.6.41');
+const client=require('./client673.cjs').client(file);
+assert.equal(client.rules641,true);
 const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file).win;
 const W=A.WorldBoss;
 A.Game.load();A.location.hostname='localhost';
@@ -39,4 +40,4 @@ s2.types[2]=null;check();
 for(const d of [0,299,300,301,599,600,601,900]){
   s2.dealt=d;check();
 }
-console.log('PASS ARC866 public 0.6.41',trios,'ordered trios,',calendars,'calendar checks, partial reveals, official overrides, HP boundaries');
+console.log('PASS ARC866 public',client.version,trios,'ordered trios,',calendars,'calendar checks, partial reveals, official overrides, HP boundaries');

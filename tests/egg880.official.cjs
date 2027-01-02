@@ -1,14 +1,15 @@
 'use strict';
 // Hash-pinned public game, synthetic rosters, VM storage only.
 const assert=require('node:assert/strict');
-const file=require('node:path').join(process.env.PCP_DIST633||'dist','public-0640-app.js');
-assert.equal(require('./client673.cjs').client(file).version,'0.6.41');
+const file=process.argv[2]||require('node:path').join(process.env.PCP_DIST633||'dist','public-0640-app.js');
+const info=require('./client673.cjs').client(file);
+assert.equal(info.rules641,true);
 const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file).win,G=A.Game;
 A.UI={fmt:String};G.load();
 const now=Date.parse('2027-01-01T03:00:00Z'),period=14400000;
 A.Clock={now:()=>now,sure:true};Date.now=()=>now;
 global.self=global;for(const f of ['core','pichu'])require('../chrome/'+f);
-const key=require('../chrome/data/wild.json').key,pred=PCP.pichu,S=G.S,meta={client640:true,client641:true};
+const key=require('../chrome/data/wild.json').key,pred=PCP.pichu,S=G.S,meta={clientVersion:info.version};
 Object.assign(S,{adv:{gifts:{},badges:['Forêt'],unlocked:102},team:[],travel:{to:['johto','kalos']},mega:{g:{},s:{}},
   trainer:{since:1701000000000,id:'test-egg-880'},under:{slots:[]},items:{},mons:[]});
 A.STORY.REGIONS[1].open=true;
@@ -60,6 +61,10 @@ for(const [i,f] of [pure,mixed,reverse,[[25,false],[26,true],[7,true]],[[26,true
   for(const a of [[lay(true)],[aid(5)],[lay(),aid(5),row(mon(113,false,5))],[aid(5),row(mon(494))]]){
     const p=set(f,...a);p.laid=i*83;p.bx=i;
     const s=snap();
+    if(info.transfer&&a[0].lay&&a[0].mon.shiny){
+      assert.equal(s.pen734.dittoMove,'aid');
+      G.pensionTick();
+    }
     assert.equal(s.pen734.mult,G.support('eggs')||1);
     checkColour(p,s,pred.getSequence166(s,key));counts.roles++;
   }
@@ -77,7 +82,7 @@ for(const a of [[lay()],[lay(true)],...[0,1,2,3,4,5].map(rank=>[aid(rank)]),[lay
     assert.equal(t.forms[0].shiny,colour(e));assert.equal(t.forms[0].boost,colour({...e,bx:1}));
     assert.equal(/预计闪光/.test(label),colour(e));
     assert.equal(/用靛莓果可闪/.test(label),!colour(e)&&colour({...e,bx:1}));
-    const other=set(pure,...(s.pen734.mult>1?[lay(true)]:[aid(5)]));
+    const other=set(pure,...(s.pen734.mult>1?[lay(!info.transfer)]:[aid(5)]));
     other.laid=e.k+1;other.eggs=[e];
     assert.equal(pred.eggForecast520(snap(),key)[0].expect,colour(e),'changing slots after laying');
     counts.roles++;
@@ -102,6 +107,17 @@ for(const fromLay of [true,false])for(const extra of [0,494,113])for(let rank=0;
   p.laid=first;
   const before=snap(),rate=PCP.dittoCompare880(before);
   const plain=pred.timeline183(before,key,undefined,true,rate);
+  if(info.transfer&&fromLay){
+    // From 0.6.42 the game moves a compatible old Ditto by itself.
+    assert.equal(rate,1);
+    assert.equal(before.pen734.dittoMove,'aid');
+    G.pensionTick();
+    assert.equal(before.pen734.mult,G.support('eggs'));
+    assert.equal(plain.fruit[0]?.k,firstFruit(p,first));
+    assert.deepEqual(rows(plain.forms),rows(pred.timeline183(before,key).forms));
+    comparisons.cases++;
+    continue;
+  }
   assert(rate>1);
   assert.equal(plain.fruit[0]?.k,firstFruit(p,first));
   p.laid=first;p.bx=0;
