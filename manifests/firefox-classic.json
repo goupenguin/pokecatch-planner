@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.6.5",
-  "description": "地下固定路线严格 XP 校验与派出稳定性修复",
+  "version": "6.6.6",
+  "description": "地下固定路线严格 XP 缓存门禁修复与 39→52 回归",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
