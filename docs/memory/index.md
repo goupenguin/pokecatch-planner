@@ -460,3 +460,4 @@
 - REL82 · 6.5.82 候选 f841437a，合入 REG753、BLOC758、GAME761。详见 [QA-REL82.md](../QA-REL82.md)。
 - REL83 · 6.5.83 候选合入 UGFIX82、UG762、NIGHT689-Z、FEED759、NPC759、REG766、SHOP760。[QA-REL83.md](../QA-REL83.md)
 | UG909-6.6 | 地下好友首轮合排、碎片重抽次数与候选池、官方 07:00 重置 | chrome/game.js chrome/app.js chrome/calc.js chrome/cache.js | tests/ug909-friends.test.cjs tests/ug-reroll-plan.test.cjs tests/qa-scope848.test.cjs QA-UG909.md |
+| 6.6.0-QA | 地下优先候选、三端构建、核心回归缺失 playwright 的环境限制 | chrome/app.js chrome/calc.js chrome/legend-pace.js | QA-REL6.6.md |

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.108",
-  "description": "修复地下首轮好友合排、换主题成本提示和同签名 worker 重启。保留宝可方块、异色图鉴、0.6.421 地下兼容与原生操作保护。",
+  "version": "6.6.0",
+  "description": "地下首轮好友合排、碎片重抽只读规划、次数待同步保护与垫层预测修复。",
   "permissions": [
     "alarms",
     "notifications",
@@ -88,3 +88,5 @@
     "open_in_tab": true
   }
 }
+
+
