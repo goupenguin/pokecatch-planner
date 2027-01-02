@@ -6,6 +6,9 @@ function merge(a,b,k=1){
   for(const [id,v] of Object.entries(b))a[id]=(a[id]||0)+k*v;
   return a;
 }
+// Single cache identity for all candy what-if paths. Keep this list in one
+// place so the team memo and the per-member unit memo cannot drift apart.
+const unitKey172=m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.statMult??null,m.sb??null,!!m.borrowed,!!m.lent,m.w||null,m.link89??null];
 // Four nearby guaranteed payouts. Reuse the existing battle samples.
 function candySteps164(base){
   const start=Math.floor(base.mean),prior=PCF.predictRewards(start);
@@ -130,7 +133,7 @@ function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
     // The battle unit is derived from every field below.  Keeping only the
     // UID and level reused a stale simulation after a taste, move set or
     // friendship/God bonus changed in the snapshot.
-    const key=JSON.stringify(t.map(x=>[x.u,x.i,x.l,x.r,!!x.s,x.taste||null,x.b||null,x.god736??null,x.statMult??null,x.sb??null,!!x.borrowed,!!x.lent,x.w||null,x.link89??null]));
+    const key=JSON.stringify(t.map(unitKey172));
     if(!memo.has(key))memo.set(key,summarize('candy',play(t,0),{}));
     return memo.get(key);
   }
@@ -256,10 +259,10 @@ function calculate(job,deadline,progress=()=>{}){
     const days=Array(12).fill(day);
     const memo172=new Map(),units=new Map(),waves=[],safe311=new WeakMap();
     function simulate172(t){
-      const key=JSON.stringify(t.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.statMult??null,m.sb??null,!!m.borrowed,!!m.lent,m.w||null,m.link89??null]));
+      const key=JSON.stringify(t.map(unitKey172));
       if(!memo172.has(key)){
         const a=t.map(m=>{
-          const k=JSON.stringify([m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.statMult??null,m.sb??null,!!m.borrowed,!!m.lent,m.w||null,m.link89??null]);
+          const k=JSON.stringify(unitKey172(m));
           if(!units.has(k))units.set(k,Object.assign(F._ally(m,shb),{table176:[]}));
           return units.get(k);
         });
