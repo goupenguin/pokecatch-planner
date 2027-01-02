@@ -285,7 +285,7 @@ let resetPulse212=null;
 function conflict103(){
   const root=el588('modal-root');
   // The client also uses tab-modal for ordinary merge/reward dialogs.
-  return !!(root?.classList.contains('open')&&root.querySelector('.cl-modal,.tab-modal:not(.merge-dlg)'));
+  return !!(root?.classList.contains('open')&&root.querySelector('.cl-modal,.cl-wiped,.wipe-modal,.tab-modal:not(.merge-dlg)'));
 }
 const conflictMsg103='已暂停操作。请先在游戏里确认要使用的存档或标签页。';
 const INST=Date.now().toString(36)+Math.random().toString(36).slice(2,8);document.documentElement.dataset.pcpInst=INST;
@@ -548,6 +548,10 @@ function checkGameUpdate(now){
     }
     if(!(Number(sessionStorage.getItem('pcp.continueUntil'))>now)||modals.length||
        document.querySelector('#modal-root > :not([hidden])'))return;
+    if(document.querySelector('body.titled .title-fx .ti-taken')){
+      sessionStorage.removeItem('pcp.continueUntil');
+      return;
+    }
     const go=document.querySelector('body.titled .title-fx .ti-menu button.ti-go.primary');
     if(!visible(go)||!['继续','继续游戏','恢复游戏','Continuer','Continue','Resume'].includes(text(go))||!rawSave())return;
     sessionStorage.removeItem('pcp.continueUntil');
@@ -1450,7 +1454,7 @@ let backupDue=Date.now()+5000;
 let backupSeq421=0,saveClick421=0;
 function backupTick(now,manual=false){
   if(!manual&&(now<backupDue&&backupDue-now<=900000||wildFastTimer))return;
-  if(dead()||paused||document.hidden||conflict103()||(manual&&!tabOwner.tick())||document.body.classList.contains('titled'))return;
+  if(!pauseReady889||dead()||paused||document.hidden||conflict103()||(manual&&!tabOwner.tick())||document.body.classList.contains('titled'))return;
   backupDue=now+60000;
   const B=globalThis.browser||globalThis.chrome;
   // The single-file script has no private extension vault. In particular,
@@ -1497,7 +1501,7 @@ function backupNotice(result){
 }
 function manualBackupMarkerNow(){try{return localStorage.getItem('pokecatch-manual-save')}catch(_){return null}}
 onGlobal588(document,'click',e=>{
-  if(!e.isTrusted||dead()||paused||document.hidden||conflict103())return;
+  if(!e.isTrusted||!pauseReady889||dead()||paused||document.hidden||conflict103())return;
   if(e.target.closest?.('#save-btn')){
     manualBackupAt=Date.now()+120000;manualBackupMarker=manualBackupMarkerNow();
     // The native confirmation writes the manual marker later. A cooldown
@@ -1819,14 +1823,20 @@ onWin('pcp-owner',e=>{
 // An acknowledgement or a native dialog can arrive just after a 40 s tick.
 // Wake the existing clock; a DOM signal alone never grants an action.
 {
-  let dialog,slot,blocked=false;
+  let dialog,slot,blocked=false,revision=0;
   function dialogChanged(){
     if(dead())return;
     const next=conflict103();
     if(next===blocked)return;
     blocked=next;
+    const current=++revision;
     if(next)boundary200(conflictMsg103);
-    else if(!paused&&!document.hidden&&navigator.onLine!==false&&tabOwner.tick())readPanel655?.('conflict-end');
+    // A confirmation may replace the first sheet in the next microtask.
+    // Recheck at the next turn, after the client's dialog queue settles.
+    else rawTimer588(()=>{
+      if(current!==revision||dead()||conflict103()||paused||document.hidden||navigator.onLine===false)return;
+      if(tabOwner.tick())readPanel655?.('conflict-end');
+    },0);
     syncWatch();
   }
   const dialogs=observe588(window.MutationObserver,dialogChanged);
@@ -4462,10 +4472,12 @@ async function dismissBlockingOverlays(guard){
   for(let round=0;round<4;round++){
     if(guard&&!guard())return {blocked:true,why:'任务已取消'};
     if(conflict103())return {blocked:true,why:conflictMsg103};
-    if(document.querySelector('#modal-root.open .tab-modal'))return {blocked:true,why:'检测到多标签页冲突弹窗，请先确认'};
+    if(document.querySelector('.modal-root.open:not(#modal-root)'))return {blocked:true,why:'请先处理游戏弹窗'};
+    const modalRoot=qs588('#modal-root.open');
+    if(modalRoot&&(manualBackupAt>Date.now()||modalRoot.querySelector('.opt-modal,.na-modal,.tk-modal,.merge-dlg')))
+      return {blocked:true,why:'请先处理游戏弹窗'};
     const pickClose=document.querySelector('#evt-pick.open [data-evt-close]');
     if(pickClose){pickClose.click();await rawSleep(80);continue}
-    const modalRoot=qs588('#modal-root.open');
     if(modalRoot){
       const modal=modalRoot.querySelector('.modal');
       if(!modal){modalRoot.click();await rawSleep(80);continue}
