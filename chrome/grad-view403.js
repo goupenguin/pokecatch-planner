@@ -1135,10 +1135,16 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
     G.PCGraduate.compare405(r,snap,n),targets=plan.targets;
   if(!plan.before.size)throw Error('当前可用成员不足六只。');
   const checkpoints=targets.map(t=>PCF.replay404(snap,t.team,job.day,job.arg,n,store));
+  const replayHub=store&&PCF.replayHub654;
   if(store?.get){
     try{
       const saved=await store.get(checkpoints.filter(Boolean).map(x=>x.name));
       for(const record of checkpoints)record?.load(saved);
+      if(replayHub)for(const cp of checkpoints){
+        if(!cp||cp.count>=n)continue;
+        const mem=replayHub.get(cp.name,cp.key);
+        if(mem&&mem.floors.length>cp.count)cp.load({[cp.name]:mem});
+      }
       // A fresh ranking can still contain yesterday's exact comparisons
       // for this game day. Do not replace a deeper or conflicting prefix.
       if(overnight&&checkpoints.some(x=>x&&x.count<12)){
@@ -1166,6 +1172,7 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
     const cur=targets[index],result=restored||data&&PCF.settle314(cur.team,data,n);
     if(!result)throw Error('逐趟奖励与游戏结算未对上，已停止推荐。');
     checkpoints[index]?.record(data);
+    if(replayHub&&checkpoints[index]&&data)replayHub.put(checkpoints[index].name,checkpoints[index].key,data);
     Object.assign(cur,{score:result.avg,floors:result.floors,receipts:data.receipts,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean,rewardLow:result.payout.low});
     done++;
     if(plan.before.has(cur)){
@@ -1949,6 +1956,7 @@ function controller(makeWorker,url,name,portrait){
     if(!context||!el?.isConnected)return;
     adopt493();
     for(const k of [...cache.keys()])if(k.startsWith(activeKey+'|'))cache.delete(k);
+    G.PCF?.replayHub654?.clear?.();
     roads.clear();depth=12;
     const keys=[...picks],rm=[slot416(context),slot416(context,keys),'pcpChecked403_'+context.kind];
     try{store?.remove?.([...new Set(rm)])?.catch?.(()=>{})}catch(err){swallow403('grad.cache.remove',err)}

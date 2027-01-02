@@ -1426,6 +1426,29 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   }
   return {key,name,load,record,get prefix(){return prefix},get settled(){return settled},get count(){return prefix?.floors.length||0}};
 };
+// Shared in-memory replay cache used by the native candy preview and the
+// training page. Entries are keyed by the exact replay fingerprint and only
+// complete, validated rows are retained. This avoids running the same team
+// again when the user moves between views during one game session.
+const replayMem654=new Map();
+F.replayHub654={
+  get(name,key){
+    const row=replayMem654.get(name);
+    if(!row||row.key!==key)return null;
+    replayMem654.delete(name); replayMem654.set(name,row);
+    return row;
+  },
+  put(name,key,row){
+    if(!name||!key||!row?.floors?.length||!row.receipts?.length)return;
+    const old=replayMem654.get(name);
+    if(old?.key===key&&old.floors.length>=row.floors.length)return;
+    const copy={key,floors:row.floors.slice(),receipts:row.receipts.map(x=>({...x}))};
+    replayMem654.delete(name);
+    if(replayMem654.size>=64)replayMem654.delete(replayMem654.keys().next().value);
+    replayMem654.set(name,copy);
+  },
+  clear(){replayMem654.clear()}
+};
 F.compareSettled450=(a,b)=>(a.payout?.mean??a.reward)-(b.payout?.mean??b.reward)||
   (a.payout?.low??a.rewardLow??0)-(b.payout?.low??b.rewardLow??0)||(a.avg??a.score)-(b.avg??b.score);
 F.compareTeams654=(a,b,ref)=>{

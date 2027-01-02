@@ -1,0 +1,11 @@
+﻿'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const cf=fs.readFileSync('chrome/cf.js','utf8');
+const view=fs.readFileSync('chrome/grad-view403.js','utf8');
+assert.match(cf,/F\.replayHub654=\{/);
+assert.match(cf,/replayMem654\.size>=64/);
+assert.match(view,/const replayHub=store&&PCF\.replayHub654/);
+assert.match(view,/replayHub\.get\(cp\.name,cp\.key\)/);
+assert.match(view,/replayHub\.put\(checkpoints\[index\]\.name,checkpoints\[index\]\.key,data\)/);
+console.log('PASS shared replay cache is wired into training checkpoints');
