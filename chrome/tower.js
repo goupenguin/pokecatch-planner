@@ -915,7 +915,7 @@
     const maxCandidates=Math.max(1,Math.min(12,Math.floor(+input.maxCandidates||12)));
     const targets=Array.isArray(input.target)?input.target.map(Number).filter(Number.isFinite):
       Number.isFinite(+input.target)?[+input.target+10,+input.target+20]:[];
-    const shape={targets:[],guaranteed:false,evidence:'fixed-seed-replay',objective:'先看样本达标率，再看总培养成本，最后看平均层数'};
+    const shape={targets:[],guaranteed:false,evidence:'fixed-seed-replay',objective:'先看样本命中率，再按宝石缺口、神奇糖果、经验缺口、各级经验糖的向量排序，最后看平均层数'};
     if(!baseline?.length||!targets.length)return {...shape,status:'waiting',reason:'缺少当前层或固定样本',solutions:[]};
     const candidates=(Array.isArray(input.candidates)?input.candidates:[]).slice(0,maxCandidates).filter(Boolean);
     if(!candidates.length)return {...shape,status:'waiting',reason:'缺少候选宝可梦',solutions:[]};
@@ -954,6 +954,7 @@
       const rawMembers=Array.isArray(candidate.members)?candidate.members:
         Array.isArray(candidate.team)?candidate.team:
         Array.isArray(candidate.mons)?candidate.mons:
+        Array.isArray(candidate.ids)?candidate.ids:
         candidate.u!=null?[candidate]:[];
       const members=rawMembers.map(m=>m&&typeof m==='object'?(m.u??m.id??m.uid??m.i):m).filter(x=>x!=null);
       const teamSize=Number.isInteger(+candidate.teamSize)&&+candidate.teamSize>0?+candidate.teamSize:
@@ -969,9 +970,11 @@
     }
     if(!plans.length)return {...shape,status:'waiting',reason:rejected?'缺少完整队伍固定样本回放':'缺少候选宝可梦',solutions:[]};
     const costTuple=plan=>{
-      if(!plan.costKnown||!plan.price)return [1,Number.POSITIVE_INFINITY,Number.POSITIVE_INFINITY];
+      if(!plan.costKnown||!plan.price)return [1,Number.POSITIVE_INFINITY,Number.POSITIVE_INFINITY,Number.POSITIVE_INFINITY,Number.POSITIVE_INFINITY,Number.POSITIVE_INFINITY,Number.POSITIVE_INFINITY,Number.POSITIVE_INFINITY];
       const p=plan.price;
-      return [0,p.missing,p.rare*1e6+p.big*1e4+p.xl*1e3+p.m*100+p.s+p.short];
+      // Costs have different units. Keep the comparison explicit and
+      // lexicographic instead of inventing exchange rates between items.
+      return [0,p.missing,p.rare,p.short,p.big,p.xl,p.m,p.s];
     };
     const cmp=(a,b)=>{
       const ac=a.hitRate>=1,bc=b.hitRate>=1;if(ac!==bc)return ac?-1:1;
