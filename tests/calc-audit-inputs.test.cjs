@@ -15,6 +15,7 @@ test('underground investment cache key includes mutable combat inputs',()=>{
   assert.match(key,/m\.l/,'level must invalidate underground investment advice');
   assert.match(key,/m\.r/,'rank must invalidate underground investment advice');
   assert.match(key,/m\.taste/,'taste must invalidate underground investment advice');
+  assert.match(key,/m\.statMult/,'stat multiplier must invalidate underground investment advice');
   assert.match(key,/s\.ugFriends/,'verified friend cards must invalidate underground investment advice');
 });
 

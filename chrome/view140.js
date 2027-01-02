@@ -569,8 +569,8 @@ function controller(makeWorker,url,name,portrait){
         // Underground advice consumes the complete combat identity.  UID-only
         // keys reused a result after level, rank, taste, moves or loan bonus
         // changed. Include verified friend cards and occupied slots as well.
-        s.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.sb??null,!!m.borrowed,!!m.lent,m.w||null,m.link89??null]),
-        (s.ugFriends||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.sb??null,m.group??m.friendGroup??null]),
+        s.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.sb??null,m.statMult??null,!!m.borrowed,!!m.lent,m.w||null,m.link89??null]),
+        (s.ugFriends||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.taste||null,m.b||null,m.god736??null,m.sb??null,m.statMult??null,m.group??m.friendGroup??null]),
         s.under?.slots?.map(x=>x?.mons?.map(m=>m?.u))||null
       ]:null,pendingTypes735(s)]]);
     if(active==='tower'&&typeof job!=='string'){
