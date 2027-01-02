@@ -1,12 +1,11 @@
 {
   "version": "6.5.107",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。修复宝可方块配队报错和异色图鉴串行。适配 0.6.421 的至尊晶洞和百变怪位置变化。寄养和领回可随时中止。",
-  "releaseNotes": "修复宝可方块配队报错和异色图鉴串行。适配 0.6.421 的至尊晶洞和百变怪位置变化。寄养和领回可随时中止。",
-  "sha256": "f27c435644e6a0afc9d961b7383bc647abf761177f45686e913cdd1289cd52e6",
-  "firefoxSha256": "498189026e9523484d15e45b41b9fb81bcda0e3b2356cb5518daa01f62e8734b",
-  "userscriptSha256": "5175046eb2b854ed38a362493ae2744f02b47ba50c9aaa171ec164d014ffb703",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c4e8b51cc124a2759bfb0218c117f1187bb53bd8/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c4e8b51cc124a2759bfb0218c117f1187bb53bd8/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c4e8b51cc124a2759bfb0218c117f1187bb53bd8/pcplanner.user.js",
-  "revision": "c4e8b51cc124a2759bfb0218c117f1187bb53bd8"
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。修复宝可方块配队报错和异色图鉴串行。适配 0.6.421 的地下配队、至尊晶洞和百变怪位置变化。寄养和领回可随时中止。",
+  "releaseNotes": "修复宝可方块配队报错和异色图鉴串行。适配 0.6.421 的地下配队、至尊晶洞和百变怪位置变化。寄养和领回可随时中止。",
+  "sha256": "1ddd24a68dcad663d5f0e8e674401e258adf202fb0fb2ba5badb52caa512775a",
+  "firefoxSha256": "a48daef4b025f33d835f074859f64caddbbf18e8ba8c36fcf9a82a9230e816fa",
+  "userscriptSha256": "dd0bb5d3934eb4e6245ed908f6527e8d2f892ad0043c13a8e611abec7e646195",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
