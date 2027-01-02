@@ -1708,44 +1708,14 @@ function syncedEventSlots560(saved,slots,ownSet=null){
   return j===d.length;
 }
 function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
-  const under=snap?.under;
-  if(!day||under?.day!==day||fl&&fl.day!==day||!Number.isInteger(bay)||bay<0||
-     !ugOwner(snap)||!Array.isArray(visible)||!Array.isArray(selected)||selected.length>3)return [];
-  const slots=under.slots||[],extra=Math.max(0,Math.min(3,Math.floor(+under.extra||0))),size=Math.max(1+extra,slots.length);
-  const perDay=8+Math.min(2,extra),sent=Math.max(0,Math.floor(+under.sent||0)),activeBays=ugResolveSlots(slots,size).active;
-  if(bay>=size||activeBays.has(bay)||sent>=perDay)return [];
-  const wanted=selected.filter(u=>String(u).startsWith('f:')),own='under:'+bay;
-  const saved=snap.eventTeams?.[own]||[],ownSet560=slotMembers689(snap);
-  if(wanted.length>1||!syncedEventSlots560(saved,selected,ownSet560)||
-     new Set(selected.map(String)).size!==selected.length)return [];
-  const occupied=new Set([...(snap.zoneTeam218||[]),...slots.flatMap(s=>s?.mons||[]),
-    ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>{
-      if(k===own)return [];
-      if(k.startsWith('under:')){const b=Number(k.slice(6));return Number.isInteger(b)&&b>=0&&b<size&&!activeBays.has(b)?v:[]}
-      return v;
-    })].map(String));
-  const offers=[],seen=new Set(),limit=ugDexLimit(snap.story);
-  if(!(limit>=493))return [];
-  for(const row of visible){
-    const uid=String(row?.uid),from=uid.match(lendId440)?.[1],key=inputHash(uid);
-    if(!from||seen.has(uid)||row.locked||occupied.has(uid)||under.used?.[uid]||
-       fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||![0,3,6,10,15].includes(row.bonus))continue;
-    const active=wanted.length===1,copy=fl?.copies?.[key];
-    if(active?uid!==String(wanted[0])||!copy||!row.selected:row.selected)continue;
-    const m=active?copy:row,info=sp?.[m.i];
-    if(!info||info.L||!(+info.b<=limit)||!Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
-       !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||
-       row.sb!==undefined&&(!Number.isInteger(row.sb)||row.sb<0||row.sb>20)||
-       active&&(row.i!==m.i||!ugLendTaste440(copy.taste)))continue;
-    seen.add(uid);
-    offers.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,...cleanSb559(m.s,row.sb??copy?.sb),taste:active?copy.taste:loanTaste677(m.taste),
-      group:inputHash(from),bonus:row.bonus,selected:active,borrowed:true});
-  }
-  return offers;
+  if(!Number.isInteger(bay))return [];
+  // The manual picker exposes a percentage, and only the held card once
+  // selected. Quotas, membership and saved-copy checks are shared.
+  return lendOffers472(snap,'under:'+bay,fl,visible,selected,sp,day,true);
 }
 // Only native, unlocked cards or a visibly selected copy are usable. Keep
 // the mapping to the real UID in this picker, never in a plan or a backup.
-function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
+function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate(),manualUg=false){
   if(!day||!ugOwner(snap)||!Array.isArray(rows)||!Array.isArray(selected)||selected.length>6||
      !/^(?:zone:\d+|(?:league|raid):(?:kanto|johto|hoenn|sinnoh|unova|kalos)|under:\d+)$/.test(target)||
      fl&&fl.day!==day||snap?.cur?.again&&target==='zone:'+snap.cur.zone)return [];
@@ -1764,21 +1734,26 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
   const idleUg=k=>{const b=Number(k.slice(6));return Number.isInteger(b)&&b>=0&&b<ugSize&&!ugActive.has(b)};
   const occupied=new Set([...(snap.zoneTeam218||[]),...ugSlots.flatMap(r=>r?.mons||[]),
     ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>k!==target&&(k.startsWith('under:')?idleUg(k):isUg)?v:[])].map(String));
-  const seen=new Set(),out=[];
+  const seen=new Set(),out=[],tiers=[0,3,6,10,15];
+  const held=manualUg&&selected.find(u=>String(u).startsWith('f:'));
   // Filter before ranking. Locked rows and the DOM order cannot exclude later friends.
   for(const row of rows){
     const uid=String(row?.uid),from=uid.match(lendId440)?.[1],key=inputHash(uid);
-    if(!from||row.locked||occupied.has(uid)||fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||
-       isUg&&snap.under?.used?.[uid]||!Number.isInteger(row.tier)||row.tier<0||row.tier>4)continue;
+    const tier=manualUg?tiers.indexOf(row?.bonus):row?.tier;
+    if(!from||row.locked||held&&String(held)!==uid||occupied.has(uid)||fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||
+       isUg&&snap.under?.used?.[uid]||!Number.isInteger(tier)||tier<0||tier>4)continue;
     const active=selected.includes(uid),copy=fl?.copies?.[key],m=active?copy:row;
     if(active!==!!row.selected||!m||!sp?.[m.i]||sp[m.i].L||m.i!==row.i||
        !Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
        !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||
        row.sb!==undefined&&(!Number.isInteger(row.sb)||row.sb<0||row.sb>20)||
        active&&!ugLendTaste440(copy.taste)||isUg&&!(+sp[m.i].b<=limit))continue;
-    if(seen.has(key))return [];
+    if(seen.has(key)){
+      if(manualUg)continue;
+      return [];
+    }
     seen.add(key);
-    const bonus=[0,3,6,10,15][row.tier];
+    const bonus=tiers[tier];
     const ownerKey=inputHash(from);
     out.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,...cleanSb559(m.s,row.sb??copy?.sb),borrowed:true,selected:active,
       group:ownerKey,...(raid?{quota:3-(fl?.counts?.[ownerKey]||0)}:{}),

@@ -2770,8 +2770,12 @@ function compareLend440(job,snap,roster,c,sh,rule){
   const peak=PCP.ugPeak611(snap.under),fixedStart602=PCP.ugStart(snap);
   const autoStart888=snap.ugStart===0&&fixedStart602===0&&peak>=25;
   const unlockedStarts=autoStart888?[1,...[25,50,75,100,150].filter(s=>s<=peak)]:[start];
-  const ids=l.base,open=l.slot,locked=new Set((job.locked||[]).map(String));
   const joint=l.auto472===true&&l.joint535===true,offset=job.offset252,seq=snap.under?.seq;
+  // For a single editable bay the native slots are the comparison target.
+  // Joint planning must retain its independent, disjoint owned fallbacks.
+  const current=l.auto472===true&&!joint&&Array.isArray(l.current)&&l.current.length===3?l.current:null;
+  const ownCurrent=current&&!current.some(u=>String(u).startsWith('lend440-'));
+  const ids=ownCurrent?current:l.base,open=ownCurrent?-1:l.slot,locked=new Set((job.locked||[]).map(String));
   const fixed689=joint&&job.fixed252===true&&snap.localUnder689===true&&!snap.eggServer&&
     snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)&&seq>=0&&Number.isSafeInteger(offset)&&
     offset>=0&&offset<4&&Number.isSafeInteger(seq+offset)&&D.rewards?.solo&&D.rewards.version==='0.6.252';
@@ -2779,11 +2783,15 @@ function compareLend440(job,snap,roster,c,sh,rule){
     Number.isSafeInteger(seq+job.turns689-1)?job.turns689:0;
   if(!Array.isArray(ids)||ids.length!==3||!Array.isArray(l.offers)||!turns&&!l.offers.length||
      !Number.isInteger(open)||open< -1||open>2)return {none:1};
+  const unavailable=m=>!m||locked.has(String(m.u))||roster.reason(m.u,bay)||!c.ugSupports(b,m.i);
+  if(current&&(new Set(current.map(String)).size!==3||
+     current.some(u=>!String(u).startsWith('lend440-')&&unavailable(roster.byUid.get(String(u))))))
+    return {none:1,unverified507:true};
   const owned=ids.map(u=>u==null?null:roster.byUid.get(String(u)));
   if(ids.some((u,i)=>u==null?open!==i:!owned[i]||roster.reason(u,bay)||locked.has(String(u)))||
      new Set(ids.map(String)).size!==3)return {none:1};
   const base=owned.every(Boolean)&&c.teamLegal(owned,rule);
-  if(!base&&open<0)return {none:1};
+  if(!base&&open<0)return ownCurrent?{none:1,unverified507:true}:{none:1};
   if(l.auto472&&!base&&(ids[open]!=null||roster.available(bay).filter(m=>!locked.has(String(m.u))).length!==2))
     return {none:1};
   // Underground uses the same resource objective for every trainer. Old
@@ -2795,7 +2803,8 @@ function compareLend440(job,snap,roster,c,sh,rule){
       Number.isInteger(m.r)&&m.r>=0&&m.r<=5&&[0,1].includes(m.s)&&
       (l.auto472||!m.selected||l.offers.length===1&&open>=0)&&c.ugSupports(b,m.i);
   });
-  if(!offers.length&&(!turns||l.offers.length))return {none:1};
+  if(!offers.length&&(!turns||l.offers.length))
+    return current?{none:1,unverified507:true}:{none:1};
   const legal=(m,i)=>{const team=owned.slice();team[i]=m;return c.teamLegal(team,rule)?team:null};
   // Preserve a representative of each lucrative tier and off-grid forms.
   const indices=open>=0?[open]:[0,1,2];
@@ -3065,7 +3074,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
   if(l.auto472&&l.current?.length===3&&l.current.some(u=>String(u).startsWith('lend440-'))){
     const old=offers.find(m=>m.selected&&l.current.includes(m.u));
     const team=l.current.map(u=>old&&u===old.u?old:roster.byUid.get(String(u)));
-    if(!old||team.some(m=>!m||m!==old&&(locked.has(String(m.u))||roster.reason(m.u,bay)))||
+    if(!old||team.some(m=>m!==old&&unavailable(m))||
        !c.teamLegal(team,rule))return {none:1,unverified507:true};
     const x=score(team,old.bonus,true);
     if(!x||late())return {none:1,unverified507:true};
@@ -3249,7 +3258,8 @@ function compareLend440(job,snap,roster,c,sh,rule){
     }
     const ownSorted=own.sort(order);
     const ownedKey=owned.map(v=>String(v.u)).sort().join('|');
-    const ownedFastRow=ownSorted.find(r=>r.team.map(v=>String(v.u)).sort().join('|')===ownedKey);
+    const ownedFastRow=small?ownSorted.find(r=>r.team.every((m,i)=>m===owned[i])):
+      ownSorted.find(r=>r.team.map(v=>String(v.u)).sort().join('|')===ownedKey);
     const batch689=joint&&Array.isArray(l.rebalance689);
     // Another bay can take the best reserve. In a batch, screen against
     // the original lineup so a useful loan survives that conflict.
@@ -3417,6 +3427,15 @@ function compareLend440(job,snap,roster,c,sh,rule){
       };
       const out=direct?{bay,b,start,goal,borrow440:describe(winner)}:
         {none:1,compared514:{before:baseline,planned:before,after:winner?.x,checked:offers.length}};
+      if(!joint&&current){
+        // A tie never changes a complete lineup. Report the measured own
+        // winner as well, so the UI cannot fall back to a stale suggestion.
+        const best=direct?winner.x:baseline;
+        const keep=prior&&!improves(best,prior.x);
+        out.chosen535=keep?current:direct?out.borrow440.team:baseTeam;
+        out.chosenStart=(keep?prior.x:best).start??start;
+        if(keep&&direct)out.borrow440=describe(prior);
+      }
       if(joint&&(direct||batch689&&baseChanged)){
         // A stronger owned replacement may be taken by another bay. Compare
         // every fallback with the original trio on that same departure.
