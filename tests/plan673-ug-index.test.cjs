@@ -76,7 +76,8 @@ const fresh=PCP.ugRoster(changed,day);
 assert.notEqual(fresh.byUid,reserved.byUid);
 assert.equal(fresh.byUid.get('9').x,reserved.byUid.get('9').x+1);
 assert.equal(fresh.stamp(),reserved.stamp());
-assert.equal(fresh.fixedStamp646(),reserved.fixedStamp646());
+// Fixed-route cache identity includes exact XP, even for a same-level change.
+assert.notEqual(fresh.fixedStamp646(),reserved.fixedStamp646());
 assert.equal(fresh.freshXp646({fixedPlan252:{},ugXp646:reserved.fixedStamp646()}),false);
 changed.mons[8].l++;
 assert.notEqual(PCP.ugRoster(changed,day).fixedStamp646(),reserved.fixedStamp646());

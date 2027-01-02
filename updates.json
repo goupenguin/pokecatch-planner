@@ -1630,7 +1630,7 @@
         {
           "version": "6.6.5",
           "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
-          "update_hash": "sha256:28a282f288930cbacd8ebcdeac198688ddba80f4b3dad83376368668132d7261"
+          "update_hash": "sha256:6a42bc34d448341246c4708076532705545de91ca76f587cb5e72b491414ed8e"
         }
       ]
     },
@@ -1639,7 +1639,7 @@
         {
           "version": "6.6.5",
           "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
-          "update_hash": "sha256:28a282f288930cbacd8ebcdeac198688ddba80f4b3dad83376368668132d7261",
+          "update_hash": "sha256:6a42bc34d448341246c4708076532705545de91ca76f587cb5e72b491414ed8e",
           "applications": {
             "gecko": {
               "strict_max_version": "114.*"

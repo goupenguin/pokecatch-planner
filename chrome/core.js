@@ -2087,7 +2087,11 @@ function ugRoster(snap,day=ugDate()){
   // XP without a level transition do not change the roster's battle inputs,
   // so they must not invalidate the whole underground plan. Dispatch still
   // performs a strict XP receipt check before clicking the native button.
-  function fixedStamp646(exact=false){
+  // A fixed route is an ordered receipt.  Its cache identity must include the
+  // exact XP of every eligible member so a same-level change cannot reuse a
+  // route whose simulated level-up order may differ.  Callers that only need
+  // the old growth bucket can still opt into fixedStamp646(false).
+  function fixedStamp646(exact=true){
     const cached=exact?idleXp646:growth646;
     if(cached)return cached;
     const rows=[];
@@ -2135,10 +2139,28 @@ function ugRoster(snap,day=ugDate()){
         }));
       if(noGrowth||completeProof&&exactChecked(checked,result.search?.checkedXpValue689))return true;
     }
-    // Older fixed-route entries have no interval proof and are rejected once
-    // instead of being trusted on an XP-only change.
-    if(result?.fixedPlan252)return false;
-    return result?.ugXp646===fixedStamp646();
+    // Older fixed-route entries have no interval proof.  They may still be
+    // reused when they carry the exact XP receipt.  Approximate growth stamps
+    // from pre-fix workers fail closed because they cannot prove the route did
+    // not cross a level transition.
+    if(result?.fixedPlan252){
+      if(result.over||result.budgetLimited)return false;
+      // A non-empty fixed envelope without interval proof is a legacy worker
+      // payload.  Its top-level XP receipt alone cannot prove that every
+      // checked member stayed on the same route, so fail closed.  An empty
+      // envelope is retained only for the small compatibility API used by
+      // older callers that explicitly supplied the receipt themselves.
+      if(!Array.isArray(result.fixedPlan252.xpWindows689) ||
+         result.fixedPlan252.xpWindows689.length===0){
+        return Object.keys(result.fixedPlan252).length===0 &&
+          result?.ugXp646===fixedStamp646(true);
+      }
+      // A proof-bearing payload is accepted only by the complete proof path
+      // above.  Never fall back to its top-level stamp when a reserve window
+      // or an actor row is missing.
+      return false;
+    }
+    return result?.ugXp646===fixedStamp646(true);
   }
   // A previous route can remain visible through ordinary growth. Only the
   // exact stamp and XP checks below can authorize a lineup or departure.

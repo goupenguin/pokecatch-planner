@@ -34,7 +34,7 @@ function reusableRoute176(snap,roster,sh,ver,fixed=false,planAt689){
     if(roster.matches({tag:'ugday',res:{...result,ugSig:roster.stamp()}},'ugday'))return result;
   }
   const lifetime={},result=dispatchDay(snap,roster,sh,fixed,undefined,lifetime);
-  if(result.fixedPlan252)result.ugXp646=roster.fixedStamp646();
+  if(result.fixedPlan252)result.ugXp646=roster.fixedStamp646(true);
   if(!result.over&&!partial176&&!expired&&!cancelFn?.()&&(!deadline||Date.now()<deadline)){
     const saved=refresh479(result,snap.under,result.fixedPlan252?.day226?.plannedAt??now);
     const until=saved.search?.reset?.miss===0?lifetime.until:undefined;
@@ -314,7 +314,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   if(J.usesUgRoster(job)){
     const roster646=roster||PCP.ugRoster(snap);
     const mode=job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'';
-    const xp=job.k==='ugday'&&job.fixed252?'|fixed252|'+roster646.fixedStamp646():'';
+    const xp=job.k==='ugday'&&job.fixed252?'|fixed252|'+roster646.fixedStamp646(true):'';
     return J.tagOf(job)+mode+(job.routeOnly?'|route':'')+xp+'|'+roster646.stamp()+'|'+hash(ver+'|'+shKey(SH));
   }
   if(job.k==='theo'){try{C().setTiers(snap)}catch(e){J.optionalFailures++}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+C().bossModel677(snap)+'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
@@ -4172,7 +4172,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
      roster.matches({tag:'ugday',res:day211.value},'ugday'))return refresh479(structuredClone(day211.value),snap.under);
   try{let r=run0(job,S,ver,roster);if(job.k==='ugday')r=refresh479(r,snap.under,job.planAt689);if((expired||job.lend440&&partial176)&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
     if(job.k==='ugday'&&r?.route&&!r.over&&!r.budgetLimited)r.ugPlan739=roster.planStamp739();
-    if(job.k==='ugday'&&job.fixed252&&(r?.fixedPlan252||r?.route?.some(row=>row.fixed252)))r.ugXp646=roster.fixedStamp646();
+    if(job.k==='ugday'&&job.fixed252&&(r?.fixedPlan252||r?.route?.some(row=>row.fixed252)))r.ugXp646=roster.fixedStamp646(true);
     if(dk&&r&&!r.err&&!r.over&&!r.none&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
       day211={key:dk,value:structuredClone(r)};
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
