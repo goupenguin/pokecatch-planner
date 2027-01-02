@@ -4448,6 +4448,23 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    let r=`<section class="card hero-card remsec"><h3>🚪 地图与后续批次</h3>`;
    r+=`<p class="sub">今天还可派 <b>${runsLeft}</b>/${perDay} 趟（已派 ${+U.sent||0} 趟）</p>`;
    if(shownOnly.length)r+=`<p>当前展示：${shownOnly.map(b=>UG_ICON[b]+' '+BIOME[b]).join('、')}</p>`;
+   // Theme rerolls are display-only here. Never spend shards from the planner.
+   // The official client charges 20 shards on the first reroll, then +20 each time.
+   const rerollCount=Math.max(0,Math.floor(+U.rr||0));
+   const rerollCost=20*(rerollCount+1);
+   const shardHave=Number.isFinite(+SNAP.items?.['event-shard'])?Math.max(0,Math.floor(+SNAP.items['event-shard'])):null;
+   const idleBays=(fc.bays||[]).filter(b=>!b.active).map(b=>b.bay);
+   if(SNAP.client640){
+     const canPay=shardHave==null?null:shardHave>=rerollCost;
+     const payLabel=shardHave==null?'shards syncing':`shards ${shardHave} ? cost ${rerollCost}`;
+     const payColor=canPay===false?'#ffadad':canPay===true?'#9beada':'#b8c9ee';
+     r+=`<div data-ug-reroll-summary style="margin:7px 0;padding:8px 10px;border:1px solid #8aa8ff35;border-radius:9px;background:#10182bd9;line-height:1.6">`+
+       `<div style="display:flex;flex-wrap:wrap;gap:5px 12px;align-items:baseline"><b>Reroll idle themes</b><span style="color:${payColor}">${payLabel}</span><span>${rerollCount} rerolls today</span></div>`+
+       `<div class="sub">${idleBays.length} idle bay${idleBays.length===1?'':'s'}${idleBays.length?` (${idleBays.map(b=>b+1).join(', ')}):`:''} next cost ${20*(rerollCount+2)} shards</div>`+
+       `<div class="sub">A reroll does not advance the dispatch sequence. The exact theme is random, so use the candidate pools below. Keep a theme when its expected Supreme Geode yield is higher.</div></div>`;
+   }else{
+     r+=`<div data-ug-reroll-summary class="sub" style="margin:7px 0;padding:7px 9px;border:1px solid #8aa8ff25;border-radius:9px">This client has no idle-theme reroll. Only known themes and dispatch order are shown.</div>`;
+   }
    if(missingData)r+='<p class="sub">部分主题缺少对战数据，暂不预测后续路线。</p>';
    if(fc.note==='unknown-client')r+='<p data-ug-theme-state745="unknown">客户端版本尚未核实，只列已知地图。</p>';
    else if(!missingData&&fc.future.length){
