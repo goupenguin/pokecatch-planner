@@ -2,9 +2,9 @@
   "version": "6.6.3",
   "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。地下派出稳定性修复与闲置预读",
   "releaseNotes": "地下派出稳定性修复与闲置预读",
-  "sha256": "2c328c9d045c614c908fe1dfcc857b915b5cdce26caa6ec1458f2edf8600102f",
-  "firefoxSha256": "7ccf391e1452f0fefc7b7d5729e1623ec37c4395c7b819a7a952a0de154b6b48",
-  "userscriptSha256": "089431e990a427d3770d5d0be0613bddf12fbb88147191a71fd4bd37ba675dc7",
+  "sha256": "ca61a3687756e8468f37a734b8d54955004d3291c79b53dd1973196dbb10894e",
+  "firefoxSha256": "c67518e0e75ec50704858630f7ba97059ebf09ce316b8434308081d22dcafa67",
+  "userscriptSha256": "78d3a7848c215d73f0b4c98c3176850aed56e91e064b9c38ed69b0d3d574631f",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
