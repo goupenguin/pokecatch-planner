@@ -12,7 +12,7 @@ async function scenario(mode){
       const s=await stats();
       assert.equal(s.paired,0);assert.equal(s.hash,'#keep');assert.equal(s.snap,null);
       await page.evaluate(()=>__pcpSetPaused(false));
-    }else if(mode==='dialog'){
+    }else if(mode==='dialog'||mode==='rollback'){
       await page.waitForFunction(()=>__pcpDiagnostics20().applied>0);
       assert.equal((await stats()).snap,null);
       await page.evaluate(()=>document.querySelector('#modal-root').classList.remove('open'));
@@ -45,9 +45,11 @@ async function scenario(mode){
     }else{
       const root=document.createElement('div');
       root.id='modal-root';root.className='open';
-      root.innerHTML='<div class="modal cl-modal"><button class="dc-x">×</button><div class="modal-actions"><button class="btn ghost">取消</button></div></div>';
+      root.innerHTML=mode==='rollback'
+        ?'<div class="modal dexcard-modal cl-wiped"><div class="modal-actions solo"><button class="btn primary">重新加载</button></div></div>'
+        :'<div class="modal cl-modal"><button class="dc-x">×</button><div class="modal-actions"><button class="btn ghost">取消</button></div></div>';
       root.addEventListener('click',()=>clicks889++);document.body.append(root);
     }
   },mode)});
 }
-(async()=>{for(const mode of ['dialog','paused','delayed'])await scenario(mode)})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{for(const mode of ['dialog','rollback','paused','delayed'])await scenario(mode)})().catch(e=>{console.error(e);process.exitCode=1});

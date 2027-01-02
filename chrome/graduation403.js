@@ -546,7 +546,7 @@ function bloc(job,D){
   const fast=(job.team||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fastValid=fast.length===10&&B.legal(fast)?fast:null;
   const rivals=left?B.rivals846(B.references846(D.endgame565,boss),todayPool):[];
-  const ranked=todayPool.slice(0,36),primary=uniq([...ranked,...prior,...(fastValid||[])]);
+  const ranked=B.shortlist(todayPool,36),primary=uniq([...ranked,...prior,...(fastValid||[])]);
   // Only the overnight worker can offer a previous result. Rank the entire
   // live pool first. Include the ordered search inputs AND every training
   // option (including missing and busy forms), not just yesterday's winners.
@@ -561,7 +561,10 @@ function bloc(job,D){
   }
   const a=blocArena({B,day:spec,shb,used,left:Math.max(1,left),replay:blocReplay600(job,D,B)});
   const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:10,box689}):null;
-  const start=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean))[0];
+  const starts=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean));
+  // Only a complete lineup is reusable by the native picker. A short prior
+  // is still shown for comparison, and remains usable for genuinely small boxes.
+  const start=starts.find(r=>r.team.length===10)||starts[0];
   let base=a.search(primary,start,[],{rounds:1,width:12});
   for(const t of rivals){
     const v=a.evaluate(t);

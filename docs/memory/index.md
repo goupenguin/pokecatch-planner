@@ -7,6 +7,7 @@
 |REL107 REL898|6.5.107 培育屋 产蛋 领回 扩展 更新说明 版本检查|chrome/game.js chrome/pichu.js scripts/classic-build.cjs|scripts/qa-release443.cjs tests/qa-release443.test.cjs tests/pen893.ui.cjs QA-REL107.md|
 |DEX904|图鉴 异色 未收集 串行 重叠 搜索 悬浮条|chrome/render-mode.js chrome/game.js|tests/dex904.ui.cjs tests/vx579-game-fps.test.cjs|
 |PEN893|培育屋 寄养 放回 中断 产蛋 辅助 领回 滚动|chrome/bg.js chrome/core.js chrome/game.js chrome/pichu.js|tests/pen893.ui.cjs tests/pen730.official.cjs tests/pen730.ui.cjs QA-PEN893.md|
+|BLOC906 SAFE907 FIGHT908 PLAN669|方块 短队 互斥 原生优化 恢复弹窗 暂停|chrome/bloc.js chrome/graduation403.js chrome/grad-view403.js chrome/game.js chrome/diag569.js|tests/bloc905.test.cjs tests/safe889.test.cjs tests/vx620-game-0635.test.cjs tests/plan669-report.test.cjs QA-BLOC905.md|
 |BLOC905|全口味 熔蚁兽 今日 参考队 未能核对活动和阵容 打包招式|chrome/bloc.js chrome/evtworker.js chrome/graduation403.js|tests/bloc905.test.cjs tests/planner879-data.test.cjs QA-BLOC905.md|
 |REL106|6.5.106 首领 借宠 详情 喂糖 消息 发布|chrome/game.js chrome/app.js chrome/worker.js chrome/core.js|scripts/qa-release443.cjs tests/fold896.ui.cjs tests/friend894.ui.cjs tests/feed891.ui.cjs QA-REL106.md|
 |FEED891|喂糖 回执 嵌套 升阶 库存 原生开关 神奇糖果|chrome/game.js chrome/core.js|tests/feed891.test.cjs tests/feed891.ui.cjs tests/vx636-receipt.test.cjs QA-FEED891.md|
