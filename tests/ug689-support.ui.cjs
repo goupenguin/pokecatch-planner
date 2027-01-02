@@ -170,7 +170,7 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
       };
     },{fixed,plates,arceus,modern,hash:client?.hash.slice(0,10)||'a1d85fb417'});
     await inject(page,s=>s
-      .replace('window.batch633=async()=>{',transfer?"window.batch633=async()=>{ugPreference='depth';":
+      .replace('window.batch633=async()=>{',transfer?"window.batch633=async()=>{ugPreference='depth';ugStartPref602=150;":
         plates==='goal'?"window.batch633=async()=>{ugPreference='plate';":'window.batch633=async()=>{')
       .replace("const rows=['dark','crystal','volcanic'].map",transfer?
         "const rows=['dark','ancient','crystal','flooded'].map":"const rows=['dark','crystal','volcanic','ancient'].map")
@@ -213,6 +213,7 @@ async function support(browser,fixed=false,change='',plates=false,arceus=false){
     assert(requests.every(r=>!r.leak&&r.offers.length===(transfer?2:10)));
     assert.deepEqual([...new Set(requests[0].offers.map(o=>o[1]))].sort((a,b)=>a-b),transfer?[6,15]:[0,6,10,15]);
     if(transfer){
+      assert(result.rows.every(r=>r.start===150),'the pinned transfer reference is manual from 150');
       if(modern)assert.match(result.transferNote689,/1 号队借宠后，队员调到 2 号队。4 号队借宠后，队员调到 3 号队/);
       else assert.match(result.transferNote689,/4 号队借宠后，队员调到 2 号队/);
       // The public client itself clears a different number of floors in

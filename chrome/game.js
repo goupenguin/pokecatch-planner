@@ -17480,6 +17480,19 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(f?.k==='world'&&cur&&!opening?.running&&(!cur.rec||cur.rec.team.some(u=>f.locked.has(String(u))))){cur.f=f;cur.rec=recOf(f)}
     if(f?.k==='pair'&&cur&&!opening?.running&&cur.rec?.team.some(u=>f.locked.has(String(u))))cur.rec=recOf(f);
     if(cur?.f.k==='ug'&&PREF.mark&&!ugBatch.job){
+      // A loan may change the best start. When the player opens that exact
+      // projection, let the existing comparison validate it before launching
+      // an unrelated solo search at the new floor. Never render old metrics
+      // at a different floor or reuse an unrelated preset.
+      const {b,bay,roster}=cur.f;
+      if(opening?.manual20&&!opening.picker&&!opening.cancelled&&opening.target==='under:'+bay)return;
+      const projected=ugUnified568?.byBay?.get(bay);
+      if(!cur.rec&&projected?.ownedTeam&&projected.b===b&&projected.start!==projected.baseStart&&
+         projected.start===pickerFloor514(bay)&&ugUnified568.owner===PCP.ugOwner(SNAP)&&
+         ugUnified568.day===PCP.ugDate()&&ugUnified568.goal===PCP.ugGoal(SNAP)&&
+         PCP.ugPickMatches({b,bay,start:projected.baseStart},projected,SNAP)&&
+         roster?.canPick(b,bay)&&roster.valid(projected.ownedTeam,bay)&&
+         !friendSlots472(pk).some(Boolean)&&friendLane472(pk,cur.f,{team:projected.ownedTeam,start:projected.start}))return;
       solve161(pk);
       let base=cur.rec;
       if(!base&&cur.f.roster?.current&&cur.f.roster.canPick(cur.f.b,cur.f.bay)){
