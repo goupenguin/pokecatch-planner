@@ -137,3 +137,41 @@ console.log('PASS',checks,'controlled checks and real replay',value(saved),value
   }
   console.log('PASS matched fixed value',row.start,row.floor,row.value,'including item sales',drop.itemValue);
 }
+
+{
+  // Only the final floor, seconds and equivalent order mask are reusable.
+  // A fresh snapshot gets a new compiled-actor cache, just like a new worker job.
+  const team=[149,445,376].map((i,j)=>({i,u:'g'+j,l:87+j,r:3,s:0,x:10,w:'box'}));
+  const seed={id:'growth',since:33};
+  const shift={...snap,client640:true,client641:true,mons:team};
+  const ctx={...PCC.shinyCtx(shift),ugXp123:{cap:100,mult:1}};
+  let cases=0;
+  function play(group,extra={},cached=true,sequence=4,start=50){
+    const proof={},sh={...ctx,...extra};
+    if(cached)sh.ugActors689=new WeakMap();
+    const result=PCC.ugFixed252('volcanic',structuredClone(group),sh,start,seed,sequence,false,proof);
+    assert(result&&result.seconds>0);
+    return [result,proof.mask];
+  }
+  function compare(group,extra={},sequence=4,start=50){
+    const ref=play(group,extra,false,sequence,start);
+    PCC.resetUgStats();
+    const first=play(group,extra,true,sequence,start);
+    const second=play(group,extra,true,sequence,start);
+    assert.deepEqual(first,ref);assert.deepEqual(second,ref);
+    assert.equal(PCC.ugStats.hits,1,'repeat must reuse only this exact input');
+    assert.equal(PCC.ugStats.simulations,1,'a change must invalidate this fight');
+    cases++;
+  }
+  compare(team);
+  for(const patch of [{x:11},{x:25000},{r:4},{taste:{up:{def:4},h:'atk'}},{borrowed:true},
+      {_o:{taste:1.01}},{_o:{cm:1.02}},{statMult:1.05},{s:1},{b:['surf']}]){
+    compare([{...team[0],...patch},...team.slice(1)]);
+  }
+  compare(team,{ugXp123:{cap:90,mult:1}});
+  compare(team,{ugXp123:{cap:100,mult:2}});
+  compare(team,{ugCoin252:true});
+  compare(team,{},5);compare(team,{},4,75);
+  compare([team[2],team[1],team[0]]);
+  console.log('PASS',cases,'ordered growth keys versus uncached paths');
+}

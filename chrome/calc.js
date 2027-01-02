@@ -2708,14 +2708,17 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   // orders) by immutable actor identity. Avoid a second full string key,
   // result copy and three typed arrays for each of those single trials.
   const one=fixed?.owned689===true&&N===1&&!samples&&!fixed.trace;
-  // A change of payout goal can use the same proven fight. Paths already
-  // isolate owner, data, cave, dex limit, start and departure number. Only
-  // reuse fully compiled actors in their original order; never carry over
-  // an XP transition, form change, loot, timing decision or positional trace.
+  // Equal rounded stats at entry can diverge after a level-up. Match every
+  // growth input, in seat order, including the original stat multipliers.
+  // Borrowed members cannot gain XP. Only the final result is shared.
+  const growth=growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>ugIsBorrowed(m)?null:
+    [m.x||0,m.r||0,!!m.s,m.taste,m._o?.taste,m._o?.cm,m._o?.rank,m.statMult,ugGod736(m,sh),ugShinyBonus(m,sh)])]):'';
+  // Paths isolate owner, rules, theme, start, limit and departure number.
+  // Keep form changes and positional traces on the independent replay path.
   let repeated,key762;
-  if(one&&fixed.path&&K===3&&!growing&&!changes){
+  if(one&&fixed.path&&K===3&&!changes){
     repeated=fixed.path.results762??=new Map();
-    key762=allies[0].serial762+','+allies[1].serial762+','+allies[2].serial762+(sh?.ugCoin252?'c':'');
+    key762=allies[0].serial762+','+allies[1].serial762+','+allies[2].serial762+(sh?.ugCoin252?'c':'')+growth;
     const prev=repeated.get(key762);
     if(prev){
       C.ugStats.hits++;
@@ -2723,7 +2726,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     }
   }
   const mk=one?null:[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(changes?'|forms:'+faces.map(a=>a.key).join(';'):'')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh?.ugCoin252]):'')+
-    (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>ugIsBorrowed(m)?['b']:[m.x,m.r,m.taste,m.s,ugShinyBonus(m,sh)])]):'');
+    growth;
   const hit=one?null:engUgMemo.get(mk);
   if(hit?.meta.n===N&&(!samples||hit.floors)&&(!fixed?.trace||hit.meta.trace)){
     C.ugStats.hits++;

@@ -6,9 +6,7 @@ const pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const {open,inject}=require('./vx633-all-teamswitch-matrix.test.cjs');
 const client=require('./client673.cjs').selected;
 assert.equal(client?.version,'0.6.41','supply the pinned 0.6.41 client');
-async function run(browser,mode,w=390,h=844){
- const page=await open(browser,w,h);
- try{
+async function setup888(page,mode){
   await page.evaluate(({hash,mode})=>{
     const a=client633,G=a.Game,S=G.S;
     const tag=document.createElement('script');tag.type='application/json';tag.src='/bundle/app.'+hash+'.js';document.head.appendChild(tag);
@@ -43,6 +41,12 @@ async function run(browser,mode,w=390,h=844){
     };
     document.addEventListener('click',e=>{if(e.target.closest('[data-ug-go]'))run888.go++},true);
   },{hash:client.hash.slice(0,10),mode});
+}
+module.exports={setup888};
+async function run(browser,mode,w=390,h=844){
+ const page=await open(browser,w,h);
+ try{
+  await setup888(page,mode);
   await inject(page,s=>s.replace('window.batch633=async()=>{',`window.batch633=async()=>{
       ugPreference='mega';ugStartPref602=run888.mode==='manual'?1:0;`)
     .replace("const rows=['dark','crystal','volcanic'].map","const rows=['volcanic'].map")
@@ -114,7 +118,7 @@ async function run(browser,mode,w=390,h=844){
   throw error;
  }finally{await page.close()}
 }
-(async()=>{
+if(require.main===module)(async()=>{
  const b=await pw[process.env.ENGINE407||'chromium'].launch({headless:true});
  try{
   const modes=process.argv.slice(2);
