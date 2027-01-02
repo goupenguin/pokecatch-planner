@@ -166,6 +166,58 @@ assert.notEqual(key({...s,ugSearch:'fast'},normal),originalKey);
 assert.deepEqual(J.run(normal,{...s,money:5,items:{'exp-candy-s':20}},'cold-check'),ordinary);
 console.log('PASS daily eligibility, current day, owner, search and battle invalidations');
 
+// Synthetic regression for the historical stale-XP failure. This fixture is
+// deliberately offline and does not represent a player save. Keeping the
+// team at Lv56 makes one member's XP cross a level-up during the expedition.
+// The old cache could retain the 39-floor row, while a cold replay reached 52.
+{
+  const syntheticMons=Array.from({length:72},(_,j)=>({
+    u:'u'+j,i:1+(j*317)%721,s:+(j%3===0),l:56,r:0,w:'box',x:0
+  }));
+  const synthetic={
+    seed:{id:'vx600d',since:1700000000000},lastTick:now,
+    dexCaught:Array.from({length:721},(_,i)=>i+1),
+    dexShiny:syntheticMons.filter(m=>m.s).map(m=>m.i),mons:syntheticMons,
+    team:syntheticMons.slice(0,6).map(m=>m.u),autoSwitch:true,
+    story:{unlocked:101,chapter:100,badges:['Maître Hoenn','Maître Kalos']},
+    travelTo:['kanto','johto','hoenn','sinnoh','unova','kalos'],
+    under:{day,sent:6,seq:123,extra:3,used:[],regionBlocked:[],slots:[],
+      plates:8,gems:{},next:['flooded','crystal','volcanic','dark'],seqKnown252:true},
+    elite:{150:{t:5,cx:{won:0,caught:0}}},tower:{top:60,bp:500,paid:{}},
+    eventTeams:{},items:{}
+  };
+  const syntheticBase=J.run(fixed,synthetic,'plan646-synthetic-base');
+  const syntheticFloors=syntheticBase.route.map(row=>Math.round(row.floor));
+  assert.deepEqual(syntheticFloors,[43,48,39,46],'synthetic baseline floors');
+  const actor=syntheticBase.route[0].team[0];
+  assert.equal(actor,'u5','synthetic actor must be the XP-sensitive lead');
+  const proof=syntheticBase.fixedPlan252?.xpWindows689?.find(row=>String(row.u)===actor);
+  assert(proof&&proof.hi!=null&&proof.hi<5000000,'synthetic proof must bound the XP change');
+
+  const safe=structuredClone(synthetic);
+  safe.mons.find(m=>String(m.u)===actor).x=proof.hi;
+  assert(PCP.ugRoster(safe).matches({tag:'ugday',res:syntheticBase},'ugday'),
+    'XP at the proof upper bound must reuse the fixed route');
+  const safeRun=J.run({...fixed,warm:syntheticBase},safe,'plan646-synthetic-safe');
+  assert.deepEqual(safeRun.route.map(row=>Math.round(row.floor)),syntheticFloors,
+    'safe-window XP must preserve the route floors');
+
+  const changed=structuredClone(synthetic);
+  changed.mons.find(m=>String(m.u)===actor).x=5000000;
+  assert(!PCP.ugRoster(changed).matches({tag:'ugday',res:syntheticBase},'ugday'),
+    'XP outside the proof window must reject the cached route');
+  const coldChanged=J.run(fixed,changed,'plan646-synthetic-cold-changed');
+  const changedFloors=coldChanged.route.map(row=>Math.round(row.floor));
+  assert.deepEqual(changedFloors,[52,45,39,49],
+    'synthetic cold replay must expose the 39-to-52 stale-cache difference');
+  assert.notDeepEqual(changedFloors,syntheticFloors,
+    'outside-window XP must change the computed route floors');
+  const warmChanged=J.run({...fixed,warm:syntheticBase},changed,'plan646-synthetic-warm-changed');
+  assert.deepEqual(warmChanged.route.map(row=>Math.round(row.floor)),changedFloors,
+    'stale warm result must be discarded before returning the changed route');
+  console.log('PASS synthetic XP stale-cache 39→52 regression',JSON.stringify({actor,proof,syntheticFloors,changedFloors}));
+}
+
 // Exercise the exact snapshot sent by the panel, not just direct calls.
 const output=[];
 global.Worker=class{postMessage(msg){if(msg.t==='run')output.push(structuredClone(msg))}terminate(){}};

@@ -77,6 +77,15 @@ function runKnowledgeCheck() {
   }
 }
 
+function runProjectDbCheck() {
+  try {
+    run(process.platform === 'win32' ? 'python' : 'python3', ['scripts/project-db.py', 'audit', '--strict']);
+    return null;
+  } catch (error) {
+    return String(error.stderr || error.stdout || error.message).trim().split(/\r?\n/).slice(-5).join('\n');
+  }
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const files = changedFiles(args.base);
@@ -88,6 +97,7 @@ function main() {
   catch (error) { diffCheck = String(error.stdout || error.stderr || error.message).trim(); }
   const hygiene = docsHygiene(args.base);
   const knowledgeError = runKnowledgeCheck();
+  const projectDbError = runProjectDbCheck();
   const packageInfo = packageRevision();
   const shared = files.filter(file => sharedFiles.has(file));
   const result = {
@@ -104,6 +114,7 @@ function main() {
     diffCheckError: diffCheck,
     docsHygieneFindings: hygiene,
     knowledgeCheckError: knowledgeError,
+    projectDbCheckError: projectDbError,
     recommendation: shared.length || drafts || status.length
       ? '先由唯一发布窗口收口，其他窗口只交 ready 分支和证据。'
       : '可以进入完整发布回归。'
@@ -113,6 +124,7 @@ function main() {
   if (diffCheck) failures.push('git diff --check 失败');
   if (hygiene.length) failures.push(...hygiene);
   if (knowledgeError) failures.push('knowledge.py --check 失败');
+  if (projectDbError) failures.push('project-db.py audit --strict 失败');
   if (args.json) console.log(JSON.stringify({ ...result, failures }, null, 2));
   else {
     console.log(`版本 ${result.version} · revision ${result.packageRevision || '缺失'}`);

@@ -15,5 +15,6 @@ assert.equal(result.packageRevisionValid, true);
 assert.equal(result.diffCheckError, null);
 assert.deepEqual(result.docsHygieneFindings, []);
 assert.equal(result.knowledgeCheckError, null);
+assert.equal(result.projectDbCheckError, null);
 assert.deepEqual(result.failures, []);
 console.log('PASS project-preflight release manifest and documentation hygiene');

@@ -1,9 +1,21 @@
+## 2027-01-02 北京时间 · UG-CACHE-RESERVE · 地下缓存候补 XP 失效修复
+
+独立审查记录了 6.6.3 正式包在同等级、仅差 1 点经验时出现旧缓存 39 层与清缓存 52 层的差异。当前修复把所有实际模拟过的候补队员也纳入 XP 基线和安全区间证明。候补没有证明时，XP 变化按严格失效处理，避免推荐顺序变化却继续复用旧路线。新增回归覆盖候补基线、窗口内复用和窗口外失效。当前公开离线夹具确认了失效与重算，尚未拿真实存档独立重现 39/52 层数字。
+
+验证命令见 `docs/audit/QA-AUDIT-6.6.3-CACHE.md`。真实账号、当前存档、实体安卓和正式包重打仍待完成，版本号暂不变。
+
 ## 2027-01-02 北京时间 · 6.6.4 正式发布记录
 
 地下固定路线缓存已改为带证明的 XP 安全区间。区间内的小幅经验变化复用结果，越界、升阶、成员身份变化和缺少证明时重算。地下批处理中性点击误取消已在现有 HEAD 修复，弹珠台投币重绘合并到下一帧。6.6.4 三端包已发布并完成固定地址回读。定向回归 11/11 通过，核心选择回归 32/37 通过，5 项因环境缺少 Playwright 未启动。真实账号、实体安卓、当前存档、线上回执、耗电和正式签名仍未测。
+
+## 2027-01-02 北京时间 · 阶段 0 账本与入口边界收口
+
+已把当前 `main` 基线校正为 `e4eae360afe9bfd523cad6f53ee1544757596241`。SQLite 需求表增加负责人、模块、验收命令、证据路径、未测范围、来源文件、来源行和来源质量字段，保留 `REQUESTS.md` 原始行。五条含字面问号的早期记录按对应 QA 文档修复可读文本，并标为 `repaired`，没有把原始行覆盖掉。`project-db.py audit --strict` 和 `project-preflight` 已通过。
+
+`docs/architecture-audit-20270102.md` 已建立 `chrome/` 生产入口与 `src/` 离线对照入口表。`src/` 的测试通过不再单独代表正式包通过，涉及用户页面或安装包的改动仍需回到 `chrome/` 做同输入核对。
 ## 2027-01-02 北京时间 · PROJECT-INVENTORY / DEV-PLAN 主控接手
 
-当前正式基线为 `main` `f2871aba`，版本 6.6.4，固定包提交 `28f3784d`。本轮先完成项目盘点和分阶段开发计划，不做大范围重写。盘点报告见 [docs/PROJECT-INVENTORY-2027-01-02.md](docs/PROJECT-INVENTORY-2027-01-02.md)，开发计划见 [docs/DEVELOPMENT-PLAN-2027-01-02.md](docs/DEVELOPMENT-PLAN-2027-01-02.md)。
+当前正式基线为 `main` `e4eae360afe9bfd523cad6f53ee1544757596241`，版本 6.6.4，固定包提交 `28f3784d`。本轮先完成项目盘点和分阶段开发计划，不做大范围重写。盘点报告见 [docs/PROJECT-INVENTORY-2027-01-02.md](docs/PROJECT-INVENTORY-2027-01-02.md)，开发计划见 [docs/DEVELOPMENT-PLAN-2027-01-02.md](docs/DEVELOPMENT-PLAN-2027-01-02.md)。
 
 已核实 `verify-release --require-pin`、`project-preflight`、`knowledge.py --check`、十项地下与相关回归和固定地址三端回读通过。真实账号、真实存档、实体设备、三尺寸 Playwright、长时功耗和弹珠台压力帧数据仍未测，继续按未完成处理。SQLite 已登记 `PROJECT-INVENTORY-20270102`、`DEV-PLAN-20270102`、`DB-SSOT-CLEANUP-20270102` 和 `ARCH-GOV-20270102`。
 

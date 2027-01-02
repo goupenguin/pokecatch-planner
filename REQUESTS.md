@@ -1,3 +1,8 @@
+UG-CACHE-RESERVE-20270102｜P0｜地下固定路线缓存必须把已模拟候补的 XP 变化纳入失效判断，不能因候补只差 1 点经验就继续复用会改变推荐顺序的旧路线｜修复中，`chrome/compute.js` 保存候补基线和证明，`chrome/core.js` 对无证明或越界候补严格失效；`tests/plan646-ug-reuse.test.cjs` 已通过；6.6.3 独立审查的 39/52 层反例保留，真实存档复现和正式包重打待做。
+
+DB-SSOT-CLEANUP-20270102｜P0｜修复需求库字段、来源行、证据路径和问号导出记录，保留原始行｜已完成，`python scripts/project-db.py audit --strict` 和 `node scripts/project-preflight.cjs --base HEAD --json` 通过；SQLite 记录见 `data/pokecatch-planner.sqlite`。
+ARCH-GOV-20270102｜P1｜标清 `chrome/` 生产入口和 `src/` 离线对照入口｜已完成，对照表见 `docs/architecture-audit-20270102.md`，后续生产验收必须覆盖 `chrome/`。
+
 PROJECT-INVENTORY-20270102｜P0｜完成主控接手后的第一份项目盘点，记录正式基线、生产入口、旧入口、测试结构、SQLite 状态、发布状态和未测范围｜已完成，报告见 `docs/PROJECT-INVENTORY-2027-01-02.md`，数据库已有验收证据。
 DEV-PLAN-20270102｜P1｜制定小步垂直开发计划，保留旧路径，加入异构样本、holdout 和发布门禁，避免过拟合｜已登记，计划见 `docs/DEVELOPMENT-PLAN-2027-01-02.md`。
 DB-SSOT-CLEANUP-20270102｜P0｜修复需求库乱码和缺少负责人、验收、证据、未测范围的问题｜待做，不影响 6.6.4 正式版本。

@@ -53,6 +53,18 @@ node tests/qa-scope848.test.cjs
 
 上述审计不宣称地下重构完成，尤其没有把 `ugPlanningSnap` 当成已接线功能。
 
+## 入口对照表（阶段 0）
+
+| 范围 | 正式包入口 | `src/` 对照入口 | 当前用途 | 结论 |
+| --- | --- | --- | --- | --- |
+| 扩展启动 | `chrome/manifest.json`、`chrome/bg.js`、`chrome/app.js` | 无对应启动入口 | Chrome、Firefox 和用户脚本的构建源 | 生产 |
+| 游戏页 | manifest 的 `chrome/*.js` 内容脚本，核心为 `chrome/game.js` | 无对应页面注入 | 原生游戏页操作、回执和页面状态 | 生产 |
+| 计算与缓存 | `chrome/compute.js`、`chrome/worker.js`、`chrome/calc.js`、`chrome/cache.js` | `src/workers/sim-worker.js`、`src/core/result-cache.js` | 生产包与离线求解协议并存 | `chrome` 生产，`src` 对照 |
+| 战斗和模式求解 | `chrome/combat-core569.js`、`chrome/cf.js`、`chrome/bloc.js`、`chrome/tower.js` | `src/core/engine-core.js`、`src/core/solvers/*.js` | 生产逻辑与离线/预计算逻辑尚未完成同输入对拍 | 不能互相冒充 |
+| 静态预计算 | `scripts/classic-build.cjs` 只读取 `chrome/` | `scripts/precompute-static.cjs` 显式读取 `src/` | 生成静态表和离线审计 | `src` 仅工具链 |
+
+阶段 0 起，测试名称中引用 `src/` 只表示离线对照或预计算证据。涉及用户页面、安装包、好友、地下派遣和发布的验收，必须至少再覆盖一次 `chrome/` 入口。没有同输入对拍记录前，不把 `src` 的通过结果写成生产功能已通过。
+
 ## 追加发现：两套计算栈并存（高风险拼接）
 
 - 当前正式扩展的 `chrome/manifest.json` 只加载 `chrome/*.js`，`scripts/classic-build.cjs` 也只读取并打包 `chrome/`。正式运行的地下入口是 `chrome/compute.js` + `chrome/worker.js`。

@@ -10,7 +10,7 @@
 
 | 项目 | 事实 | 证据 |
 | --- | --- | --- |
-| 正式主线 | `f2871aba`，`origin/main` 同一提交 | `git rev-parse HEAD`, `git rev-parse origin/main` |
+| 正式主线 | `e4eae360afe9bfd523cad6f53ee1544757596241`，`origin/main` 同一提交 | `git rev-parse HEAD`, `git rev-parse origin/main` |
 | 正式版本 | 6.6.4 | `version.json` |
 | 固定包提交 | `28f3784d2539b8fa6fdf06d93224289cadff868a` | `version.json.revision` |
 | 三端验包 | Chrome ZIP 107 files，Firefox XPI 107 files，用户脚本 SHA 与清单一致 | `node scripts/verify-release.cjs --require-pin`，退出码 0 |
@@ -29,7 +29,7 @@
 | 发布校验 | `scripts/verify-release.cjs`、`scripts/project-preflight.cjs` | 已能检查包内文件、SHA、revision、文档卫生和知识索引 |
 | 本地事实库 | `data/pokecatch-planner.sqlite`，约 1.1 MB | 已有需求、任务、决策、测试证据和发布记录表 |
 
-当前生产代码和 `src/` 对照代码并存。这个安排本身可以用于迁移和对拍，长期同时加功能会造成结果来源不清。后续要给 `src/` 的每个入口标注“生产依赖”“离线对照”或“已迁移”，没有对拍证据的部分不能继续扩展。
+当前生产代码和 `src/` 对照代码并存。阶段 0 已建立入口对照表，见 `docs/architecture-audit-20270102.md`。这个安排本身可以用于迁移和对拍，长期同时加功能会造成结果来源不清。后续要给 `src/` 的每个入口标注“生产依赖”“离线对照”或“已迁移”，没有对拍证据的部分不能继续扩展。
 
 ## 已核实的功能状态
 

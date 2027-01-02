@@ -14,4 +14,7 @@ assert.equal(list.status,0);
 for(const id of ['UG909','PAD881','TOWER-NEXT10','CACHE-REPLAY'])
   assert.match(list.stdout,new RegExp('^'+id+'\\t','m'));
 assert.doesNotMatch(list.stdout,/^QA[^\t]*\t/m);
+const strict=spawnSync('python',['scripts/project-db.py','audit','--strict'],{encoding:'utf8'});
+assert.equal(strict.status,0);
+assert.match(strict.stdout,/strict\tpass/);
 console.log('PASS stable requirement IDs are present without QA evidence pollution');
