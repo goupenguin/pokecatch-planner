@@ -114,12 +114,12 @@ REPAIR_OVERRIDES = {
         "untested": "Playwright 手动移除场景、真实账号和实体安卓待测",
     },
     "UG-XP-THRESHOLD-20270102": {
-        "title": "XP 小幅变化仅在阶段边界失效",
+        "title": "地下固定路线严格 XP 回执",
         "priority": "P1",
-        "acceptance": "等级、物种、阶位和异色状态均不变的 XP 小幅变化复用路线，任一阶段边界变化或缺少证明时失效并重算。",
-        "command": "node tests/plan646-ug-reuse.test.cjs; node tests/plan665-ug-comparison.test.cjs; node tests/plan673-ug-index.test.cjs",
-        "evidence": "QA-UG-FRIEND-FALLBACK.md",
-        "untested": "真实存档、实体安卓和长时保活待测",
+        "acceptance": "参与固定回放的成员必须匹配 UID、等级、种族、阶位、异色和精确 XP；XP 安全区间只用于诊断展示，缺少完整证明时失效并重算。",
+        "command": "node tests/ug-xp-threshold-20270102.test.cjs; node tests/plan646-ug-reuse.test.cjs; node tests/plan665-ug-comparison.test.cjs; node tests/plan673-ug-index.test.cjs",
+        "evidence": "QA-UG-XP-THRESHOLD-20270102.md",
+        "untested": "真实存档、实体 Android、Playwright UI、线上回执、耗电和正式签名待测",
     },
     "PUSH-BATCH-FRAME-20270102": {
         "title": "推币批处理帧时间基线",
