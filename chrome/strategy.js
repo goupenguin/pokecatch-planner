@@ -40,7 +40,10 @@ function trainedSnapshot736(s,apply){
   });
   if(!changed.length)return {...s,mons};
   const god736=P.refreshGod736(s,changed);
-  for(const i of slots)if(mons[i].god736!==god736.bonus)mons[i]={...mons[i],god736:god736.bonus};
+  for(const i of slots){
+    const bonus=P.colourGod422(god736,mons[i]).bonus;
+    if(mons[i].god736!==bonus)mons[i]={...mons[i],god736:bonus};
+  }
   return {...s,mons,god736};
 }
 function scenario(s,result,now,delay,emit,picks=[],showStarts,memo665){

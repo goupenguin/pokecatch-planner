@@ -1231,6 +1231,20 @@ function homeFlight(){
   </div>`;
 }
 let sampleAt7=0,host7=null,hostKey7='',requested7=0;
+let sharedSchedule216='';
+function shareSchedule216(owner,c){
+  const store=(globalThis.browser||globalThis.chrome)?.storage?.local;
+  if(!owner||!store)return;
+  const schedule=PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes);
+  const prefs={rotate:c.rotate!==false,flash:c.flash!==false,back:c.back!==false,
+    cap:Math.min(99,Math.max(0,Math.floor(Number(c.cap)||0))),mega:c.mega!==false,
+    objective:c.objective,mode:c.earnMode,lines:c.line!==false&&c.rotate!==false&&D.xp&&SNAP?currentCandy().lines:null};
+  const stamp=owner+JSON.stringify([schedule,prefs]);
+  if(stamp===sharedSchedule216)return;
+  sharedSchedule216=stamp;
+  const failed=()=>{if(sharedSchedule216===stamp)sharedSchedule216=''};
+  try{store.set({['pcp.schedule216.'+owner]:schedule,['pcp.settings454.'+owner]:prefs})?.catch(failed)}catch(_){failed()}
+}
 const config7=()=>{try{return JSON.parse(localStorage.getItem('pcp7-'+owner7()))||{}}catch{return {}}};
 function style7(){
   const d=document.documentElement;
@@ -1290,6 +1304,7 @@ pcpAppBus588.on(document,'change',e=>{
   }
   if(prefs.objective!=='auto'&&['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
   localStorage.setItem('pcp7-'+owner7(),JSON.stringify(prefs));
+  shareSchedule216(owner7(),prefs);
   if(k==='reserve')shareReserve429();
   if(['nightSlots301','slotIdle164','earnMode','reserve','both','objective','flash','mega','rotate','back','line','task0','task1','task2','task3','minutes'].includes(k))render();
 });
@@ -2250,7 +2265,7 @@ function skillMember93(m,i){
   if(m.bot)row.bot=true;
   if(Number.isFinite(m.statMult)&&m.statMult>=1)row.statMult=m.statMult;
   if(SNAP?.client640&&PCP.isGod736(+m.i)&&!skillGuest93(m,i,false)){
-    row.god736=m.god736??SNAP.god736?.bonus??0;
+    row.god736=m.god736??PCP.colourGod422(SNAP.god736,m)?.bonus??0;
     if(m.link89)row.link89=true;
     if(m.godAway736||(SNAP.god736?.away&(m.s?2:1)))row.godAway736=true;
   }
@@ -3005,7 +3020,8 @@ function worldCard736(result,chips,view){
   let h='<div class="arc" id="arcdiag"><h4>阿尔宙斯 · '+(view.n?'第 '+view.n+' 期 · ':'')+phase+'</h4>';
   if(view.preview)h+='<p><b>'+view.label+' 开放</b> · 用当前可用成员预排，不计追赶加成。开场后打开游戏世界首领页核对进度。</p><p class="sub">通关神奥联盟后可挑战。第二面护盾的三种属性尚未公布，揭晓后显示当期推荐。</p>';
   if(active)h+=worldPanel866(w);
-  h+='<p>普通形态 '+(g?.normal||0)+'/18 · 五阶形态 '+(g?.count||0)+'/18 · 我方阿尔宙斯战斗属性 +'+Math.round((g?.bonus||0)*100)+'%</p>';
+  if(g?.colours)h+='<p>'+g.colours.map((x,i)=>(i?'异色':'普通')+'五阶 '+x.count+'/18 · 属性 +'+Math.round(x.bonus*100)+'%').join('　')+'</p>';
+  else h+='<p>普通形态 '+(g?.normal||0)+'/18 · 五阶形态 '+(g?.count||0)+'/18 · 我方阿尔宙斯战斗属性 +'+Math.round((g?.bonus||0)*100)+'%</p>';
   if(active&&types?.length)h+='<p>'+(w.live?'本场顺序 · '+types.map(name).join(' → ')+' · 当前第 '+(w.phase+1)+' 段':
     '本期属性 · '+types.map(name).join('、')+(w.second?' · 试算覆盖六种出场顺序':''))+'</p>';
   if(active&&w.stage==='capture')h+='<p>捕获截止 '+new Date(w.captureEnd).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+'（北京时间）</p>';
@@ -4775,7 +4791,7 @@ pcpAppBus588.on(document,'toggle',e=>{
 },true);
 function trainingTrial100(id,team){
   const actor=m=>[m.i,m.u,m.l,m.r,m.s,m.taste,m.b,m._o,m.s?SH.bonus(m):0,m.godAway736,m.god736,m.statMult,m.link89];
-  const faces=team.some(m=>PCP.isGod736(m.i))?[SH.god736?.bonus||0,SH.god736?.faces?.map(actor)]:null;
+  const faces=team.some(m=>PCP.isGod736(m.i))?[PCP.godStamp422(SH.god736)||0,SH.god736?.faces?.map(actor)]:null;
   const key=memo94.key('theory103',[id,C.zoneInfo(id),C.bossModel677(SNAP),C.battleStamp736(SNAP,id),
     SH.night,SH.weather?.[id],team.map(actor),faces]);
   const hit=memo94.get(key);if(hit)return hit;
@@ -7978,7 +7994,12 @@ function atlasRows(unlocked,onlyOpen){
       kind='花纹';
       if(!r)detail=pattern.name+'花纹 · 区内 '+capTxt(pattern.p)+(SNAP.patternZone?' · 存档地区不同':' · 地区待确认');
     }
-    if(id===66604||id===66613){kind='团体战';detail='异色团体战候选 · 等待当期轮换'}
+    if(id===66604||id===66613){
+      kind='团体战';detail='异色团体战候选 · 等待当期轮换';
+      if(SNAP.clientVersion==='0.6.422')detail+=id===66613?
+        ' · 普通球球花纹：通过卡洛斯联盟后，好友礼物每份 0.5%，所有好友合计第 300 份保底':
+        ' · 普通幻彩花纹：收集其他 18 种花纹后查看图鉴';
+    }
     if(id>=67601&&id<=67609)kind='口味造型';
     if(r?.needs.length&&onlyOpen)detail+=' · 待满足 '+r.needs.join('、');
     if(ready)detail+=' · 已有异色'+wildName(ready.start)+' → '+ready.via.join(' → ')+(ready.needs.length?'（待满足 '+ready.needs.join('、')+'）':'');
@@ -12993,7 +13014,10 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   }
   prevSnap558=SNAP&&PCP.ugOwner(SNAP)===PCP.ugOwner(s)?SNAP:null;
   window.PCB?.useClient736?.(s);window.PCF?.useClient736?.(s);
-  SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7())shareReserve429();roamRosterMemo223=null;SH=nextShiny;try{C.ensureTiers(s)}catch(e){report588('snap.tiers',e)};ugCache=null;BOSS_EXTRA_TRIED.clear();
+  SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7()){
+    shareReserve429();
+    if(window.parent!==window&&window.PCP_TK&&localStorage.getItem('pcp7-'+owner7()))shareSchedule216(owner7(),config7());
+  }roamRosterMemo223=null;SH=nextShiny;try{C.ensureTiers(s)}catch(e){report588('snap.tiers',e)};ugCache=null;BOSS_EXTRA_TRIED.clear();
   if(detail302&&!ownerChanged588){
     const member715=refreshMember715(detail302.querySelector('details'));
     if(!member715)detail302.close();

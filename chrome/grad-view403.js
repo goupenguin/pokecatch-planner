@@ -1437,7 +1437,7 @@ function nightItem689(snap,now=Date.now(),boxes,only){
     if(box)boxes.set(box,flags);
   }
   const {reserved,links}=flags,list=Object.values(jobs);
-  const nightScope689=JSON.stringify([owner,day,reset,!!snap.client640,snap.god736?.bonus,snap.linkSide,
+  const nightScope689=JSON.stringify([owner,day,reset,!!snap.client640,snap.god736?.colourKey??snap.god736?.bonus,snap.linkSide,
     list.map(j=>[j.kind,j.left,j.held,snap.eventTeams?.[j.kind]]),snap.under?.slots?.map(x=>x.mons),reserved,
     links]);
   return {reset,day,jobs,reserved,nightScope689,key:day+'|'+list.map(j=>signature(j,undefined,reserved)).join('|')};
@@ -2298,7 +2298,7 @@ function controller(makeWorker,url,name,portrait){
     // ruleset or Arceus bonus cannot share even a frozen comparison.
     if(el===node&&(job.kind==='candy'||job.kind==='bloc')&&context?.kind===job.kind&&
        !!context.snap.client640===!!job.snap.client640&&
-       (!job.snap.client640||Number(context.snap.god736?.bonus||0)===Number(job.snap.god736?.bonus||0))&&
+       (!job.snap.client640||(context.snap.god736?.colourKey??context.snap.god736?.bonus??0)===(job.snap.god736?.colourKey??job.snap.god736?.bonus??0))&&
        scopeKey(context)===scopeKey(job)&&context.left===job.left&&context.used===job.used&&
        sameAttempt572&&PCP.ugOwner(job.snap)&&!job.snap.lockOnly){
       if(changedKey450===key){

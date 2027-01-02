@@ -490,6 +490,8 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       PCC.storyPreview=j.job.k==='story'&&!m.background?
         preview=>postMessage({t:'storyPreview',tag:j.tag,gen:m.gen,preview}):null;
       let res;try{
+        if(j.job.k==='boss'&&j.job.size===10&&typeof PCB==='undefined')
+          importScripts((self.__PCP_BASE||'')+'bloc.js');
         if(study874&&(j.job.k==='ugult'||j.job.scope==='ug')&&!PCJ.ugStudy874(snapshot,j.job.mode))
           throw Error('地下培养表未能读取，请重试');
         res=PCJ.run(j.job,snapshot,m.ver,frame212);

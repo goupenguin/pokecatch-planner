@@ -854,7 +854,7 @@ self.onmessage=async event=>{
       // One new five-star form changes every owned Arceus, including the
       // immutable daycare/underground tail. Let the ordinary delta path
       // compare changed references on that rare transition.
-      if(changed639&&snapshot.god736?.bonus===slimSnapshot.god736?.bonus)
+      if(changed639&&PCP.godStamp422(snapshot.god736)===PCP.godStamp422(slimSnapshot.god736))
         patch639={prev:slimSnapshot.mons,next:snapshot.mons,indices:changed639};
       snapshot.savedAt435=saveTime435;
       slimSource174=now;

@@ -954,7 +954,7 @@
       if(m.borrowed)Object.assign(copy,{borrowed:true,statMult:m.statMult,sb:m.sb});
       else{
         if(m.s)copy.bonus667=SH.bonus(m);
-        if(ctx.SNAP?.client640&&G.PCP?.isGod736?.(m.i))copy.god736=SH.god736?.bonus||0;
+        if(ctx.SNAP?.client640&&G.PCP?.isGod736?.(m.i))copy.god736=G.PCP.colourGod422(SH.god736,m)?.bonus||0;
       }
       if(m.taste){
         const [h,atk,def,spa,spd,spe]=G.PCP.battleTaste403(m.taste);

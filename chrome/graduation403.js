@@ -225,7 +225,7 @@ function permutations(team,visit){
 let lastBloc600;
 function blocReplay600(job,D,B){
   const {snap,day,boss,taste,used=0,left=1}=job;
-  const frame=JSON.stringify([snap.seed,snap.client640,snap.god736?.mastered,day,boss,taste,used,left,job.ver,job.version,D.meta?.game?.version,
+  const frame=JSON.stringify([snap.seed,snap.client640,snap.god736?.colourKey??snap.god736?.mastered,day,boss,taste,used,left,job.ver,job.version,D.meta?.game?.version,
     snap.bossNight,snap.bossWeather,snap.dexShiny,D.bloc.cfg,D.bloc.bosses[boss],B.steps(taste)]);
   if(lastBloc600?.frame!==frame||lastBloc600.units.size>=4096||lastBloc600.data!==D.bloc||lastBloc600.moves!==D.moves||
      lastBloc600.battles!==D.bloc._bmv||lastBloc600.plan!==B.plan)

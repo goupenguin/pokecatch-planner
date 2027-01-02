@@ -1365,12 +1365,14 @@ function ugShinyBonus(m,sh){
   return 0;
 }
 function ugPromotes736(m,sh){
-  return sh?.client640&&(m._o?.rank??m.r)>=5&&(!sh.god736||sh.god736.mastered&&!sh.god736.mastered.includes(m.i));
+  const g=sh?.god736?.colours?.[+!!m.s]??sh?.god736;
+  return sh?.client640&&(m._o?.rank??m.r)>=5&&(!g||g.mastered&&!g.mastered.includes(m.i));
 }
 function ugGod736(m,sh){
   if(!(m.i===493||m.i>=49301&&m.i<=49317)||ugIsBorrowed(m))return 0;
-  if(ugPromotes736(m,sh))return G.PCP.godBonus736((sh.god736?.count||0)+1);
-  return +(sh?.god736?.bonus??m.god736??0);
+  const g=sh?.god736?.colours?.[+!!m.s]??sh?.god736;
+  if(ugPromotes736(m,sh))return G.PCP.godBonus736((g?.count||0)+1);
+  return +(g?.bonus??m.god736??0);
 }
 function ugStatMult(m,sh,o={}){
   const lv=o.level??m.l,r=o.rank??m.r;
@@ -1461,9 +1463,11 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
     const runs=P.runs,t0=e0.tbl,t1=e1.tbl,t2=e2.tbl,sc0=e0.safeCp,sc1=e1.safeCp,sc2=e2.safeCp,co0=e0.cpOk,co1=e1.cpOk,co2=e2.cpOk;
     for(let r=rStart;r<n;r++){
       const run=runs[r];
-      let cp=sc0[r];if(cp<0)cp=ensureSafeCp(e0,r,run,nO,lq);
-      let cp1=sc1[r];if(cp1<0)cp1=ensureSafeCp(e1,r,run,nO,lq);if(cp1>cp)cp=cp1;
-      let cp2=sc2[r];if(cp2<0)cp2=ensureSafeCp(e2,r,run,nO,lq);if(cp2>cp)cp=cp2;
+      // A known solo prefix for ANY of these three is sufficient. A new
+      // substitute need not replay floors already covered by a team-mate.
+      // After that prefix use the same ordered per-camp and battle tests.
+      let cp=Math.max(sc0[r],sc1[r],sc2[r]);
+      if(cp<0)cp=ensureSafeCp(e0,r,run,nO,lq);
       const cpFi=run.cpFi,pid=run.pid,nCp=run.nCp;
       const ok0=co0[r]||(co0[r]=new Uint8Array(nCp)),ok1=co1[r]||(co1[r]=new Uint8Array(nCp)),ok2=co2[r]||(co2[r]=new Uint8Array(nCp));
       let cleared=run.length;
@@ -3849,7 +3853,7 @@ C.worldShield736=(snap,table,sp=D.species?.sp,tc=D.bloc?.tc,opt={})=>{
 C.battleStamp736=(s,id)=>{
   if(!s?.client640)return '';
   const g=s.god736,w=+id===493&&s.world736;
-  return g||w?JSON.stringify([g?.bonus||0,g?.away||0,g?.normal||0,
+  return g||w?JSON.stringify([g?.colourKey??(g?.bonus||0),g?.away||0,g?.normal||0,
     w?[w.n,w.second,w.type,w.types,w.hpx,w.live,w.phase,w.caught,w.stage,w.stale]:null]):'';
 };
 function worldProgress736(snap){
@@ -4181,7 +4185,7 @@ C.roster91=snap=>{
   if(!keys91.has(snap)){
     const sh=D.species?.regions&&C.shinyCtx(snap);
     const rows=(snap.mons||[]).map(m=>C.bossMember739(m,sh));
-    const key=G.PCP.inputHash(JSON.stringify([rows,sh?C.bossFaces739(sh):snap.dexShiny,snap.god736?.bonus,snap.god736?.away]));
+    const key=G.PCP.inputHash(JSON.stringify([rows,sh?C.bossFaces739(sh):snap.dexShiny,snap.god736?.colourKey??snap.god736?.bonus,snap.god736?.away]));
     if(!sh)return key;
     keys91.set(snap,key);
   }
@@ -4719,7 +4723,7 @@ function battleBonus472(m,sh){
   const bonus=m.s?sh.bonus(m):0;
   if(!client640||!isArceus736(m.i)||m.foe)return bonus;
   const owned=m.god736!=null||sh.god736?.faces?.some(x=>String(x.u)===String(m.src??m.u));
-  return owned?(1+bonus)*(1+(m.god736??sh.god736.bonus))*(m.statMult||1)-1:bonus;
+  return owned?(1+bonus)*(1+(sh.god736?.colours?.[+!!m.s]?.bonus??m.god736??sh.god736.bonus))*(m.statMult||1)-1:bonus;
 }
 function engUnitOf(m,bid,bi,sh,o){
   if(!canEngSim(bid)||!D.bloc.sp[m.i])return null;

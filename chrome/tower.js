@@ -66,7 +66,7 @@
     for(const m of snap.mons)if(m.r>=5&&god736(m))forms.add(m.i);
     return [...forms];
   }
-  const godBonus736=snap=>snap.client640?snap.god736?.bonus??bonus736(mastered736(snap).length):0;
+  const godBonus736=snap=>snap.client640?snap.god736?.colours?.map(x=>x.bonus)??snap.god736?.bonus??bonus736(mastered736(snap).length):0;
   function quick736(snap){
     const all=pool(snap),mons=all.filter(m=>m.l===100);
     if(!mons.length)return null;
@@ -82,6 +82,28 @@
     return out;
   }
   function trained736(snap,selected,upgrade){
+    if(snap.client640&&snap.god736?.colours){
+      const changed=[],first=new Map(),colourOf=new Map();
+      const mons=snap.mons.map(m=>{
+        const next=selected(m)?upgrade(m):m;
+        if(god736(m)){
+          colourOf.set(m.u,!!m.s);
+          if(next!==m)changed.push(next);
+          if(next.r>=5&&m.r<5&&!snap.god736.colours[+!!m.s].mastered.includes(m.i)){
+            const key=m.i+'|'+Number(!!m.s);
+            first.set(key,first.has(key)?null:m.u);
+          }
+        }
+        return next;
+      });
+      const g=root.PCP.refreshGod736(snap,changed);
+      for(let i=0;i<mons.length;i++)if(god736(mons[i])){
+        const bonus=g.colours[+!!mons[i].s].bonus;
+        if(mons[i].god736!==bonus)mons[i]={...mons[i],god736:bonus};
+      }
+      return {...snap,mons,god736:g,towerSupport736:{colourOf,owners:new Set(colourOf.keys()),
+        promoted:new Set([...first.values()].filter(u=>u!=null))}};
+    }
     let forms,added;
     const mons=snap.mons.map(m=>{
       if(!selected(m))return m;
@@ -145,7 +167,7 @@
   const shinyIds600=snap=>snap.mons.filter(m=>m.s).map(m=>m.i);
   // Candy Factory copies remain home entrants in Tower.newRun, in box order.
   const place739=w=>w==='candy'?'box':w;
-  const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([buildOf(snap), ...(snap.client640?[godBonus736(snap),snap.towerForms736,snap.god736?.mastered]:[]), clockKey614(snap.lastTick), snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
+  const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([buildOf(snap), ...(snap.client640?[godBonus736(snap),snap.towerForms736,snap.god736?.colourKey??snap.god736?.mastered]:[]), clockKey614(snap.lastTick), snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
       snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny,shiny,
       available.map(mon => {
         const up=mon.taste?.up;

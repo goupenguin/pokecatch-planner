@@ -209,7 +209,8 @@ function used184(result,u,snap){
   if(result.roster?.includes(u)&&result.entered?.some(([uid])=>uid===u))return true;
   // A distinct R5 plate can strengthen the family's sole entrant from the bench.
   const support=snap?.towerSupport736;
-  return support?.promoted.has(u)&&result.entered?.some(([uid])=>support.owners.has(uid));
+  return support?.promoted.has(u)&&result.entered?.some(([uid])=>support.owners.has(uid)&&
+    (!support.colourOf||support.colourOf.get(uid)===support.colourOf.get(u)));
 }
 function towerRoute(job,deadline,progress,session){
   const res=job.route174;

@@ -29,6 +29,14 @@ function receipt(job,r,state){
   const slot=u.slots.find(x=>x&&+x.bay===r.bay);
   if(!slot||!Array.isArray(slot.mons)||!sameTrio(slot.mons.map(m=>m?.uid),r.team)||
      +(slot.from||1)!==r.start)return false;
+  // Live dispatch rows carry all three form IDs. A counter may be written
+  // before the cave or forms arrive. Wait for a complete, matching receipt.
+  if(r.ids&&r.b){
+    if(!slot.theme||slot.mons.some(m=>m?.id==null))return false;
+    if(slot.theme!==r.b)throw Error((r.bay+1)+' 号洞穴回执不符，已停止后续派遣，未自动重试');
+    if(!sameTrio(slot.mons.map(m=>m.id),r.ids))
+      throw Error((r.bay+1)+' 号成员顺序或形态回执不符，已停止后续派遣，未自动重试');
+  }
   if(r.guest){
     const m=slot.mons.find(m=>m.uid===r.guest.u);
     if(!m?.lent||m.id!==r.guest.i||'f:'+m.lent.from+':'+m.lent.u!==m.uid||
@@ -104,7 +112,7 @@ function createBatch(){
       if(candidate!==job)return;
       // Only the submitted row is needed to reconcile a delayed native save.
       if(pending)late={owner:job.owner,day:job.day,sent:job.sent,done:job.done,
-        row:{bay:pending.bay,team:pending.team.slice(),start:pending.start,guest:pending.guest}};
+        row:{bay:pending.bay,b:pending.b,ids:pending.ids?.slice(),team:pending.team.slice(),start:pending.start,guest:pending.guest}};
       clear();
     },
     reconcile(state,read){

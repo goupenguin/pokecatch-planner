@@ -68,7 +68,7 @@ let modern736=false;
 // Project only the form on the proposed team, never the whole shortlist.
 F.promoted736=(snap,m)=>{
   if(!snap?.client640||!(m.r>=5)||!(m.i===493||m.i>=49301&&m.i<=49317)||String(m.u).startsWith('f:'))return m;
-  const mastered=snap.god736?.mastered;
+  const mastered=(snap.god736?.colours?.[+!!m.s]??snap.god736)?.mastered;
   if(!mastered&&snap.god736)return m;
   const count=mastered?(mastered.length+Number(!mastered.includes(m.i))):1;
   const god736=G.PCP?.godBonus736?.(count)??(count>=18?.2:count*.01);
